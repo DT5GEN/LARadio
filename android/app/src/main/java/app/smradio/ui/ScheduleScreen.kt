@@ -1,0 +1,271 @@
+package app.smradio.ui
+
+import android.app.DatePickerDialog
+import android.app.TimePickerDialog
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import app.smradio.data.Catalog
+import app.smradio.data.Station
+import app.smradio.schedule.RecPlan
+import app.smradio.schedule.Repeat
+import app.smradio.schedule.nextStart
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
+
+private val DURATIONS = listOf(30, 60, 90, 120, 180, 240)
+private val REPEATS = listOf(
+    "Один раз" to Repeat.NONE,
+    "Каждый день" to Repeat.DAILY,
+    "По будням" to Repeat.WEEKDAYS,
+    "Раз в неделю" to Repeat.WEEKLY,
+)
+
+private fun repeatName(r: String) = REPEATS.firstOrNull { it.second == r }?.first ?: ""
+
+private fun defaultStart(): Long = Calendar.getInstance().apply {
+    add(Calendar.HOUR_OF_DAY, 1)
+    set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+}.timeInMillis
+
+private fun fmt(ms: Long) = SimpleDateFormat("EEE d MMM, HH:mm", Locale("ru")).format(Date(ms))
+
+/**
+ * "Record the broadcast at a given time": pick a station, a start time, a length and (optionally) a repeat.
+ * The phone records it by itself, even with the screen off (docs/CONCEPT.md 5.9b).
+ */
+@Composable
+fun ScheduleScreen(
+    plans: List<RecPlan>,
+    catalog: Catalog,
+    landscape: Boolean,
+    onBack: () -> Unit,
+    onAdd: (RecPlan) -> Unit,
+    onDelete: (RecPlan) -> Unit,
+    onToggle: (RecPlan) -> Unit,
+) {
+    var mode by rememberSaveable { mutableStateOf("list") } // list | form | pick
+    var station by remember { mutableStateOf<Station?>(null) }
+    var startMs by remember { mutableLongStateOf(defaultStart()) }
+    var duration by rememberSaveable { mutableStateOf(60) }
+    var repeat by rememberSaveable { mutableStateOf(Repeat.NONE) }
+
+    Column(Modifier.fillMaxSize().background(Bg)) {
+        if (!landscape) {
+            Text(
+                if (mode == "list") "‹ НАЗАД" else "‹ ОТМЕНА", color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 14.sp,
+                modifier = Modifier
+                    .statusBarsPadding()
+                    .padding(horizontal = 8.dp, vertical = 6.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .clickable { if (mode == "list") onBack() else mode = "list" }
+                    .padding(horizontal = 10.dp, vertical = 12.dp),
+            )
+        }
+        Text(
+            when (mode) { "pick" -> "Станция"; "form" -> "Новая запись"; else -> "Расписание" },
+            color = TextMain, fontSize = if (landscape) 22.sp else 28.sp, fontWeight = FontWeight.ExtraBold,
+            modifier = Modifier.padding(horizontal = 16.dp),
+        )
+
+        when (mode) {
+            "pick" -> {
+                val stations = catalog.stations.filter { it.playable }
+                LazyColumn(
+                    Modifier.weight(1f).fillMaxWidth(),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    for (r in catalog.regions) {
+                        val list = stations.filter { it.region == r.id }
+                        if (list.isEmpty()) continue
+                        item(key = "h-" + r.id) {
+                            Text("${r.flag} ${r.nameRu.ifEmpty { r.name }}".trim(), color = Muted, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
+                        }
+                        items(list, key = { it.id }) { st ->
+                            Row(
+                                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Panel2)
+                                    .clickable { station = st; mode = "form" }.padding(horizontal = 14.dp, vertical = 14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(st.name, color = TextMain, fontWeight = FontWeight.Bold, fontSize = 15.sp, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(st.frequency, color = Muted, fontFamily = FontFamily.Monospace, fontSize = 12.sp)
+                            }
+                        }
+                    }
+                }
+            }
+            "form" -> {
+                val ctx = LocalContext.current
+                val st = station
+                Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp)) {
+                    Label("СТАНЦИЯ")
+                    Field(st?.name ?: "Выбрать…") { mode = "pick" }
+                    Spacer(Modifier.height(16.dp))
+
+                    Label("НАЧАЛО")
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Box(Modifier.weight(1f)) {
+                            Field(SimpleDateFormat("EEE d MMM", Locale("ru")).format(Date(startMs))) {
+                                val c = Calendar.getInstance().apply { timeInMillis = startMs }
+                                DatePickerDialog(ctx, { _, y, m, d ->
+                                    startMs = Calendar.getInstance().apply { timeInMillis = startMs; set(y, m, d) }.timeInMillis
+                                }, c.get(Calendar.YEAR), c.get(Calendar.MONTH), c.get(Calendar.DAY_OF_MONTH)).show()
+                            }
+                        }
+                        Box(Modifier.weight(1f)) {
+                            Field(SimpleDateFormat("HH:mm", Locale.US).format(Date(startMs))) {
+                                val c = Calendar.getInstance().apply { timeInMillis = startMs }
+                                TimePickerDialog(ctx, { _, h, mi ->
+                                    startMs = Calendar.getInstance().apply {
+                                        timeInMillis = startMs; set(Calendar.HOUR_OF_DAY, h); set(Calendar.MINUTE, mi)
+                                        set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+                                    }.timeInMillis
+                                }, c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE), true).show()
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(16.dp))
+
+                    Label("ДЛИТЕЛЬНОСТЬ, МИН")
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        for (d in DURATIONS) FilterChip("$d", duration == d, Lit) { duration = d }
+                    }
+                    Spacer(Modifier.height(16.dp))
+
+                    Label("ПОВТОР")
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            for ((name, v) in REPEATS.take(2)) FilterChip(name, repeat == v, Sand) { repeat = v }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            for ((name, v) in REPEATS.drop(2)) FilterChip(name, repeat == v, Sand) { repeat = v }
+                        }
+                    }
+                    Spacer(Modifier.height(16.dp))
+
+                    val kbps = st?.streams?.maxOfOrNull { it.bitrate ?: 0 }?.takeIf { it > 0 } ?: 128
+                    val mb = kbps * 60L * duration / 8 / 1000
+                    val past = repeat == Repeat.NONE && startMs + duration * 60_000L < System.currentTimeMillis()
+                    Text(
+                        "Займёт примерно $mb МБ. Запись идёт сама, экран может быть выключен; на время записи в статус-баре будет значок будильника. Не выключайте телефон.",
+                        color = Muted, fontSize = 12.sp, fontFamily = FontFamily.Monospace,
+                    )
+                    if (past) Text("Это время уже прошло.", color = ErrorRed, fontSize = 12.sp, fontFamily = FontFamily.Monospace, modifier = Modifier.padding(top = 6.dp))
+                    Spacer(Modifier.height(16.dp))
+                    val ok = st != null && !past
+                    Box(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(if (ok) Lit else Dim)
+                            .clickable(enabled = ok) {
+                                onAdd(
+                                    RecPlan(
+                                        id = "p" + System.currentTimeMillis(),
+                                        stationId = st!!.id, stationName = st.name, genres = st.genres,
+                                        startMs = startMs, durationMin = duration, repeat = repeat,
+                                    )
+                                )
+                                mode = "list"
+                            }
+                            .padding(vertical = 14.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text("СОХРАНИТЬ", color = Bg, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
+                    }
+                }
+            }
+            else -> {
+                Box(
+                    Modifier.padding(horizontal = 16.dp, vertical = 10.dp).clip(RoundedCornerShape(12.dp)).background(Lit)
+                        .clickable { startMs = defaultStart(); mode = if (station == null) "pick" else "form" }
+                        .padding(horizontal = 18.dp, vertical = 12.dp),
+                ) {
+                    Text("＋ НОВАЯ ЗАПИСЬ", color = Bg, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
+                }
+                if (plans.isEmpty()) {
+                    Text(
+                        "Здесь будут записи эфиров по времени: выбираешь станцию, время и сколько писать. Готовая запись появится в списке «Записи».",
+                        color = Muted, fontFamily = FontFamily.Monospace, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 16.dp),
+                    )
+                } else {
+                    LazyColumn(
+                        Modifier.weight(1f).fillMaxWidth(),
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        items(plans, key = { it.id }) { p ->
+                            PlanRow(p, onToggle = { onToggle(p) }, onDelete = { onDelete(p) })
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlanRow(p: RecPlan, onToggle: () -> Unit, onDelete: () -> Unit) {
+    val next = remember(p) { p.nextStart(System.currentTimeMillis()) }
+    val sub = listOfNotNull(
+        next?.let { fmt(it) },
+        "${p.durationMin} мин",
+        repeatName(p.repeat).takeIf { p.repeat != Repeat.NONE },
+    ).joinToString(" · ")
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Panel2).padding(start = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f).padding(vertical = 10.dp)) {
+            Text(p.stationName, color = if (p.enabled) TextMain else Muted, fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(sub, color = Muted, fontFamily = FontFamily.Monospace, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        FilterChip(if (p.enabled) "ВКЛ" else "ВЫКЛ", p.enabled, Lit, onToggle)
+        Text("✕", color = Muted, fontSize = 18.sp, modifier = Modifier.clickable(onClick = onDelete).padding(horizontal = 16.dp, vertical = 18.dp))
+    }
+}
+
+@Composable
+private fun Label(text: String) {
+    Text(text, color = Muted, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 12.sp, modifier = Modifier.padding(bottom = 6.dp))
+}
+
+@Composable
+private fun Field(text: String, onClick: () -> Unit) {
+    Box(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Panel2).clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 14.dp),
+    ) {
+        Text(text, color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}

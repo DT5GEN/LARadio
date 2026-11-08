@@ -32,6 +32,8 @@ data class Recording(
     val durationSec: Int,
     /** true when the song was already running and was saved from the middle */
     val partial: Boolean = false,
+    /** "song" (REC button) or "show" (scheduled recording of a whole broadcast) */
+    val kind: String = "song",
 )
 
 /** Index of recordings (filesDir/recordings.json); the audio files themselves live in Music/SantaMonicaRadio. */

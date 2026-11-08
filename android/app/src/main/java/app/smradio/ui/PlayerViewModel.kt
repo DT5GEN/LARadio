@@ -21,6 +21,7 @@ import app.smradio.playback.PlaybackService
 import app.smradio.playback.dsp.EqState
 import app.smradio.playback.rec.RecMeta
 import app.smradio.playback.rec.Recording
+import app.smradio.schedule.RecPlan
 import kotlinx.coroutines.Dispatchers
 import com.google.common.util.concurrent.ListenableFuture
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -50,6 +51,7 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
     val rec = container.recorder.state
     val recordings: StateFlow<List<Recording>> = container.recordings.items
     val recPlay = container.recPlayer.state
+    val plans: StateFlow<List<RecPlan>> = container.schedule.items
     val eq: StateFlow<EqState> = container.eq.state
     val settings: StateFlow<Settings> = container.settings.state
     val sleepEnd: StateFlow<Long?> = container.sleep.endAtMs
@@ -188,6 +190,9 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
     fun nextRec() = container.recPlayer.next()
     fun previousRec() = container.recPlayer.previous()
     fun stopRec() = container.recPlayer.stop()
+    fun addPlan(plan: RecPlan) = container.schedule.add(plan)
+    fun deletePlan(plan: RecPlan) = container.schedule.remove(plan.id)
+    fun togglePlan(plan: RecPlan) = container.schedule.setEnabled(plan.id, !plan.enabled)
     fun deleteRecording(r: Recording) {
         if (container.recPlayer.state.value.id == r.id) container.recPlayer.stop()
         viewModelScope.launch(Dispatchers.IO) { container.recordings.remove(r.id) }

@@ -8,6 +8,7 @@ import app.smradio.data.SettingsController
 import app.smradio.data.SleepTimer
 import app.smradio.playback.NetworkMonitor
 import app.smradio.playback.rec.RecPlayer
+import app.smradio.schedule.ScheduleStore
 import app.smradio.playback.rec.RecordingStore
 import app.smradio.playback.rec.TrackRecorder
 import app.smradio.playback.dsp.EqController
@@ -35,6 +36,7 @@ class AppContainer(context: Context) {
     val recordings = RecordingStore(context.applicationContext)
     val recorder = TrackRecorder(context.applicationContext, recordings)
     val recPlayer = RecPlayer(context.applicationContext)
+    val schedule = ScheduleStore(context.applicationContext)
 
     companion object {
         const val USER_AGENT = "SantaMonicaRadio/0.1"
@@ -48,5 +50,6 @@ class App : Application() {
     override fun onCreate() {
         super.onCreate()
         container = AppContainer(this)
+        container.schedule.armAll() // restore alarms of scheduled recordings
     }
 }

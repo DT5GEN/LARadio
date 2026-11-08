@@ -93,6 +93,8 @@ fun AppRoot(vm: PlayerViewModel) {
     var showEq by rememberSaveable { mutableStateOf(false) }
     var showSettings by rememberSaveable { mutableStateOf(false) }
     var showRecs by rememberSaveable { mutableStateOf(false) }
+    var showSchedule by rememberSaveable { mutableStateOf(false) }
+    val plans by vm.plans.collectAsState()
     val recordings by vm.recordings.collectAsState()
     val recPlay by vm.recPlay.collectAsState()
     var carMode by rememberSaveable { mutableStateOf(false) }
@@ -116,6 +118,7 @@ fun AppRoot(vm: PlayerViewModel) {
     BackHandler(enabled = showEq) { showEq = false }
     BackHandler(enabled = showSettings) { showSettings = false }
     BackHandler(enabled = showRecs) { showRecs = false }
+    BackHandler(enabled = showSchedule) { showSchedule = false }
 
     if (carMode) {
         CarScreen(
@@ -137,7 +140,17 @@ fun AppRoot(vm: PlayerViewModel) {
 
     val body: @Composable () -> Unit = {
             val genre = regionCatalog.genres.find { it.id == genreId }
-            if (showRecs) {
+            if (showSchedule) {
+                ScheduleScreen(
+                    plans = plans,
+                    catalog = catalog,
+                    landscape = landscape,
+                    onBack = { showSchedule = false },
+                    onAdd = vm::addPlan,
+                    onDelete = vm::deletePlan,
+                    onToggle = vm::togglePlan,
+                )
+            } else if (showRecs) {
                 RecordingsScreen(
                     recs = recordings,
                     genres = catalog.genres,
@@ -150,6 +163,7 @@ fun AppRoot(vm: PlayerViewModel) {
                     onNext = vm::nextRec,
                     onSeek = vm::seekRec,
                     onDelete = vm::deleteRecording,
+                    onSchedule = { showSchedule = true },
                 )
             } else if (showSettings) {
                 SettingsScreen(
@@ -203,9 +217,10 @@ fun AppRoot(vm: PlayerViewModel) {
                 eqOn = eq.enabled,
                 rec = rec,
                 onRec = vm::toggleRecord,
-                canBack = showRecs || showSettings || showEq || genreId != null,
+                canBack = showSchedule || showRecs || showSettings || showEq || genreId != null,
                 onBack = {
                     when {
+                        showSchedule -> showSchedule = false
                         showRecs -> showRecs = false
                         showSettings -> showSettings = false
                         showEq -> showEq = false

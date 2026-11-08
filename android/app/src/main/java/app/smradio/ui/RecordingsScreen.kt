@@ -64,6 +64,7 @@ fun RecordingsScreen(
     onNext: () -> Unit,
     onSeek: (Float) -> Unit,
     onDelete: (Recording) -> Unit,
+    onSchedule: () -> Unit,
 ) {
     var genreFilter by rememberSaveable { mutableStateOf<String?>(null) }
     var stationFilter by rememberSaveable { mutableStateOf<String?>(null) }
@@ -91,6 +92,8 @@ fun RecordingsScreen(
             Text("Записи", color = TextMain, fontSize = if (landscape) 22.sp else 28.sp, fontWeight = FontWeight.ExtraBold)
             Spacer(Modifier.padding(start = 10.dp))
             Text("${shown.size}", color = Muted, fontFamily = FontFamily.Monospace, fontSize = 14.sp, modifier = Modifier.padding(bottom = 4.dp))
+            Spacer(Modifier.weight(1f))
+            FilterChip("⏰ РАСПИСАНИЕ", false, Sand, onSchedule)
         }
 
         if (recs.isEmpty()) {
@@ -177,7 +180,7 @@ private fun ChipRow(content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun FilterChip(text: String, selected: Boolean, accent: Color, onClick: () -> Unit) {
+internal fun FilterChip(text: String, selected: Boolean, accent: Color, onClick: () -> Unit) {
     val shape = RoundedCornerShape(16.dp)
     Text(
         text, color = if (selected) Bg else accent, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1,
@@ -195,6 +198,7 @@ private fun RecordingRow(r: Recording, genreName: Map<String, String>, active: B
     val shape = RoundedCornerShape(12.dp)
     val date = remember(r.timeMs) { SimpleDateFormat("d MMM HH:mm", Locale("ru")).format(Date(r.timeMs)) }
     val tags = listOf(
+        if (r.kind == "show") "ЭФИР" else null,
         r.stationName.takeIf { it.isNotEmpty() },
         r.genres.mapNotNull { genreName[it] }.take(2).joinToString(", ").takeIf { it.isNotEmpty() },
         date,
