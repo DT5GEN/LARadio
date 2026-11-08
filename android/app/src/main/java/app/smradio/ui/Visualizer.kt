@@ -19,7 +19,7 @@ import androidx.compose.runtime.withFrameNanos
 import kotlin.math.ceil
 import kotlin.math.max
 
-private val PeakColor = Color(0xFFEAFFEF)
+private val PeakColor = Color(0xFFFFFFFF)
 
 /**
  * 80s tape-deck style level meter: segmented bars with falling peak caps.
@@ -83,7 +83,11 @@ fun SegmentBars(
             for (s in 0 until segments) {
                 val y = size.height - (s + 1) * segH - s * gap
                 val color = when {
-                    s < lit -> if (s >= segments - 2) Hot else Lit
+                    s < lit -> when {
+                        s >= segments - 2 -> Hot
+                        s >= segments * 2 / 3 -> Sand
+                        else -> Lit
+                    }
                     peakSeg > lit && s == peakSeg - 1 -> PeakColor
                     else -> Dim.copy(alpha = 0.55f)
                 }

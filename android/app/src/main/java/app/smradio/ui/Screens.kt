@@ -100,6 +100,7 @@ fun AppRoot(vm: PlayerViewModel) {
     val sleepEnd by vm.sleepEnd.collectAsState()
     val context = LocalContext.current
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    androidx.compose.runtime.SideEffect { CrtFx.scanlines = settings.crt && !carMode }
 
     // one tab per region (America / Spain / Sweden); everything below works on the selected region only
     val regions = catalog.regions
@@ -157,6 +158,7 @@ fun AppRoot(vm: PlayerViewModel) {
                     onQuality = vm::setQuality,
                     onBuffer = vm::setBuffer,
                     onSleep = vm::setSleepTimer,
+                    onCrt = vm::setCrt,
                     onBack = { showSettings = false },
                 )
             } else if (showEq) {
@@ -273,7 +275,7 @@ private fun HomeScreen(
                 Column(Modifier.weight(1f)) {
                     Text(T.TAGLINE, color = Sand, fontFamily = FontFamily.Monospace, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(4.dp))
-                    Text("Santa Monica Radio", color = TextMain, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
+                    Text("Santa Monica Radio", color = Sand, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
                     Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 for ((label, action) in listOf("ЗАПИСИ" to onRecs, "МАШИНА" to onCar, T.SETTINGS to onSettings)) {
                     Text(

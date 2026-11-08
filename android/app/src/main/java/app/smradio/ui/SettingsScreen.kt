@@ -71,6 +71,7 @@ fun SettingsScreen(
     onQuality: (QualitySetting) -> Unit,
     onBuffer: (BufferProfile) -> Unit,
     onSleep: (Int) -> Unit,
+    onCrt: (Boolean) -> Unit,
     onBack: () -> Unit,
 ) {
     Column(
@@ -100,6 +101,11 @@ fun SettingsScreen(
                 "Главная защита от обрывов — автоматическое переподключение: при потере сети плеер ждёт её и сам продолжает эфир.",
             dim = true,
         )
+        Spacer(Modifier.height(22.dp))
+
+        Section("ЭКРАН ЭЛТ")
+        Chips(listOf("Вкл" to true, "Выкл" to false), settings.crt, onCrt)
+        Hint("Строки развёртки, свечение текста и тёмные края. В режиме «Машина» отключено всегда.", dim = true)
         Spacer(Modifier.height(22.dp))
 
         Section("ТАЙМЕР СНА, МИН")

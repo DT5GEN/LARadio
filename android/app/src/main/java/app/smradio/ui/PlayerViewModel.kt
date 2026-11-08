@@ -163,6 +163,8 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setBuffer(buffer: BufferProfile) = updateSettings { it.copy(buffer = buffer) }
 
+    fun setCrt(on: Boolean) = updateSettings { it.copy(crt = on) }
+
     private fun updateSettings(block: (Settings) -> Settings) {
         container.settings.update(block)
         viewModelScope.launch { container.prefs.saveSettings(container.settings.state.value) }
