@@ -27,8 +27,8 @@ enum class BufferProfile(
 data class Settings(
     val quality: QualitySetting = QualitySetting.AUTO,
     val buffer: BufferProfile = BufferProfile.NORMAL,
-    /** CRT look: scan lines, glow, dark corners */
-    val crt: Boolean = true,
+    /** CRT look: 0 off, 1 light (scan lines, glow, dark corners), 2 full (convex screen, noise, interference; Android 13+) */
+    val crt: Int = 2,
 )
 
 /** In-process holder, shared by UI (writes) and PlaybackService (reads / observes). */

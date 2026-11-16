@@ -78,7 +78,8 @@ for (const s of curated) {
   });
   const alive = streams.filter((x: any) => x.check.ok).sort((a: any, b: any) => order[a.quality] - order[b.quality] || Number(b.https) - Number(a.https));
   const status = alive.length ? "ok" : s.officialPlayer ? "degraded" : "dead";
-  md += `| ${s.name} | ${status} | ${alive.length}/${streams.length} | ${streams.filter((x: any) => !x.check.ok).map((x: any) => `${x.url} (${x.check.error})`).join("; ")} |\n`;
+  const unverified = streams.filter((x: any) => results.get(x.url)?.unverified).map((x: any) => `${x.url} (unverified: ${results.get(x.url)?.error ?? "no content-type"})`);
+  md += `| ${s.name} | ${status} | ${alive.length}/${streams.length} | ${[...streams.filter((x: any) => !x.check.ok).map((x: any) => `${x.url} (${x.check.error})`), ...unverified].join("; ")} |\n`;
   if (status === "dead") continue;
   stations.push({
     id: s.id, name: s.name, callsign: s.callsign ?? null, frequency: s.frequency ?? "WEB", region: s.region, city: s.city ?? REGIONS.find(r => r.id === s.region)?.city ?? "",

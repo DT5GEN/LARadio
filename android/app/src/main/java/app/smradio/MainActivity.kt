@@ -38,12 +38,10 @@ class MainActivity : ComponentActivity() {
     /** Landscape = car / dock use: hide the status bar (swipe from the top edge shows it briefly). */
     private fun applySystemBars() {
         val controller = WindowCompat.getInsetsController(window, window.decorView)
-        if (resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) {
-            controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-            controller.hide(WindowInsetsCompat.Type.statusBars())
-        } else {
-            controller.show(WindowInsetsCompat.Type.statusBars())
-        }
+        // the status bar (white icons, system clock) does not fit the CRT look: hide it everywhere,
+        // a swipe from the top edge still shows it for a moment. Time / battery are drawn by the app (RetroStatus).
+        controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        controller.hide(WindowInsetsCompat.Type.statusBars())
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {

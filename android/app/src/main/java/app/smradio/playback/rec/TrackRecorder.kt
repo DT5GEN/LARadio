@@ -58,7 +58,7 @@ class TrackRecorder(private val context: Context, private val store: RecordingSt
     }
 
     private class Chunk(val data: ByteArray, val startAbs: Long, val timeMs: Long) { var len = 0 }
-    private class Marker(val absPos: Long, val title: String, val fromStart: Boolean)
+    private class Marker(val absPos: Long, val title: String, val fromStart: Boolean, val music: Boolean)
 
     private inner class Active(
         val out: OutputStream,
@@ -94,6 +94,8 @@ class TrackRecorder(private val context: Context, private val store: RecordingSt
     private var icyBitrate = 0
     private var icyName: String? = null
     private var currentTitle: String? = null
+    private var currentRaw: String? = null
+    private var hlsMode = false
     private var sawTitle = false
     private var active: Active? = null
     private var message: String? = null
@@ -125,6 +127,8 @@ class TrackRecorder(private val context: Context, private val store: RecordingSt
                 chunks.clear()
                 markers.clear()
                 currentTitle = null
+                currentRaw = null
+                hlsMode = false
                 sawTitle = false
                 publish(force = true)
             }
@@ -136,11 +140,21 @@ class TrackRecorder(private val context: Context, private val store: RecordingSt
     // ------------------------------------------------------------------ tap (loader thread)
 
     inner class Tap {
-        fun onOpen(headers: Map<String, List<String>>) = guard {
+        fun onOpen(headers: Map<String, List<String>>, url: String) = guard {
             synchronized(lock) {
                 if (active != null) finish() // reconnect: audio is no longer contiguous
                 fun h(name: String) = headers.entries.firstOrNull { it.key.equals(name, true) }?.value?.firstOrNull()
                 val ct = (h("content-type") ?: "").lowercase()
+                // HLS: a manifest plus many short segments through the same data source; not supported yet
+                if (hlsMode || ct.contains("mpegurl") || url.substringBefore('?').lowercase().endsWith(".m3u8")) {
+                    if (!hlsMode) {
+                        hlsMode = true
+                        if (active != null) finish()
+                        chunks.clear(); markers.clear(); fmt = null
+                        publish(force = true)
+                    }
+                    return@synchronized
+                }
                 fmt = when {
                     ct.contains("mpeg") || ct.contains("mp3") -> Fmt.MP3
                     ct.contains("aac") -> Fmt.AAC
@@ -212,12 +226,30 @@ class TrackRecorder(private val context: Context, private val store: RecordingSt
         text = text.trimEnd('\u0000')
         val title = Regex("StreamTitle='(.*?)';", RegexOption.DOT_MATCHES_ALL).find(text)?.groupValues?.get(1)?.trim()
             ?: Regex("StreamTitle='(.*)'").find(text)?.groupValues?.get(1)?.trim()
-        if (title.isNullOrEmpty() || title == currentTitle) return
-        currentTitle = title
+        if (title.isNullOrEmpty() || title == currentRaw) return
+        currentRaw = title
+        val (shown, music) = parseStreamTitle(title)
+        currentTitle = if (music && shown.isNotEmpty()) shown else null
         // the first title of a connection is "whatever is playing now": it is not a real song start
-        markers.addLast(Marker(totalAbs, title, fromStart = sawTitle))
+        markers.addLast(Marker(totalAbs, shown, fromStart = sawTitle, music = music))
         sawTitle = true
         active?.let { if (it.autoStop) finish() }
+    }
+
+    /**
+     * Some stations (Triton/StreamTheWorld) send XML-like metadata:
+     * text="Artist - Title" song_spot="M" ...  (song_spot "M" = music, anything else = jingle / ad / station id).
+     * Returns (readable title, is it a song).
+     */
+    private fun parseStreamTitle(raw: String): Pair<String, Boolean> {
+        if (raw.contains("text=\"") || raw.contains("song_spot=")) {
+            val text = Regex("text=\"(.*?)\"").find(raw)?.groupValues?.get(1)?.trim() ?: ""
+            val spot = Regex("song_spot=\"(.*?)\"").find(raw)?.groupValues?.get(1)
+            return text to (spot == null || spot.equals("M", ignoreCase = true))
+        }
+        // many stations show their own name while an ad or a jingle is running
+        val station = icyName
+        return raw to !(station != null && raw.equals(station, ignoreCase = true))
     }
 
     private fun appendAudio(b: ByteArray, off: Int, n: Int) {
@@ -261,13 +293,15 @@ class TrackRecorder(private val context: Context, private val store: RecordingSt
 
     private fun begin(meta: RecMeta?) {
         val station = meta?.stationName ?: icyName
-        val f = fmt
-        if (f == null || chunks.isEmpty()) return say("Сейчас нечего записывать")
+        if (hlsMode) return say("Станция вещает по HLS — запись таких станций пока не поддерживается")
+        val f = fmt ?: return say("Формат потока этой станции не поддерживается для записи")
+        if (chunks.isEmpty()) return say("Подождите: поток ещё подключается")
         val bufferStart = chunks.first().startAbs
         // where the listener is: what we received minus what the player still holds in its buffer
         val playAbs = (totalAbs - (aheadMs / 1000.0 * bytesPerSec()).toLong()).coerceIn(bufferStart, totalAbs)
         val cur = markers.lastOrNull { it.absPos <= playAbs }
         val next = markers.firstOrNull { it.absPos > playAbs }
+        if (cur != null && !cur.music) return say("Сейчас идёт реклама или джингл — нажмите REC, когда начнётся песня")
         val startAbs = (cur?.absPos ?: playAbs).coerceAtLeast(bufferStart)
         val title = cur?.title ?: currentTitle
         val partial = cur == null || !cur.fromStart
@@ -372,7 +406,7 @@ class IcyTeeDataSource(private val upstream: DataSource, private val tap: TrackR
 
     override fun open(dataSpec: DataSpec): Long {
         val length = upstream.open(dataSpec)
-        tap.onOpen(upstream.responseHeaders)
+        tap.onOpen(upstream.responseHeaders, dataSpec.uri.toString())
         return length
     }
 

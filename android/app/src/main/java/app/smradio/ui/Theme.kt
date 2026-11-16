@@ -1,13 +1,25 @@
 package app.smradio.ui
 
+import android.content.Context
+import android.content.ContextWrapper
+import android.graphics.RenderEffect
+import android.graphics.RuntimeShader
+import android.os.Build
+import androidx.annotation.RequiresApi
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.movableContentOf
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
@@ -16,9 +28,18 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.asComposeRenderEffect
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import kotlinx.coroutines.delay
+import kotlin.math.sin
+import kotlin.random.Random
 
 // CRT-monitor skin: phosphor green on near-black, amber accents, white-hot peaks.
 val Bg = Color(0xFF020904)
@@ -39,13 +60,17 @@ fun parseColor(hex: String, fallback: Color = Lit): Color = try {
     fallback
 }
 
-/** Screen effects. Turned off in Car mode (nothing should distract the driver) and via the setting. */
+/** Screen effects level: 0 off, 1 light, 2 full. Forced to 0 in Car mode (nothing should distract the driver). */
 object CrtFx {
-    var scanlines by mutableStateOf(true)
+    var level by mutableIntStateOf(2)
 }
 
 @Composable
 fun RetroTheme(content: @Composable () -> Unit) {
+    val level = CrtFx.level
+    // the same content instance survives switching between effect levels (no state loss)
+    val current by rememberUpdatedState(content)
+    val body = remember { movableContentOf { current() } }
     MaterialTheme(
         colorScheme = darkColorScheme(
             background = Bg,
@@ -60,34 +85,166 @@ fun RetroTheme(content: @Composable () -> Unit) {
         ProvideTextStyle(
             TextStyle(
                 fontFamily = FontFamily.Monospace,
-                shadow = if (CrtFx.scanlines) Shadow(Lit.copy(alpha = 0.45f), Offset.Zero, 7f) else null,
+                shadow = if (level >= 1) Shadow(Lit.copy(alpha = 0.45f), Offset.Zero, 7f) else null,
             )
         ) {
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .drawWithContent {
-                        drawContent()
-                        if (CrtFx.scanlines) {
-                            val step = 3.dp.toPx()
-                            val h = 1.dp.toPx()
-                            var y = 0f
-                            while (y < size.height) {
-                                drawRect(Color.Black.copy(alpha = 0.16f), Offset(0f, y), Size(size.width, h))
-                                y += step
-                            }
-                            // darker corners, like the edge of a tube
-                            drawRect(
-                                Brush.radialGradient(
-                                    0.55f to Color.Transparent,
-                                    1f to Color.Black.copy(alpha = 0.38f),
-                                    center = center,
-                                    radius = maxOf(size.width, size.height) * 0.75f,
-                                )
-                            )
-                        }
-                    }
-            ) { content() }
+            if (level >= 2 && Build.VERSION.SDK_INT >= 33) CrtShaderBox(body) else LightCrtBox(level, body)
         }
     }
 }
+
+/** Level 1 (and level 2 on old phones): scan lines and dark corners drawn over the content. */
+@Composable
+private fun LightCrtBox(level: Int, content: @Composable () -> Unit) {
+    Box(
+        Modifier
+            .fillMaxSize()
+            .drawWithContent {
+                drawContent()
+                if (level >= 1) {
+                    val step = 3.dp.toPx()
+                    val h = 1.dp.toPx()
+                    var y = 0f
+                    while (y < size.height) {
+                        drawRect(Color.Black.copy(alpha = 0.16f), Offset(0f, y), Size(size.width, h))
+                        y += step
+                    }
+                    drawRect(
+                        Brush.radialGradient(
+                            0.55f to Color.Transparent,
+                            1f to Color.Black.copy(alpha = 0.38f),
+                            center = center,
+                            radius = maxOf(size.width, size.height) * 0.75f,
+                        )
+                    )
+                }
+            }
+    ) { content() }
+}
+
+/**
+ * Level 2: the whole screen goes through one AGSL shader: slightly convex glass (edges and corners pulled in by up to
+ * ~15 px), vignette, scan lines, a trace of colour fringing, film grain, a faint wobble, and every 15-20 s a
+ * short analog "interference" band that rolls down the screen. About 15 frames per second, paused in the background.
+ */
+@RequiresApi(33)
+@Composable
+private fun CrtShaderBox(content: @Composable () -> Unit) {
+    val shader = remember { RuntimeShader(CRT_AGSL) }
+    var time by remember { mutableFloatStateOf(0f) }
+    var glitch by remember { mutableFloatStateOf(0f) }
+    var gpos by remember { mutableFloatStateOf(0f) }
+    val density = LocalDensity.current.density
+    val owner = LocalContext.current.findLifecycleOwner()
+
+    LaunchedEffect(Unit) {
+        val t0 = System.nanoTime()
+        fun gap() = (15_000L + Random.nextLong(5_000L)) * 1_000_000L
+        var nextGlitch = t0 + gap()
+        var glitchStart = -1L
+        while (true) {
+            val visible = owner?.lifecycle?.currentState?.isAtLeast(Lifecycle.State.STARTED) ?: true
+            if (!visible) { delay(500); continue }
+            val now = System.nanoTime()
+            time = ((now - t0) / 1e9f) % 1000f
+            if (glitchStart < 0 && now >= nextGlitch) glitchStart = now
+            if (glitchStart >= 0) {
+                val p = (now - glitchStart) / 1e9f / 0.9f
+                if (p >= 1f) {
+                    glitch = 0f; glitchStart = -1; nextGlitch = now + gap()
+                } else {
+                    glitch = sin(p * Math.PI).toFloat(); gpos = p
+                }
+            }
+            delay(if (glitchStart >= 0) 33L else 66L)
+        }
+    }
+
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(Bg)
+            .graphicsLayer {
+                shader.setFloatUniform("size", size.width, size.height)
+                shader.setFloatUniform("time", time)
+                shader.setFloatUniform("glitch", glitch)
+                shader.setFloatUniform("gpos", gpos)
+                shader.setFloatUniform("density", density)
+                renderEffect = RenderEffect.createRuntimeShaderEffect(shader, "content").asComposeRenderEffect()
+            }
+    ) { content() }
+}
+
+private fun Context.findLifecycleOwner(): LifecycleOwner? {
+    var c: Context? = this
+    while (c is ContextWrapper) {
+        if (c is LifecycleOwner) return c
+        c = c.baseContext
+    }
+    return null
+}
+
+private const val CRT_AGSL = """
+uniform shader content;
+uniform float2 size;
+uniform float time;
+uniform float glitch;
+uniform float gpos;
+uniform float density;
+
+float hash(float2 p) {
+    return fract(sin(dot(p, float2(12.9898, 78.233))) * 43758.5453);
+}
+
+half4 main(float2 fc) {
+    float2 uv = fc / size;
+    float2 c = uv * 2.0 - 1.0;
+    float r2 = dot(c, c);
+
+    // convex glass: sample slightly outside at the edges (about 15 px in the corners), black beyond that
+    float2 p = c * (1.0 + 0.03 * r2) / 1.03;
+    float2 q = (p * 0.5 + 0.5) * size;
+
+    // faint analog wobble
+    q.x += sin(q.y * 0.02 + time * 3.0) * 0.4;
+
+    // interference band rolling down the screen
+    float band = 0.0;
+    if (glitch > 0.0) {
+        band = (1.0 - smoothstep(0.0, 0.07, abs(uv.y - gpos))) * glitch;
+        float row = floor(q.y / (3.0 * density));
+        q.x += (hash(float2(row, floor(time * 30.0))) - 0.5) * 70.0 * band;
+    }
+
+    if (q.x < 0.0 || q.y < 0.0 || q.x >= size.x || q.y >= size.y) {
+        return half4(0.0, 0.0, 0.0, 1.0);
+    }
+
+    // colour fringing grows towards the edges
+    float ca = 1.5 * r2;
+    half4 cr = content.eval(q + float2(ca, 0.0));
+    half4 cg = content.eval(q);
+    half4 cb = content.eval(q - float2(ca, 0.0));
+    float3 rgb = float3(cr.r, cg.g, cb.b);
+
+    // scan lines (screen fixed)
+    float s = 0.5 + 0.5 * cos(fc.y / (3.0 * density) * 6.28318);
+    rgb *= 0.88 + 0.12 * s;
+
+    // film grain
+    float n = hash(fc + float2(floor(time * 24.0) * 7.31, 0.0));
+    rgb += (n - 0.5) * 0.06;
+
+    // interference: bright noise inside the band
+    rgb += band * hash(fc * 0.5 + float2(time * 50.0, 0.0)) * 0.55;
+    rgb *= 1.0 + band * 0.25;
+
+    // slow flicker, vignette and soft glass edge
+    rgb *= 1.0 + 0.012 * sin(time * 55.0);
+    rgb *= 1.0 - 0.38 * smoothstep(0.45, 1.5, r2);
+    float edge = min(min(q.x, q.y), min(size.x - q.x, size.y - q.y));
+    rgb *= smoothstep(0.0, 6.0, edge);
+
+    return half4(half3(clamp(rgb, 0.0, 1.0)), 1.0);
+}
+"""

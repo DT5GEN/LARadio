@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -71,13 +70,13 @@ fun SettingsScreen(
     onQuality: (QualitySetting) -> Unit,
     onBuffer: (BufferProfile) -> Unit,
     onSleep: (Int) -> Unit,
-    onCrt: (Boolean) -> Unit,
+    onCrt: (Int) -> Unit,
     onBack: () -> Unit,
 ) {
     Column(
         Modifier
             .fillMaxSize()
-            .statusBarsPadding()
+            .topInset()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp, vertical = 8.dp)
     ) {
@@ -104,8 +103,15 @@ fun SettingsScreen(
         Spacer(Modifier.height(22.dp))
 
         Section("ЭКРАН ЭЛТ")
-        Chips(listOf("Вкл" to true, "Выкл" to false), settings.crt, onCrt)
-        Hint("Строки развёртки, свечение текста и тёмные края. В режиме «Машина» отключено всегда.", dim = true)
+        Chips(listOf("Выкл" to 0, "Лёгкий" to 1, "Полный" to 2), settings.crt, onCrt)
+        Hint(
+            when (settings.crt) {
+                0 -> "Чистый экран без эффектов."
+                1 -> "Строки развёртки, свечение текста, затемнённые углы. Почти не тратит заряд."
+                else -> "Выпуклый экран, шум плёнки, лёгкая рябь и раз в 15–20 секунд телевизионная помеха. Нужен Android 13+, заметнее разряжает батарею."
+            }
+        )
+        Hint("В режиме «Машина» эффекты отключены всегда.", dim = true)
         Spacer(Modifier.height(22.dp))
 
         Section("ТАЙМЕР СНА, МИН")

@@ -17,6 +17,20 @@ interface StationDef {
 export interface StreamCheck {
   stationId: string; url: string; ok: boolean; status?: number;
   contentType?: string; bitrate?: number; icy: boolean; latencyMs?: number; error?: string;
+  /** could not be verified from this machine (datacenter blocked, geo-fence, ICY status line, slow): kept in the catalog */
+  unverified?: boolean;
+}
+
+/**
+ * The check runs on a GitHub Actions server in the US. Many European streams answer such a server with 401/403
+ * (geo-fence / datacenter block), time out, or use the old "ICY 200 OK" status line that Node's HTTP parser rejects
+ * (HPE_INVALID_CONSTANT). That says nothing about a phone in Europe, so these are NOT treated as dead.
+ * Only clear "gone" answers (404, 410, 5xx, DNS failure, connection refused) remove a stream.
+ */
+function blockedFromHere(error: string | undefined): boolean {
+  if (!error) return false;
+  return /^HTTP (401|403|451)\b/.test(error) || /^timeout/.test(error) ||
+    /^HPE_/.test(error) || /^UND_ERR/.test(error) || /^(ECONNRESET|ETIMEDOUT|EPIPE|ECONNABORTED)$/.test(error);
 }
 
 export async function checkStream(stationId: string, url: string): Promise<StreamCheck> {
@@ -45,8 +59,13 @@ export async function checkStream(stationId: string, url: string): Promise<Strea
     const looksAudio = ct.startsWith("audio/") || ct.includes("mpegurl") || ct.includes("ogg") || ct.includes("aac");
     res.ok = !!first.value && first.value.length > 0 && looksAudio;
     if (!res.ok) res.error = looksAudio ? "no data" : `not audio (${ct || "no content-type"})`;
+    // some servers send application/octet-stream or nothing for a perfectly good stream
+    if (!res.ok && !!first.value && first.value.length > 0 && (ct === "" || ct.includes("octet-stream"))) {
+      res.ok = true; res.unverified = true;
+    }
   } catch (e: any) {
     res.error = e?.name === "AbortError" ? `timeout ${TIMEOUT_MS}ms` : (e?.cause?.code ?? e?.message ?? String(e));
+    if (blockedFromHere(res.error)) { res.ok = true; res.unverified = true; }
   } finally {
     clearTimeout(timer);
     ctrl.abort();

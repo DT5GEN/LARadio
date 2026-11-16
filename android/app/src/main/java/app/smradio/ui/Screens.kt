@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -102,7 +101,7 @@ fun AppRoot(vm: PlayerViewModel) {
     val sleepEnd by vm.sleepEnd.collectAsState()
     val context = LocalContext.current
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
-    androidx.compose.runtime.SideEffect { CrtFx.scanlines = settings.crt && !carMode }
+    androidx.compose.runtime.SideEffect { CrtFx.level = if (carMode) 0 else settings.crt }
 
     // one tab per region (America / Spain / Sweden); everything below works on the selected region only
     val regions = catalog.regions
@@ -286,9 +285,12 @@ private fun HomeScreen(
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         if (!landscape) item {
-            Row(Modifier.fillMaxWidth().statusBarsPadding().padding(top = 12.dp, bottom = 8.dp), verticalAlignment = Alignment.Top) {
+            Row(Modifier.fillMaxWidth().topInset().padding(top = 12.dp, bottom = 8.dp), verticalAlignment = Alignment.Top) {
                 Column(Modifier.weight(1f)) {
-                    Text(T.TAGLINE, color = Sand, fontFamily = FontFamily.Monospace, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(T.TAGLINE, color = Sand, fontFamily = FontFamily.Monospace, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                        RetroStatus()
+                    }
                     Spacer(Modifier.height(4.dp))
                     Text("Santa Monica Radio", color = Sand, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
                     Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -351,7 +353,7 @@ private fun GenreScreen(
         if (landscape) item {
             Text(genre.nameRu, color = parseColor(genre.color), fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
         } else item {
-            Column(Modifier.statusBarsPadding().padding(top = 8.dp, bottom = 8.dp)) {
+            Column(Modifier.topInset().padding(top = 8.dp, bottom = 8.dp)) {
                 Text(
                     T.BACK, color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold,
                     modifier = Modifier.clickable(onClick = onBack).padding(vertical = 10.dp, horizontal = 4.dp),
