@@ -202,6 +202,7 @@ fun AppRoot(vm: PlayerViewModel) {
                     onBuffer = vm::setBuffer,
                     onSleep = vm::setSleepTimer,
                     onCrt = vm::setCrt,
+                    onRecMode = vm::setRecMode,
                     onCountries = { showCountries = true },
                     onBack = { showSettings = false },
                 )

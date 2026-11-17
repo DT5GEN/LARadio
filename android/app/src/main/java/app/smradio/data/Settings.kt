@@ -29,6 +29,8 @@ data class Settings(
     val buffer: BufferProfile = BufferProfile.NORMAL,
     /** CRT look: 0 off, 1 light (scan lines, glow, dark corners), 2 full (convex screen, noise, interference; Android 13+) */
     val crt: Int = 2,
+    /** REC mode: 0 = one song (stops at a track change / jingle / ad), 1 = continuous air until STOP */
+    val recMode: Int = 0,
 )
 
 /** In-process holder, shared by UI (writes) and PlaybackService (reads / observes). */

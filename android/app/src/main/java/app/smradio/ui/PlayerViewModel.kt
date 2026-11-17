@@ -180,6 +180,8 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setCrt(level: Int) = updateSettings { it.copy(crt = level) }
 
+    fun setRecMode(mode: Int) = updateSettings { it.copy(recMode = mode) }
+
     private fun updateSettings(block: (Settings) -> Settings) {
         container.settings.update(block)
         viewModelScope.launch { container.prefs.saveSettings(container.settings.state.value) }
@@ -194,7 +196,7 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
     fun toggleRecord() {
         val u = _ui.value
         val st = catalog.value.stations.find { it.id == u.stationId }
-        container.recorder.toggle(RecMeta(u.stationId, st?.name ?: u.stationName, st?.genres ?: emptyList()))
+        container.recorder.toggle(RecMeta(u.stationId, st?.name ?: u.stationName, st?.genres ?: emptyList(), container.settings.state.value.recMode == 1))
     }
 
     fun playRecording(r: Recording, list: List<Recording>) = container.recPlayer.play(r, list)

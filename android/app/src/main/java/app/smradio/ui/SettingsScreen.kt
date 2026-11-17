@@ -71,6 +71,7 @@ fun SettingsScreen(
     onBuffer: (BufferProfile) -> Unit,
     onSleep: (Int) -> Unit,
     onCrt: (Int) -> Unit,
+    onRecMode: (Int) -> Unit,
     onCountries: () -> Unit,
     onBack: () -> Unit,
 ) {
@@ -107,6 +108,16 @@ fun SettingsScreen(
             "Радио идёт в реальном времени, поэтому запас не накапливается быстрее воспроизведения. " +
                 "Главная защита от обрывов — автоматическое переподключение: при потере сети плеер ждёт её и сам продолжает эфир.",
             dim = true,
+        )
+        Spacer(Modifier.height(22.dp))
+
+        Section("ЗАПИСЬ (REC)")
+        Chips(listOf("Один трек" to 0, "Непрерывно" to 1), settings.recMode, onRecMode)
+        Hint(
+            if (settings.recMode == 0)
+                "Пишется одна песня целиком: запись сама останавливается, когда начинается джингл, реклама или другой трек."
+            else
+                "Пишется эфир подряд, с песнями, джинглами и рекламой, начиная с текущего момента. Остановить — кнопкой СТОП (не дольше 3 часов). Сохраняется как «Эфир» в списке записей."
         )
         Spacer(Modifier.height(22.dp))
 

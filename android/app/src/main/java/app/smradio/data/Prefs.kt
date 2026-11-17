@@ -51,6 +51,7 @@ class Prefs(private val context: Context) {
 
     private val qualityKey = stringPreferencesKey("quality")
     private val bufferKey = stringPreferencesKey("buffer")
+    private val recModeKey = androidx.datastore.preferences.core.intPreferencesKey("rec_mode")
     private val crtKey = androidx.datastore.preferences.core.intPreferencesKey("crt_level")
 
     val settings: Flow<Settings> = context.settingsStore.data.map { prefs ->
@@ -58,6 +59,7 @@ class Prefs(private val context: Context) {
             quality = runCatching { QualitySetting.valueOf(prefs[qualityKey] ?: "") }.getOrDefault(QualitySetting.AUTO),
             buffer = runCatching { BufferProfile.valueOf(prefs[bufferKey] ?: "") }.getOrDefault(BufferProfile.NORMAL),
             crt = prefs[crtKey] ?: 2,
+            recMode = prefs[recModeKey] ?: 0,
         )
     }
 
@@ -66,6 +68,7 @@ class Prefs(private val context: Context) {
             prefs[qualityKey] = settings.quality.name
             prefs[bufferKey] = settings.buffer.name
             prefs[crtKey] = settings.crt
+            prefs[recModeKey] = settings.recMode
         }
     }
 

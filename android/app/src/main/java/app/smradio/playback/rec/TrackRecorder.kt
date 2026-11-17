@@ -39,7 +39,8 @@ data class RecState(
 )
 
 /** Which station the song comes from (becomes the tags used for filtering recordings). */
-data class RecMeta(val stationId: String?, val stationName: String?, val genres: List<String>)
+/** [continuous] = "record the air": no song detection, runs until STOP (max 3 h). */
+data class RecMeta(val stationId: String?, val stationName: String?, val genres: List<String>, val continuous: Boolean = false)
 
 /**
  * "Record this song" (docs/CONCEPT.md 5.9a).
@@ -276,6 +277,7 @@ class TrackRecorder(private val context: Context, private val store: RecordingSt
         active?.let {
             try { it.write(b, off, n) } catch (e: Exception) { Log.w(TAG, "write failed", e); finish() }
         }
+        active?.let { if (it.meta?.continuous == true && now - it.startedAt > MAX_CONT_MS) finish() }
         // prune by age and size
         while (chunks.size > 1 && (now - chunks.first().timeMs > BUFFER_MS || totalAbs - chunks.first().startAbs > MAX_BYTES)) {
             chunks.removeFirst()
@@ -302,16 +304,18 @@ class TrackRecorder(private val context: Context, private val store: RecordingSt
         val bufferStart = chunks.first().startAbs
         // where the listener is: what we received minus what the player still holds in its buffer
         val playAbs = (totalAbs - (aheadMs / 1000.0 * bytesPerSec()).toLong()).coerceIn(bufferStart, totalAbs)
-        val cur = markers.lastOrNull { it.absPos <= playAbs }
-        val next = markers.firstOrNull { it.absPos > playAbs }
+        val cont = meta?.continuous == true
+        val cur = if (cont) null else markers.lastOrNull { it.absPos <= playAbs }
+        val next = if (cont) null else markers.firstOrNull { it.absPos > playAbs }
         if (cur != null && !cur.music) return say("Сейчас идёт реклама или джингл — нажмите REC, когда начнётся песня")
         val startAbs = (cur?.absPos ?: playAbs).coerceAtLeast(bufferStart)
-        val title = cur?.title ?: currentTitle
-        val partial = cur == null || !cur.fromStart
+        val title = if (cont) "Эфир " + java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date()) else cur?.title ?: currentTitle
+        val partial = !cont && (cur == null || !cur.fromStart)
         val endAbs = if (cur != null && next != null) next.absPos else null
+        if (cont) say("Идёт запись эфира — нажмите СТОП, чтобы сохранить")
 
         val sink = openSink(title, station, f) ?: return say("Не удалось создать файл")
-        val a = Active(sink.first, title, partial, autoStop = cur != null, startedAt = SystemClock.elapsedRealtime(), meta = meta, close = sink.second)
+        val a = Active(sink.first, title, partial, autoStop = !cont && cur != null, startedAt = SystemClock.elapsedRealtime(), meta = meta, close = sink.second)
         // backfill from the rolling buffer
         val stop = endAbs ?: totalAbs
         for (c in chunks) {
@@ -349,6 +353,7 @@ class TrackRecorder(private val context: Context, private val store: RecordingSt
                         sizeBytes = a.bytes,
                         durationSec = (a.bytes / bytesPerSec()).toInt(),
                         partial = a.partial,
+                        kind = if (a.meta?.continuous == true) "show" else "song",
                     )
                 )
             } catch (e: Throwable) { Log.w(TAG, "index failed", e) }
@@ -397,6 +402,7 @@ class TrackRecorder(private val context: Context, private val store: RecordingSt
         private const val TAG = "TrackRecorder"
         private const val CHUNK = 32 * 1024
         private const val BUFFER_MS = 15 * 60 * 1000L
+        private const val MAX_CONT_MS = 3 * 60 * 60 * 1000L
         private const val MAX_BYTES = 40L * 1024 * 1024
         private const val MIN_BYTES = 150_000L
     }
