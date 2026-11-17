@@ -92,15 +92,17 @@ class HealthScanner(
 
     private suspend fun run(regions: Set<String>, force: Boolean) {
         val now = System.currentTimeMillis()
-        val all = repo.full.stations.filter { it.region in regions && it.playable }
+        // everything we have, but the countries from the main-screen tabs go first, then the other loaded countries
+        val all = repo.full.stations.filter { it.playable }
         val queue = all
             .filter { force || now - (repo.healthOf(it.id)?.checkedAt ?: 0L) > RECHECK_MS }
-            .sortedBy { repo.healthOf(it.id)?.checkedAt ?: 0L }
+            .sortedWith(compareBy({ if (it.region in regions) 0 else 1 }, { repo.healthOf(it.id)?.checkedAt ?: 0L }))
+        val first = queue.count { it.region in regions }
         if (queue.isEmpty()) {
             _state.value = ScanState(false, 0, 0, repo.deadCount(), finishedAt = now, note = "всё проверено недавно")
             return
         }
-        DebugLog.i("Health", "старт проверки: ${queue.size} станций из ${all.size} (регионы ${regions.joinToString()})")
+        DebugLog.i("Health", "старт проверки: ${queue.size} станций из ${all.size}; сначала вкладки (${regions.joinToString()}): $first, потом остальные страны: ${queue.size - first}")
         _state.value = ScanState(true, 0, queue.size, repo.deadCount())
         var failStreak = 0
         var done = 0
