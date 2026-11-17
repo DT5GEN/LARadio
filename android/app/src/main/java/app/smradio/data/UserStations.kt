@@ -89,6 +89,15 @@ class StreamChecker(http: OkHttpClient) {
         .callTimeout(25, TimeUnit.SECONDS)
         .build()
 
+    /** True when the internet itself works (a tiny request to a public connectivity-test address). */
+    suspend fun ping(): Boolean = withContext(Dispatchers.IO) {
+        try {
+            client.newCall(Request.Builder().url("https://www.gstatic.com/generate_204").build()).execute().use { it.code in 200..399 }
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     /** Throws [IOException] with a short Russian explanation when the station cannot be played. */
     suspend fun check(address: String): Ok = withContext(Dispatchers.IO) {
         var url = address.trim()

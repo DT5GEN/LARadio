@@ -88,9 +88,46 @@ class CatalogRepository(private val context: Context, private val http: OkHttpCl
     @Volatile private var user: List<Station> = userStore.load()
     val checker = StreamChecker(http)
 
-    private val _catalog = MutableStateFlow(compose())
+    // availability checks (HealthScanner): stations that failed the last checks can be hidden from the lists
+    private val healthStore = HealthStore(context)
+    @Volatile private var health: Map<String, Health> = healthStore.load()
+    @Volatile var hideDead: Boolean = true
+        set(v) { if (field != v) { field = v; rebuild() } }
+
+    /** Everything we know, nothing hidden (the player service looks stations up here). */
+    @Volatile var full: Catalog = compose()
+        private set
+
+    private val _catalog = MutableStateFlow(visible(full))
     val catalog: StateFlow<Catalog> = _catalog
     val current: Catalog get() = _catalog.value
+
+    private fun visible(c: Catalog): Catalog =
+        if (!hideDead) c else c.copy(stations = c.stations.filter { health[it.id]?.dead != true })
+
+    private fun rebuild() {
+        full = compose()
+        _catalog.value = visible(full)
+    }
+
+    fun healthOf(id: String): Health? = health[id]
+    fun deadCount(): Int = health.values.count { it.dead }
+    private var healthDirty = 0
+
+    fun setHealth(id: String, h: Health) {
+        val wasDead = health[id]?.dead == true
+        health = health + (id to h)
+        if (++healthDirty >= 10) flushHealth()
+        if (wasDead != h.dead && hideDead) {
+            app.smradio.debug.DebugLog.i("Catalog", "станция $id ${if (h.dead) "скрыта (недоступна)" else "снова доступна"}")
+            _catalog.value = visible(full)
+        }
+    }
+
+    fun flushHealth() {
+        healthDirty = 0
+        healthStore.save(health)
+    }
 
     /** country code -> (time of the last sync, number of stations) */
     private val _syncInfo = MutableStateFlow(infoOf(synced))
@@ -132,7 +169,7 @@ class CatalogRepository(private val context: Context, private val http: OkHttpCl
         val result = countrySync.sync(code, genreIds)
         synced = synced + (result.code.lowercase() to result)
         _syncInfo.value = infoOf(synced)
-        _catalog.value = compose()
+        rebuild()
         return result
     }
 
@@ -145,7 +182,7 @@ class CatalogRepository(private val context: Context, private val http: OkHttpCl
         if (fresh.isNotEmpty()) {
             user = user + fresh
             userStore.save(user)
-            _catalog.value = compose()
+            rebuild()
         }
         fresh.size
     }
@@ -187,7 +224,7 @@ class CatalogRepository(private val context: Context, private val http: OkHttpCl
                 val parsed = parse(text) ?: return@withContext
                 cacheFile.writeText(text)
                 base = parsed
-                _catalog.value = compose()
+                rebuild()
             }
         } catch (e: Exception) {
             Log.w(TAG, "catalog refresh failed: ${e.message}")

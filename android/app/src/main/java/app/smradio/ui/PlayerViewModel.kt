@@ -12,6 +12,7 @@ import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import app.smradio.App
+import app.smradio.debug.DebugLog
 import app.smradio.data.BufferProfile
 import app.smradio.data.QualitySetting
 import app.smradio.data.Settings
@@ -92,7 +93,47 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** background availability check */
+    val scan = container.health.state
+
+    private fun startScan(force: Boolean) {
+        if (container.settings.state.value.healthScan || force) container.health.start(selection.toSet(), force)
+    }
+
+    fun scanNow() { DebugLog.i("UI", "нажато: проверить станции сейчас"); container.health.start(selection.toSet(), true) }
+    fun stopScan() = container.health.stop()
+
+    fun shareLog(minutes: Int) {
+        DebugLog.i("UI", "нажато: отправить журнал ($minutes мин)")
+        try {
+            DebugLog.share(getApplication(), minutes, container.debugHeader())
+        } catch (e: Exception) {
+            DebugLog.e("Debug", "не удалось открыть отправку журнала", e)
+        }
+    }
+
+    fun setDebug(on: Boolean) { DebugLog.i("UI", "режим отладки: $on"); updateSettings { it.copy(debug = on) } }
+    fun setHealthScan(on: Boolean) {
+        DebugLog.i("UI", "фоновая проверка станций: $on")
+        updateSettings { it.copy(healthScan = on) }
+        if (on) startScan(false) else container.health.stop()
+    }
+    fun setHideDead(on: Boolean) {
+        DebugLog.i("UI", "скрывать недоступные: $on")
+        container.catalogRepo.hideDead = on
+        updateSettings { it.copy(hideDead = on) }
+    }
+
     init {
+        container.catalogRepo.hideDead = container.settings.state.value.hideDead
+        viewModelScope.launch {
+            // first pass shortly after start, then every 15 minutes: only stations not checked in the last 12 hours
+            kotlinx.coroutines.delay(20_000)
+            while (true) {
+                if (container.settings.state.value.healthScan && !container.health.running) startScan(false)
+                kotlinx.coroutines.delay(15 * 60_000L)
+            }
+        }
         viewModelScope.launch { container.prefs.selectedRegions.collect { selection = it } }
         viewModelScope.launch {
             container.catalogRepo.refresh()
@@ -145,10 +186,11 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Play [station] inside [playlist] so that prev/next buttons switch stations within the list. */
     fun play(station: Station, playlist: List<Station>) {
-        val c = controller ?: return
+        val c = controller ?: run { DebugLog.e("UI", "нажата станция «${station.name}», но плеер ещё не подключён"); return }
         val list = playlist.filter { it.playable }
         val index = list.indexOfFirst { it.id == station.id }
-        if (index < 0) return
+        DebugLog.i("UI", "НАЖАТА станция ${station.id} «${station.name}» · список ${list.size} · индекс $index · сейчас играет ${_ui.value.stationId}")
+        if (index < 0) { DebugLog.e("UI", "станции нет в списке — команда не отправлена"); return }
         errorStationId = null
         c.setMediaItems(list.map { MediaItem.Builder().setMediaId(it.id).build() }, index, C.TIME_UNSET)
         c.prepare()
@@ -157,6 +199,7 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
 
     fun togglePlay() {
         val c = controller ?: return
+        DebugLog.i("UI", "нажата кнопка ▶/⏸ (играет=${c.isPlaying}, playWhenReady=${c.playWhenReady}, состояние=${c.playbackState})")
         val u = _ui.value
         if (u.reconnecting || u.offline) {
             c.pause() // cancel the automatic reconnection
@@ -166,8 +209,8 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
         } else if (c.playWhenReady) c.pause() else c.play()
     }
 
-    fun next() { controller?.seekToNextMediaItem() }
-    fun previous() { controller?.seekToPreviousMediaItem() }
+    fun next() { DebugLog.i("UI", "нажато ⏭"); controller?.seekToNextMediaItem() }
+    fun previous() { DebugLog.i("UI", "нажато ⏮"); controller?.seekToPreviousMediaItem() }
 
     fun setEq(enabled: Boolean, gains: List<Float>) {
         container.eq.update(enabled, gains)
@@ -184,6 +227,7 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun updateSettings(block: (Settings) -> Settings) {
         container.settings.update(block)
+        DebugLog.i("Settings", container.settings.state.value.toString())
         viewModelScope.launch { container.prefs.saveSettings(container.settings.state.value) }
     }
 
@@ -194,6 +238,7 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
 
     /** REC: start / stop saving the song that is playing. */
     fun toggleRecord() {
+        DebugLog.i("UI", "нажата кнопка REC")
         val u = _ui.value
         val st = catalog.value.stations.find { it.id == u.stationId }
         container.recorder.toggle(RecMeta(u.stationId, st?.name ?: u.stationName, st?.genres ?: emptyList(), container.settings.state.value.recMode == 1))
@@ -225,10 +270,13 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
     private suspend fun doSync(id: String) {
         if (id == "la" || _syncState.value[id]?.busy == true) return
         _syncState.value = _syncState.value + (id to CountrySyncState(busy = true))
+        DebugLog.i("Sync", "синхронизация страны $id…")
         try {
-            container.catalogRepo.syncCountry(id)
+            val r = container.catalogRepo.syncCountry(id)
+            DebugLog.i("Sync", "страна $id: получено станций ${r.stations.size}")
             _syncState.value = _syncState.value + (id to CountrySyncState())
         } catch (e: Exception) {
+            DebugLog.e("Sync", "страна $id не обновлена: ${e.message}")
             _syncState.value = _syncState.value + (id to CountrySyncState(error = e.message ?: "ошибка"))
         }
     }
@@ -266,6 +314,7 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
                 _userMsg.value = if (n == 0) "Такая станция уже есть." to true
                 else ("Станция «${name.trim()}» добавлена." + ensureSelected(code)) to false
             } catch (e: Exception) {
+                DebugLog.e("User", "станция не добавлена: ${e.message}")
                 _userMsg.value = "Не добавлено: ${e.message ?: "ошибка"}" to true
             } finally {
                 _userBusy.value = false
@@ -287,6 +336,7 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
                 _userMsg.value = (if (n == 0) "Все станции из файла уже были добавлены." else "Импортировано станций: $n. Рабочий ли поток, проверяется при запуске.") +
                     ensureSelected(code) to false
             } catch (e: Exception) {
+                DebugLog.e("User", "импорт не удался: ${e.message}")
                 _userMsg.value = "Импорт не удался: ${e.message ?: "ошибка"}" to true
             } finally {
                 _userBusy.value = false
@@ -307,6 +357,7 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
             else -> cur + id
         }
         selection = next
+        DebugLog.i("UI", "страны: ${cur.joinToString()} → ${next.joinToString()}")
         viewModelScope.launch {
             container.prefs.saveSelectedRegions(next)
             if (id !in cur) {

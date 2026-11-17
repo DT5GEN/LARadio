@@ -25,6 +25,22 @@ class NetworkMonitor(context: Context) {
     /** System estimate of downstream speed, 0 = unknown. */
     val downKbps: Int get() = caps()?.linkDownstreamBandwidthKbps ?: 0
 
+    /** One line for the log: transport, validation, speed estimate. */
+    fun describe(): String {
+        val c = caps() ?: return "нет активной сети"
+        val t = when {
+            c.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "Wi-Fi"
+            c.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> "мобильная"
+            c.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> "Ethernet"
+            c.hasTransport(NetworkCapabilities.TRANSPORT_VPN) -> "VPN"
+            else -> "другая"
+        }
+        val vpn = if (c.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) "+VPN" else ""
+        val ok = if (c.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)) "проверена" else "НЕ проверена"
+        val metered = if (c.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)) "безлимит" else "лимитная"
+        return "$t$vpn, $ok, $metered, ↓${c.linkDownstreamBandwidthKbps} кбит/с ↑${c.linkUpstreamBandwidthKbps} кбит/с"
+    }
+
     /** [onChange] runs on [handler]'s thread each time the default network (re)appears or changes. */
     fun listen(handler: Handler, onChange: () -> Unit): ConnectivityManager.NetworkCallback {
         val callback = object : ConnectivityManager.NetworkCallback() {

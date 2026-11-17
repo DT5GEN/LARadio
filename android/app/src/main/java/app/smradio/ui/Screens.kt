@@ -96,6 +96,8 @@ fun AppRoot(vm: PlayerViewModel) {
     var showSchedule by rememberSaveable { mutableStateOf(false) }
     var showCountries by rememberSaveable { mutableStateOf(false) }
     var showCarRecs by rememberSaveable { mutableStateOf(false) }
+    var showLog by rememberSaveable { mutableStateOf(false) }
+    val scan by vm.scan.collectAsState()
     val selectedIds by vm.selectedRegions.collectAsState(initial = listOf("la", "es", "se"))
     val syncInfo by vm.syncInfo.collectAsState()
     val syncState by vm.syncState.collectAsState()
@@ -126,6 +128,7 @@ fun AppRoot(vm: PlayerViewModel) {
     BackHandler(enabled = genreId != null) { genreId = null }
     BackHandler(enabled = showEq) { showEq = false }
     BackHandler(enabled = showSettings) { showSettings = false }
+    BackHandler(enabled = showLog) { showLog = false }
     BackHandler(enabled = showRecs) { showRecs = false }
     BackHandler(enabled = showSchedule) { showSchedule = false }
     BackHandler(enabled = showCountries) { showCountries = false }
@@ -201,6 +204,8 @@ fun AppRoot(vm: PlayerViewModel) {
                     onDelete = vm::deleteRecording,
                     onSchedule = { showSchedule = true },
                 )
+            } else if (showLog) {
+                DebugScreen(scan = scan, landscape = landscape, onBack = { showLog = false }, onShare = vm::shareLog)
             } else if (showSettings) {
                 SettingsScreen(
                     settings = settings,
@@ -210,6 +215,14 @@ fun AppRoot(vm: PlayerViewModel) {
                     onSleep = vm::setSleepTimer,
                     onCrt = vm::setCrt,
                     onRecMode = vm::setRecMode,
+                    scan = scan,
+                    onHealthScan = vm::setHealthScan,
+                    onHideDead = vm::setHideDead,
+                    onScanNow = vm::scanNow,
+                    onStopScan = vm::stopScan,
+                    onDebug = vm::setDebug,
+                    onOpenLog = { showLog = true },
+                    onShareLog = vm::shareLog,
                     onCountries = { showCountries = true },
                     onBack = { showSettings = false },
                 )
@@ -256,12 +269,13 @@ fun AppRoot(vm: PlayerViewModel) {
                 eqOn = eq.enabled,
                 rec = rec,
                 onRec = vm::toggleRecord,
-                canBack = showCountries || showSchedule || showRecs || showSettings || showEq || genreId != null,
+                canBack = showLog || showCountries || showSchedule || showRecs || showSettings || showEq || genreId != null,
                 onBack = {
                     when {
                         showCountries -> showCountries = false
                         showSchedule -> showSchedule = false
                         showRecs -> showRecs = false
+                        showLog -> showLog = false
                         showSettings -> showSettings = false
                         showEq -> showEq = false
                         else -> genreId = null
@@ -294,6 +308,8 @@ fun AppRoot(vm: PlayerViewModel) {
                     onRec = vm::toggleRecord,
                     bufferedSec = vm.bufferedSec,
                     sleepEnd = vm.sleepEnd,
+                    debug = settings.debug,
+                    onLog = { showLog = true },
                 )
             },
         ) { padding ->
@@ -516,6 +532,8 @@ private fun MiniPlayer(
     onRec: () -> Unit,
     bufferedSec: StateFlow<Int>,
     sleepEnd: StateFlow<Long?>,
+    debug: Boolean,
+    onLog: () -> Unit,
 ) {
     Column(
         Modifier
@@ -530,7 +548,9 @@ private fun MiniPlayer(
             return@Column
         }
         InfoLine(ui.info, bufferedSec, sleepEnd, rec, onRec, eqOn, onEq)
-        SegmentBars(
+        if (debug) {
+            LogConsole(Modifier.fillMaxWidth().height(100.dp).padding(bottom = 8.dp), onLog)
+        } else SegmentBars(
             active = ui.isPlaying,
             modifier = Modifier.fillMaxWidth().height(56.dp).padding(bottom = 8.dp),
         )

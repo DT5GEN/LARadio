@@ -3,6 +3,7 @@ package app.smradio.data
 import android.content.Context
 import android.util.Log
 import app.smradio.AppContainer
+import app.smradio.debug.DebugLog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
@@ -117,7 +118,10 @@ class CountrySync(private val context: Context, private val http: OkHttpClient) 
 
     private fun fetch(cc: String): List<RbStation> {
         val errors = LinkedHashMap<String, String>()
-        for (host in servers()) {
+        val hosts = servers()
+        DebugLog.i("Sync", "серверы Radio Browser: ${hosts.joinToString { it.substringBefore('.') }}")
+        for (host in hosts) {
+            val t0 = System.currentTimeMillis()
             try {
                 val req = Request.Builder()
                     .url("https://$host/json/stations/bycountrycodeexact/$cc?hidebroken=true&order=clickcount&reverse=true&limit=1500")
@@ -126,11 +130,13 @@ class CountrySync(private val context: Context, private val http: OkHttpClient) 
                 client.newCall(req).execute().use { r ->
                     if (!r.isSuccessful) throw IOException("HTTP ${r.code}")
                     val body = r.body?.string() ?: throw IOException("пустой ответ")
+                    DebugLog.i("Sync", "$host: ответ ${body.length / 1024} КБ за ${System.currentTimeMillis() - t0} мс ($cc)")
                     return json.decodeFromString(ListSerializer(RbStation.serializer()), body)
                 }
             } catch (e: Exception) {
                 errors[host.substringBefore('.')] = (e.message ?: e.javaClass.simpleName).take(60)
                 Log.w(TAG, "$host failed: ${e.message}")
+                DebugLog.w("Sync", "$host: ${e.javaClass.simpleName}: ${e.message} (${System.currentTimeMillis() - t0} мс)")
                 if (errors.size >= 4) break
             }
         }

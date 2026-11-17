@@ -10,6 +10,7 @@ import android.util.Log
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import app.smradio.debug.DebugLog
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.audio.AudioProcessor
@@ -90,6 +91,19 @@ class PlaybackService : MediaLibraryService() {
     private var infoQuality = ""
     private val stalls = ArrayDeque<Long>()
 
+    private fun stateName(s: Int) = when (s) {
+        Player.STATE_IDLE -> "IDLE"
+        Player.STATE_BUFFERING -> "BUFFERING"
+        Player.STATE_READY -> "READY"
+        Player.STATE_ENDED -> "ENDED"
+        else -> "?$s"
+    }
+
+    private fun nameOf(id: String?): String = id?.let { findStation(it)?.name?.let { n -> "$id «$n»" } ?: id } ?: "—"
+
+    private var lastStat = 0L
+    private var lastBw = 0L
+
     private val settings: Settings get() = container.settings.state.value
     private val repo get() = container.catalogRepo
 
@@ -98,6 +112,7 @@ class PlaybackService : MediaLibraryService() {
     private val startTimeout = Runnable {
         if (player.playWhenReady && player.playbackState != Player.STATE_READY) {
             Log.w(TAG, "stream start timeout for $currentId")
+            DebugLog.w("Player", "таймаут запуска потока: ${nameOf(currentId)} (состояние ${stateName(player.playbackState)})")
             onStreamFailed()
         }
     }
@@ -105,6 +120,7 @@ class PlaybackService : MediaLibraryService() {
     private val stallRestart = Runnable {
         if (player.playWhenReady && player.playbackState == Player.STATE_BUFFERING) {
             Log.w(TAG, "stalled too long, reconnecting $currentId")
+            DebugLog.w("Player", "поток завис в буферизации — переподключаю ${nameOf(currentId)}")
             reconnect()
         }
     }
@@ -117,6 +133,14 @@ class PlaybackService : MediaLibraryService() {
     private val statsTick = object : Runnable {
         override fun run() {
             container.recorder.aheadMs = player.totalBufferedDuration
+            val nowMs = android.os.SystemClock.elapsedRealtime()
+            if (player.playWhenReady && nowMs - lastStat >= 10_000L) {
+                lastStat = nowMs
+                DebugLog.i(
+                    "Stat",
+                    "${nameOf(currentId)} · ${stateName(player.playbackState)} · буфер ${player.totalBufferedDuration / 1000} с · ${infoKbps} кбит/с ${infoFmt} · ${container.net.describe()}"
+                )
+            }
             if (SpectrumBus.appForeground && player.playWhenReady) {
                 LiveStats.bufferedSec.value = (player.totalBufferedDuration / 1000).toInt().coerceAtLeast(0)
             }
@@ -124,9 +148,54 @@ class PlaybackService : MediaLibraryService() {
         }
     }
 
+    private fun reasonName(r: Int) = when (r) {
+        Player.MEDIA_ITEM_TRANSITION_REASON_AUTO -> "AUTO"
+        Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED -> "PLAYLIST_CHANGED"
+        Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT -> "REPEAT"
+        Player.MEDIA_ITEM_TRANSITION_REASON_SEEK -> "SEEK"
+        else -> "?$r"
+    }
+
+    private fun pwrReason(r: Int) = when (r) {
+        Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST -> "команда пользователя"
+        Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS -> "потерян аудиофокус"
+        Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_BECOMING_NOISY -> "отключены наушники"
+        Player.PLAY_WHEN_READY_CHANGE_REASON_REMOTE -> "внешнее управление"
+        Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM -> "конец элемента"
+        else -> "?$r"
+    }
+
+    /** Connection / throughput metrics straight from ExoPlayer. */
+    private val analytics = object : androidx.media3.exoplayer.analytics.AnalyticsListener {
+        override fun onBandwidthEstimate(eventTime: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime, totalLoadTimeMs: Int, totalBytesLoaded: Long, bitrateEstimate: Long) {
+            val now = android.os.SystemClock.elapsedRealtime()
+            if (now - lastBw < 15_000L) return
+            lastBw = now
+            DebugLog.i("Net", "оценка скорости: ${bitrateEstimate / 1000} кбит/с (загружено ${totalBytesLoaded / 1024} КБ за $totalLoadTimeMs мс)")
+        }
+
+        override fun onAudioUnderrun(eventTime: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime, bufferSize: Int, bufferSizeMs: Long, elapsedSinceLastFeedMs: Long) {
+            DebugLog.w("Audio", "нехватка данных звука (underrun): буфер $bufferSizeMs мс, пауза подачи $elapsedSinceLastFeedMs мс")
+        }
+
+        override fun onLoadError(
+            eventTime: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime,
+            loadEventInfo: androidx.media3.exoplayer.source.LoadEventInfo,
+            mediaLoadData: androidx.media3.exoplayer.source.MediaLoadData,
+            error: java.io.IOException,
+            wasCanceled: Boolean,
+        ) {
+            DebugLog.e("Stream", "ошибка загрузки (отмена=$wasCanceled) ${loadEventInfo.uri}", error)
+        }
+    }
+
     private val playerListener = object : Player.Listener {
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
             val id = mediaItem?.mediaId
+            DebugLog.i(
+                "Player",
+                "смена элемента (причина ${reasonName(reason)}): ${nameOf(id)} · было ${nameOf(currentId)} · индекс ${player.currentMediaItemIndex}/${player.mediaItemCount} · ${mediaItem?.localConfiguration?.uri}"
+            )
             if (id != currentId) {
                 currentId = id
                 resetStationState(id)
@@ -137,7 +206,18 @@ class PlaybackService : MediaLibraryService() {
             if (id != null) handler.postDelayed(startTimeout, startTimeoutMs())
         }
 
+        override fun onIsPlayingChanged(isPlaying: Boolean) {
+            DebugLog.i("Player", if (isPlaying) "звук идёт: ${nameOf(currentId)}" else "звук остановлен (${stateName(player.playbackState)}, playWhenReady=${player.playWhenReady})")
+        }
+
+        override fun onMediaMetadataChanged(mediaMetadata: androidx.media3.common.MediaMetadata) {
+            val t = mediaMetadata.title?.toString()
+            val a = mediaMetadata.artist?.toString()
+            if (t != null && t != a) DebugLog.i("Track", "название трека: $t")
+        }
+
         override fun onPlaybackStateChanged(playbackState: Int) {
+            DebugLog.i("Player", "состояние ${stateName(playbackState)} · ${nameOf(currentId)}")
             when (playbackState) {
                 Player.STATE_READY -> {
                     handler.removeCallbacks(startTimeout)
@@ -161,6 +241,7 @@ class PlaybackService : MediaLibraryService() {
         }
 
         override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+            DebugLog.i("Player", "play=${playWhenReady} (причина ${pwrReason(reason)})")
             if (!playWhenReady) {
                 // user paused (or sleep timer): stop all recovery work
                 handler.removeCallbacks(retryRunnable)
@@ -176,6 +257,7 @@ class PlaybackService : MediaLibraryService() {
 
         override fun onPlayerError(error: PlaybackException) {
             Log.w(TAG, "player error for $currentId: ${error.errorCodeName}")
+            DebugLog.e("Player", "ОШИБКА ${error.errorCodeName} (${error.errorCode}) для ${nameOf(currentId)} · ${error.message} · причина: ${error.cause?.javaClass?.simpleName}: ${error.cause?.message}")
             onStreamFailed()
         }
     }
@@ -183,6 +265,7 @@ class PlaybackService : MediaLibraryService() {
     override fun onCreate() {
         super.onCreate()
         container = (application as App).container
+        DebugLog.i("Service", "сервис воспроизведения создан")
         builtBuffer = settings.buffer
         appliedQuality = settings.quality
         player = buildPlayer(builtBuffer)
@@ -230,18 +313,20 @@ class PlaybackService : MediaLibraryService() {
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()
-            .also { it.addListener(playerListener) }
+            .also { it.addListener(playerListener); it.addAnalyticsListener(analytics) }
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? = session
 
     override fun onTaskRemoved(rootIntent: Intent?) {
         // Keep playing when the user swipes the app away while listening (car use); otherwise stop.
+        DebugLog.i("Service", "приложение смахнули из списка, играет=${session?.player?.playWhenReady}")
         val p = session?.player
         if (p == null || !p.playWhenReady || p.mediaItemCount == 0) stopSelf()
     }
 
     override fun onDestroy() {
+        DebugLog.w("Service", "сервис воспроизведения уничтожен")
         handler.removeCallbacksAndMessages(null)
         netCallback?.let { container.net.stopListening(it) }
         scope.cancel()
@@ -258,10 +343,12 @@ class PlaybackService : MediaLibraryService() {
 
     private fun onSettingsChanged(s: Settings) {
         if (s.buffer != builtBuffer) {
+            DebugLog.i("Service", "профиль буфера ${builtBuffer} → ${s.buffer}, пересоздаю плеер")
             builtBuffer = s.buffer
             rebuildPlayer()
         }
         if (s.quality != appliedQuality) {
+            DebugLog.i("Service", "качество $appliedQuality → ${s.quality}")
             appliedQuality = s.quality
             autoCap = 0
             applyBest()
@@ -309,7 +396,7 @@ class PlaybackService : MediaLibraryService() {
 
     private fun streamsFor(station: Station): List<Stream> = StreamSelector.order(station, effectiveQuality())
 
-    private fun findStation(id: String?): Station? = repo.current.stations.find { it.id == id }
+    private fun findStation(id: String?): Station? = repo.full.stations.find { it.id == id }
 
     private fun currentUrl(): String? = player.currentMediaItem?.localConfiguration?.uri?.toString()
 
@@ -317,11 +404,15 @@ class PlaybackService : MediaLibraryService() {
     private fun applyBest() {
         val station = findStation(player.currentMediaItem?.mediaId) ?: return
         val best = streamsFor(station).firstOrNull() ?: return
-        if (currentUrl() != best.url) openStream(station, best) else publish(station, best)
+        if (currentUrl() != best.url) {
+            DebugLog.i("Player", "applyBest: ${station.name}: ${currentUrl()} → ${best.url}")
+            openStream(station, best)
+        } else publish(station, best)
     }
 
     /** (Re)open [stream] for the current playlist item: stop, swap URL if needed, prepare, play. */
     private fun openStream(station: Station, stream: Stream) {
+        DebugLog.i("Player", "открываю поток: ${station.id} «${station.name}» ${stream.format} ${stream.bitrate ?: "?"}K → ${stream.url} (попытка $attempt, круг $round)")
         handler.removeCallbacks(startTimeout)
         handler.removeCallbacks(stallRestart)
         wasReady = false
@@ -383,6 +474,7 @@ class PlaybackService : MediaLibraryService() {
         attempt++
         if (attempt < ordered.size) {
             Log.i(TAG, "fallback #$attempt for ${station.id}: ${ordered[attempt].url}")
+            DebugLog.w("Player", "запасной поток #$attempt для ${station.name}")
             openStream(station, ordered[attempt])
             return
         }
@@ -391,6 +483,7 @@ class PlaybackService : MediaLibraryService() {
         player.stop()
         if (!container.net.isOnline) {
             Log.i(TAG, "offline, waiting for network")
+            DebugLog.w("Player", "нет сети — жду (${station.name})")
             status = STATUS_OFFLINE
             pushExtras()
             scheduleRetry(OFFLINE_POLL_MS)
@@ -399,6 +492,7 @@ class PlaybackService : MediaLibraryService() {
         round++
         if (!playedOnce && round >= MAX_ROUNDS_NEVER_PLAYED) {
             Log.w(TAG, "all streams failed for ${station.id}")
+            DebugLog.e("Player", "все потоки станции не работают: ${station.id} «${station.name}» — помечена как недоступная")
             round = 0
             status = STATUS_OK
             errorStationId = station.id
@@ -411,6 +505,7 @@ class PlaybackService : MediaLibraryService() {
     }
 
     private fun scheduleRetry(delayMs: Long) {
+        DebugLog.i("Player", "повтор через ${delayMs / 1000} с (круг $round) для ${nameOf(currentId)}")
         retryPending = true
         handler.removeCallbacks(retryRunnable)
         handler.postDelayed(retryRunnable, delayMs)
@@ -444,6 +539,7 @@ class PlaybackService : MediaLibraryService() {
     }
 
     private fun onNetworkAvailable() {
+        DebugLog.i("Net", "сеть появилась/сменилась; play=${player.playWhenReady}, retryPending=$retryPending, состояние ${stateName(player.playbackState)}")
         if (!player.playWhenReady || player.mediaItemCount == 0) return
         when {
             retryPending -> {
@@ -464,6 +560,7 @@ class PlaybackService : MediaLibraryService() {
             stalls.clear()
             autoCap++
             Log.i(TAG, "frequent stalls, AUTO quality steps down (cap=$autoCap)")
+            DebugLog.w("Player", "частые зависания: авто-качество снижено (cap=$autoCap)")
             handler.post { applyBest() }
         }
     }
@@ -528,20 +625,53 @@ class PlaybackService : MediaLibraryService() {
         }
 
         /** Controllers send items with only a mediaId; the service picks the real stream URL. */
+        private fun resolve(mediaItems: List<MediaItem>): MutableList<MediaItem> {
+            val quality = effectiveQuality()
+            val stations = repo.full.stations.associateBy { it.id }
+            var dropped = 0
+            val resolved = mediaItems.mapNotNull { item ->
+                val station = stations[item.mediaId]
+                val url = station?.let { StreamSelector.order(it, quality).firstOrNull()?.url }
+                if (station == null || url == null) { dropped++; null } else station.toMediaItem(url)
+            }.toMutableList()
+            if (dropped > 0) DebugLog.w("Library", "при подготовке списка отброшено $dropped из ${mediaItems.size} станций (нет в каталоге или без потока)")
+            return resolved
+        }
+
         override fun onAddMediaItems(
             mediaSession: MediaSession,
             controller: MediaSession.ControllerInfo,
             mediaItems: MutableList<MediaItem>,
         ): ListenableFuture<MutableList<MediaItem>> {
+            DebugLog.i("Library", "добавление элементов: ${mediaItems.size} (${nameOf(mediaItems.firstOrNull()?.mediaId)}…) от ${controller.packageName}")
             resetStationState(mediaItems.firstOrNull()?.mediaId)
-            val quality = effectiveQuality()
-            val stations = repo.current.stations
-            val resolved = mediaItems.mapNotNull { item ->
-                val station = stations.find { it.id == item.mediaId } ?: return@mapNotNull null
-                val url = StreamSelector.order(station, quality).firstOrNull()?.url ?: return@mapNotNull null
-                station.toMediaItem(url)
-            }.toMutableList()
-            return Futures.immediateFuture(resolved)
+            return Futures.immediateFuture(resolve(mediaItems))
+        }
+
+        /**
+         * The chosen station is found again by its id after the list was resolved: when the service had to drop some
+         * entries, the plain start index would point at a different station (the "previous station plays" symptom).
+         */
+        override fun onSetMediaItems(
+            mediaSession: MediaSession,
+            controller: MediaSession.ControllerInfo,
+            mediaItems: MutableList<MediaItem>,
+            startIndex: Int,
+            startPositionMs: Long,
+        ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
+            val wanted = mediaItems.getOrNull(startIndex)?.mediaId
+            DebugLog.i("Library", "ЗАПРОС воспроизведения: ${nameOf(wanted)} · список ${mediaItems.size} · индекс $startIndex · от ${controller.packageName}")
+            resetStationState(wanted)
+            val resolved = resolve(mediaItems)
+            var idx = if (wanted == null) 0 else resolved.indexOfFirst { it.mediaId == wanted }
+            if (idx < 0) {
+                DebugLog.e("Library", "выбранной станции $wanted нет в подготовленном списке — запуск невозможен, беру первую")
+                idx = 0
+            } else if (wanted != null && idx != startIndex) {
+                DebugLog.w("Library", "индекс исправлен $startIndex → $idx (список был сдвинут)")
+            }
+            DebugLog.i("Library", "будет играть: ${nameOf(resolved.getOrNull(idx)?.mediaId)} → ${resolved.getOrNull(idx)?.localConfiguration?.uri}")
+            return Futures.immediateFuture(MediaSession.MediaItemsWithStartPosition(resolved, idx, startPositionMs))
         }
     }
 

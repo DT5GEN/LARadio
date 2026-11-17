@@ -72,6 +72,14 @@ fun SettingsScreen(
     onSleep: (Int) -> Unit,
     onCrt: (Int) -> Unit,
     onRecMode: (Int) -> Unit,
+    scan: app.smradio.data.ScanState,
+    onHealthScan: (Boolean) -> Unit,
+    onHideDead: (Boolean) -> Unit,
+    onScanNow: () -> Unit,
+    onStopScan: () -> Unit,
+    onDebug: (Boolean) -> Unit,
+    onOpenLog: () -> Unit,
+    onShareLog: (Int) -> Unit,
     onCountries: () -> Unit,
     onBack: () -> Unit,
 ) {
@@ -132,6 +140,43 @@ fun SettingsScreen(
             }
         )
         Hint("Эффекты работают и в режиме «Машина».", dim = true)
+        Spacer(Modifier.height(22.dp))
+
+        Section("ПРОВЕРКА СТАНЦИЙ")
+        Chips(listOf("Вкл" to true, "Выкл" to false), settings.healthScan, onHealthScan)
+        Hint(
+            "Пока приложение работает, оно по одной станции раз в 5 секунд пробует подключиться (без прослушивания, несколько КБ на станцию) " +
+                "и узнаёт, какие станции сейчас недоступны. Проверяются станции выбранных стран."
+        )
+        Spacer(Modifier.height(8.dp))
+        Chips(listOf("Скрывать недоступные" to true, "Показывать все" to false), settings.hideDead, onHideDead)
+        Hint("Станция считается недоступной после двух неудачных проверок подряд. Сети без интернета на результат не влияют.", dim = true)
+        Spacer(Modifier.height(8.dp))
+        val scanLine = when {
+            scan.running -> "Идёт: ${scan.done}/${scan.total} · недоступно ${scan.dead}" + (if (scan.current.isNotEmpty()) " · ${scan.current}" else "")
+            scan.finishedAt > 0 -> "Закончено: недоступно ${scan.dead}"
+            else -> "Ещё не запускалась"
+        }
+        Text(scanLine, color = Lit, fontFamily = FontFamily.Monospace, fontSize = 12.sp, maxLines = 2)
+        Text(
+            if (scan.running) "■ ОСТАНОВИТЬ ПРОВЕРКУ" else "↻ ПРОВЕРИТЬ ВСЕ СЕЙЧАС", color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 13.sp,
+            modifier = Modifier.padding(top = 8.dp).clip(RoundedCornerShape(12.dp)).background(Panel2).clickable { if (scan.running) onStopScan() else onScanNow() }.padding(14.dp),
+        )
+        Spacer(Modifier.height(22.dp))
+
+        Section("РЕЖИМ ОТЛАДКИ")
+        Chips(listOf("Выкл" to false, "Вкл" to true), settings.debug, onDebug)
+        Hint(
+            "Вместо индикатора уровня внизу показывается журнал событий: команды, нажатия, подключения к потокам, состояние плеера, сеть, ошибки. " +
+                "Зелёное — норма, янтарное — предупреждения и ошибки. Журнал пишется всегда, переключатель только показывает его."
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            "Открыть журнал ›", color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 14.sp,
+            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Panel2).clickable(onClick = onOpenLog).padding(14.dp),
+        )
+        Text("Быстро отправить журнал за последние…", color = Muted, fontFamily = FontFamily.Monospace, fontSize = 12.sp, modifier = Modifier.padding(top = 10.dp, bottom = 4.dp))
+        Chips(listOf("3 мин" to 3, "5 мин" to 5, "15 мин" to 15), -1) { onShareLog(it) }
         Spacer(Modifier.height(22.dp))
 
         Section("ТАЙМЕР СНА, МИН")

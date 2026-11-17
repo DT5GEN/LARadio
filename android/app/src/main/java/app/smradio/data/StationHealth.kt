@@ -1,0 +1,162 @@
+package app.smradio.data
+
+import android.content.Context
+import app.smradio.debug.DebugLog
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.MapSerializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.json.Json
+import java.io.File
+import java.io.IOException
+
+/** Result of the last connection checks of one station. [fails] = consecutive failed checks. */
+@Serializable
+data class Health(val fails: Int = 0, val checkedAt: Long = 0L, val note: String = "") {
+    val dead: Boolean get() = fails >= DEAD_AFTER
+    companion object { const val DEAD_AFTER = 2 }
+}
+
+class HealthStore(context: Context) {
+    private val json = Json { ignoreUnknownKeys = true }
+    private val ser = MapSerializer(String.serializer(), Health.serializer())
+    private val file = File(context.filesDir, "station-health.json")
+
+    fun load(): Map<String, Health> = try {
+        if (file.exists()) json.decodeFromString(ser, file.readText()) else emptyMap()
+    } catch (_: Throwable) {
+        emptyMap()
+    }
+
+    fun save(m: Map<String, Health>) {
+        try {
+            val tmp = File(file.parentFile, "station-health.tmp")
+            tmp.writeText(json.encodeToString(ser, m))
+            if (!tmp.renameTo(file)) { file.writeText(tmp.readText()); tmp.delete() }
+        } catch (_: Throwable) {
+        }
+    }
+}
+
+data class ScanState(
+    val running: Boolean = false,
+    val done: Int = 0,
+    val total: Int = 0,
+    val dead: Int = 0,
+    val current: String = "",
+    val finishedAt: Long = 0L,
+    val note: String = "",
+)
+
+/**
+ * Background availability scanner: connects to each station of the chosen countries (not to listen, only to see that a
+ * stream opens and gives audio), one station every [INTERVAL_MS], and tells the catalog which ones do not work now.
+ * Runs next to playback, moves little traffic (a few KB per station).
+ */
+class HealthScanner(
+    private val repo: CatalogRepository,
+    private val checker: StreamChecker,
+    private val isOnline: () -> Boolean,
+    private val scope: CoroutineScope,
+) {
+    private val _state = MutableStateFlow(ScanState())
+    val state: StateFlow<ScanState> = _state
+    private var job: Job? = null
+
+    val running: Boolean get() = job?.isActive == true
+
+    fun stop() {
+        job?.cancel()
+        job = null
+        _state.value = _state.value.copy(running = false, current = "")
+        DebugLog.i("Health", "проверка станций остановлена")
+    }
+
+    /** [regions] = country tabs that matter; [force] re-checks everything, not only what is older than 12 hours. */
+    fun start(regions: Set<String>, force: Boolean) {
+        if (running) return
+        job = scope.launch {
+            try {
+                run(regions, force)
+            } finally {
+                _state.value = _state.value.copy(running = false, current = "")
+            }
+        }
+    }
+
+    private suspend fun run(regions: Set<String>, force: Boolean) {
+        val now = System.currentTimeMillis()
+        val all = repo.full.stations.filter { it.region in regions && it.playable }
+        val queue = all
+            .filter { force || now - (repo.healthOf(it.id)?.checkedAt ?: 0L) > RECHECK_MS }
+            .sortedBy { repo.healthOf(it.id)?.checkedAt ?: 0L }
+        if (queue.isEmpty()) {
+            _state.value = ScanState(false, 0, 0, repo.deadCount(), finishedAt = now, note = "всё проверено недавно")
+            return
+        }
+        DebugLog.i("Health", "старт проверки: ${queue.size} станций из ${all.size} (регионы ${regions.joinToString()})")
+        _state.value = ScanState(true, 0, queue.size, repo.deadCount())
+        var failStreak = 0
+        var done = 0
+        for (st in queue) {
+            if (!scope.isActive) return
+            while (!isOnline()) {
+                _state.value = _state.value.copy(note = "нет сети, жду")
+                delay(10_000)
+            }
+            _state.value = _state.value.copy(current = st.name, note = "")
+            val url = st.streams.firstOrNull()?.url ?: continue
+            val t0 = System.currentTimeMillis()
+            var verdict: Health? = null
+            try {
+                checker.check(url)
+                verdict = Health(0, System.currentTimeMillis(), "ok")
+                failStreak = 0
+                DebugLog.i("Health", "✓ ${st.name} (${System.currentTimeMillis() - t0} мс)")
+            } catch (e: IOException) {
+                val msg = e.message ?: "ошибка"
+                if (blocked(msg)) {
+                    // the server refuses an anonymous check (geo / token): unknown, not dead
+                    verdict = Health(0, System.currentTimeMillis(), "не проверено: $msg")
+                    DebugLog.w("Health", "? ${st.name}: $msg")
+                } else {
+                    failStreak++
+                    if (failStreak >= 5 && !internetReachable()) {
+                        DebugLog.e("Health", "похоже, нет интернета — проверка прервана, результаты последних станций не учтены")
+                        _state.value = _state.value.copy(note = "нет интернета, проверка прервана")
+                        return
+                    }
+                    val prev = repo.healthOf(st.id)?.fails ?: 0
+                    verdict = Health(prev + 1, System.currentTimeMillis(), msg)
+                    DebugLog.w("Health", "✗ ${st.name}: $msg (подряд ${prev + 1})")
+                }
+            }
+            repo.setHealth(st.id, verdict!!)
+            done++
+            _state.value = _state.value.copy(done = done, dead = repo.deadCount())
+            delay(INTERVAL_MS)
+        }
+        repo.flushHealth()
+        _state.value = ScanState(false, done, queue.size, repo.deadCount(), finishedAt = System.currentTimeMillis(), note = "готово")
+        DebugLog.i("Health", "проверка закончена: проверено $done, недоступно сейчас ${repo.deadCount()}")
+    }
+
+    private fun blocked(msg: String) = msg.contains("HTTP 401") || msg.contains("HTTP 403") || msg.contains("HTTP 451") || msg.contains("HTTP 429")
+
+    private suspend fun internetReachable(): Boolean = try {
+        checker.ping()
+    } catch (_: Throwable) {
+        false
+    }
+
+    companion object {
+        const val INTERVAL_MS = 5_000L
+        const val RECHECK_MS = 12 * 3_600_000L
+    }
+}

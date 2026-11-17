@@ -1,5 +1,7 @@
 package app.smradio.playback.rec
 
+import app.smradio.debug.DebugLog
+
 import android.content.ContentValues
 import android.content.Context
 import android.net.Uri
@@ -369,6 +371,7 @@ class TrackRecorder(private val context: Context, private val store: RecordingSt
     }
 
     private fun say(text: String) {
+        DebugLog.i("REC", text)
         message = text
         publish(force = true)
         main.postDelayed({ if (message == text) { message = null; publish(force = true) } }, 8_000)
@@ -413,15 +416,34 @@ class TrackRecorder(private val context: Context, private val store: RecordingSt
 class IcyTeeDataSource(private val upstream: DataSource, private val tap: TrackRecorder.Tap) : DataSource {
     override fun addTransferListener(transferListener: TransferListener) = upstream.addTransferListener(transferListener)
 
+    private var opened = 0L
+    private var bytesIn = 0L
+
     override fun open(dataSpec: DataSpec): Long {
-        val length = upstream.open(dataSpec)
-        tap.onOpen(upstream.responseHeaders, dataSpec.uri.toString())
+        val url = dataSpec.uri.toString()
+        val t0 = SystemClock.elapsedRealtime()
+        DebugLog.i("Stream", "подключение → $url")
+        val length = try {
+            upstream.open(dataSpec)
+        } catch (e: Exception) {
+            DebugLog.e("Stream", "не удалось подключиться (${SystemClock.elapsedRealtime() - t0} мс) → $url", e)
+            throw e
+        }
+        opened = SystemClock.elapsedRealtime()
+        bytesIn = 0
+        val h = upstream.responseHeaders
+        fun hv(n: String) = h.entries.firstOrNull { it.key.equals(n, true) }?.value?.firstOrNull()
+        DebugLog.i(
+            "Stream",
+            "соединено за ${opened - t0} мс · ${hv("content-type")} · icy-name=${hv("icy-name")} · icy-br=${hv("icy-br")} · metaint=${hv("icy-metaint")} · сервер=${hv("server")} → $url"
+        )
+        tap.onOpen(h, url)
         return length
     }
 
     override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
         val n = upstream.read(buffer, offset, length)
-        if (n > 0) tap.onBytes(buffer, offset, n)
+        if (n > 0) { bytesIn += n; tap.onBytes(buffer, offset, n) }
         return n
     }
 
@@ -429,5 +451,12 @@ class IcyTeeDataSource(private val upstream: DataSource, private val tap: TrackR
 
     override fun getResponseHeaders(): Map<String, List<String>> = upstream.responseHeaders
 
-    override fun close() = upstream.close()
+    override fun close() {
+        if (opened != 0L) {
+            val sec = (SystemClock.elapsedRealtime() - opened) / 1000.0
+            DebugLog.i("Stream", "поток закрыт: получено ${bytesIn / 1024} КБ за ${"%.1f".format(sec)} с → ${upstream.uri}")
+            opened = 0L
+        }
+        upstream.close()
+    }
 }

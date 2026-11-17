@@ -52,6 +52,9 @@ class Prefs(private val context: Context) {
     private val qualityKey = stringPreferencesKey("quality")
     private val bufferKey = stringPreferencesKey("buffer")
     private val recModeKey = androidx.datastore.preferences.core.intPreferencesKey("rec_mode")
+    private val debugKey = androidx.datastore.preferences.core.booleanPreferencesKey("debug_mode")
+    private val healthScanKey = androidx.datastore.preferences.core.booleanPreferencesKey("health_scan")
+    private val hideDeadKey = androidx.datastore.preferences.core.booleanPreferencesKey("hide_dead")
     private val crtKey = androidx.datastore.preferences.core.intPreferencesKey("crt_level")
 
     val settings: Flow<Settings> = context.settingsStore.data.map { prefs ->
@@ -60,6 +63,9 @@ class Prefs(private val context: Context) {
             buffer = runCatching { BufferProfile.valueOf(prefs[bufferKey] ?: "") }.getOrDefault(BufferProfile.NORMAL),
             crt = prefs[crtKey] ?: 2,
             recMode = prefs[recModeKey] ?: 0,
+            debug = prefs[debugKey] ?: false,
+            healthScan = prefs[healthScanKey] ?: true,
+            hideDead = prefs[hideDeadKey] ?: true,
         )
     }
 
@@ -69,6 +75,9 @@ class Prefs(private val context: Context) {
             prefs[bufferKey] = settings.buffer.name
             prefs[crtKey] = settings.crt
             prefs[recModeKey] = settings.recMode
+            prefs[debugKey] = settings.debug
+            prefs[healthScanKey] = settings.healthScan
+            prefs[hideDeadKey] = settings.hideDead
         }
     }
 
