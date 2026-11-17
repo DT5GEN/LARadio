@@ -241,7 +241,7 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
         DebugLog.i("UI", "нажата кнопка REC")
         val u = _ui.value
         val st = catalog.value.stations.find { it.id == u.stationId }
-        container.recorder.toggle(RecMeta(u.stationId, st?.name ?: u.stationName, st?.genres ?: emptyList(), container.settings.state.value.recMode == 1))
+        container.recorder.toggle(RecMeta(u.stationId, st?.name ?: u.stationName, st?.genres ?: emptyList(), container.settings.state.value.recMode == 1, container.settings.state.value.recMode == 2))
     }
 
     fun playRecording(r: Recording, list: List<Recording>) = container.recPlayer.play(r, list)

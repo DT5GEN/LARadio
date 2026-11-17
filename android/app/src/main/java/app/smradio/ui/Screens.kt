@@ -613,17 +613,18 @@ private fun InfoLine(
     }
     val left = when {
         rec.recording -> "● ЗАПИСЬ ${clock(rec.seconds)}" + (rec.title?.let { "  $it" } ?: "")
+        rec.armed -> "◌ ЖДУ НАЧАЛА СЛЕДУЮЩЕЙ ПЕСНИ"
         else -> info
     }
     Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(
-            left, color = if (rec.recording) ErrorRed else Muted, fontFamily = FontFamily.Monospace, fontSize = 11.sp,
+            left, color = if (rec.recording) ErrorRed else if (rec.armed) Sand else Muted, fontFamily = FontFamily.Monospace, fontSize = 11.sp,
             maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
         )
         if (parts.isNotEmpty() && !rec.recording) {
             Text(parts.joinToString("   "), color = Muted, fontFamily = FontFamily.Monospace, fontSize = 11.sp, maxLines = 1)
         }
-        InfoChip(if (rec.recording) "■ СТОП" else "● REC", rec.recording, if (rec.recording || rec.canRecord) ErrorRed else Dim, onRec)
+        InfoChip(if (rec.recording) "■ СТОП" else if (rec.armed) "◌ ЖДУ" else "● REC", rec.recording || rec.armed, if (rec.recording || rec.canRecord) ErrorRed else Dim, onRec)
         InfoChip("EQ", eqOn, if (eqOn) Lit else Muted, onEq)
     }
 }
@@ -702,7 +703,7 @@ private fun LandscapeShell(
                     Box(Modifier.alpha(if (canBack) 1f else 0f)) {
                         SideButton("‹ НАЗАД", if (canBack) onBack else ({}))
                     }
-                    SideButton(if (rec.recording) "■ ${clock(rec.seconds)}" else "● REC", onRec, active = rec.recording, danger = true)
+                    SideButton(if (rec.recording) "■ ${clock(rec.seconds)}" else if (rec.armed) "◌ ЖДУ" else "● REC", onRec, active = rec.recording || rec.armed, danger = true)
                     SideButton("EQ", onEq, active = eqOn)
                     SideButton("ЗАПИСИ", onRecs)
                     SideButton("МАШИНА", onCar)

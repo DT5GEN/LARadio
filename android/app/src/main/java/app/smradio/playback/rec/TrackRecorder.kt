@@ -38,11 +38,20 @@ data class RecState(
     val canRecord: Boolean = false,
     /** Short result text ("Сохранено: ...") shown for a few seconds. */
     val message: String? = null,
+    /** "whole song" mode: REC is armed and waits for the next song to start */
+    val armed: Boolean = false,
 )
 
 /** Which station the song comes from (becomes the tags used for filtering recordings). */
 /** [continuous] = "record the air": no song detection, runs until STOP (max 3 h). */
-data class RecMeta(val stationId: String?, val stationName: String?, val genres: List<String>, val continuous: Boolean = false)
+data class RecMeta(
+    val stationId: String?,
+    val stationName: String?,
+    val genres: List<String>,
+    val continuous: Boolean = false,
+    /** only whole songs: if the current one did not start in our buffer, wait for the next one */
+    val wholeOnly: Boolean = false,
+)
 
 /**
  * "Record this song" (docs/CONCEPT.md 5.9a).
@@ -102,6 +111,8 @@ class TrackRecorder(private val context: Context, private val store: RecordingSt
     private var sawTitle = false
     private var active: Active? = null
     private var message: String? = null
+    private var armed: RecMeta? = null
+    private var armedAt = 0L
     private var lastPublish = 0L
 
     // ICY parser state
@@ -115,7 +126,13 @@ class TrackRecorder(private val context: Context, private val store: RecordingSt
     fun toggle(meta: RecMeta?) {
         io.execute {
             try {
-                synchronized(lock) { if (active != null) finish() else begin(meta) }
+                synchronized(lock) {
+                    when {
+                        active != null -> finish()
+                        armed != null -> { armed = null; say("Ожидание отменено"); publish(force = true) }
+                        else -> begin(meta)
+                    }
+                }
             } catch (t: Throwable) {
                 Log.w(TAG, "toggle failed", t)
             }
@@ -130,6 +147,7 @@ class TrackRecorder(private val context: Context, private val store: RecordingSt
                 val a = active
                 if (a != null && newStationId != null && a.meta?.stationId == newStationId) return
                 if (active != null) finish()
+                armed = null
                 chunks.clear()
                 markers.clear()
                 currentTitle = null
@@ -240,6 +258,19 @@ class TrackRecorder(private val context: Context, private val store: RecordingSt
         markers.addLast(Marker(totalAbs, shown, fromStart = sawTitle, music = music))
         sawTitle = true
         active?.let { if (it.autoStop) finish() }
+        val m = markers.last()
+        if (armed != null && active == null && m.music && m.fromStart && shown.isNotEmpty()) startArmed(m)
+    }
+
+    /** The awaited song begins right now: its first byte is the next one we receive. */
+    private fun startArmed(m: Marker) {
+        val meta = armed ?: return
+        armed = null
+        val f = fmt ?: return say("Формат потока не поддерживается для записи")
+        val sink = openSink(m.title, meta.stationName ?: icyName, f) ?: return say("Не удалось создать файл")
+        active = Active(sink.first, m.title, partial = false, autoStop = true, startedAt = SystemClock.elapsedRealtime(), meta = meta, close = sink.second)
+        say("Пишу песню целиком: ${m.title}")
+        publish(force = true)
     }
 
     /**
@@ -280,6 +311,7 @@ class TrackRecorder(private val context: Context, private val store: RecordingSt
             try { it.write(b, off, n) } catch (e: Exception) { Log.w(TAG, "write failed", e); finish() }
         }
         active?.let { if (it.meta?.continuous == true && now - it.startedAt > MAX_CONT_MS) finish() }
+        if (armed != null && now - armedAt > ARM_TIMEOUT_MS) { armed = null; say("Новая песня не началась за 15 минут — ожидание снято") }
         // prune by age and size
         while (chunks.size > 1 && (now - chunks.first().timeMs > BUFFER_MS || totalAbs - chunks.first().startAbs > MAX_BYTES)) {
             chunks.removeFirst()
@@ -308,6 +340,16 @@ class TrackRecorder(private val context: Context, private val store: RecordingSt
         val playAbs = (totalAbs - (aheadMs / 1000.0 * bytesPerSec()).toLong()).coerceIn(bufferStart, totalAbs)
         val cont = meta?.continuous == true
         val cur = if (cont) null else markers.lastOrNull { it.absPos <= playAbs }
+        if (meta?.wholeOnly == true && !cont && metaint > 0 && markers.isNotEmpty()) {
+            val whole = cur != null && cur.music && cur.fromStart
+            if (!whole) {
+                armed = meta
+                armedAt = SystemClock.elapsedRealtime()
+                say("Эта песня началась до подключения — жду следующую и запишу её целиком (REC ещё раз — отмена)")
+                publish(force = true)
+                return
+            }
+        }
         val next = if (cont) null else markers.firstOrNull { it.absPos > playAbs }
         if (cur != null && !cur.music) return say("Сейчас идёт реклама или джингл — нажмите REC, когда начнётся песня")
         val startAbs = (cur?.absPos ?: playAbs).coerceAtLeast(bufferStart)
@@ -388,6 +430,7 @@ class TrackRecorder(private val context: Context, private val store: RecordingSt
             seconds = if (a != null) ((now - a.startedAt) / 1000).toInt() else 0,
             canRecord = fmt != null && chunks.isNotEmpty(),
             message = message,
+            armed = armed != null,
         )
     }
 
@@ -405,6 +448,7 @@ class TrackRecorder(private val context: Context, private val store: RecordingSt
         private const val TAG = "TrackRecorder"
         private const val CHUNK = 32 * 1024
         private const val BUFFER_MS = 15 * 60 * 1000L
+        private const val ARM_TIMEOUT_MS = 15 * 60 * 1000L
         private const val MAX_CONT_MS = 3 * 60 * 60 * 1000L
         private const val MAX_BYTES = 40L * 1024 * 1024
         private const val MIN_BYTES = 150_000L

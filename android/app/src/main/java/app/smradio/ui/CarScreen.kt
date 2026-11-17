@@ -79,9 +79,10 @@ fun CarScreen(
 
     val genre = catalog.genres.find { it.id == genreId }
     val playing = ui.isPlaying || ui.buffering || ui.reconnecting || ui.offline
-    val recLabel = if (rec.recording) "■ ${clock(rec.seconds)}" else "● REC"
+    val recLabel = if (rec.recording) "■ ${clock(rec.seconds)}" else if (rec.armed) "◌ ЖДУ" else "● REC"
     val sub = when {
         rec.recording -> "● ЗАПИСЬ ${clock(rec.seconds)}" + (rec.title?.let { "  $it" } ?: "")
+        rec.armed -> "◌ Жду начала следующей песни…"
         rec.message != null -> rec.message
         ui.failed -> "Станция недоступна"
         ui.offline -> "Нет сети — ждём…"
