@@ -470,7 +470,9 @@ class IcyTeeDataSource(private val upstream: DataSource, private val tap: TrackR
         val length = try {
             upstream.open(dataSpec)
         } catch (e: Exception) {
-            DebugLog.e("Stream", "не удалось подключиться (${SystemClock.elapsedRealtime() - t0} мс) → $url", e)
+            val cancelled = generateSequence<Throwable>(e) { it.cause }.any { it is java.io.InterruptedIOException || it is InterruptedException }
+            if (cancelled) DebugLog.i("Stream", "подключение отменено (${SystemClock.elapsedRealtime() - t0} мс, смена станции) → $url")
+            else DebugLog.e("Stream", "не удалось подключиться (${SystemClock.elapsedRealtime() - t0} мс) → $url", e)
             throw e
         }
         opened = SystemClock.elapsedRealtime()

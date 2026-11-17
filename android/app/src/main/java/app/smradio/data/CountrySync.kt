@@ -253,13 +253,17 @@ class CountrySync(private val context: Context, private val http: OkHttpClient) 
 }
 
 /** System DNS first; if it cannot resolve the name, ask Cloudflare / Google DNS-over-HTTPS (by IP, no DNS needed). */
-private class FallbackDns(private val http: OkHttpClient) : Dns {
+internal class FallbackDns(private val http: OkHttpClient) : Dns {
     override fun lookup(hostname: String): List<InetAddress> {
         try {
             return Dns.SYSTEM.lookup(hostname)
         } catch (e: UnknownHostException) {
             val viaDoh = doh(hostname)
-            if (viaDoh.isNotEmpty()) return viaDoh
+            if (viaDoh.isNotEmpty()) {
+                DebugLog.w("DNS", "система не нашла $hostname — адрес получен через DoH: ${viaDoh.first().hostAddress}")
+                return viaDoh
+            }
+            DebugLog.w("DNS", "$hostname не найден ни системой, ни через DoH")
             throw e
         }
     }

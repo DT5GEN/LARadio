@@ -101,6 +101,7 @@ class PlaybackService : MediaLibraryService() {
 
     private fun nameOf(id: String?): String = id?.let { findStation(it)?.name?.let { n -> "$id «$n»" } ?: id } ?: "—"
 
+    private var setToken = 0
     private var lastStat = 0L
     private var lastBw = 0L
 
@@ -671,6 +672,28 @@ class PlaybackService : MediaLibraryService() {
                 DebugLog.w("Library", "индекс исправлен $startIndex → $idx (список был сдвинут)")
             }
             DebugLog.i("Library", "будет играть: ${nameOf(resolved.getOrNull(idx)?.mediaId)} → ${resolved.getOrNull(idx)?.localConfiguration?.uri}")
+            // Safety net: if the player did not actually switch (seen in the field: request arrives, URL is right,
+            // but no media item transition happens), apply the same list to the player directly.
+            if (wanted != null && resolved.isNotEmpty()) {
+                val token = ++setToken
+                val items = resolved.toList()
+                handler.postDelayed({
+                    if (token != setToken) return@postDelayed
+                    val cur = player.currentMediaItem?.mediaId
+                    if (cur == wanted) {
+                        DebugLog.i("Library", "переключение подтверждено: ${nameOf(cur)}")
+                    } else {
+                        DebugLog.e(
+                            "Library",
+                            "ПЛЕЕР НЕ ПЕРЕКЛЮЧИЛСЯ на ${nameOf(wanted)}: играет ${nameOf(cur)} · состояние ${stateName(player.playbackState)} · playWhenReady=${player.playWhenReady} · " +
+                                "элементов ${player.mediaItemCount} · индекс ${player.currentMediaItemIndex} · команда смены списка доступна=${player.isCommandAvailable(Player.COMMAND_CHANGE_MEDIA_ITEMS)} — ставлю список напрямую"
+                        )
+                        player.setMediaItems(items, idx, C.TIME_UNSET)
+                        player.prepare()
+                        player.play()
+                    }
+                }, 700L)
+            }
             return Futures.immediateFuture(MediaSession.MediaItemsWithStartPosition(resolved, idx, startPositionMs))
         }
     }

@@ -25,6 +25,7 @@ import java.util.concurrent.TimeUnit
 /** Manual dependency container (the project is small, no DI framework needed). */
 class AppContainer(context: Context) {
     val http: OkHttpClient = OkHttpClient.Builder()
+        .dns(app.smradio.data.FallbackDns(OkHttpClient()))
         .connectTimeout(10, TimeUnit.SECONDS)
         .readTimeout(20, TimeUnit.SECONDS)
         .build()
