@@ -13,6 +13,10 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
 import java.io.IOException
+import java.net.InetAddress
+import java.net.UnknownHostException
+import java.util.concurrent.TimeUnit
+import okhttp3.Dns
 
 /** Stations of one country, downloaded by the app itself and kept in filesDir/synced-<cc>.json. */
 @Serializable
@@ -114,25 +118,60 @@ class CountrySync(private val context: Context, private val http: OkHttpClient) 
         result
     }
 
+    /** Client with a DNS fallback: some networks/ISPs fail to resolve radio-browser hosts, then we ask DoH. */
+    private val client: OkHttpClient by lazy {
+        http.newBuilder()
+            .dns(FallbackDns(http))
+            .connectTimeout(10, TimeUnit.SECONDS)
+            .readTimeout(30, TimeUnit.SECONDS)
+            .callTimeout(60, TimeUnit.SECONDS)
+            .build()
+    }
+
+    /** Server names: the live list from the API itself, then a static fallback. Servers come and go (the docs say so). */
+    private fun servers(): List<String> {
+        val out = LinkedHashSet<String>()
+        for (h in listOf("all", "de1")) {
+            try {
+                val req = Request.Builder().url("https://$h.api.radio-browser.info/json/servers")
+                    .header("User-Agent", AppContainer.USER_AGENT).build()
+                client.newCall(req).execute().use { r ->
+                    if (!r.isSuccessful) return@use
+                    val arr = org.json.JSONArray(r.body?.string() ?: "[]")
+                    for (i in 0 until arr.length()) {
+                        val n = arr.getJSONObject(i).optString("name")
+                        if (n.endsWith("radio-browser.info")) out += n
+                    }
+                }
+            } catch (_: Exception) {
+            }
+            if (out.isNotEmpty()) break
+        }
+        val live = out.toMutableList().apply { shuffle() }
+        val fallback = listOf("de1", "de2", "de3", "fi1", "nl1", "fr1", "at1", "all").map { "$it.api.radio-browser.info" }
+        return (live + fallback).distinct()
+    }
+
     private fun fetch(cc: String): List<RbStation> {
-        var last: Exception? = null
-        for (host in HOSTS) {
+        val errors = LinkedHashMap<String, String>()
+        for (host in servers()) {
             try {
                 val req = Request.Builder()
-                    .url("https://$host.api.radio-browser.info/json/stations/bycountrycodeexact/$cc?hidebroken=true&order=clickcount&reverse=true&limit=1500")
+                    .url("https://$host/json/stations/bycountrycodeexact/$cc?hidebroken=true&order=clickcount&reverse=true&limit=1500")
                     .header("User-Agent", AppContainer.USER_AGENT)
                     .build()
-                http.newCall(req).execute().use { r ->
+                client.newCall(req).execute().use { r ->
                     if (!r.isSuccessful) throw IOException("HTTP ${r.code}")
                     val body = r.body?.string() ?: throw IOException("пустой ответ")
                     return json.decodeFromString(ListSerializer(RbStation.serializer()), body)
                 }
             } catch (e: Exception) {
-                last = e
+                errors[host.substringBefore('.')] = (e.message ?: e.javaClass.simpleName).take(60)
                 Log.w(TAG, "$host failed: ${e.message}")
+                if (errors.size >= 4) break
             }
         }
-        throw IOException("Нет связи с базой станций (${last?.message ?: "?"})")
+        throw IOException("Нет связи с базой станций: " + errors.entries.joinToString("; ") { "${it.key}: ${it.value}" })
     }
 
     /** Same keyword rules as catalog/src/import.ts genreOf(). */
@@ -164,6 +203,40 @@ class CountrySync(private val context: Context, private val http: OkHttpClient) 
     private companion object {
         const val TAG = "CountrySync"
         const val MAX_PER_COUNTRY = 300
-        val HOSTS = listOf("de1", "de2", "fr1", "nl1", "at1")
+    }
+}
+
+/** System DNS first; if it cannot resolve the name, ask Cloudflare / Google DNS-over-HTTPS (by IP, no DNS needed). */
+private class FallbackDns(private val http: OkHttpClient) : Dns {
+    override fun lookup(hostname: String): List<InetAddress> {
+        try {
+            return Dns.SYSTEM.lookup(hostname)
+        } catch (e: UnknownHostException) {
+            val viaDoh = doh(hostname)
+            if (viaDoh.isNotEmpty()) return viaDoh
+            throw e
+        }
+    }
+
+    private fun doh(host: String): List<InetAddress> {
+        val plain = http.newBuilder().dns(Dns.SYSTEM).callTimeout(8, TimeUnit.SECONDS).build()
+        for (base in listOf("https://1.1.1.1/dns-query", "https://8.8.8.8/resolve")) {
+            try {
+                val req = Request.Builder().url("$base?name=$host&type=A")
+                    .header("Accept", "application/dns-json").build()
+                plain.newCall(req).execute().use { r ->
+                    if (!r.isSuccessful) return@use
+                    val ans = org.json.JSONObject(r.body?.string() ?: return@use).optJSONArray("Answer") ?: return@use
+                    val ips = ArrayList<InetAddress>()
+                    for (i in 0 until ans.length()) {
+                        val o = ans.getJSONObject(i)
+                        if (o.optInt("type") == 1) ips += InetAddress.getByName(o.optString("data"))
+                    }
+                    if (ips.isNotEmpty()) return ips
+                }
+            } catch (_: Exception) {
+            }
+        }
+        return emptyList()
     }
 }

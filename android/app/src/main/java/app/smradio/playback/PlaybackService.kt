@@ -129,7 +129,7 @@ class PlaybackService : MediaLibraryService() {
             val id = mediaItem?.mediaId
             if (id != currentId) {
                 currentId = id
-                resetStationState()
+                resetStationState(id)
                 // re-resolve with the current quality preference (playlist URLs may be older)
                 if (id != null) handler.post { applyBest() }
             }
@@ -352,8 +352,8 @@ class PlaybackService : MediaLibraryService() {
         })
     }
 
-    private fun resetStationState() {
-        container.recorder.onStationChanged()
+    private fun resetStationState(stationId: String? = null) {
+        container.recorder.onStationChanged(stationId)
         handler.removeCallbacks(retryRunnable)
         handler.removeCallbacks(stallRestart)
         retryPending = false
@@ -533,7 +533,7 @@ class PlaybackService : MediaLibraryService() {
             controller: MediaSession.ControllerInfo,
             mediaItems: MutableList<MediaItem>,
         ): ListenableFuture<MutableList<MediaItem>> {
-            resetStationState()
+            resetStationState(mediaItems.firstOrNull()?.mediaId)
             val quality = effectiveQuality()
             val stations = repo.current.stations
             val resolved = mediaItems.mapNotNull { item ->

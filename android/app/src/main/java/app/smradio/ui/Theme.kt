@@ -279,9 +279,9 @@ half4 main(float2 fc) {
     rgb *= hard > 0.5 ? (0.80 + 0.20 * s) : (0.88 + 0.12 * s);
 
     // film grain: fine normally, coarse blocks in hardcore
-    float cell = hard > 0.5 ? 2.5 * density : 1.0;
+    float cell = hard > 0.5 ? 1.5 * density : 1.0;
     float n = hash(floor(fc / cell) + float2(floor(time * 24.0) * 7.31, 0.0));
-    rgb += (n - 0.5) * (hard > 0.5 ? 0.16 : 0.06) * tint;
+    rgb += (n - 0.5) * (hard > 0.5 ? 0.10 : 0.045) * tint;
 
     // slow hum bar rolling down the screen (hardcore)
     if (hard > 0.5) {

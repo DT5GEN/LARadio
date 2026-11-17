@@ -120,9 +120,12 @@ class TrackRecorder(private val context: Context, private val store: RecordingSt
     }
 
     /** The user switched station: forget the buffer, save whatever is being recorded. */
-    fun onStationChanged() {
+    fun onStationChanged(newStationId: String? = null) {
         try {
             synchronized(lock) {
+                // same station (re-issued play command, quality swap, reconnect): keep recording and the buffer
+                val a = active
+                if (a != null && newStationId != null && a.meta?.stationId == newStationId) return
                 if (active != null) finish()
                 chunks.clear()
                 markers.clear()
@@ -142,7 +145,7 @@ class TrackRecorder(private val context: Context, private val store: RecordingSt
     inner class Tap {
         fun onOpen(headers: Map<String, List<String>>, url: String) = guard {
             synchronized(lock) {
-                if (active != null) finish() // reconnect: audio is no longer contiguous
+                // reconnect of the same live stream: keep recording, a short gap in MP3/AAC is harmless
                 fun h(name: String) = headers.entries.firstOrNull { it.key.equals(name, true) }?.value?.firstOrNull()
                 val ct = (h("content-type") ?: "").lowercase()
                 // HLS: a manifest plus many short segments through the same data source; not supported yet
