@@ -25,9 +25,13 @@ import app.smradio.schedule.RecPlan
 import kotlinx.coroutines.Dispatchers
 import com.google.common.util.concurrent.ListenableFuture
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+
+/** State of "update the stations of this country". */
+data class CountrySyncState(val busy: Boolean = false, val error: String? = null)
 
 data class PlayerUi(
     val stationId: String? = null,
@@ -48,6 +52,11 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
     val catalog = container.catalogRepo.catalog
     val favorites = container.prefs.favorites
     val region = container.prefs.region
+    val selectedRegions = container.prefs.selectedRegions
+    val syncInfo: StateFlow<Map<String, Pair<Long, Int>>> = container.catalogRepo.syncInfo
+    private val _syncState = MutableStateFlow<Map<String, CountrySyncState>>(emptyMap())
+    val syncState: StateFlow<Map<String, CountrySyncState>> = _syncState.asStateFlow()
+    private var selection: List<String> = listOf("la", "es", "se")
     val rec = container.recorder.state
     val recordings: StateFlow<List<Recording>> = container.recordings.items
     val recPlay = container.recPlayer.state
@@ -84,7 +93,11 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     init {
-        viewModelScope.launch { container.catalogRepo.refresh() }
+        viewModelScope.launch { container.prefs.selectedRegions.collect { selection = it } }
+        viewModelScope.launch {
+            container.catalogRepo.refresh()
+            autoSync()
+        }
         viewModelScope.launch(Dispatchers.IO) { container.recordings.prune() }
         container.recPlayer.onStarted = { controller?.pause() }
         val token = SessionToken(app, ComponentName(app, PlaybackService::class.java))
@@ -196,6 +209,48 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
     fun deleteRecording(r: Recording) {
         if (container.recPlayer.state.value.id == r.id) container.recPlayer.stop()
         viewModelScope.launch(Dispatchers.IO) { container.recordings.remove(r.id) }
+    }
+
+    /** Once a day (at app start) refresh the stations of the chosen countries. */
+    private suspend fun autoSync() {
+        val now = System.currentTimeMillis()
+        for (id in container.prefs.selectedRegions.first().filter { it != "la" }) {
+            val at = container.catalogRepo.syncInfo.value[id]?.first
+            if (at == null || now - at > 24 * 3_600_000L) doSync(id)
+        }
+    }
+
+    private suspend fun doSync(id: String) {
+        if (id == "la" || _syncState.value[id]?.busy == true) return
+        _syncState.value = _syncState.value + (id to CountrySyncState(busy = true))
+        try {
+            container.catalogRepo.syncCountry(id)
+            _syncState.value = _syncState.value + (id to CountrySyncState())
+        } catch (e: Exception) {
+            _syncState.value = _syncState.value + (id to CountrySyncState(error = e.message ?: "ошибка"))
+        }
+    }
+
+    fun syncCountry(id: String) { viewModelScope.launch { doSync(id) } }
+
+    fun syncAllCountries() { viewModelScope.launch { selection.forEach { doSync(it) } } }
+
+    /** Tick / untick a country (at most 3, at least 1). A newly ticked country is downloaded right away. */
+    fun toggleCountry(id: String) {
+        val cur = selection
+        val next = when {
+            id in cur -> if (cur.size > 1) cur - id else return
+            cur.size >= 3 -> return
+            else -> cur + id
+        }
+        selection = next
+        viewModelScope.launch {
+            container.prefs.saveSelectedRegions(next)
+            if (id !in cur) {
+                container.prefs.saveRegion(id)
+                doSync(id)
+            }
+        }
     }
 
     fun setRegion(id: String) {

@@ -71,6 +71,7 @@ fun SettingsScreen(
     onBuffer: (BufferProfile) -> Unit,
     onSleep: (Int) -> Unit,
     onCrt: (Int) -> Unit,
+    onCountries: () -> Unit,
     onBack: () -> Unit,
 ) {
     Column(
@@ -86,6 +87,13 @@ fun SettingsScreen(
         )
         Text("Настройки", color = TextMain, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
         Spacer(Modifier.height(18.dp))
+
+        Section("СТРАНЫ")
+        Text(
+            "Выбрать страны и обновить станции ›", color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 14.sp,
+            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Panel2).clickable(onClick = onCountries).padding(14.dp),
+        )
+        Spacer(Modifier.height(22.dp))
 
         Section("КАЧЕСТВО ПОТОКА")
         Chips(QUALITY_OPTIONS, settings.quality, onQuality)
@@ -103,15 +111,16 @@ fun SettingsScreen(
         Spacer(Modifier.height(22.dp))
 
         Section("ЭКРАН ЭЛТ")
-        Chips(listOf("Выкл" to 0, "Лёгкий" to 1, "Полный" to 2), settings.crt, onCrt)
+        Chips(listOf("Выкл" to 0, "Лёгкий" to 1, "Полный" to 2, "Хардкор" to 3), settings.crt, onCrt)
         Hint(
             when (settings.crt) {
                 0 -> "Чистый экран без эффектов."
                 1 -> "Строки развёртки, свечение текста, затемнённые углы. Почти не тратит заряд."
-                else -> "Выпуклый экран, шум плёнки, лёгкая рябь и раз в 15–20 секунд телевизионная помеха. Нужен Android 13+, заметнее разряжает батарею."
+                2 -> "Выпуклый экран, шум плёнки, лёгкая рябь и раз в 15–20 секунд телевизионная помеха. Нужен Android 13+, заметнее разряжает батарею."
+                else -> "Старый монитор: только зелёный и янтарный, крупное зерно, сильные строки, редкие «прыжки» картинки по вертикали и частые помехи. Нужен Android 13+, расходует заряд."
             }
         )
-        Hint("В режиме «Машина» эффекты отключены всегда.", dim = true)
+        Hint("Эффекты работают и в режиме «Машина».", dim = true)
         Spacer(Modifier.height(22.dp))
 
         Section("ТАЙМЕР СНА, МИН")

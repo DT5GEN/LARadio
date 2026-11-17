@@ -63,7 +63,7 @@ fun RecordingsScreen(
     onNext: () -> Unit,
     onSeek: (Float) -> Unit,
     onDelete: (Recording) -> Unit,
-    onSchedule: () -> Unit,
+    onSchedule: (() -> Unit)?,
 ) {
     var genreFilter by rememberSaveable { mutableStateOf<String?>(null) }
     var stationFilter by rememberSaveable { mutableStateOf<String?>(null) }
@@ -92,7 +92,7 @@ fun RecordingsScreen(
             Spacer(Modifier.padding(start = 10.dp))
             Text("${shown.size}", color = Muted, fontFamily = FontFamily.Monospace, fontSize = 14.sp, modifier = Modifier.padding(bottom = 4.dp))
             Spacer(Modifier.weight(1f))
-            FilterChip("⏰ РАСПИСАНИЕ", false, Sand, onSchedule)
+            if (onSchedule != null) FilterChip("⏰ РАСПИСАНИЕ", false, Sand, onSchedule)
         }
 
         if (recs.isEmpty()) {

@@ -66,6 +66,7 @@ fun CarScreen(
     landscape: Boolean,
     rec: RecState,
     onRec: () -> Unit,
+    onRecs: () -> Unit,
 ) {
     val view = LocalView.current
     DisposableEffect(view) {
@@ -103,6 +104,7 @@ fun CarScreen(
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         CarTextButton(if (genre != null) "‹ ЖАНРЫ" else "‹ ВЫХОД", { if (genre != null) genreId = null else onExit() })
                         CarTextButton(recLabel, onRec, color = ErrorRed)
+                        CarTextButton("ЗАПИСИ", onRecs)
                     }
                     // playback at the bottom, next to the status line, under the thumb
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
@@ -125,9 +127,12 @@ fun CarScreen(
     Column(Modifier.fillMaxSize().background(Color.Black).topInset().navigationBarsPadding()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             CarTextButton("‹ ВЫХОД", onExit)
-            if (genre != null) CarTextButton("‹ ЖАНРЫ", { genreId = null })
             Spacer(Modifier.weight(1f))
             CarTextButton(recLabel, onRec, color = ErrorRed)
+            CarTextButton("ЗАПИСИ", onRecs)
+        }
+        if (genre != null) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) { CarTextButton("‹ ЖАНРЫ", { genreId = null }) }
         }
         CarList(Modifier.weight(1f).fillMaxWidth(), catalog, favorites, ui, genre, compact = false, regions = regions, regionId = regionId, onRegion = onRegion, onPlay = onPlay, onGenre = { genreId = it })
         Column(Modifier.fillMaxWidth().background(Panel).padding(horizontal = 16.dp, vertical = 10.dp)) {

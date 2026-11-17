@@ -57,6 +57,7 @@ import androidx.compose.ui.unit.sp
 import app.smradio.data.Catalog
 import app.smradio.data.Genre
 import app.smradio.data.Region
+import app.smradio.data.regionOf
 import app.smradio.data.Station
 import app.smradio.playback.rec.RecState
 import kotlinx.coroutines.delay
@@ -93,6 +94,11 @@ fun AppRoot(vm: PlayerViewModel) {
     var showSettings by rememberSaveable { mutableStateOf(false) }
     var showRecs by rememberSaveable { mutableStateOf(false) }
     var showSchedule by rememberSaveable { mutableStateOf(false) }
+    var showCountries by rememberSaveable { mutableStateOf(false) }
+    var showCarRecs by rememberSaveable { mutableStateOf(false) }
+    val selectedIds by vm.selectedRegions.collectAsState(initial = listOf("la", "es", "se"))
+    val syncInfo by vm.syncInfo.collectAsState()
+    val syncState by vm.syncState.collectAsState()
     val plans by vm.plans.collectAsState()
     val recordings by vm.recordings.collectAsState()
     val recPlay by vm.recPlay.collectAsState()
@@ -101,10 +107,12 @@ fun AppRoot(vm: PlayerViewModel) {
     val sleepEnd by vm.sleepEnd.collectAsState()
     val context = LocalContext.current
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
-    androidx.compose.runtime.SideEffect { CrtFx.level = if (carMode) 0 else settings.crt }
+    androidx.compose.runtime.SideEffect { CrtFx.level = settings.crt }
 
     // one tab per region (America / Spain / Sweden); everything below works on the selected region only
-    val regions = catalog.regions
+    // the tabs are the countries the user ticked (max 3), in the order he picked them
+    val regions = selectedIds.mapNotNull { id -> catalog.regions.find { it.id == id } ?: regionOf(id) }
+        .ifEmpty { catalog.regions.take(1) }
     val regionId = regions.find { it.id == savedRegion }?.id ?: regions.firstOrNull()?.id ?: "la"
     val regionStations = catalog.stations.filter { it.region == regionId }
     val regionCatalog = catalog.copy(
@@ -118,7 +126,18 @@ fun AppRoot(vm: PlayerViewModel) {
     BackHandler(enabled = showSettings) { showSettings = false }
     BackHandler(enabled = showRecs) { showRecs = false }
     BackHandler(enabled = showSchedule) { showSchedule = false }
+    BackHandler(enabled = showCountries) { showCountries = false }
+    BackHandler(enabled = carMode && showCarRecs) { showCarRecs = false }
 
+    if (carMode && showCarRecs) {
+        RecordingsScreen(
+            recs = recordings, genres = catalog.genres, play = recPlay, landscape = landscape,
+            onBack = { showCarRecs = false },
+            onPlay = vm::playRecording, onToggle = vm::toggleRecPlay, onPrev = vm::previousRec, onNext = vm::nextRec,
+            onSeek = vm::seekRec, onDelete = vm::deleteRecording, onSchedule = null,
+        )
+        return
+    }
     if (carMode) {
         CarScreen(
             catalog = regionCatalog, favorites = favorites, ui = ui,
@@ -127,7 +146,7 @@ fun AppRoot(vm: PlayerViewModel) {
             onToggle = vm::togglePlay, onPrev = vm::previous, onNext = vm::next,
             onExit = { carMode = false },
             landscape = landscape,
-            rec = rec, onRec = vm::toggleRecord,
+            rec = rec, onRec = vm::toggleRecord, onRecs = { showCarRecs = true },
         )
         return
     }
@@ -139,7 +158,18 @@ fun AppRoot(vm: PlayerViewModel) {
 
     val body: @Composable () -> Unit = {
             val genre = regionCatalog.genres.find { it.id == genreId }
-            if (showSchedule) {
+            if (showCountries) {
+                CountriesScreen(
+                    selected = selectedIds,
+                    info = syncInfo,
+                    state = syncState,
+                    landscape = landscape,
+                    onBack = { showCountries = false },
+                    onToggle = vm::toggleCountry,
+                    onSync = vm::syncCountry,
+                    onSyncAll = vm::syncAllCountries,
+                )
+            } else if (showSchedule) {
                 ScheduleScreen(
                     plans = plans,
                     catalog = catalog,
@@ -172,6 +202,7 @@ fun AppRoot(vm: PlayerViewModel) {
                     onBuffer = vm::setBuffer,
                     onSleep = vm::setSleepTimer,
                     onCrt = vm::setCrt,
+                    onCountries = { showCountries = true },
                     onBack = { showSettings = false },
                 )
             } else if (showEq) {
@@ -189,6 +220,7 @@ fun AppRoot(vm: PlayerViewModel) {
                     onSettings = { showSettings = true },
                     onCar = { carMode = true },
                     onRecs = { showRecs = true },
+                    onCountries = { showCountries = true },
                     onPlay = { station, list -> vm.play(station, list) },
                     onFavorite = vm::toggleFavorite,
                     onOfficial = ::openOfficial,
@@ -216,9 +248,10 @@ fun AppRoot(vm: PlayerViewModel) {
                 eqOn = eq.enabled,
                 rec = rec,
                 onRec = vm::toggleRecord,
-                canBack = showSchedule || showRecs || showSettings || showEq || genreId != null,
+                canBack = showCountries || showSchedule || showRecs || showSettings || showEq || genreId != null,
                 onBack = {
                     when {
+                        showCountries -> showCountries = false
                         showSchedule -> showSchedule = false
                         showRecs -> showRecs = false
                         showSettings -> showSettings = false
@@ -274,6 +307,7 @@ private fun HomeScreen(
     onSettings: () -> Unit,
     onCar: () -> Unit,
     onRecs: () -> Unit,
+    onCountries: () -> Unit,
     onPlay: (Station, List<Station>) -> Unit,
     onFavorite: (String) -> Unit,
     onOfficial: (String) -> Unit,
@@ -294,7 +328,7 @@ private fun HomeScreen(
                     Spacer(Modifier.height(4.dp))
                     Text("Santa Monica Radio", color = Sand, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
                     Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                for ((label, action) in listOf("ЗАПИСИ" to onRecs, "МАШИНА" to onCar, T.SETTINGS to onSettings)) {
+                for ((label, action) in listOf("ЗАПИСИ" to onRecs, "СТРАНЫ" to onCountries, "МАШИНА" to onCar, T.SETTINGS to onSettings)) {
                     Text(
                         label, color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 11.sp,
                         modifier = Modifier
@@ -315,6 +349,12 @@ private fun HomeScreen(
             items(favStations, key = { "fav-" + it.id }) { station ->
                 StationRow(station, station.id == currentId, true, { onPlay(station, favStations) }, { onFavorite(station.id) }, { onOfficial(station.id) })
             }
+        }
+        if (catalog.genres.isEmpty()) item {
+            Text(
+                "В этой стране пока нет станций. Откройте «СТРАНЫ» и нажмите «ОБНОВИТЬ» (нужен интернет).",
+                color = Muted, fontFamily = FontFamily.Monospace, fontSize = 13.sp, modifier = Modifier.padding(vertical = 12.dp),
+            )
         }
         item { SectionTitle(T.GENRES) }
         items(catalog.genres.sortedBy { it.order }.chunked(if (landscape) 3 else 2), key = { row -> row.first().id }) { row ->
@@ -384,7 +424,7 @@ fun RegionTabs(regions: List<Region>, selectedId: String, onSelect: (String) -> 
                     .padding(vertical = 11.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Text("${r.flag} ${r.nameRu}", color = if (on) Bg else TextMain, fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1)
+                Text("${r.flag} ${r.nameRu.ifEmpty { r.name }}", color = if (on) Bg else TextMain, fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 4.dp))
             }
         }
     }

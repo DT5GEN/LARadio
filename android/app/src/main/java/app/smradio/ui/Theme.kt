@@ -88,7 +88,7 @@ fun RetroTheme(content: @Composable () -> Unit) {
                 shadow = if (level >= 1) Shadow(Lit.copy(alpha = 0.45f), Offset.Zero, 7f) else null,
             )
         ) {
-            if (level >= 2 && Build.VERSION.SDK_INT >= 33) CrtShaderBox(body) else LightCrtBox(level, body)
+            if (level >= 2 && Build.VERSION.SDK_INT >= 33) CrtShaderBox(level >= 3, body) else LightCrtBox(level, body)
         }
     }
 }
@@ -123,25 +123,35 @@ private fun LightCrtBox(level: Int, content: @Composable () -> Unit) {
 }
 
 /**
- * Level 2: the whole screen goes through one AGSL shader: slightly convex glass (edges and corners pulled in by up to
- * ~15 px), vignette, scan lines, a trace of colour fringing, film grain, a faint wobble, and every 15-20 s a
+ * Levels 2 and 3: the whole screen goes through one AGSL shader: slightly convex glass (edges and corners pulled in by
+ * up to ~15 px), vignette, scan lines, a trace of colour fringing, film grain, a faint wobble, and every 15-20 s a
  * short analog "interference" band that rolls down the screen. About 15 frames per second, paused in the background.
+ *
+ * Level 3 ("hardcore", [hard] = true) is an old monitor: monochrome (green and amber phosphor only), coarse grain,
+ * heavy scan lines, a slow hum bar, more frequent interference and, now and then, a lost vertical sync: the picture
+ * jumps up or down a little and settles back.
  */
 @RequiresApi(33)
 @Composable
-private fun CrtShaderBox(content: @Composable () -> Unit) {
+private fun CrtShaderBox(hard: Boolean, content: @Composable () -> Unit) {
     val shader = remember { RuntimeShader(CRT_AGSL) }
     var time by remember { mutableFloatStateOf(0f) }
     var glitch by remember { mutableFloatStateOf(0f) }
     var gpos by remember { mutableFloatStateOf(0f) }
+    var roll by remember { mutableFloatStateOf(0f) }
     val density = LocalDensity.current.density
     val owner = LocalContext.current.findLifecycleOwner()
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(hard) {
         val t0 = System.nanoTime()
-        fun gap() = (15_000L + Random.nextLong(5_000L)) * 1_000_000L
-        var nextGlitch = t0 + gap()
+        fun ms(from: Long, extra: Long) = (from + Random.nextLong(extra)) * 1_000_000L
+        fun glitchGap() = if (hard) ms(8_000, 6_000) else ms(15_000, 5_000)
+        fun rollGap() = ms(20_000, 25_000)
+        var nextGlitch = t0 + glitchGap()
         var glitchStart = -1L
+        var nextRoll = t0 + rollGap()
+        var rollStart = -1L
+        var rollAmp = 0f
         while (true) {
             val visible = owner?.lifecycle?.currentState?.isAtLeast(Lifecycle.State.STARTED) ?: true
             if (!visible) { delay(500); continue }
@@ -151,12 +161,28 @@ private fun CrtShaderBox(content: @Composable () -> Unit) {
             if (glitchStart >= 0) {
                 val p = (now - glitchStart) / 1e9f / 0.9f
                 if (p >= 1f) {
-                    glitch = 0f; glitchStart = -1; nextGlitch = now + gap()
+                    glitch = 0f; glitchStart = -1; nextGlitch = now + glitchGap()
                 } else {
                     glitch = sin(p * Math.PI).toFloat(); gpos = p
                 }
             }
-            delay(if (glitchStart >= 0) 33L else 66L)
+            if (hard) {
+                if (rollStart < 0 && now >= nextRoll) {
+                    rollStart = now
+                    rollAmp = (if (Random.nextBoolean()) 1f else -1f) * (15f + Random.nextFloat() * 25f) * density
+                }
+                if (rollStart >= 0) {
+                    val p = (now - rollStart) / 1e9f / 0.7f
+                    if (p >= 1f) {
+                        roll = 0f; rollStart = -1; nextRoll = now + rollGap()
+                    } else {
+                        roll = rollAmp * kotlin.math.exp(-5f * p) * kotlin.math.cos(14f * p)
+                    }
+                }
+            } else {
+                roll = 0f
+            }
+            delay(if (glitchStart >= 0 || rollStart >= 0) 33L else 66L)
         }
     }
 
@@ -170,6 +196,8 @@ private fun CrtShaderBox(content: @Composable () -> Unit) {
                 shader.setFloatUniform("glitch", glitch)
                 shader.setFloatUniform("gpos", gpos)
                 shader.setFloatUniform("density", density)
+                shader.setFloatUniform("hard", if (hard) 1f else 0f)
+                shader.setFloatUniform("roll", roll)
                 renderEffect = RenderEffect.createRuntimeShaderEffect(shader, "content").asComposeRenderEffect()
             }
     ) { content() }
@@ -191,6 +219,8 @@ uniform float time;
 uniform float glitch;
 uniform float gpos;
 uniform float density;
+uniform float hard;
+uniform float roll;
 
 float hash(float2 p) {
     return fract(sin(dot(p, float2(12.9898, 78.233))) * 43758.5453);
@@ -220,6 +250,13 @@ half4 main(float2 fc) {
         return half4(0.0, 0.0, 0.0, 1.0);
     }
 
+    // lost vertical sync (hardcore): the picture rolls up/down and settles, with a dark seam where it wraps
+    float seam = 1.0;
+    if (hard > 0.5 && abs(roll) > 0.5) {
+        q.y = mod(q.y + roll, size.y);
+        seam = smoothstep(0.0, 5.0 * density, min(q.y, size.y - q.y)) * 0.65 + 0.35;
+    }
+
     // colour fringing grows towards the edges
     float ca = 1.5 * r2;
     half4 cr = content.eval(q + float2(ca, 0.0));
@@ -227,13 +264,30 @@ half4 main(float2 fc) {
     half4 cb = content.eval(q - float2(ca, 0.0));
     float3 rgb = float3(cr.r, cg.g, cb.b);
 
+    // hardcore: old phosphor monitor, only green and amber (anything reddish becomes amber)
+    float3 tint = float3(1.0);
+    if (hard > 0.5) {
+        float v = max(rgb.r, max(rgb.g, rgb.b));
+        float amberish = step(rgb.g * 0.85, rgb.r);
+        tint = mix(float3(0.22, 1.0, 0.42), float3(1.0, 0.69, 0.0), amberish);
+        rgb = tint * v;
+        rgb *= seam;
+    }
+
     // scan lines (screen fixed)
     float s = 0.5 + 0.5 * cos(fc.y / (3.0 * density) * 6.28318);
-    rgb *= 0.88 + 0.12 * s;
+    rgb *= hard > 0.5 ? (0.80 + 0.20 * s) : (0.88 + 0.12 * s);
 
-    // film grain
-    float n = hash(fc + float2(floor(time * 24.0) * 7.31, 0.0));
-    rgb += (n - 0.5) * 0.06;
+    // film grain: fine normally, coarse blocks in hardcore
+    float cell = hard > 0.5 ? 2.5 * density : 1.0;
+    float n = hash(floor(fc / cell) + float2(floor(time * 24.0) * 7.31, 0.0));
+    rgb += (n - 0.5) * (hard > 0.5 ? 0.16 : 0.06) * tint;
+
+    // slow hum bar rolling down the screen (hardcore)
+    if (hard > 0.5) {
+        float hum = 0.5 + 0.5 * sin((uv.y - time * 0.08) * 6.28318);
+        rgb *= 0.92 + 0.08 * hum;
+    }
 
     // interference: bright noise inside the band
     rgb += band * hash(fc * 0.5 + float2(time * 50.0, 0.0)) * 0.55;

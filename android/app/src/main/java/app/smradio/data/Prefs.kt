@@ -34,6 +34,15 @@ class Prefs(private val context: Context) {
         }
     }
 
+    private val selectedKey = stringPreferencesKey("selected_regions")
+    /** Up to 3 regions shown as tabs, in the order the user picked them. "la" = curated Los Angeles. */
+    val selectedRegions: Flow<List<String>> = context.settingsStore.data.map { prefs ->
+        (prefs[selectedKey] ?: "la,es,se").split(",").map { it.trim() }.filter { it.isNotEmpty() }.take(3)
+    }
+    suspend fun saveSelectedRegions(ids: List<String>) {
+        context.settingsStore.edit { it[selectedKey] = ids.take(3).joinToString(",") }
+    }
+
     private val regionKey = stringPreferencesKey("region")
     val region: Flow<String> = context.settingsStore.data.map { it[regionKey] ?: "la" }
     suspend fun saveRegion(id: String) {

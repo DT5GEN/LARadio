@@ -76,9 +76,53 @@ class CatalogRepository(private val context: Context, private val http: OkHttpCl
     private val json = Json { ignoreUnknownKeys = true; coerceInputValues = true }
     private val cacheFile = File(context.filesDir, "stations-cache.json")
 
-    private val _catalog = MutableStateFlow(loadInitial())
+    /** stations of countries chosen by the user, downloaded by the app (CountrySync) */
+    val countrySync = CountrySync(context, http)
+
+    // the catalog from GitHub / assets, and the user's own synced countries on top of it
+    @Volatile private var base: Catalog = loadInitial()
+    @Volatile private var synced: Map<String, SyncedCountry> = countrySync.loadAll()
+
+    private val _catalog = MutableStateFlow(compose())
     val catalog: StateFlow<Catalog> = _catalog
     val current: Catalog get() = _catalog.value
+
+    /** country code -> (time of the last sync, number of stations) */
+    private val _syncInfo = MutableStateFlow(infoOf(synced))
+    val syncInfo: StateFlow<Map<String, Pair<Long, Int>>> = _syncInfo
+
+    private fun infoOf(m: Map<String, SyncedCountry>) = m.mapValues { it.value.fetchedAt to it.value.stations.size }
+
+    private fun urlKey(u: String) = u.removePrefix("https://").removePrefix("http://").substringBefore('?')
+
+    /** base catalog + synced countries (curated stations win; duplicates by stream address are skipped) */
+    private fun compose(): Catalog {
+        val b = base
+        val s = synced
+        if (s.isEmpty()) return b
+        val seen = HashSet<String>()
+        b.stations.forEach { st -> st.streams.forEach { seen.add(urlKey(it.url)) } }
+        val extra = ArrayList<Station>()
+        for (c in s.values) for (st in c.stations) {
+            val keys = st.streams.map { urlKey(it.url) }
+            if (keys.isEmpty() || keys.any { it in seen }) continue
+            seen.addAll(keys)
+            extra += st
+        }
+        val regions = b.regions + s.keys.filter { id -> b.regions.none { it.id == id } }.mapNotNull { regionOf(it) }
+        val genres = b.genres + DEFAULT_GENRES.filter { g -> b.genres.none { it.id == g.id } && extra.any { g.id in it.genres } }
+        return b.copy(regions = regions, genres = genres, stations = b.stations + extra)
+    }
+
+    /** Downloads the working stations of [code] again; dead links vanish, new stations appear. Throws on failure. */
+    suspend fun syncCountry(code: String): SyncedCountry {
+        val genreIds = (base.genres.map { it.id } + DEFAULT_GENRES.map { it.id }).toSet()
+        val result = countrySync.sync(code, genreIds)
+        synced = synced + (result.code.lowercase() to result)
+        _syncInfo.value = infoOf(synced)
+        _catalog.value = compose()
+        return result
+    }
 
     private fun parse(text: String): Catalog? = try {
         json.decodeFromString<Catalog>(text).takeIf { it.schemaVersion == 1 && it.stations.isNotEmpty() }
@@ -106,7 +150,8 @@ class CatalogRepository(private val context: Context, private val http: OkHttpCl
                 val text = response.body?.string() ?: return@withContext
                 val parsed = parse(text) ?: return@withContext
                 cacheFile.writeText(text)
-                _catalog.value = parsed
+                base = parsed
+                _catalog.value = compose()
             }
         } catch (e: Exception) {
             Log.w(TAG, "catalog refresh failed: ${e.message}")
