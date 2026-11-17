@@ -99,6 +99,8 @@ fun AppRoot(vm: PlayerViewModel) {
     val selectedIds by vm.selectedRegions.collectAsState(initial = listOf("la", "es", "se"))
     val syncInfo by vm.syncInfo.collectAsState()
     val syncState by vm.syncState.collectAsState()
+    val userMsg by vm.userMsg.collectAsState()
+    val userBusy by vm.userBusy.collectAsState()
     val plans by vm.plans.collectAsState()
     val recordings by vm.recordings.collectAsState()
     val recPlay by vm.recPlay.collectAsState()
@@ -168,6 +170,11 @@ fun AppRoot(vm: PlayerViewModel) {
                     onToggle = vm::toggleCountry,
                     onSync = vm::syncCountry,
                     onSyncAll = vm::syncAllCountries,
+                    userMsg = userMsg,
+                    userBusy = userBusy,
+                    onAddStation = vm::addManualStation,
+                    onImport = vm::importStationsFile,
+                    onClearMsg = vm::clearUserMsg,
                 )
             } else if (showSchedule) {
                 ScheduleScreen(

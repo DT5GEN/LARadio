@@ -83,6 +83,11 @@ class CatalogRepository(private val context: Context, private val http: OkHttpCl
     @Volatile private var base: Catalog = loadInitial()
     @Volatile private var synced: Map<String, SyncedCountry> = countrySync.loadAll()
 
+    /** stations added by hand or imported from m3u / pls / xspf / json files */
+    private val userStore = UserStationStore(context)
+    @Volatile private var user: List<Station> = userStore.load()
+    val checker = StreamChecker(http)
+
     private val _catalog = MutableStateFlow(compose())
     val catalog: StateFlow<Catalog> = _catalog
     val current: Catalog get() = _catalog.value
@@ -99,17 +104,24 @@ class CatalogRepository(private val context: Context, private val http: OkHttpCl
     private fun compose(): Catalog {
         val b = base
         val s = synced
-        if (s.isEmpty()) return b
+        val u = user
+        if (s.isEmpty() && u.isEmpty()) return b
         val seen = HashSet<String>()
         b.stations.forEach { st -> st.streams.forEach { seen.add(urlKey(it.url)) } }
         val extra = ArrayList<Station>()
+        for (st in u) {
+            val keys = st.streams.map { urlKey(it.url) }
+            if (keys.isEmpty() || keys.any { it in seen }) continue
+            seen.addAll(keys)
+            extra += st
+        }
         for (c in s.values) for (st in c.stations) {
             val keys = st.streams.map { urlKey(it.url) }
             if (keys.isEmpty() || keys.any { it in seen }) continue
             seen.addAll(keys)
             extra += st
         }
-        val regions = b.regions + s.keys.filter { id -> b.regions.none { it.id == id } }.mapNotNull { regionOf(it) }
+        val regions = b.regions + (s.keys + u.map { it.region }).distinct().filter { id -> b.regions.none { it.id == id } }.mapNotNull { regionOf(it) }
         val genres = b.genres + DEFAULT_GENRES.filter { g -> b.genres.none { it.id == g.id } && extra.any { g.id in it.genres } }
         return b.copy(regions = regions, genres = genres, stations = b.stations + extra)
     }
@@ -122,6 +134,30 @@ class CatalogRepository(private val context: Context, private val http: OkHttpCl
         _syncInfo.value = infoOf(synced)
         _catalog.value = compose()
         return result
+    }
+
+    private fun genreIds() = (base.genres.map { it.id } + DEFAULT_GENRES.map { it.id }).toSet()
+
+    /** Adds the user's stations (replacing ones with the same id); returns how many are new. */
+    suspend fun addUserStations(list: List<Station>): Int = withContext(Dispatchers.IO) {
+        val known = user.flatMap { st -> st.streams.map { urlKey(it.url) } }.toHashSet()
+        val fresh = list.filter { st -> st.streams.isNotEmpty() && st.streams.none { urlKey(it.url) in known } }
+        if (fresh.isNotEmpty()) {
+            user = user + fresh
+            userStore.save(user)
+            _catalog.value = compose()
+        }
+        fresh.size
+    }
+
+    /** Imports a file's text: Radio Browser JSON, m3u, pls or xspf. Returns the number of new stations. */
+    suspend fun importText(code: String, text: String): Int {
+        val t = text.trimStart('\uFEFF', ' ', '\n', '\r', '\t')
+        val ids = genreIds()
+        val list = if (t.startsWith("[") || t.startsWith("{")) countrySync.fromJson(t, code, ids)
+        else countrySync.fromEntries(PlaylistParser.parse(t), code, ids)
+        if (list.isEmpty()) throw java.io.IOException("в файле не нашлось подходящих станций")
+        return addUserStations(list)
     }
 
     private fun parse(text: String): Catalog? = try {

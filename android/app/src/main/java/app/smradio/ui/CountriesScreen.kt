@@ -12,7 +12,22 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import app.smradio.data.DEFAULT_GENRES
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -55,7 +70,33 @@ fun CountriesScreen(
     onToggle: (String) -> Unit,
     onSync: (String) -> Unit,
     onSyncAll: () -> Unit,
+    userMsg: Pair<String, Boolean>?,
+    userBusy: Boolean,
+    onAddStation: (code: String, name: String, url: String, genre: String, freq: String) -> Unit,
+    onImport: (code: String, uri: android.net.Uri) -> Unit,
+    onClearMsg: () -> Unit,
 ) {
+    var showAdd by remember { mutableStateOf(false) }
+    var pickForImport by remember { mutableStateOf(false) }
+    var importCode by remember { mutableStateOf<String?>(null) }
+    val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        val code = importCode
+        if (uri != null && code != null) onImport(code, uri)
+        importCode = null
+    }
+    if (pickForImport) {
+        CountryPickDialog("В какую страну импортировать?", selected, { pickForImport = false }) { code ->
+            pickForImport = false
+            importCode = code
+            filePicker.launch(arrayOf("*/*"))
+        }
+    }
+    if (showAdd) {
+        AddStationDialog(selected, userBusy, onDismiss = { showAdd = false }) { code, name, url, genre, freq ->
+            showAdd = false
+            onAddStation(code, name, url, genre, freq)
+        }
+    }
     val chosen = selected.mapNotNull { id -> ENTRIES.find { it.id == id } }
     val others = ENTRIES.filter { it.id !in selected }
     Column(Modifier.fillMaxSize().background(Bg)) {
@@ -79,6 +120,16 @@ fun CountriesScreen(
             color = Muted, fontFamily = FontFamily.Monospace, fontSize = 12.sp,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
         )
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip("＋ СТАНЦИЯ", false, Lit) { if (!userBusy) { onClearMsg(); showAdd = true } }
+            FilterChip("⇩ ИМПОРТ ФАЙЛА", false, Sand) { if (!userBusy) { onClearMsg(); pickForImport = true } }
+        }
+        userMsg?.let { (text, isErr) ->
+            Text(
+                text, color = if (isErr) ErrorRed else Lit, fontFamily = FontFamily.Monospace, fontSize = 12.sp,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+            )
+        }
         LazyColumn(
             Modifier.weight(1f).fillMaxWidth(),
             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
@@ -122,4 +173,84 @@ fun CountriesScreen(
             }
         }
     }
+}
+
+/** Country list in a dialog: the chosen countries first, then all. */
+@Composable
+private fun CountryPickDialog(title: String, selected: List<String>, onDismiss: () -> Unit, onPick: (String) -> Unit) {
+    val first = selected.mapNotNull { id -> ENTRIES.find { it.id == id } }
+    val list = first + ENTRIES.filter { it.id !in selected }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = Panel,
+        title = { Text(title, color = TextMain, fontSize = 16.sp) },
+        text = {
+            LazyColumn(Modifier.heightIn(max = 420.dp)) {
+                items(list, key = { it.id }) { e ->
+                    Text(
+                        "${e.flag} ${e.name}", color = if (e.id in selected) Lit else TextMain, fontSize = 15.sp,
+                        modifier = Modifier.fillMaxWidth().clickable { onPick(e.id) }.padding(vertical = 12.dp),
+                    )
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = { Text("ОТМЕНА", color = Sand, fontWeight = FontWeight.Bold, modifier = Modifier.clickable(onClick = onDismiss).padding(12.dp)) },
+    )
+}
+
+@Composable
+private fun fieldColors() = OutlinedTextFieldDefaults.colors(
+    focusedTextColor = TextMain, unfocusedTextColor = TextMain,
+    focusedBorderColor = Lit, unfocusedBorderColor = Line,
+    focusedLabelColor = Lit, unfocusedLabelColor = Muted, cursorColor = Lit,
+)
+
+/** Manual form: country, name, stream address, genre, optional frequency; the address is checked before saving. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun AddStationDialog(
+    selected: List<String>,
+    busy: Boolean,
+    onDismiss: () -> Unit,
+    onSave: (code: String, name: String, url: String, genre: String, freq: String) -> Unit,
+) {
+    var code by remember { mutableStateOf(selected.firstOrNull { it != "la" } ?: "la") }
+    var name by remember { mutableStateOf("") }
+    var url by remember { mutableStateOf("") }
+    var freq by remember { mutableStateOf("") }
+    var genre by remember { mutableStateOf("eclectic") }
+    var pickCountry by remember { mutableStateOf(false) }
+    if (pickCountry) CountryPickDialog("Страна станции", selected, { pickCountry = false }) { code = it; pickCountry = false }
+    val ent = ENTRIES.find { it.id == code }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = Panel,
+        title = { Text("Новая станция", color = TextMain, fontSize = 18.sp) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    "Страна: ${ent?.flag ?: ""} ${ent?.name ?: code}  ▾", color = Lit, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Panel2).clickable { pickCountry = true }.padding(14.dp),
+                )
+                OutlinedTextField(name, { name = it }, label = { Text("Название") }, singleLine = true, colors = fieldColors(), modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(url, { url = it }, label = { Text("Ссылка на поток (http…)") }, colors = fieldColors(), modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(freq, { freq = it }, label = { Text("Частота (необязательно, напр. 101.2 FM)") }, singleLine = true, colors = fieldColors(), modifier = Modifier.fillMaxWidth())
+                Text("Жанр", color = Muted, fontFamily = FontFamily.Monospace, fontSize = 12.sp)
+                val genres = DEFAULT_GENRES
+                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    genres.forEach { g -> FilterChip(g.nameRu, genre == g.id, Lit) { genre = g.id } }
+                }
+                Spacer(Modifier.height(2.dp))
+                Text("При сохранении приложение проверит, что поток открывается и отдаёт звук.", color = Muted, fontFamily = FontFamily.Monospace, fontSize = 11.sp)
+            }
+        },
+        confirmButton = {
+            Text(
+                if (busy) "…" else "СОХРАНИТЬ", color = Lit, fontWeight = FontWeight.Bold,
+                modifier = Modifier.clickable(enabled = !busy) { onSave(code, name, url, genre, freq) }.padding(12.dp),
+            )
+        },
+        dismissButton = { Text("ОТМЕНА", color = Sand, fontWeight = FontWeight.Bold, modifier = Modifier.clickable(onClick = onDismiss).padding(12.dp)) },
+    )
 }

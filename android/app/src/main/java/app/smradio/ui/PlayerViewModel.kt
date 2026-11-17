@@ -233,6 +233,67 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    private val _userMsg = MutableStateFlow<Pair<String, Boolean>?>(null) // text, isError
+    val userMsg: StateFlow<Pair<String, Boolean>?> = _userMsg.asStateFlow()
+    private val _userBusy = MutableStateFlow(false)
+    val userBusy: StateFlow<Boolean> = _userBusy.asStateFlow()
+
+    fun clearUserMsg() { _userMsg.value = null }
+
+    /** A country that received new stations becomes a tab if there is room (max 3). */
+    private suspend fun ensureSelected(code: String): String {
+        val id = code.lowercase()
+        if (id in selection) return ""
+        if (selection.size >= 3) return " Страна не выбрана: уберите одну из трёх, чтобы увидеть её вкладку."
+        val next = selection + id
+        selection = next
+        container.prefs.saveSelectedRegions(next)
+        container.prefs.saveRegion(id)
+        return " Страна добавлена во вкладки."
+    }
+
+    /** Manual form: checks that the stream really plays, then saves the station. */
+    fun addManualStation(code: String, name: String, address: String, genre: String, freq: String) {
+        if (_userBusy.value) return
+        viewModelScope.launch {
+            _userBusy.value = true
+            _userMsg.value = "Проверяю доступ к станции…" to false
+            try {
+                if (name.isBlank()) throw java.io.IOException("введите название")
+                val ok = container.catalogRepo.checker.check(address)
+                val st = app.smradio.data.userStation(code, name.trim(), ok.url, genre, ok.format, freq, ok.bitrate)
+                val n = container.catalogRepo.addUserStations(listOf(st))
+                _userMsg.value = if (n == 0) "Такая станция уже есть." to true
+                else ("Станция «${name.trim()}» добавлена." + ensureSelected(code)) to false
+            } catch (e: Exception) {
+                _userMsg.value = "Не добавлено: ${e.message ?: "ошибка"}" to true
+            } finally {
+                _userBusy.value = false
+            }
+        }
+    }
+
+    /** File import (Radio Browser json / m3u / pls / xspf) into the chosen country. */
+    fun importStationsFile(code: String, uri: android.net.Uri) {
+        if (_userBusy.value) return
+        viewModelScope.launch {
+            _userBusy.value = true
+            _userMsg.value = "Читаю файл…" to false
+            try {
+                val text = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    getApplication<Application>().contentResolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8) }
+                } ?: throw java.io.IOException("не удалось открыть файл")
+                val n = container.catalogRepo.importText(code, text)
+                _userMsg.value = (if (n == 0) "Все станции из файла уже были добавлены." else "Импортировано станций: $n. Рабочий ли поток, проверяется при запуске.") +
+                    ensureSelected(code) to false
+            } catch (e: Exception) {
+                _userMsg.value = "Импорт не удался: ${e.message ?: "ошибка"}" to true
+            } finally {
+                _userBusy.value = false
+            }
+        }
+    }
+
     fun syncCountry(id: String) { viewModelScope.launch { doSync(id) } }
 
     fun syncAllCountries() { viewModelScope.launch { selection.forEach { doSync(it) } } }

@@ -23,7 +23,7 @@ import okhttp3.Dns
 data class SyncedCountry(val code: String, val fetchedAt: Long, val stations: List<Station>)
 
 @Serializable
-private data class RbStation(
+internal data class RbStation(
     val stationuuid: String = "",
     val name: String = "",
     val url: String = "",
@@ -63,53 +63,7 @@ class CountrySync(private val context: Context, private val http: OkHttpClient) 
     suspend fun sync(code: String, genreIds: Set<String>): SyncedCountry = withContext(Dispatchers.IO) {
         val cc = code.uppercase()
         val raw = fetch(cc)
-        val seenUrl = HashSet<String>()
-        val seenName = HashSet<String>()
-        val brand = HashMap<String, Int>()
-        val stations = ArrayList<Station>()
-        for (x in raw.sortedByDescending { it.clickcount }) {
-            if (stations.size >= MAX_PER_COUNTRY) break
-            if (x.lastcheckok != 1 || x.name.isBlank()) continue
-            val url = x.urlResolved.ifBlank { x.url }
-            if (!url.startsWith("http")) continue
-            val codec = x.codec.lowercase()
-            val hls = x.hls == 1
-            if (!hls && !(codec.contains("mp3") || codec.contains("aac") || codec.contains("ogg") || codec.contains("opus") || codec.contains("flac"))) continue
-            val name = x.name.split(" - ").first().trim().ifEmpty { x.name.trim() }
-            val nameKey = name.lowercase().filter { it.isLetterOrDigit() }
-            val urlKey = url.removePrefix("https://").removePrefix("http://").substringBefore('?')
-            if (nameKey.isEmpty() || !seenUrl.add(urlKey) || !seenName.add(nameKey)) continue
-            val b = name.lowercase().split(Regex("\\s+")).first()
-            if ((brand[b] ?: 0) >= 3) continue
-            brand[b] = (brand[b] ?: 0) + 1
-            var genre = genreOf(x.tags, name)
-            if (genre !in genreIds) genre = if ("eclectic" in genreIds) "eclectic" else genreIds.firstOrNull() ?: "eclectic"
-            val freq = Regex("(\\d{2,3}\\.\\d)\\s*(FM|AM)?", RegexOption.IGNORE_CASE).find(x.name)
-            val kbps = x.bitrate
-            val format = when {
-                hls -> "hls"
-                codec.contains("aac") -> "aac"
-                codec.contains("ogg") || codec.contains("opus") -> "ogg"
-                codec.contains("flac") -> "flac"
-                else -> "mp3"
-            }
-            stations += Station(
-                id = "rb-${cc.lowercase()}-${x.stationuuid.take(8)}",
-                name = name,
-                region = cc.lowercase(),
-                frequency = freq?.let { "${it.groupValues[1]} ${(it.groupValues[2].ifEmpty { "FM" }).uppercase()}" } ?: "WEB",
-                genres = listOf(genre),
-                description = x.tags.split(",").map { it.trim() }.filter { it.isNotEmpty() }.take(3).joinToString(", ").ifEmpty { null },
-                homepage = x.homepage.ifBlank { null },
-                streams = listOf(
-                    Stream(
-                        url = url, format = format, bitrate = kbps.takeIf { it > 0 },
-                        quality = if (kbps >= 96) "high" else if (kbps in 1..47) "low" else "medium",
-                        https = url.startsWith("https:"),
-                    )
-                ),
-            )
-        }
+        val stations = convert(raw, cc, genreIds, MAX_PER_COUNTRY)
         if (stations.isEmpty()) throw IOException("В базе нет подходящих станций для этой страны")
         val result = SyncedCountry(cc.lowercase(), System.currentTimeMillis(), stations)
         val tmp = File(context.filesDir, "synced-${cc.lowercase()}.tmp")
@@ -174,8 +128,84 @@ class CountrySync(private val context: Context, private val http: OkHttpClient) 
         throw IOException("Нет связи с базой станций: " + errors.entries.joinToString("; ") { "${it.key}: ${it.value}" })
     }
 
+    /** Radio Browser records -> app stations (working ones only, deduplicated, popular first). */
+    internal fun convert(raw: List<RbStation>, cc: String, genreIds: Set<String>, max: Int): List<Station> {
+        val seenUrl = HashSet<String>()
+        val seenName = HashSet<String>()
+        val brand = HashMap<String, Int>()
+        val stations = ArrayList<Station>()
+        for (x in raw.sortedByDescending { it.clickcount }) {
+            if (stations.size >= max) break
+            if (x.lastcheckok != 1 || x.name.isBlank()) continue
+            val url = x.urlResolved.ifBlank { x.url }
+            if (!url.startsWith("http")) continue
+            val codec = x.codec.lowercase()
+            val hls = x.hls == 1
+            if (!hls && !(codec.contains("mp3") || codec.contains("aac") || codec.contains("ogg") || codec.contains("opus") || codec.contains("flac"))) continue
+            val name = x.name.split(" - ").first().trim().ifEmpty { x.name.trim() }
+            val nameKey = name.lowercase().filter { it.isLetterOrDigit() }
+            val urlKey = url.removePrefix("https://").removePrefix("http://").substringBefore('?')
+            if (nameKey.isEmpty() || !seenUrl.add(urlKey) || !seenName.add(nameKey)) continue
+            val b = name.lowercase().split(Regex("\\s+")).first()
+            if ((brand[b] ?: 0) >= 3) continue
+            brand[b] = (brand[b] ?: 0) + 1
+            var genre = genreOf(x.tags, name)
+            if (genre !in genreIds) genre = if ("eclectic" in genreIds) "eclectic" else genreIds.firstOrNull() ?: "eclectic"
+            val freq = Regex("(\\d{2,3}\\.\\d)\\s*(FM|AM)?", RegexOption.IGNORE_CASE).find(x.name)
+            val kbps = x.bitrate
+            val format = when {
+                hls -> "hls"
+                codec.contains("aac") -> "aac"
+                codec.contains("ogg") || codec.contains("opus") -> "ogg"
+                codec.contains("flac") -> "flac"
+                else -> "mp3"
+            }
+            stations += Station(
+                id = "rb-${cc.lowercase()}-${x.stationuuid.take(8)}",
+                name = name,
+                region = cc.lowercase(),
+                frequency = freq?.let { "${it.groupValues[1]} ${(it.groupValues[2].ifEmpty { "FM" }).uppercase()}" } ?: "WEB",
+                genres = listOf(genre),
+                description = x.tags.split(",").map { it.trim() }.filter { it.isNotEmpty() }.take(3).joinToString(", ").ifEmpty { null },
+                homepage = x.homepage.ifBlank { null },
+                streams = listOf(
+                    Stream(
+                        url = url, format = format, bitrate = kbps.takeIf { it > 0 },
+                        quality = if (kbps >= 96) "high" else if (kbps in 1..47) "low" else "medium",
+                        https = url.startsWith("https:"),
+                    )
+                ),
+            )
+        }
+        return stations
+    }
+
+    /** Parses a Radio Browser JSON export (the "json/stations/bycountrycodeexact/XX" file). */
+    fun fromJson(text: String, cc: String, genreIds: Set<String>): List<Station> =
+        convert(json.decodeFromString(ListSerializer(RbStation.serializer()), text), cc.uppercase(), genreIds, IMPORT_MAX)
+
+    /** Plain (name, address) pairs from m3u / pls / xspf files: no genre data, so the genre is guessed from the name. */
+    fun fromEntries(entries: List<Pair<String, String>>, cc: String, genreIds: Set<String>): List<Station> {
+        val seenUrl = HashSet<String>()
+        val seenName = HashSet<String>()
+        val out = ArrayList<Station>()
+        for ((rawName, rawUrl) in entries) {
+            if (out.size >= IMPORT_MAX) break
+            val url = rawUrl.trim()
+            if (!url.startsWith("http")) continue
+            val name = rawName.trim().ifEmpty { url.substringAfter("://").substringBefore('/') }
+            val nk = name.lowercase().filter { it.isLetterOrDigit() }
+            val uk = url.removePrefix("https://").removePrefix("http://").substringBefore('?')
+            if (!seenUrl.add(uk) || (nk.isNotEmpty() && !seenName.add(nk))) continue
+            var genre = genreOf("", name)
+            if (genre !in genreIds) genre = "eclectic"
+            out += userStation(cc, name, url, genre, guessFormat(url), null, null)
+        }
+        return out
+    }
+
     /** Same keyword rules as catalog/src/import.ts genreOf(). */
-    private fun genreOf(tags: String, name: String): String {
+    internal fun genreOf(tags: String, name: String): String {
         val t = "$tags $name".lowercase()
         fun has(vararg w: String) = w.any { t.contains(it) }
         return when {
@@ -203,6 +233,7 @@ class CountrySync(private val context: Context, private val http: OkHttpClient) 
     private companion object {
         const val TAG = "CountrySync"
         const val MAX_PER_COUNTRY = 300
+        const val IMPORT_MAX = 500
     }
 }
 
@@ -240,3 +271,30 @@ private class FallbackDns(private val http: OkHttpClient) : Dns {
         return emptyList()
     }
 }
+
+fun guessFormat(url: String): String {
+    val u = url.substringBefore('?').lowercase()
+    return when {
+        u.endsWith(".m3u8") -> "hls"
+        u.endsWith(".aac") || u.endsWith(".aacp") -> "aac"
+        u.endsWith(".ogg") || u.endsWith(".opus") -> "ogg"
+        else -> "mp3"
+    }
+}
+
+/** A station added by the user (manual form or file import). */
+fun userStation(cc: String, name: String, url: String, genre: String, format: String, freq: String?, kbps: Int?): Station =
+    Station(
+        id = "u-${cc.lowercase()}-" + Integer.toHexString((url.removePrefix("https://").removePrefix("http://").substringBefore('?')).hashCode()),
+        name = name,
+        region = cc.lowercase(),
+        frequency = freq?.takeIf { it.isNotBlank() } ?: "WEB",
+        genres = listOf(genre),
+        streams = listOf(
+            Stream(
+                url = url, format = format, bitrate = kbps?.takeIf { it > 0 },
+                quality = if ((kbps ?: 0) >= 96) "high" else if ((kbps ?: 99) in 1..47) "low" else "medium",
+                https = url.startsWith("https:"),
+            )
+        ),
+    )
