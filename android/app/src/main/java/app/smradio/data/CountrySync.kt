@@ -56,6 +56,15 @@ class CountrySync(private val context: Context, private val http: OkHttpClient) 
                 Log.w(TAG, "bad file ${f.name}", t)
             }
         }
+        // lists bundled with the app (assets/seed/synced-xx.json): used until the country is synced on the device
+        try {
+            context.assets.list("seed")?.filter { it.startsWith("synced-") && it.endsWith(".json") }?.forEach { n ->
+                val s = json.decodeFromString(SyncedCountry.serializer(), context.assets.open("seed/$n").bufferedReader().use { it.readText() })
+                if (out[s.code.lowercase()] == null) out[s.code.lowercase()] = s
+            }
+        } catch (t: Throwable) {
+            Log.w(TAG, "seed load failed", t)
+        }
         return out
     }
 
