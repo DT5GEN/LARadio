@@ -237,6 +237,8 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** REC: start / stop saving the song that is playing. */
+    fun cancelArm() { DebugLog.i("UI", "нажато: отмена ожидания песни"); container.recorder.disarm() }
+
     fun toggleRecord() {
         DebugLog.i("UI", "нажата кнопка REC")
         val u = _ui.value

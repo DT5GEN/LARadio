@@ -129,13 +129,35 @@ class TrackRecorder(private val context: Context, private val store: RecordingSt
                 synchronized(lock) {
                     when {
                         active != null -> finish()
-                        armed != null -> { armed = null; say("Ожидание отменено"); publish(force = true) }
+                        armed != null -> {
+                            // a second press while waiting means "record right now"
+                            armed = null
+                            DebugLog.i("REC", "повторное нажатие при ожидании: пишу с текущего момента")
+                            begin(meta?.copy(wholeOnly = false))
+                        }
                         else -> begin(meta)
                     }
                 }
             } catch (t: Throwable) {
                 Log.w(TAG, "toggle failed", t)
             }
+        }
+    }
+
+    /** Cancel the "wait for the next song" state without recording. */
+    fun disarm() {
+        io.execute {
+            synchronized(lock) {
+                if (armed != null) { armed = null; say("Ожидание песни отменено"); publish(force = true) }
+            }
+        }
+    }
+
+    private fun buzz(ms: Long) {
+        try {
+            val v = context.getSystemService(android.os.Vibrator::class.java) ?: return
+            v.vibrate(android.os.VibrationEffect.createOneShot(ms, android.os.VibrationEffect.DEFAULT_AMPLITUDE))
+        } catch (_: Throwable) {
         }
     }
 
@@ -255,6 +277,7 @@ class TrackRecorder(private val context: Context, private val store: RecordingSt
         val (shown, music) = parseStreamTitle(title)
         currentTitle = if (music && shown.isNotEmpty()) shown else null
         // the first title of a connection is "whatever is playing now": it is not a real song start
+        DebugLog.i("REC", "метка эфира: «$shown» · песня=$music · с начала=$sawTitle · ждём=${armed != null} · пишем=${active != null} · исходное: ${title.take(80)}")
         markers.addLast(Marker(totalAbs, shown, fromStart = sawTitle, music = music))
         sawTitle = true
         active?.let { if (it.autoStop) finish() }
@@ -269,7 +292,8 @@ class TrackRecorder(private val context: Context, private val store: RecordingSt
         val f = fmt ?: return say("Формат потока не поддерживается для записи")
         val sink = openSink(m.title, meta.stationName ?: icyName, f) ?: return say("Не удалось создать файл")
         active = Active(sink.first, m.title, partial = false, autoStop = true, startedAt = SystemClock.elapsedRealtime(), meta = meta, close = sink.second)
-        say("Пишу песню целиком: ${m.title}")
+        buzz(150)
+        say("● ПОШЛА ЗАПИСЬ: ${m.title}")
         publish(force = true)
     }
 
@@ -343,6 +367,7 @@ class TrackRecorder(private val context: Context, private val store: RecordingSt
         if (meta?.wholeOnly == true && !cont && metaint > 0 && markers.isNotEmpty()) {
             val whole = cur != null && cur.music && cur.fromStart
             if (!whole) {
+                DebugLog.i("REC", "взвод: текущая песня ${cur?.title ?: "—"} (песня=${cur?.music}, с начала=${cur?.fromStart}), меток ${markers.size}")
                 armed = meta
                 armedAt = SystemClock.elapsedRealtime()
                 say("Эта песня началась до подключения — жду следующую и запишу её целиком (REC ещё раз — отмена)")
@@ -402,6 +427,7 @@ class TrackRecorder(private val context: Context, private val store: RecordingSt
                 )
             } catch (e: Throwable) { Log.w(TAG, "index failed", e) }
         }
+        if (!tooShort && name != null) buzz(60)
         say(
             when {
                 tooShort -> "Слишком коротко — не сохранено"
@@ -427,7 +453,7 @@ class TrackRecorder(private val context: Context, private val store: RecordingSt
         _state.value = RecState(
             recording = a != null,
             title = a?.title ?: currentTitle,
-            seconds = if (a != null) ((now - a.startedAt) / 1000).toInt() else 0,
+            seconds = if (a != null) ((now - a.startedAt) / 1000).toInt() else if (armed != null) ((now - armedAt) / 1000).toInt() else 0,
             canRecord = fmt != null && chunks.isNotEmpty(),
             message = message,
             armed = armed != null,

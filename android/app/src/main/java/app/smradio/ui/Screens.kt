@@ -310,6 +310,7 @@ fun AppRoot(vm: PlayerViewModel) {
                     sleepEnd = vm.sleepEnd,
                     debug = settings.debug,
                     onLog = { showLog = true },
+                    onCancelArm = vm::cancelArm,
                 )
             },
         ) { padding ->
@@ -534,6 +535,7 @@ private fun MiniPlayer(
     sleepEnd: StateFlow<Long?>,
     debug: Boolean,
     onLog: () -> Unit,
+    onCancelArm: () -> Unit = {},
 ) {
     Column(
         Modifier
@@ -547,7 +549,7 @@ private fun MiniPlayer(
             Text(T.PICK_STATION, color = Muted, fontFamily = FontFamily.Monospace, fontSize = 13.sp, modifier = Modifier.padding(vertical = 12.dp))
             return@Column
         }
-        InfoLine(ui.info, bufferedSec, sleepEnd, rec, onRec, eqOn, onEq)
+        InfoLine(ui.info, bufferedSec, sleepEnd, rec, onRec, eqOn, onEq, onCancelArm)
         if (debug) {
             LogConsole(Modifier.fillMaxWidth().height(100.dp).padding(bottom = 8.dp), onLog)
         } else SegmentBars(
@@ -593,6 +595,7 @@ private fun InfoLine(
     onRec: () -> Unit,
     eqOn: Boolean,
     onEq: () -> Unit,
+    onCancelArm: () -> Unit = {},
 ) {
     val buffered by bufferedSec.collectAsState()
     val end by sleepEnd.collectAsState()
@@ -613,7 +616,7 @@ private fun InfoLine(
     }
     val left = when {
         rec.recording -> "● ЗАПИСЬ ${clock(rec.seconds)}" + (rec.title?.let { "  $it" } ?: "")
-        rec.armed -> "◌ ЖДУ НАЧАЛА СЛЕДУЮЩЕЙ ПЕСНИ"
+        rec.armed -> "◌ ЖДУ НОВУЮ ПЕСНЮ ${clock(rec.seconds)}" + (rec.title?.let { " · сейчас: $it" } ?: "")
         else -> info
     }
     Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -624,7 +627,8 @@ private fun InfoLine(
         if (parts.isNotEmpty() && !rec.recording) {
             Text(parts.joinToString("   "), color = Muted, fontFamily = FontFamily.Monospace, fontSize = 11.sp, maxLines = 1)
         }
-        InfoChip(if (rec.recording) "■ СТОП" else if (rec.armed) "◌ ЖДУ" else "● REC", rec.recording || rec.armed, if (rec.recording || rec.canRecord) ErrorRed else Dim, onRec)
+        if (rec.armed) InfoChip("✕", false, Muted, onCancelArm)
+        InfoChip(if (rec.recording) "■ СТОП" else if (rec.armed) "● СЕЙЧАС" else "● REC", rec.recording || rec.armed, if (rec.recording || rec.canRecord || rec.armed) ErrorRed else Dim, onRec)
         InfoChip("EQ", eqOn, if (eqOn) Lit else Muted, onEq)
     }
 }
