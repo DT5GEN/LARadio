@@ -713,9 +713,13 @@ class PlaybackService : MediaLibraryService() {
                             "ПЛЕЕР НЕ ПЕРЕКЛЮЧИЛСЯ на ${nameOf(wanted)}: играет ${nameOf(cur)} · состояние ${stateName(player.playbackState)} · playWhenReady=${player.playWhenReady} · " +
                                 "элементов ${player.mediaItemCount} · индекс ${player.currentMediaItemIndex} · команда смены списка доступна=${player.isCommandAvailable(Player.COMMAND_CHANGE_MEDIA_ITEMS)} — ставлю список напрямую"
                         )
-                        player.setMediaItems(items, idx, C.TIME_UNSET)
-                        player.prepare()
-                        player.play()
+                        try {
+                            player.setMediaItems(items, idx, C.TIME_UNSET)
+                            player.prepare()
+                            player.play()
+                        } catch (t: Throwable) {
+                            DebugLog.e("Library", "не удалось поставить станцию напрямую: ${nameOf(wanted)}", t)
+                        }
                     }
                 }, 700L)
             }
