@@ -81,9 +81,39 @@ class TrackRecorder(private val context: Context, private val store: RecordingSt
         val meta: RecMeta?,
         /** returns (file name, uri) when kept */
         val close: (keep: Boolean) -> Pair<String, String>?,
+        val ext: String,
     ) {
         var bytes = 0L
-        fun write(b: ByteArray, off: Int, n: Int) { out.write(b, off, n); bytes += n }
+        /** bytes dropped in front of the first whole audio frame */
+        var skipped = 0
+        private var synced = false
+        private val pending = ByteArrayOutputStream()
+
+        /** The first bytes are held back until a clean frame start is found, so the file begins with a whole frame. */
+        fun write(b: ByteArray, off: Int, n: Int) {
+            if (synced) { out.write(b, off, n); bytes += n; return }
+            pending.write(b, off, n)
+            val buf = pending.toByteArray()
+            val at = FrameSync.find(ext, buf, buf.size)
+            if (at >= 0) release(buf, at)
+            else if (buf.size >= FrameSync.GIVE_UP) release(buf, 0)
+        }
+
+        private fun release(buf: ByteArray, at: Int) {
+            synced = true
+            skipped = at
+            out.write(buf, at, buf.size - at)
+            bytes += buf.size - at
+            pending.reset()
+        }
+
+        /** Called before closing: whatever is still held back goes to the file as it is. */
+        fun flushPending() {
+            if (synced) return
+            val buf = pending.toByteArray()
+            val at = FrameSync.find(ext, buf, buf.size)
+            release(buf, if (at > 0) at else 0)
+        }
     }
 
     val state: StateFlow<RecState> get() = _state
@@ -96,6 +126,7 @@ class TrackRecorder(private val context: Context, private val store: RecordingSt
 
     private val lock = Any()
     private val io = Executors.newSingleThreadExecutor()
+    private val verifyExec = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
 
     private val chunks = ArrayDeque<Chunk>()
@@ -291,7 +322,7 @@ class TrackRecorder(private val context: Context, private val store: RecordingSt
         armed = null
         val f = fmt ?: return say("Формат потока не поддерживается для записи")
         val sink = openSink(m.title, meta.stationName ?: icyName, f) ?: return say("Не удалось создать файл")
-        active = Active(sink.first, m.title, partial = false, autoStop = true, startedAt = SystemClock.elapsedRealtime(), meta = meta, close = sink.second)
+        active = Active(sink.first, m.title, partial = false, autoStop = true, startedAt = SystemClock.elapsedRealtime(), meta = meta, close = sink.second, ext = f.ext)
         buzz(150)
         say("● ПОШЛА ЗАПИСЬ: ${m.title}")
         publish(force = true)
@@ -384,7 +415,7 @@ class TrackRecorder(private val context: Context, private val store: RecordingSt
         if (cont) say("Идёт запись эфира — нажмите СТОП, чтобы сохранить")
 
         val sink = openSink(title, station, f) ?: return say("Не удалось создать файл")
-        val a = Active(sink.first, title, partial, autoStop = !cont && cur != null, startedAt = SystemClock.elapsedRealtime(), meta = meta, close = sink.second)
+        val a = Active(sink.first, title, partial, autoStop = !cont && cur != null, startedAt = SystemClock.elapsedRealtime(), meta = meta, close = sink.second, ext = f.ext)
         // backfill from the rolling buffer
         val stop = endAbs ?: totalAbs
         for (c in chunks) {
@@ -401,16 +432,19 @@ class TrackRecorder(private val context: Context, private val store: RecordingSt
     private fun finish() {
         val a = active ?: return
         active = null
+        try { a.flushPending() } catch (t: Throwable) { DebugLog.e("REC", "запись хвоста не удалась", t) }
         val tooShort = a.bytes < MIN_BYTES
-        val saved = try { a.close(!tooShort) } catch (t: Throwable) { Log.w(TAG, "close failed", t); null }
+        val saved = try { a.close(!tooShort) } catch (t: Throwable) { DebugLog.e("REC", "закрытие файла не удалось", t); null }
         val name = saved?.first
+        DebugLog.i("REC", "файл закрыт: записано ${a.bytes / 1024} КБ, обрезано до начала кадра ${a.skipped} Б, формат .${a.ext}, сохранён=${saved != null}")
         if (saved != null) {
             val t = a.title ?: name!!.substringBeforeLast('.')
             val hasArtist = a.title != null && a.title.contains(" - ")
+            val recId = "r" + System.currentTimeMillis()
             try {
                 store.add(
                     Recording(
-                        id = "r" + System.currentTimeMillis(),
+                        id = recId,
                         uri = saved.second,
                         fileName = saved.first,
                         title = if (hasArtist) t.substringAfter(" - ") else t,
@@ -426,6 +460,19 @@ class TrackRecorder(private val context: Context, private val store: RecordingSt
                     )
                 )
             } catch (e: Throwable) { Log.w(TAG, "index failed", e) }
+            // look at the file as a player would; off the lock so the stream is never held up
+            val uri = saved.second
+            verifyExec.execute {
+                val r = RecVerify.probe(context, uri)
+                if (r.ok) {
+                    DebugLog.i("REC", "проверка файла ✓ $name · ${r.describe()}")
+                    store.update(recId) { it.copy(sizeBytes = r.diskBytes, durationSec = (r.durationMs / 1000).toInt(), broken = false) }
+                } else {
+                    DebugLog.e("REC", "проверка файла ✗ $name · ${r.describe()}")
+                    store.update(recId) { it.copy(broken = true) }
+                    synchronized(lock) { say("Файл сохранён, но система его не читает — пришлите журнал") }
+                }
+            }
         }
         if (!tooShort && name != null) buzz(60)
         say(

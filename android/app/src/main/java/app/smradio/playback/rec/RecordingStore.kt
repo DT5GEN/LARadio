@@ -9,6 +9,7 @@ import android.os.Looper
 import android.os.PowerManager
 import android.provider.MediaStore
 import android.util.Log
+import app.smradio.debug.DebugLog
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.Serializable
@@ -34,6 +35,8 @@ data class Recording(
     val partial: Boolean = false,
     /** "song" (REC button) or "show" (scheduled recording of a whole broadcast) */
     val kind: String = "song",
+    /** the system could not read the file when it was checked */
+    val broken: Boolean = false,
 )
 
 /** Index of recordings (filesDir/recordings.json); the audio files themselves live in Music/SantaMonicaRadio. */
@@ -59,6 +62,49 @@ class RecordingStore(private val context: Context) {
 
     @Synchronized
     fun add(r: Recording) = save(listOf(r) + _items.value)
+
+    @Synchronized
+    fun update(id: String, f: (Recording) -> Recording) {
+        if (_items.value.none { it.id == id }) return
+        save(_items.value.map { if (it.id == id) f(it) else it })
+    }
+
+    /**
+     * Checks every saved file the way a player would and logs the verdict (so the exported log says why a file does not
+     * play). Raw .aac files that start with a half frame (saved by earlier versions) are repaired in place.
+     * Call off the main thread.
+     */
+    fun audit() {
+        val list = _items.value
+        var bad = 0
+        var fixed = 0
+        for (r in list) {
+            try {
+                var res = RecVerify.probe(context, r.uri)
+                if (!res.ok) {
+                    DebugLog.w("RecAudit", "не читается: ${r.fileName} · индекс ${r.sizeBytes / 1024} КБ · ${res.describe()}")
+                    val cut = RecVerify.repairHead(context, r.uri, r.fileName.substringAfterLast('.', "").lowercase())
+                    if (cut > 0) {
+                        res = RecVerify.probe(context, r.uri)
+                        DebugLog.i("RecAudit", "починено: срезано $cut Б в начале ${r.fileName} · ${if (res.ok) "теперь читается" else "всё ещё не читается"} · ${res.describe()}")
+                        if (res.ok) fixed++
+                    } else if (cut < 0) {
+                        DebugLog.w("RecAudit", "починить не удалось: ${r.fileName}")
+                    }
+                }
+                if (!res.ok) bad++
+                val broken = !res.ok
+                if (broken != r.broken || (res.ok && (res.diskBytes != r.sizeBytes || res.durationMs / 1000 != r.durationSec.toLong()))) {
+                    update(r.id) {
+                        if (res.ok) it.copy(broken = false, sizeBytes = res.diskBytes, durationSec = (res.durationMs / 1000).toInt()) else it.copy(broken = true)
+                    }
+                }
+            } catch (t: Throwable) {
+                DebugLog.e("RecAudit", "сбой проверки ${r.fileName}", t)
+            }
+        }
+        DebugLog.i("RecAudit", "проверено записей: ${list.size}, не читаются: $bad, починено: $fixed")
+    }
 
     @Synchronized
     fun remove(id: String) {
@@ -100,6 +146,8 @@ data class RecPlayState(
     val playing: Boolean = false,
     val posMs: Int = 0,
     val durMs: Int = 0,
+    /** why the file could not be played, shown under the title */
+    val error: String? = null,
 )
 
 /** Plays saved recordings (separate from the station player; starting one pauses the radio via [onStarted]). */
@@ -123,32 +171,51 @@ class RecPlayer(private val context: Context) {
         }
     }
 
-    fun play(r: Recording, list: List<Recording>) {
+    fun play(r: Recording, list: List<Recording>) = start(r, list, viaFd = false)
+
+    private fun start(r: Recording, list: List<Recording>, viaFd: Boolean) {
         release()
         queue = list
         onStarted?.invoke()
+        DebugLog.i("RecPlay", "играть: ${r.fileName} · ${if (viaFd) "через дескриптор" else "по адресу"} · ${r.uri}")
         try {
             val p = MediaPlayer()
             p.setWakeMode(context, PowerManager.PARTIAL_WAKE_LOCK)
             p.setAudioAttributes(
                 AudioAttributes.Builder().setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).setUsage(AudioAttributes.USAGE_MEDIA).build()
             )
-            p.setDataSource(context, Uri.parse(r.uri))
+            if (viaFd) {
+                val pfd = context.contentResolver.openFileDescriptor(Uri.parse(r.uri), "r")
+                    ?: throw IllegalStateException("файл не открывается")
+                try { p.setDataSource(pfd.fileDescriptor) } finally { pfd.close() }
+            } else {
+                p.setDataSource(context, Uri.parse(r.uri))
+            }
             p.setOnPreparedListener {
                 it.start()
+                DebugLog.i("RecPlay", "играет: ${r.fileName} · длительность ${it.duration / 1000} с")
                 _state.value = RecPlayState(r.id, true, 0, it.duration.coerceAtLeast(0))
                 handler.removeCallbacks(ticker)
                 handler.post(ticker)
             }
             p.setOnCompletionListener { step(+1, autoStop = true) }
-            p.setOnErrorListener { _, _, _ -> stop(); true }
+            p.setOnErrorListener { _, what, extra ->
+                DebugLog.e("RecPlay", "ошибка плеера what=$what extra=$extra · ${r.fileName} (${if (viaFd) "дескриптор" else "адрес"})")
+                handler.post { if (!viaFd) start(r, list, true) else fail(r, "Файл не воспроизводится (код $what/$extra)") }
+                true
+            }
             mp = p
             _state.value = RecPlayState(r.id, true, 0, 0)
             p.prepareAsync()
         } catch (t: Throwable) {
-            Log.w("RecPlayer", "play failed", t)
-            stop()
+            DebugLog.e("RecPlay", "не удалось открыть ${r.fileName} (${if (viaFd) "дескриптор" else "адрес"})", t)
+            if (!viaFd) start(r, list, true) else fail(r, "Файл не открывается: ${t.message ?: t.javaClass.simpleName}")
         }
+    }
+
+    private fun fail(r: Recording, msg: String) {
+        release()
+        _state.value = RecPlayState(r.id, false, 0, 0, msg)
     }
 
     fun toggle() {

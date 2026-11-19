@@ -133,6 +133,9 @@ fun RecordingsScreen(
                     cur?.let { (it.artist?.let { a -> "$a — " } ?: "") + it.title } ?: "",
                     color = TextMain, fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
+                if (play.error != null) {
+                    Text(play.error, color = Color(0xFFE0A030), fontFamily = FontFamily.Monospace, fontSize = 12.sp)
+                }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(clock(play.posMs / 1000), color = Lit, fontFamily = FontFamily.Monospace, fontSize = 12.sp)
                     ProgressBar(
@@ -202,6 +205,7 @@ private fun RecordingRow(r: Recording, genreName: Map<String, String>, active: B
         r.genres.mapNotNull { genreName[it] }.take(2).joinToString(", ").takeIf { it.isNotEmpty() },
         date,
         clock(r.durationSec).let { if (r.partial) "~$it" else it },
+        if (r.broken) "⚠ не читается" else null,
     ).filterNotNull().joinToString(" · ")
     Row(
         Modifier.fillMaxWidth().clip(shape).background(if (active) Dim else Panel2).clickable(onClick = onClick).padding(start = 14.dp),

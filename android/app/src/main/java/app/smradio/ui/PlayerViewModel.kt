@@ -139,7 +139,7 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
             container.catalogRepo.refresh()
             autoSync()
         }
-        viewModelScope.launch(Dispatchers.IO) { container.recordings.prune() }
+        viewModelScope.launch(Dispatchers.IO) { container.recordings.prune(); container.recordings.audit() }
         container.recPlayer.onStarted = { controller?.pause() }
         val token = SessionToken(app, ComponentName(app, PlaybackService::class.java))
         val future = MediaController.Builder(app, token).setListener(sessionListener).buildAsync()
