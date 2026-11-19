@@ -47,7 +47,10 @@ object DebugLog {
         try {
             val prev = File(d, "current.log")
             if (prev.exists()) {
-                val lines = prev.readLines().takeLast(600)
+                // the tail of the previous run plus every error / crash / exit-reason line of the earlier part
+                val all = prev.readLines()
+                val tailFrom = (all.size - 400).coerceAtLeast(0)
+                val lines = all.filterIndexed { i, l -> i >= tailFrom || " E " in l || "CRASH" in l || " Exit:" in l }.takeLast(700)
                 synchronized(lock) { lines.forEach { buf.addLast(Entry(0L, Level.INFO, "prev", it)) } }
             }
         } catch (_: Throwable) {
@@ -112,13 +115,24 @@ object DebugLog {
     /** Entries of the last [minutes] minutes as text with a header describing the device and the app state. */
     fun export(minutes: Int, header: String): String {
         val since = System.currentTimeMillis() - minutes * 60_000L
-        val items = synchronized(lock) { buf.filter { it.time >= since } }
+        val everything = minutes >= 24 * 60
+        val items = synchronized(lock) { buf.filter { it.tag != "prev" && it.time >= since } }
+        // the previous run (what happened before a crash or a restart) is part of every export
+        val prevAll = synchronized(lock) { buf.filter { it.tag == "prev" }.map { it.msg } }
+        val prevKeep = if (everything) prevAll else prevAll.filterIndexed { i, l ->
+            i >= prevAll.size - 80 || " E " in l || " W " in l || "CRASH" in l || " Exit:" in l
+        }
         return buildString {
             appendLine("Santa Monica Radio — журнал за последние $minutes мин")
             appendLine("Сформирован: ${STAMP.format(Date())}")
             appendLine(header)
             appendLine("Записей: ${items.size}, ошибок и предупреждений: ${items.count { it.level != Level.INFO }}")
             appendLine("----")
+            if (prevKeep.isNotEmpty()) {
+                appendLine("--- конец предыдущего запуска (${prevKeep.size} строк) ---")
+                prevKeep.forEach { appendLine(it) }
+                appendLine("--- текущий запуск ---")
+            }
             items.forEach { appendLine(it.line()) }
         }
     }

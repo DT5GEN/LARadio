@@ -87,8 +87,62 @@ class App : Application() {
             previous?.uncaughtException(t, e)
         }
         container = AppContainer(this)
+        logPreviousExits()
         watchNetwork()
         container.schedule.armAll() // restore alarms of scheduled recordings
+    }
+
+    /**
+     * Android remembers why our previous processes ended (Java crash, native crash, ANR, killed for memory...). Writing
+     * it into the log explains a "the app just closed" even when the app itself had no chance to write anything.
+     */
+    private fun logPreviousExits() {
+        if (android.os.Build.VERSION.SDK_INT < 30) return
+        try {
+            val prefs = getSharedPreferences("exit-log", MODE_PRIVATE)
+            val seen = prefs.getLong("seen", 0L)
+            val am = getSystemService(android.app.ActivityManager::class.java)
+            val list = am.getHistoricalProcessExitReasons(packageName, 0, 8).filter { it.timestamp > seen }.sortedBy { it.timestamp }
+            val fmt = java.text.SimpleDateFormat("MM-dd HH:mm:ss", java.util.Locale.US)
+            for (x in list) {
+                val name = when (x.reason) {
+                    android.app.ApplicationExitInfo.REASON_CRASH -> "CRASH (Java)"
+                    android.app.ApplicationExitInfo.REASON_CRASH_NATIVE -> "CRASH_NATIVE"
+                    android.app.ApplicationExitInfo.REASON_ANR -> "ANR (приложение зависло)"
+                    android.app.ApplicationExitInfo.REASON_LOW_MEMORY -> "LOW_MEMORY (убито из-за нехватки памяти)"
+                    android.app.ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE -> "EXCESSIVE_RESOURCE_USAGE"
+                    android.app.ApplicationExitInfo.REASON_SIGNALED -> "SIGNALED (убито сигналом)"
+                    android.app.ApplicationExitInfo.REASON_USER_REQUESTED -> "USER_REQUESTED (закрыто пользователем)"
+                    android.app.ApplicationExitInfo.REASON_USER_STOPPED -> "USER_STOPPED"
+                    android.app.ApplicationExitInfo.REASON_PERMISSION_CHANGE -> "PERMISSION_CHANGE"
+                    android.app.ApplicationExitInfo.REASON_DEPENDENCY_DIED -> "DEPENDENCY_DIED"
+                    android.app.ApplicationExitInfo.REASON_INITIALIZATION_FAILURE -> "INITIALIZATION_FAILURE"
+                    android.app.ApplicationExitInfo.REASON_EXIT_SELF -> "EXIT_SELF"
+                    else -> "код ${x.reason}"
+                }
+                val bad = x.reason in listOf(
+                    android.app.ApplicationExitInfo.REASON_CRASH, android.app.ApplicationExitInfo.REASON_CRASH_NATIVE,
+                    android.app.ApplicationExitInfo.REASON_ANR, android.app.ApplicationExitInfo.REASON_LOW_MEMORY,
+                    android.app.ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE, android.app.ApplicationExitInfo.REASON_SIGNALED,
+                    android.app.ApplicationExitInfo.REASON_INITIALIZATION_FAILURE,
+                )
+                val msg = "Exit: прошлый процесс завершён ${fmt.format(java.util.Date(x.timestamp))} · $name · статус ${x.status} · ${x.description ?: "—"} · память ${x.rss / 1024} МБ · важность ${x.importance}"
+                if (bad) DebugLog.e("Exit", msg.removePrefix("Exit: ")) else DebugLog.i("Exit", msg.removePrefix("Exit: "))
+                if (x.reason == android.app.ApplicationExitInfo.REASON_ANR || x.reason == android.app.ApplicationExitInfo.REASON_CRASH_NATIVE) {
+                    try {
+                        x.traceInputStream?.use { st ->
+                            val raw = st.readBytes().take(60_000).toByteArray()
+                            // text for ANR, protobuf for a native crash: keep the readable runs (signal, library, function names)
+                            val runs = Regex("[\\x20-\\x7E]{8,}").findAll(String(raw, Charsets.ISO_8859_1)).map { it.value }.toList()
+                            DebugLog.e("Exit", "след: " + runs.joinToString(" | ").take(2500))
+                        }
+                    } catch (_: Throwable) { }
+                }
+            }
+            if (list.isNotEmpty()) prefs.edit().putLong("seen", list.maxOf { it.timestamp }).apply()
+        } catch (t: Throwable) {
+            DebugLog.e("Exit", "не удалось прочитать причины завершения процесса", t)
+        }
     }
 
     /** Logs every change of the default network: type, validation, speed estimates. */

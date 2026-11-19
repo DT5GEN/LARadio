@@ -55,6 +55,7 @@ fun RecordingsScreen(
     recs: List<Recording>,
     genres: List<Genre>,
     play: RecPlayState,
+    showPlayer: Boolean = true,
     landscape: Boolean,
     onBack: () -> Unit,
     onPlay: (Recording, List<Recording>) -> Unit,
@@ -126,7 +127,7 @@ fun RecordingsScreen(
             }
         }
 
-        if (play.id != null) {
+        if (showPlayer && play.id != null) {
             val cur = recs.find { it.id == play.id }
             Column(Modifier.fillMaxWidth().background(Panel).padding(horizontal = 14.dp, vertical = 8.dp)) {
                 Text(
@@ -224,7 +225,7 @@ private fun RecordingRow(r: Recording, genreName: Map<String, String>, active: B
 }
 
 @Composable
-private fun ProgressBar(fraction: Float, onSeek: (Float) -> Unit, modifier: Modifier = Modifier) {
+internal fun ProgressBar(fraction: Float, onSeek: (Float) -> Unit, modifier: Modifier = Modifier) {
     var width by remember { mutableStateOf(1) }
     Box(
         modifier

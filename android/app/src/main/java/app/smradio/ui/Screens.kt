@@ -59,6 +59,7 @@ import app.smradio.data.Genre
 import app.smradio.data.Region
 import app.smradio.data.regionOf
 import app.smradio.data.Station
+import app.smradio.playback.rec.RecPlayState
 import app.smradio.playback.rec.RecState
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
@@ -106,6 +107,19 @@ fun AppRoot(vm: PlayerViewModel) {
     val plans by vm.plans.collectAsState()
     val recordings by vm.recordings.collectAsState()
     val recPlay by vm.recPlay.collectAsState()
+    // while a saved song plays, the bottom controls belong to it, not to the radio
+    val playingRec = recPlay.id?.let { id -> recordings.find { it.id == id } }
+    val recMode = playingRec != null
+    val shownUi = if (playingRec != null) ui.copy(
+        stationId = ui.stationId ?: "rec",
+        stationName = "● ЗАПИСЬ" + playingRec.stationName.takeIf { it.isNotEmpty() }?.let { " · $it" }.orEmpty(),
+        track = recPlay.error ?: ((playingRec.artist?.let { "$it — " } ?: "") + playingRec.title),
+        isPlaying = recPlay.playing, buffering = false, failed = false, reconnecting = false, offline = false,
+        info = "ЗАПИСЬ",
+    ) else ui
+    val doToggle: () -> Unit = if (recMode) vm::toggleRecPlay else vm::togglePlay
+    val doPrev: () -> Unit = if (recMode) vm::previousRec else vm::previous
+    val doNext: () -> Unit = if (recMode) vm::nextRec else vm::next
     var carMode by rememberSaveable { mutableStateOf(false) }
     val settings by vm.settings.collectAsState()
     val sleepEnd by vm.sleepEnd.collectAsState()
@@ -191,6 +205,7 @@ fun AppRoot(vm: PlayerViewModel) {
                 )
             } else if (showRecs) {
                 RecordingsScreen(
+                    showPlayer = false,
                     recs = recordings,
                     genres = catalog.genres,
                     play = recPlay,
@@ -265,7 +280,7 @@ fun AppRoot(vm: PlayerViewModel) {
         val d = LocalDensity.current
         CompositionLocalProvider(LocalDensity provides Density(d.density * 0.85f, d.fontScale)) {
             LandscapeShell(
-                ui = ui,
+                ui = shownUi,
                 eqOn = eq.enabled,
                 rec = rec,
                 onRec = vm::toggleRecord,
@@ -281,9 +296,9 @@ fun AppRoot(vm: PlayerViewModel) {
                         else -> genreId = null
                     }
                 },
-                onToggle = vm::togglePlay,
-                onPrev = vm::previous,
-                onNext = vm::next,
+                onToggle = doToggle,
+                onPrev = doPrev,
+                onNext = doNext,
                 onEq = { showEq = true },
                 onSettings = { showSettings = true },
                 onCar = { carMode = true },
@@ -297,10 +312,13 @@ fun AppRoot(vm: PlayerViewModel) {
             containerColor = Bg,
             bottomBar = {
                 MiniPlayer(
-                    ui = ui,
-                    onToggle = vm::togglePlay,
-                    onPrev = vm::previous,
-                    onNext = vm::next,
+                    ui = shownUi,
+                    recPlay = recPlay,
+                    onRecSeek = vm::seekRec,
+                    onRecStop = vm::stopRec,
+                    onToggle = doToggle,
+                    onPrev = doPrev,
+                    onNext = doNext,
                     onOfficial = { openOfficial(ui.stationId) },
                     eqOn = eq.enabled,
                     onEq = { showEq = true },
@@ -523,6 +541,9 @@ private fun StationRow(
 @Composable
 private fun MiniPlayer(
     ui: PlayerUi,
+    recPlay: RecPlayState,
+    onRecSeek: (Float) -> Unit,
+    onRecStop: () -> Unit,
     onToggle: () -> Unit,
     onPrev: () -> Unit,
     onNext: () -> Unit,
@@ -549,7 +570,11 @@ private fun MiniPlayer(
             Text(T.PICK_STATION, color = Muted, fontFamily = FontFamily.Monospace, fontSize = 13.sp, modifier = Modifier.padding(vertical = 12.dp))
             return@Column
         }
-        InfoLine(ui.info, bufferedSec, sleepEnd, rec, onRec, eqOn, onEq, onCancelArm)
+        if (recPlay.id != null) {
+            RecProgress(recPlay, onRecSeek, onRecStop)
+        } else {
+            InfoLine(ui.info, bufferedSec, sleepEnd, rec, onRec, eqOn, onEq, onCancelArm)
+        }
         if (debug) {
             LogConsole(Modifier.fillMaxWidth().height(100.dp).padding(bottom = 8.dp), onLog)
         } else SegmentBars(
@@ -570,7 +595,13 @@ private fun MiniPlayer(
                     ui.isPlaying -> T.LIVE
                     else -> ""
                 }
-                Text(rec.message ?: sub, color = if (ui.failed) ErrorRed else Lit, fontFamily = FontFamily.Monospace, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                val subText = if (recPlay.id != null) sub else rec.message ?: sub
+                MarqueeText(
+                    subText,
+                    color = if (ui.failed || recPlay.error != null) ErrorRed else Lit,
+                    fontSize = 12.sp, fontFamily = FontFamily.Monospace,
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
             PlayerButton("⏮", onPrev)
             PlayerButton(if (ui.isPlaying || ui.buffering || ui.reconnecting || ui.offline) "⏸" else "▶", onToggle, big = true)
@@ -582,6 +613,20 @@ private fun MiniPlayer(
                 modifier = Modifier.clickable(onClick = onOfficial).padding(top = 6.dp, bottom = 4.dp),
             )
         }
+    }
+}
+
+/** Replaces the radio info line while a saved song plays: position, seek bar, and a way back to the radio. */
+@Composable
+private fun RecProgress(play: RecPlayState, onSeek: (Float) -> Unit, onStop: () -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(clock(play.posMs / 1000), color = Lit, fontFamily = FontFamily.Monospace, fontSize = 11.sp)
+        ProgressBar(
+            if (play.durMs > 0) play.posMs.toFloat() / play.durMs else 0f, onSeek,
+            Modifier.weight(1f).padding(horizontal = 10.dp),
+        )
+        Text(clock(play.durMs / 1000), color = Muted, fontFamily = FontFamily.Monospace, fontSize = 11.sp)
+        InfoChip("✕ РАДИО", false, Muted, onStop)
     }
 }
 
@@ -729,9 +774,9 @@ private fun LandscapeShell(
                 Spacer(Modifier.width(8.dp))
                 Text(ui.stationName ?: "", color = TextMain, fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                 Spacer(Modifier.width(10.dp))
-                Text(
+                MarqueeText(
                     if (rec.recording) "● ЗАПИСЬ ${clock(rec.seconds)}" + (rec.title?.let { "  $it" } ?: "") else rec.message ?: statusText(ui),
-                    color = if (ui.failed || rec.recording) ErrorRed else Lit, fontFamily = FontFamily.Monospace, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    color = if (ui.failed || rec.recording) ErrorRed else Lit, fontFamily = FontFamily.Monospace, fontSize = 12.sp, modifier = Modifier.weight(1f))
                 if (ui.failed) {
                     Text(T.OFFICIAL, color = Sand, fontWeight = FontWeight.Bold, fontSize = 12.sp, modifier = Modifier.clickable(onClick = onOfficial).padding(start = 8.dp))
                 } else {
