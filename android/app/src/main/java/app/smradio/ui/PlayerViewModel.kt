@@ -154,7 +154,7 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
         val c = controller ?: return
         val md = c.mediaMetadata
         val station = md.artist?.toString() ?: md.title?.toString()
-        val title = md.title?.toString()
+        val title = md.title?.toString()?.let { app.smradio.decodeEntities(it) }
         val id = c.currentMediaItem?.mediaId
         if (c.isPlaying) container.recPlayer.stop() // the radio won: stop playing a saved song
         _ui.value = PlayerUi(

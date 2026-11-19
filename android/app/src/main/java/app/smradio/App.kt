@@ -83,6 +83,8 @@ class App : Application() {
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { t, e ->
             DebugLog.e("CRASH", "необработанное исключение в потоке ${t.name}\n" + android.util.Log.getStackTraceString(e).take(2500))
+            val header = try { if (::container.isInitialized) container.debugHeader() else "" } catch (_: Throwable) { "" }
+            app.smradio.debug.CrashReports.saveJava(this, t, e, header)
             DebugLog.flush()
             previous?.uncaughtException(t, e)
         }
@@ -103,6 +105,7 @@ class App : Application() {
             val seen = prefs.getLong("seen", 0L)
             val am = getSystemService(android.app.ActivityManager::class.java)
             val list = am.getHistoricalProcessExitReasons(packageName, 0, 8).filter { it.timestamp > seen }.sortedBy { it.timestamp }
+            var report: Pair<String, String>? = null
             val fmt = java.text.SimpleDateFormat("MM-dd HH:mm:ss", java.util.Locale.US)
             for (x in list) {
                 val name = when (x.reason) {
@@ -128,17 +131,25 @@ class App : Application() {
                 )
                 val msg = "Exit: прошлый процесс завершён ${fmt.format(java.util.Date(x.timestamp))} · $name · статус ${x.status} · ${x.description ?: "—"} · память ${x.rss / 1024} МБ · важность ${x.importance}"
                 if (bad) DebugLog.e("Exit", msg.removePrefix("Exit: ")) else DebugLog.i("Exit", msg.removePrefix("Exit: "))
+                val offer = x.reason in listOf(
+                    android.app.ApplicationExitInfo.REASON_CRASH, android.app.ApplicationExitInfo.REASON_CRASH_NATIVE,
+                    android.app.ApplicationExitInfo.REASON_ANR, android.app.ApplicationExitInfo.REASON_INITIALIZATION_FAILURE,
+                )
+                if (offer) report = "Прошлый запуск закончился аварийно: $name · ${fmt.format(java.util.Date(x.timestamp))} · ${x.description ?: "—"}" to ""
                 if (x.reason == android.app.ApplicationExitInfo.REASON_ANR || x.reason == android.app.ApplicationExitInfo.REASON_CRASH_NATIVE) {
                     try {
                         x.traceInputStream?.use { st ->
                             val raw = st.readBytes().take(60_000).toByteArray()
                             // text for ANR, protobuf for a native crash: keep the readable runs (signal, library, function names)
                             val runs = Regex("[\\x20-\\x7E]{8,}").findAll(String(raw, Charsets.ISO_8859_1)).map { it.value }.toList()
-                            DebugLog.e("Exit", "след: " + runs.joinToString(" | ").take(2500))
+                            val trace = runs.joinToString(" | ").take(2500)
+                            DebugLog.e("Exit", "след: $trace")
+                            report = report?.copy(second = trace)
                         }
                     } catch (_: Throwable) { }
                 }
             }
+            report?.let { app.smradio.debug.CrashReports.saveFromExit(this, it.first, it.second) }
             if (list.isNotEmpty()) prefs.edit().putLong("seen", list.maxOf { it.timestamp }).apply()
         } catch (t: Throwable) {
             DebugLog.e("Exit", "не удалось прочитать причины завершения процесса", t)

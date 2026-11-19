@@ -121,6 +121,33 @@ fun AppRoot(vm: PlayerViewModel) {
     val doPrev: () -> Unit = if (recMode) vm::previousRec else vm::previous
     val doNext: () -> Unit = if (recMode) vm::nextRec else vm::next
     var carMode by rememberSaveable { mutableStateOf(false) }
+    val appContext = LocalContext.current
+    var crash by remember { mutableStateOf(app.smradio.debug.CrashReports.pending(appContext)) }
+    crash?.let { report ->
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = {},
+            containerColor = Panel,
+            title = { Text("Прошлый запуск закончился аварийно", color = TextMain) },
+            text = {
+                Text(
+                    report.lineSequence().firstOrNull().orEmpty() + "\n\nОтправьте отчёт разработчику (Telegram, почта): в нём причина и последние события.",
+                    color = Muted,
+                )
+            },
+            confirmButton = {
+                Text(
+                    "ОТПРАВИТЬ ОТЧЁТ", color = Lit, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.clickable { try { app.smradio.debug.CrashReports.share(appContext, report) } catch (_: Throwable) { } }.padding(12.dp),
+                )
+            },
+            dismissButton = {
+                Text(
+                    "ЗАКРЫТЬ", color = Sand, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.clickable { app.smradio.debug.CrashReports.dismiss(appContext); crash = null }.padding(12.dp),
+                )
+            },
+        )
+    }
     val settings by vm.settings.collectAsState()
     val sleepEnd by vm.sleepEnd.collectAsState()
     val context = LocalContext.current

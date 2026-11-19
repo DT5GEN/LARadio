@@ -91,6 +91,9 @@ object DebugLog {
         }
     }
 
+    /** Last [n] lines restored from the previous run (what happened right before a crash). */
+    fun previousTail(n: Int): List<String> = synchronized(lock) { buf.filter { it.tag == "prev" }.map { it.msg }.takeLast(n) }
+
     /** Last [n] entries, oldest first. */
     fun recent(n: Int, onlyProblems: Boolean = false): List<Entry> = synchronized(lock) {
         val src = if (onlyProblems) buf.filter { it.level != Level.INFO } else buf.toList()

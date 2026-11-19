@@ -305,7 +305,8 @@ class TrackRecorder(private val context: Context, private val store: RecordingSt
             ?: Regex("StreamTitle='(.*)'").find(text)?.groupValues?.get(1)?.trim()
         if (title.isNullOrEmpty() || title == currentRaw) return
         currentRaw = title
-        val (shown, music) = parseStreamTitle(title)
+        val (shownRaw, music) = parseStreamTitle(title)
+        val shown = app.smradio.decodeEntities(shownRaw)
         currentTitle = if (music && shown.isNotEmpty()) shown else null
         // the first title of a connection is "whatever is playing now": it is not a real song start
         DebugLog.i("REC", "метка эфира: «$shown» · песня=$music · с начала=$sawTitle · ждём=${armed != null} · пишем=${active != null} · исходное: ${title.take(80)}")
