@@ -1,3 +1,6 @@
+import java.net.URI
+import java.security.MessageDigest
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -43,11 +46,11 @@ val xrayAar = layout.projectDirectory.file("libs/libv2ray.aar").asFile
 val fetchXray by tasks.registering {
     outputs.file(xrayAar)
     doLast {
-        fun sha(f: File) = java.security.MessageDigest.getInstance("SHA-256").digest(f.readBytes()).joinToString("") { "%02x".format(it) }
+        fun sha(f: File) = MessageDigest.getInstance("SHA-256").digest(f.readBytes()).joinToString("") { "%02x".format(it) }
         if (xrayAar.exists() && sha(xrayAar) == xraySha256) return@doLast
         xrayAar.parentFile.mkdirs()
         val part = File(xrayAar.parentFile, "libv2ray.aar.part")
-        java.net.URI("https://github.com/2dust/AndroidLibXrayLite/releases/download/$xrayVersion/libv2ray.aar").toURL().openStream().use { i ->
+        URI("https://github.com/2dust/AndroidLibXrayLite/releases/download/$xrayVersion/libv2ray.aar").toURL().openStream().use { i ->
             part.outputStream().use { o -> i.copyTo(o) }
         }
         check(sha(part) == xraySha256) { "libv2ray.aar: контрольная сумма не совпала" }
