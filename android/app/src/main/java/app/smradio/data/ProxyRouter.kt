@@ -41,6 +41,7 @@ class ProxyRouter(context: Context) {
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
     private val serializer = ListSerializer(ProxyProfile.serializer())
     private val file = File(context.filesDir, "proxy.json")
+    private val core = XrayCore(context.applicationContext)
 
     private val _config = MutableStateFlow(load())
     val config: StateFlow<ProxyConfig> get() = _config
@@ -85,6 +86,10 @@ class ProxyRouter(context: Context) {
         _config.value = c
         clients.clear()
         routes.clear()
+        // the embedded core is only kept alive while it can be needed
+        if (c.mode == 0 || c.profiles.none { XrayLinks.isLink(it.url) }) {
+            Thread({ core.stop() }, "xray-stop").apply { isDaemon = true }.start()
+        }
         try { file.writeText(json.encodeToString(ProxyConfig.serializer(), c)) } catch (_: Throwable) { }
     }
 
@@ -95,11 +100,59 @@ class ProxyRouter(context: Context) {
 
     /** Returns an error text or null. */
     fun add(name: String, url: String): String? {
+        if (XrayLinks.isLink(url)) {
+            val l = try { XrayLinks.parse(url) } catch (e: Throwable) { return e.message ?: "Не разобрать ссылку" }
+            if (_config.value.profiles.any { it.url == url.trim() }) return "Такая ссылка уже добавлена"
+            val n = name.trim().ifEmpty { l.name }
+            DebugLog.i("Route", "добавлен профиль ядра «$n» (${l.label} ${l.target})")
+            save(_config.value.copy(profiles = _config.value.profiles + ProxyProfile(n, url.trim())))
+            return null
+        }
         val p = parse(url.trim()) ?: return "Не разобрать адрес. Пример: socks5://127.0.0.1:10808"
         val n = name.trim().ifEmpty { "${p.host}:${p.port}" }
         DebugLog.i("Route", "добавлен прокси «$n» (${p.type} ${p.host}:${p.port})")
         save(_config.value.copy(profiles = _config.value.profiles + ProxyProfile(n, url.trim())))
         return null
+    }
+
+    class ImportReport(val found: Int, val added: Int, val duplicates: Int, val failed: List<String>, val unsupported: List<String>) {
+        fun text(): String {
+            if (found == 0 && unsupported.isEmpty()) return "✗ В тексте нет ссылок (vless://, vmess://, trojan://, ss://, socks5://, http://)."
+            val sb = StringBuilder(if (added > 0) "✓ Добавлено: $added" else "✗ Ничего не добавлено")
+            if (duplicates > 0) sb.append(" · уже были: $duplicates")
+            if (failed.isNotEmpty()) sb.append(" · не разобрано: ${failed.size}")
+            if (unsupported.isNotEmpty()) sb.append("\nНе поддерживается ядром: ${unsupported.joinToString(", ")}")
+            failed.take(5).forEach { sb.append("\n• ").append(it) }
+            return sb.toString()
+        }
+    }
+
+    /** Many links at once (lines of a V2Ray client export or a base64 subscription). [name] is used only for a single link. */
+    fun importText(text: String, name: String = ""): ImportReport {
+        val x = XrayLinks.extract(text)
+        val profiles = _config.value.profiles.toMutableList()
+        var added = 0
+        var dup = 0
+        val failed = ArrayList<String>()
+        for (l in x.links.distinct()) {
+            if (profiles.any { it.url == l }) { dup++; continue }
+            try {
+                val n = if (XrayLinks.isLink(l)) {
+                    XrayLinks.parse(l).let { if (x.links.size == 1 && name.isNotBlank()) name.trim() else it.name }
+                } else {
+                    val p = parse(l) ?: throw IllegalArgumentException("не разобрать адрес")
+                    if (x.links.size == 1 && name.isNotBlank()) name.trim() else "${p.host}:${p.port}"
+                }
+                profiles += ProxyProfile(n, l)
+                added++
+            } catch (e: Throwable) {
+                failed += "${l.substringBefore("://")}://…${l.takeLast(12)}: ${e.message}"
+            }
+        }
+        if (added > 0) save(_config.value.copy(profiles = profiles))
+        DebugLog.i("Route", "импорт: найдено ${x.links.size}, добавлено $added, дубликатов $dup, ошибок ${failed.size}, не поддерживается ${x.unsupported}")
+        failed.forEach { DebugLog.w("Route", "импорт: $it") }
+        return ImportReport(x.links.size, added, dup, failed, x.unsupported)
     }
 
     fun remove(index: Int) {
@@ -119,6 +172,7 @@ class ProxyRouter(context: Context) {
     }
 
     fun parse(url: String): Parsed? = try {
+        if (XrayLinks.isLink(url)) return Parsed(Proxy.Type.SOCKS, "127.0.0.1", core.portOf(url.trim()) ?: 0, null, null)
         val u = URI(url)
         val scheme = u.scheme?.lowercase() ?: return null
         val type = when (scheme) {
@@ -176,11 +230,17 @@ class ProxyRouter(context: Context) {
         }
     }
 
-    private fun clientFor(i: Int): OkHttpClient? {
-        val p = _config.value.profiles.getOrNull(i) ?: return null
-        clients[i]?.let { if (it.first == p.url) return it.second }
-        val x = parse(p.url) ?: return null
-        val b = base ?: return null
+    private fun clientFor(i: Int): OkHttpClient {
+        val p = _config.value.profiles.getOrNull(i) ?: throw IOException("нет такого профиля")
+        if (XrayLinks.isLink(p.url)) {
+            core.ensure(_config.value.profiles.map { it.url.trim() }.filter { XrayLinks.isLink(it) }.distinct())
+            core.errorOf(p.url.trim())?.let { throw IOException("ядро: $it") }
+            if (core.portOf(p.url.trim()) == null) throw IOException("ядро не запущено")
+        }
+        val x = parse(p.url) ?: throw IOException("не разобрать адрес прокси")
+        val key = p.url + "|" + x.port
+        clients[i]?.let { if (it.first == key) return it.second }
+        val b = base ?: throw IOException("клиент ещё не готов")
         val builder = b.newBuilder()
         builder.interceptors().clear() // no recursion into the router
         builder.proxy(Proxy(x.type, InetSocketAddress.createUnresolved(x.host, x.port)))
@@ -191,13 +251,13 @@ class ProxyRouter(context: Context) {
             }
         }
         val c = builder.build()
-        clients[i] = p.url to c
+        clients[i] = key to c
         return c
     }
 
     /** Runs [req] through profile [i]; cancelled together with [parent]. */
     fun execute(i: Int, req: Request, parent: Call): Response {
-        val client = clientFor(i) ?: throw IOException("прокси недоступен")
+        val client = clientFor(i)
         val inner = client.newCall(req)
         val w = watcher.scheduleWithFixedDelay({ if (parent.isCanceled()) inner.cancel() }, 250, 250, TimeUnit.MILLISECONDS)
         try {
@@ -209,7 +269,7 @@ class ProxyRouter(context: Context) {
 
     /** For the admin screen: opens a test page through the profile; returns a one-line verdict. Blocking. */
     fun test(i: Int): String {
-        val client = clientFor(i) ?: return "✗ не удалось создать подключение"
+        val client = try { clientFor(i) } catch (e: Throwable) { return "✗ ${e.message}" }
         val t0 = System.currentTimeMillis()
         return try {
             val ok = client.newCall(Request.Builder().url("https://www.gstatic.com/generate_204").build()).execute().use { it.code in 200..299 }

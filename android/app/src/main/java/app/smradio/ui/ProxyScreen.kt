@@ -24,11 +24,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.smradio.data.ProxyConfig
+import app.smradio.data.XrayLinks
 
 @Composable
 private fun proxyFieldColors() = OutlinedTextFieldDefaults.colors(
@@ -41,21 +43,25 @@ private fun mask(url: String) = url.replace(Regex("//([^:@/]+):[^@/]*@"), "//$1:
 
 /**
  * Hidden administrator screen (seven taps on the version line in Settings): ways out for stations that the provider
- * blocks. Mode "auto": the station is opened directly and, if that fails, through these proxies in order.
+ * blocks. Mode "auto": the station is opened directly and, if that fails, through these profiles in order.
+ * Profiles are either plain proxies (socks5://, http://) or share links (vless://, vmess://, trojan://, ss://) that the
+ * embedded Xray core turns into local proxies.
  */
 @Composable
 fun ProxyScreen(
     config: ProxyConfig,
     tests: Map<Int, String>,
     onMode: (Int) -> Unit,
-    onAdd: (name: String, url: String) -> String?,
+    onImport: (name: String, text: String) -> String,
     onRemove: (Int) -> Unit,
     onTest: (Int) -> Unit,
+    onTestAll: () -> Unit,
     onBack: () -> Unit,
 ) {
     var name by remember { mutableStateOf("") }
     var url by remember { mutableStateOf("") }
-    var error by remember { mutableStateOf<String?>(null) }
+    var report by remember { mutableStateOf<String?>(null) }
+    val clipboard = LocalClipboardManager.current
     Column(Modifier.fillMaxSize().topInset().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp)) {
         Text(
             "‹ Назад", color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold,
@@ -64,7 +70,8 @@ fun ProxyScreen(
         Text("Маршрутизация", color = TextMain, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
         Text(
             "Для станций, которые блокирует провайдер или страна. Приложение открывает станцию напрямую, а если не вышло, " +
-                "пробует прокси из списка по порядку и запоминает, какой путь сработал.",
+                "пробует профили из списка по порядку и запоминает, какой путь сработал. Встроенное ядро Xray понимает ссылки " +
+                "vless://, vmess://, trojan://, ss:// — отдельный VPN-клиент не нужен.",
             color = Muted, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 8.dp, bottom = 14.dp),
         )
 
@@ -77,20 +84,29 @@ fun ProxyScreen(
         Text(
             when (config.mode) {
                 0 -> "Прокси не используются."
-                1 -> "Сначала напрямую (4 с), затем через прокси."
-                else -> "Всё идёт через прокси; прямое подключение не пробуется."
-            } + if (config.profiles.isEmpty() && config.mode != 0) "\nСписок пуст — добавьте прокси ниже, иначе режим не действует." else "",
+                1 -> "Сначала напрямую (4 с), затем через профили."
+                else -> "Всё идёт через профили; прямое подключение не пробуется."
+            } + if (config.profiles.isEmpty() && config.mode != 0) "\nСписок пуст — добавьте профили ниже, иначе режим не действует." else "",
             color = Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp, bottom = 18.dp),
         )
 
-        Text("ПРОКСИ", color = Muted, fontFamily = FontFamily.Monospace, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 8.dp))
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 8.dp)) {
+            Text("ПРОФИЛИ", color = Muted, fontFamily = FontFamily.Monospace, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            if (config.profiles.size > 1) FilterChip("ПРОВЕРИТЬ ВСЕ", false, Lit) { onTestAll() }
+        }
         if (config.profiles.isEmpty()) {
             Text("Пока нет ни одного.", color = Muted, fontSize = 13.sp, modifier = Modifier.padding(bottom = 8.dp))
         }
         config.profiles.forEachIndexed { i, p ->
+            val core = XrayLinks.isLink(p.url)
             Column(Modifier.fillMaxWidth().padding(bottom = 8.dp).clip(RoundedCornerShape(12.dp)).background(Panel2).padding(12.dp)) {
                 Text("${i + 1}. ${p.name}", color = TextMain, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                Text(mask(p.url), color = Sand, fontFamily = FontFamily.Monospace, fontSize = 12.sp)
+                if (core) {
+                    Text(XrayLinks.label(p.url), color = Sand, fontFamily = FontFamily.Monospace, fontSize = 12.sp)
+                    Text(XrayLinks.target(p.url), color = Muted, fontFamily = FontFamily.Monospace, fontSize = 12.sp)
+                } else {
+                    Text(mask(p.url), color = Sand, fontFamily = FontFamily.Monospace, fontSize = 12.sp)
+                }
                 tests[i]?.let { Text(it, color = if (it.startsWith("✗")) ErrorRed else Lit, fontFamily = FontFamily.Monospace, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp)) }
                 Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     FilterChip("ПРОВЕРИТЬ", false, Lit) { onTest(i) }
@@ -101,20 +117,45 @@ fun ProxyScreen(
 
         Spacer(Modifier.height(12.dp))
         Text("ДОБАВИТЬ", color = Muted, fontFamily = FontFamily.Monospace, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 8.dp))
-        OutlinedTextField(name, { name = it }, label = { Text("Название (необязательно)") }, singleLine = true, colors = proxyFieldColors(), modifier = Modifier.fillMaxWidth())
-        Spacer(Modifier.height(8.dp))
-        OutlinedTextField(url, { url = it; error = null }, label = { Text("Адрес, напр. socks5://127.0.0.1:10808") }, singleLine = true, colors = proxyFieldColors(), modifier = Modifier.fillMaxWidth())
-        error?.let { Text(it, color = ErrorRed, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp)) }
-        Spacer(Modifier.height(8.dp))
         Text(
-            "ДОБАВИТЬ ПРОКСИ", color = Bg, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 14.sp,
+            "ВСТАВИТЬ ИЗ БУФЕРА", color = Bg, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 14.sp,
             modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Lit)
-                .clickable { error = onAdd(name, url); if (error == null) { name = ""; url = "" } }.padding(14.dp),
+                .clickable {
+                    val t = clipboard.getText()?.text.orEmpty()
+                    report = if (t.isBlank()) "✗ Буфер обмена пуст. Скопируйте ссылки в V2RayTun (или другом клиенте) и вернитесь сюда." else onImport("", t)
+                }.padding(14.dp),
         )
         Text(
-            "Форматы: socks5://127.0.0.1:10808 (локальный порт VPN-клиента в режиме «только прокси»), socks5://логин:пароль@сервер:1080, " +
-                "http://логин:пароль@сервер:8080. Пока VPN-приложение включено как системный VPN, весь трафик и так идёт через него: " +
-                "чтобы «напрямую» было настоящим, исключите это приложение из VPN в настройках клиента.",
+            "Можно сразу все ссылки одним куском: по одной в строке, а также подписка целиком. Каждая станет отдельным профилем.",
+            color = Muted, fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(top = 6.dp, bottom = 12.dp),
+        )
+        report?.let {
+            Text(it, color = if (it.startsWith("✓")) Lit else ErrorRed, fontFamily = FontFamily.Monospace, fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(bottom = 12.dp))
+        }
+
+        Text("ИЛИ ВРУЧНУЮ", color = Muted, fontFamily = FontFamily.Monospace, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 8.dp))
+        OutlinedTextField(name, { name = it }, label = { Text("Название (необязательно)") }, singleLine = true, colors = proxyFieldColors(), modifier = Modifier.fillMaxWidth())
+        Spacer(Modifier.height(8.dp))
+        OutlinedTextField(
+            url, { url = it; report = null }, label = { Text("Ссылка или адрес: vless://…, socks5://127.0.0.1:10808") },
+            minLines = 2, maxLines = 5, colors = proxyFieldColors(), modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            "ДОБАВИТЬ", color = Bg, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 14.sp,
+            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Sand)
+                .clickable {
+                    if (url.isBlank()) { report = "✗ Вставьте ссылку." } else {
+                        val r = onImport(name, url)
+                        report = r
+                        if (r.startsWith("✓")) { name = ""; url = "" }
+                    }
+                }.padding(14.dp),
+        )
+        Text(
+            "Другие форматы: socks5://логин:пароль@сервер:1080, http://логин:пароль@сервер:8080. Если на телефоне включён " +
+                "системный VPN, весь трафик и так идёт через него: чтобы «напрямую» было настоящим, исключите это приложение " +
+                "из VPN в настройках клиента.",
             color = Muted.copy(alpha = 0.8f), fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(top = 10.dp, bottom = 24.dp),
         )
     }

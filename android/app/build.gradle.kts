@@ -15,6 +15,8 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "0.1.0"
+        // the Xray core is ~33 MB per processor: only phones (no x86 emulators)
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
 
     buildTypes {
@@ -34,7 +36,28 @@ android {
     }
 }
 
+// Embedded Xray core (AndroidLibXrayLite). The 60 MB AAR is not kept in git: it is downloaded once into libs/ and checked.
+val xrayVersion = "v26.11.9"
+val xraySha256 = "cdfef146218233a31a8b52c8b1016557730d3b63fc121d4c84cacea50e669155"
+val xrayAar = layout.projectDirectory.file("libs/libv2ray.aar").asFile
+val fetchXray by tasks.registering {
+    outputs.file(xrayAar)
+    doLast {
+        fun sha(f: File) = java.security.MessageDigest.getInstance("SHA-256").digest(f.readBytes()).joinToString("") { "%02x".format(it) }
+        if (xrayAar.exists() && sha(xrayAar) == xraySha256) return@doLast
+        xrayAar.parentFile.mkdirs()
+        val part = File(xrayAar.parentFile, "libv2ray.aar.part")
+        java.net.URI("https://github.com/2dust/AndroidLibXrayLite/releases/download/$xrayVersion/libv2ray.aar").toURL().openStream().use { i ->
+            part.outputStream().use { o -> i.copyTo(o) }
+        }
+        check(sha(part) == xraySha256) { "libv2ray.aar: контрольная сумма не совпала" }
+        part.copyTo(xrayAar, overwrite = true)
+        part.delete()
+    }
+}
+
 dependencies {
+    implementation(files(xrayAar).builtBy(fetchXray))
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)

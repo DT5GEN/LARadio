@@ -29,6 +29,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /** State of "update the stations of this country". */
@@ -117,14 +118,16 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
     private val _proxyTests = MutableStateFlow<Map<Int, String>>(emptyMap())
     val proxyTests: StateFlow<Map<Int, String>> = _proxyTests.asStateFlow()
     fun proxyMode(m: Int) = container.proxy.setMode(m)
-    fun proxyAdd(name: String, url: String): String? = container.proxy.add(name, url)
+    /** text may hold one link or many (a whole export / subscription); returns the report shown on the screen */
+    fun proxyImport(name: String, text: String): String = container.proxy.importText(text, name).text()
+    fun proxyTestAll() { container.proxy.config.value.profiles.indices.forEach { proxyTest(it) } }
     fun proxyRemove(i: Int) { container.proxy.remove(i); _proxyTests.value = emptyMap() }
     fun proxyTest(i: Int) {
-        _proxyTests.value = _proxyTests.value + (i to "проверяю…")
+        _proxyTests.update { it + (i to "проверяю…") }
         viewModelScope.launch(Dispatchers.IO) {
             val r = container.proxy.test(i)
             DebugLog.i("Route", "проверка прокси ${i + 1}: $r")
-            _proxyTests.value = _proxyTests.value + (i to r)
+            _proxyTests.update { it + (i to r) }
         }
     }
 

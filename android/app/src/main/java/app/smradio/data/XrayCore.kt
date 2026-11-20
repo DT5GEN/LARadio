@@ -1,0 +1,174 @@
+package app.smradio.data
+
+import android.content.Context
+import android.provider.Settings
+import android.util.Base64
+import app.smradio.debug.DebugLog
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.add
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
+import kotlinx.serialization.json.putJsonObject
+import libv2ray.CoreCallbackHandler
+import libv2ray.CoreController
+import libv2ray.Libv2ray
+import java.io.File
+import java.security.MessageDigest
+
+/**
+ * The embedded Xray core (libv2ray from AndroidLibXrayLite) running inside the app process.
+ * No VpnService: every share link becomes a SOCKS inbound on 127.0.0.1:BASE+k that is wired to its own outbound, so the
+ * router can send single requests of the app through any of them while the rest of the phone is untouched.
+ */
+class XrayCore(private val context: Context) {
+    private var controller: CoreController? = null
+    private var signature: String? = null
+    private val ports = java.util.concurrent.ConcurrentHashMap<String, Int>()
+    private val errors = java.util.concurrent.ConcurrentHashMap<String, String>()
+    private var inited = false
+
+    private val handler = object : CoreCallbackHandler {
+        override fun onEmitStatus(p0: Long, p1: String?): Long = 0
+        override fun shutdown(): Long = 0
+        override fun startup(): Long = 0
+    }
+
+    // not synchronized: the router asks on every request, also while the core is being (re)started
+    fun portOf(link: String): Int? = ports[link]
+    fun errorOf(link: String): String? = errors[link]
+
+    @Synchronized fun running(): Boolean = try { controller?.isRunning == true } catch (_: Throwable) { false }
+
+    /** Makes sure the core runs exactly for [links]; restarts it when the set changed. Blocking (well under a second). */
+    @Synchronized fun ensure(links: List<String>) {
+        val sig = links.joinToString("\n")
+        if (sig == signature && running()) return
+        stopLocked()
+        signature = sig
+        ports.clear(); errors.clear()
+        if (links.isEmpty()) return
+        if (!init()) {
+            links.forEach { errors[it] = "ядро Xray не загрузилось" }
+            return
+        }
+
+        // parse everything; broken links are reported per profile, not for the whole set
+        val good = ArrayList<Triple<String, Int, XrayLinks.Link>>()
+        links.forEachIndexed { k, l ->
+            try {
+                good += Triple(l, BASE_PORT + k, XrayLinks.parse(l))
+            } catch (e: Throwable) {
+                errors[l] = e.message ?: e.javaClass.simpleName
+            }
+        }
+        if (good.isEmpty()) return
+
+        if (start(good)) {
+            good.forEach { ports[it.first] = it.second }
+            DebugLog.i("Core", "ядро запущено, профилей: ${good.size}")
+            return
+        }
+        // something in the set is not accepted by the core: find out what, keep the rest working
+        DebugLog.w("Core", "набор не запустился, проверяю профили по одному")
+        val ok = ArrayList<Triple<String, Int, XrayLinks.Link>>()
+        for (g in good) {
+            if (start(listOf(g), quiet = true)) { ok += g; stopLocked() } else errors[g.first] = lastError ?: "ядро не приняло конфиг"
+        }
+        if (ok.isNotEmpty() && start(ok)) {
+            ok.forEach { ports[it.first] = it.second }
+            DebugLog.i("Core", "ядро запущено, профилей: ${ok.size} из ${good.size}")
+        }
+    }
+
+    @Synchronized fun stop() {
+        stopLocked()
+        signature = null
+        ports.clear()
+    }
+
+    private var lastError: String? = null
+
+    private fun start(items: List<Triple<String, Int, XrayLinks.Link>>, quiet: Boolean = false): Boolean {
+        return try {
+            val cfg = config(items).toString()
+            val c = Libv2ray.newCoreController(handler)
+            c.startLoop(cfg, 0)
+            controller = c
+            true
+        } catch (e: Throwable) {
+            lastError = e.message?.take(160)
+            if (!quiet) DebugLog.e("Core", "не удалось запустить ядро", e)
+            controller = null
+            false
+        }
+    }
+
+    private fun stopLocked() {
+        val c = controller ?: return
+        controller = null
+        try { c.stopLoop() } catch (e: Throwable) { DebugLog.w("Core", "остановка ядра: ${e.message}") }
+    }
+
+    private fun init(): Boolean {
+        if (inited) return true
+        return try {
+            val dir = File(context.filesDir, "xray").apply { mkdirs() }
+            @Suppress("HardwareIds")
+            val id = Settings.Secure.getString(context.contentResolver, Settings.Secure.ANDROID_ID) ?: "santa-monica-radio"
+            val key = Base64.encodeToString(MessageDigest.getInstance("SHA-256").digest(id.toByteArray()), Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP)
+            Libv2ray.initCoreEnv(dir.absolutePath, key)
+            DebugLog.i("Core", "Xray ${Libv2ray.checkVersionX()}")
+            inited = true
+            true
+        } catch (e: Throwable) {
+            DebugLog.e("Core", "ядро Xray недоступно (нет нативной библиотеки для этого процессора?)", e)
+            false
+        }
+    }
+
+    private fun config(items: List<Triple<String, Int, XrayLinks.Link>>): JsonObject = buildJsonObject {
+        putJsonObject("log") { put("loglevel", "warning") }
+        putJsonObject("dns") {
+            putJsonArray("servers") {
+                add(JsonPrimitive("https+local://1.1.1.1/dns-query"))
+                add(JsonPrimitive("8.8.8.8"))
+                add(JsonPrimitive("1.1.1.1"))
+            }
+        }
+        putJsonArray("inbounds") {
+            items.forEachIndexed { k, (_, port, _) ->
+                add(buildJsonObject {
+                    put("tag", "in-$k")
+                    put("listen", "127.0.0.1")
+                    put("port", port)
+                    put("protocol", "socks")
+                    putJsonObject("settings") { put("auth", "noauth"); put("udp", false) }
+                })
+            }
+        }
+        putJsonArray("outbounds") {
+            items.forEachIndexed { k, (_, _, link) ->
+                add(JsonObject(link.outbound + ("tag" to JsonPrimitive("out-$k"))))
+            }
+            add(buildJsonObject { put("tag", "direct"); put("protocol", "freedom") })
+        }
+        putJsonObject("routing") {
+            put("domainStrategy", "AsIs")
+            putJsonArray("rules") {
+                items.forEachIndexed { k, _ ->
+                    add(buildJsonObject {
+                        put("type", "field")
+                        putJsonArray("inboundTag") { add(JsonPrimitive("in-$k")) }
+                        put("outboundTag", "out-$k")
+                    })
+                }
+            }
+        }
+    }
+
+    companion object {
+        const val BASE_PORT = 20800
+    }
+}

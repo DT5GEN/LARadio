@@ -255,7 +255,8 @@ fun AppRoot(vm: PlayerViewModel) {
             } else if (showProxy) {
                 ProxyScreen(
                     config = proxyConfig, tests = proxyTests,
-                    onMode = vm::proxyMode, onAdd = vm::proxyAdd, onRemove = vm::proxyRemove, onTest = vm::proxyTest,
+                    onMode = vm::proxyMode, onImport = vm::proxyImport, onRemove = vm::proxyRemove, onTest = vm::proxyTest,
+                    onTestAll = vm::proxyTestAll,
                     onBack = { showProxy = false },
                 )
             } else if (showSettings) {
