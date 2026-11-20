@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -69,6 +70,14 @@ fun RecordingsScreen(
     var genreFilter by rememberSaveable { mutableStateOf<String?>(null) }
     var stationFilter by rememberSaveable { mutableStateOf<String?>(null) }
     var toDelete by remember { mutableStateOf<Recording?>(null) }
+    var selected by remember { mutableStateOf(setOf<String>()) }
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val sel = selected.filter { id -> recs.any { it.id == id } }.toSet()
+    val selecting = sel.isNotEmpty()
+    androidx.activity.compose.BackHandler(enabled = selecting) { selected = emptySet() }
+    val doShare: (List<Recording>) -> Unit = { list ->
+        RecShare.share(ctx, list)?.let { android.widget.Toast.makeText(ctx, it, android.widget.Toast.LENGTH_LONG).show() }
+    }
 
     val genreIds = recs.flatMap { it.genres }.toSet()
     val genreChips = genres.filter { it.id in genreIds }.sortedBy { it.order }
@@ -88,7 +97,14 @@ fun RecordingsScreen(
                 )
             }
         }
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.Bottom) {
+        if (selecting) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Выбрано: ${sel.size}", color = TextMain, fontSize = if (landscape) 18.sp else 22.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
+                FilterChip("ВСЕ", false, Sand) { selected = shown.map { it.id }.toSet() }
+                FilterChip("⇪ ОТПРАВИТЬ", true, Lit) { doShare(recs.filter { it.id in sel }) }
+                FilterChip("✕", false, Muted) { selected = emptySet() }
+            }
+        } else Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.Bottom) {
             Text("Записи", color = TextMain, fontSize = if (landscape) 22.sp else 28.sp, fontWeight = FontWeight.ExtraBold)
             Spacer(Modifier.padding(start = 10.dp))
             Text("${shown.size}", color = Muted, fontFamily = FontFamily.Monospace, fontSize = 14.sp, modifier = Modifier.padding(bottom = 4.dp))
@@ -122,7 +138,15 @@ fun RecordingsScreen(
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 items(shown, key = { it.id }) { r ->
-                    RecordingRow(r, genreName, r.id == play.id, onClick = { onPlay(r, shown) }, onDelete = { toDelete = r })
+                    RecordingRow(
+                        r, genreName, r.id == play.id,
+                        selecting = selecting,
+                        selected = r.id in sel,
+                        onClick = { if (selecting) selected = if (r.id in sel) sel - r.id else sel + r.id else onPlay(r, shown) },
+                        onLongClick = { selected = if (r.id in sel) sel - r.id else sel + r.id },
+                        onShare = { doShare(listOf(r)) },
+                        onDelete = { toDelete = r },
+                    )
                 }
             }
         }
@@ -197,7 +221,17 @@ internal fun FilterChip(text: String, selected: Boolean, accent: Color, onClick:
 }
 
 @Composable
-private fun RecordingRow(r: Recording, genreName: Map<String, String>, active: Boolean, onClick: () -> Unit, onDelete: () -> Unit) {
+private fun RecordingRow(
+    r: Recording,
+    genreName: Map<String, String>,
+    active: Boolean,
+    selecting: Boolean,
+    selected: Boolean,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+    onShare: () -> Unit,
+    onDelete: () -> Unit,
+) {
     val shape = RoundedCornerShape(12.dp)
     val date = remember(r.timeMs) { SimpleDateFormat("d MMM HH:mm", Locale("ru")).format(Date(r.timeMs)) }
     val tags = listOf(
@@ -209,18 +243,35 @@ private fun RecordingRow(r: Recording, genreName: Map<String, String>, active: B
         if (r.broken) "⚠ не читается" else null,
     ).filterNotNull().joinToString(" · ")
     Row(
-        Modifier.fillMaxWidth().clip(shape).background(if (active) Dim else Panel2).clickable(onClick = onClick).padding(start = 14.dp),
+        Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(if (selected) Dim else if (active) Dim else Panel2)
+            .border(BorderStroke(1.dp, if (selected) Lit else Color.Transparent), shape)
+            .pointerInput(onClick, onLongClick) { detectTapGestures(onTap = { onClick() }, onLongPress = { onLongClick() }) }
+            .padding(start = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (selecting) {
+            Text(if (selected) "☑" else "☐", color = if (selected) Lit else Muted, fontSize = 22.sp, modifier = Modifier.padding(end = 10.dp))
+        }
         Column(Modifier.weight(1f).padding(vertical = 10.dp)) {
             Text(r.title, color = if (active) Lit else TextMain, fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (r.artist != null) Text(r.artist, color = Sand, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(tags, color = Muted, fontFamily = FontFamily.Monospace, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        Text(
-            "✕", color = Muted, fontSize = 18.sp,
-            modifier = Modifier.clickable(onClick = onDelete).padding(horizontal = 16.dp, vertical = 18.dp),
-        )
+        if (!selecting) {
+            // share and delete sit apart so that one cannot be hit instead of the other
+            Text(
+                "⇪", color = Lit, fontSize = 20.sp,
+                modifier = Modifier.clickable(onClick = onShare).padding(horizontal = 14.dp, vertical = 16.dp),
+            )
+            Spacer(Modifier.width(10.dp))
+            Text(
+                "✕", color = Muted, fontSize = 18.sp,
+                modifier = Modifier.clickable(onClick = onDelete).padding(horizontal = 14.dp, vertical = 18.dp),
+            )
+        }
     }
 }
 

@@ -24,11 +24,15 @@ import java.util.concurrent.TimeUnit
 
 /** Manual dependency container (the project is small, no DI framework needed). */
 class AppContainer(context: Context) {
+    /** hidden feature: stations blocked for the user go through his own proxy (see ProxyRouter) */
+    val proxy = app.smradio.data.ProxyRouter(context.applicationContext)
     val http: OkHttpClient = OkHttpClient.Builder()
         .dns(app.smradio.data.FallbackDns(OkHttpClient()))
         .connectTimeout(10, TimeUnit.SECONDS)
         .readTimeout(20, TimeUnit.SECONDS)
+        .addInterceptor(app.smradio.data.ProxyFallbackInterceptor(proxy))
         .build()
+        .also { proxy.base = it }
     val catalogRepo = CatalogRepository(context.applicationContext, http)
     val prefs = Prefs(context.applicationContext)
     val eq = EqController().also { controller ->
@@ -61,6 +65,7 @@ class AppContainer(context: Context) {
             appendLine("Приложение: v$v · ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL} · Android ${android.os.Build.VERSION.RELEASE}")
             appendLine("Сеть: ${net.describe()}")
             appendLine("Настройки: качество=${s.quality} буфер=${s.buffer} ЭЛТ=${s.crt} REC=${if (s.recMode == 1) "непрерывно" else "один трек"} проверка=${s.healthScan} скрывать=${s.hideDead}")
+            appendLine(proxy.summary())
             appendLine("Каталог: станций ${c.stations.size}, видимых ${catalogRepo.current.stations.size}, скрыто как недоступные ${catalogRepo.deadCount()}")
             appendLine("Страны (синхронизация): " + catalogRepo.syncInfo.value.entries.joinToString { "${it.key}=${it.value.second}" })
             val h = health.state.value

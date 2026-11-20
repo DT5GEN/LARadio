@@ -98,6 +98,9 @@ fun AppRoot(vm: PlayerViewModel) {
     var showCountries by rememberSaveable { mutableStateOf(false) }
     var showCarRecs by rememberSaveable { mutableStateOf(false) }
     var showLog by rememberSaveable { mutableStateOf(false) }
+    var showProxy by rememberSaveable { mutableStateOf(false) }
+    val proxyConfig by vm.proxyConfig.collectAsState()
+    val proxyTests by vm.proxyTests.collectAsState()
     val scan by vm.scan.collectAsState()
     val selectedIds by vm.selectedRegions.collectAsState(initial = listOf("la", "es", "se"))
     val syncInfo by vm.syncInfo.collectAsState()
@@ -170,6 +173,7 @@ fun AppRoot(vm: PlayerViewModel) {
     BackHandler(enabled = showEq) { showEq = false }
     BackHandler(enabled = showSettings) { showSettings = false }
     BackHandler(enabled = showLog) { showLog = false }
+    BackHandler(enabled = showProxy) { showProxy = false }
     BackHandler(enabled = showRecs) { showRecs = false }
     BackHandler(enabled = showSchedule) { showSchedule = false }
     BackHandler(enabled = showCountries) { showCountries = false }
@@ -248,6 +252,12 @@ fun AppRoot(vm: PlayerViewModel) {
                 )
             } else if (showLog) {
                 DebugScreen(scan = scan, landscape = landscape, onBack = { showLog = false }, onShare = vm::shareLog)
+            } else if (showProxy) {
+                ProxyScreen(
+                    config = proxyConfig, tests = proxyTests,
+                    onMode = vm::proxyMode, onAdd = vm::proxyAdd, onRemove = vm::proxyRemove, onTest = vm::proxyTest,
+                    onBack = { showProxy = false },
+                )
             } else if (showSettings) {
                 SettingsScreen(
                     settings = settings,
@@ -266,6 +276,7 @@ fun AppRoot(vm: PlayerViewModel) {
                     onOpenLog = { showLog = true },
                     onShareLog = vm::shareLog,
                     onCountries = { showCountries = true },
+                    onAdmin = { showProxy = true },
                     onBack = { showSettings = false },
                 )
             } else if (showEq) {
@@ -311,13 +322,14 @@ fun AppRoot(vm: PlayerViewModel) {
                 eqOn = eq.enabled,
                 rec = rec,
                 onRec = vm::toggleRecord,
-                canBack = showLog || showCountries || showSchedule || showRecs || showSettings || showEq || genreId != null,
+                canBack = showProxy || showLog || showCountries || showSchedule || showRecs || showSettings || showEq || genreId != null,
                 onBack = {
                     when {
                         showCountries -> showCountries = false
                         showSchedule -> showSchedule = false
                         showRecs -> showRecs = false
                         showLog -> showLog = false
+                        showProxy -> showProxy = false
                         showSettings -> showSettings = false
                         showEq -> showEq = false
                         else -> genreId = null

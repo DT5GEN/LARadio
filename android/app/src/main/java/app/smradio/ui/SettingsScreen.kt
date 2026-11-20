@@ -81,6 +81,7 @@ fun SettingsScreen(
     onOpenLog: () -> Unit,
     onShareLog: (Int) -> Unit,
     onCountries: () -> Unit,
+    onAdmin: () -> Unit,
     onBack: () -> Unit,
 ) {
     Column(
@@ -186,6 +187,12 @@ fun SettingsScreen(
         if (sleepEnd != null) SleepLeft(sleepEnd)
         Hint("В последние 15 секунд звук плавно затихает.", dim = true)
         Spacer(Modifier.height(24.dp))
+        // seven taps open the hidden administrator screen
+        var taps by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+        Text(
+            "Santa Monica Radio · v0.1.0", color = Muted.copy(alpha = 0.45f), fontFamily = FontFamily.Monospace, fontSize = 11.sp,
+            modifier = Modifier.fillMaxWidth().clickable { taps++; if (taps >= 7) { taps = 0; onAdmin() } }.padding(vertical = 18.dp),
+        )
     }
 }
 
