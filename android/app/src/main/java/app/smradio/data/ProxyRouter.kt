@@ -171,8 +171,12 @@ class ProxyRouter(context: Context) {
         return "Прокси: режим $mode, профилей ${c.profiles.size}, хостов через прокси $via"
     }
 
-    fun parse(url: String): Parsed? = try {
+    fun parse(url: String): Parsed? {
         if (XrayLinks.isLink(url)) return Parsed(Proxy.Type.SOCKS, "127.0.0.1", core.portOf(url.trim()) ?: 0, null, null)
+        return parsePlain(url)
+    }
+
+    private fun parsePlain(url: String): Parsed? = try {
         val u = URI(url)
         val scheme = u.scheme?.lowercase() ?: return null
         val type = when (scheme) {
