@@ -4,7 +4,11 @@ import android.content.Context
 import android.provider.Settings
 import android.util.Base64
 import app.smradio.debug.DebugLog
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonObject
@@ -128,9 +132,41 @@ class XrayCore(private val context: Context) {
         }
     }
 
-    private fun config(items: List<Triple<String, Int, XrayLinks.Link>>): JsonObject = buildJsonObject {
+    /**
+     * Xray 26 refuses vless/trojan without TLS to a public IP ("prohibited unless the server address is a private IP or
+     * domain"). The user's own servers are like that, so the IP is replaced by a made-up domain that the core's static
+     * DNS table maps straight back to the same IP (and the dial is told to use the core's DNS).
+     */
+    private fun allowPlain(ob: JsonObject, hosts: MutableMap<String, String>): JsonObject {
+        val proto = ob["protocol"]?.jsonPrimitive?.content
+        if (proto != "vless" && proto != "trojan") return ob
+        val stream = ob["streamSettings"]?.jsonObject ?: return ob
+        if ((stream["security"]?.jsonPrimitive?.content ?: "none") != "none") return ob
+        val st = ob["settings"]?.jsonObject ?: return ob
+        val key = if (st.containsKey("vnext")) "vnext" else "servers"
+        val first = st[key]?.jsonArray?.firstOrNull()?.jsonObject ?: return ob
+        val addr = first["address"]?.jsonPrimitive?.content ?: return ob
+        val isIp = ':' in addr || addr.all { it.isDigit() || it == '.' }
+        if (!isIp) return ob
+        val fake = "srv-" + addr.replace('.', '-').replace(':', '-') + ".xray-host"
+        hosts[fake] = addr
+        val newFirst = JsonObject(first + ("address" to JsonPrimitive(fake)))
+        val newSt = JsonObject(st + (key to JsonArray(listOf(newFirst))))
+        val sockopt = buildJsonObject { put("domainStrategy", "UseIP") }
+        val newStream = JsonObject(stream + ("sockopt" to sockopt))
+        return JsonObject(ob + ("settings" to newSt) + ("streamSettings" to newStream))
+    }
+
+    private fun config(items: List<Triple<String, Int, XrayLinks.Link>>): JsonObject {
+        val hosts = LinkedHashMap<String, String>()
+        val outs = items.map { allowPlain(it.third.outbound, hosts) }
+        return buildConfig(items, outs, hosts)
+    }
+
+    private fun buildConfig(items: List<Triple<String, Int, XrayLinks.Link>>, outs: List<JsonObject>, hosts: Map<String, String>): JsonObject = buildJsonObject {
         putJsonObject("log") { put("loglevel", "warning") }
         putJsonObject("dns") {
+            if (hosts.isNotEmpty()) putJsonObject("hosts") { hosts.forEach { (k, v) -> put(k, v) } }
             putJsonArray("servers") {
                 add(JsonPrimitive("https+local://1.1.1.1/dns-query"))
                 add(JsonPrimitive("8.8.8.8"))
@@ -149,8 +185,8 @@ class XrayCore(private val context: Context) {
             }
         }
         putJsonArray("outbounds") {
-            items.forEachIndexed { k, (_, _, link) ->
-                add(JsonObject(link.outbound + ("tag" to JsonPrimitive("out-$k"))))
+            outs.forEachIndexed { k, ob ->
+                add(JsonObject(ob + ("tag" to JsonPrimitive("out-$k"))))
             }
             add(buildJsonObject { put("tag", "direct"); put("protocol", "freedom") })
         }

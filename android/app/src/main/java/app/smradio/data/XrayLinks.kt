@@ -291,8 +291,8 @@ object XrayLinks {
         val cred: String
         val hp: String
         if ('@' in body) {
-            val ui = body.substringBeforeLast('@')
-            cred = if (':' in ui) Uri.decode(ui) else try { b64(ui) } catch (_: Throwable) { fail("ss: не читается логин") }
+            val ui = Uri.decode(body.substringBeforeLast('@'))
+            cred = if (':' in ui) ui else try { b64(ui) } catch (_: Throwable) { fail("ss: не читается логин (${ui.take(6)}…)") }
             hp = body.substringAfterLast('@')
         } else {
             val d = try { b64(body) } catch (_: Throwable) { fail("ss: не читается base64") }

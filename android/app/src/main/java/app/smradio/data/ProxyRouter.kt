@@ -20,7 +20,11 @@ import java.net.InetSocketAddress
 import java.net.PasswordAuthentication
 import java.net.Proxy
 import java.net.URI
+import java.io.InterruptedIOException
+import java.net.SocketTimeoutException
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.ExecutionException
+import java.util.concurrent.TimeoutException
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
@@ -53,7 +57,11 @@ class ProxyRouter(context: Context) {
 
     private val routes = ConcurrentHashMap<String, Route>()
     private val clients = ConcurrentHashMap<Int, Pair<String, OkHttpClient>>()
-    private val watcher = Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "proxy-watch").apply { isDaemon = true } }
+    private val pool = Executors.newCachedThreadPool { r -> Thread(r, "proxy-call").apply { isDaemon = true } }
+
+    /** profile that worked last, and profiles that failed lately (tried last) */
+    @Volatile private var lastGood = -1
+    private val profBad = ConcurrentHashMap<Int, Long>()
 
     class Parsed(val type: Proxy.Type, val host: String, val port: Int, val user: String?, val pass: String?)
 
@@ -86,6 +94,8 @@ class ProxyRouter(context: Context) {
         _config.value = c
         clients.clear()
         routes.clear()
+        profBad.clear()
+        lastGood = -1
         // the embedded core is only kept alive while it can be needed
         if (c.mode == 0 || c.profiles.none { XrayLinks.isLink(it.url) }) {
             Thread({ core.stop() }, "xray-stop").apply { isDaemon = true }.start()
@@ -204,7 +214,14 @@ class ProxyRouter(context: Context) {
     /** Order in which the ways out are tried for [host]: [DIRECT] or a profile index. */
     fun attempts(host: String): List<Int> {
         val c = _config.value
-        val all = c.profiles.indices.toList()
+        val now = System.currentTimeMillis()
+        val all = c.profiles.indices.sortedBy {
+            when {
+                it == lastGood -> 0
+                (profBad[it] ?: 0L) > now - 10 * 60_000L -> 2
+                else -> 1
+            }
+        }
         if (c.mode == 2) return all
         val r = routes[host]?.takeIf { it.until > System.currentTimeMillis() }
         return when {
@@ -227,6 +244,8 @@ class ProxyRouter(context: Context) {
             if (routes.remove(host) != null) DebugLog.i("Route", "$host снова открывается напрямую")
             return
         }
+        lastGood = attempt
+        profBad.remove(attempt)
         val prev = routes[host]
         routes[host] = Route(attempt, System.currentTimeMillis() + 6 * 3_600_000L)
         if (prev == null || prev.profile != attempt) {
@@ -234,7 +253,25 @@ class ProxyRouter(context: Context) {
         }
     }
 
+    fun profileFailed(i: Int) {
+        profBad[i] = System.currentTimeMillis()
+        if (lastGood == i) lastGood = -1
+    }
+
+    private fun directClient(): OkHttpClient {
+        clients[DIRECT]?.let { return it.second }
+        val b = base ?: throw IOException("клиент ещё не готов")
+        val builder = b.newBuilder()
+        builder.interceptors().clear()
+        builder.proxy(Proxy.NO_PROXY)
+        builder.connectTimeout(4, TimeUnit.SECONDS)
+        val c = builder.build()
+        clients[DIRECT] = "direct" to c
+        return c
+    }
+
     private fun clientFor(i: Int): OkHttpClient {
+        if (i == DIRECT) return directClient()
         val p = _config.value.profiles.getOrNull(i) ?: throw IOException("нет такого профиля")
         if (XrayLinks.isLink(p.url)) {
             core.ensure(_config.value.profiles.map { it.url.trim() }.filter { XrayLinks.isLink(it) }.distinct())
@@ -259,15 +296,32 @@ class ProxyRouter(context: Context) {
         return c
     }
 
-    /** Runs [req] through profile [i]; cancelled together with [parent]. */
-    fun execute(i: Int, req: Request, parent: Call): Response {
+    /**
+     * Runs [req] through profile [i] ([DIRECT] = no proxy); cancelled together with [parent]. With [deadlineMs] > 0 the
+     * attempt is given up when the response headers have not arrived by then (slow DNS, throttled or silent server) —
+     * the caller then tries the next way out instead of waiting for the player's own timeout.
+     */
+    fun execute(i: Int, req: Request, parent: Call, deadlineMs: Long = 0): Response {
         val client = clientFor(i)
         val inner = client.newCall(req)
-        val w = watcher.scheduleWithFixedDelay({ if (parent.isCanceled()) inner.cancel() }, 250, 250, TimeUnit.MILLISECONDS)
-        try {
-            return inner.execute()
-        } finally {
-            w.cancel(false)
+        val f = pool.submit<Response> { inner.execute() }
+        val end = if (deadlineMs > 0) System.currentTimeMillis() + deadlineMs else Long.MAX_VALUE
+        fun abandon() {
+            inner.cancel()
+            pool.execute { try { f.get().close() } catch (_: Throwable) { } }
+        }
+        while (true) {
+            if (parent.isCanceled()) { abandon(); throw IOException("Canceled") }
+            val left = end - System.currentTimeMillis()
+            if (left <= 0) { abandon(); throw SocketTimeoutException("нет ответа за $deadlineMs мс") }
+            try {
+                return f.get(minOf(250L, left), TimeUnit.MILLISECONDS)
+            } catch (_: TimeoutException) {
+            } catch (e: ExecutionException) {
+                throw (e.cause as? IOException) ?: IOException(e.cause)
+            } catch (e: InterruptedException) {
+                abandon(); throw InterruptedIOException()
+            }
         }
     }
 
@@ -307,11 +361,12 @@ class ProxyFallbackInterceptor(private val router: ProxyRouter) : Interceptor {
             val last = n == attempts.lastIndex
             if (chain.call().isCanceled()) throw IOException("Canceled")
             try {
-                val resp = if (a == ProxyRouter.DIRECT) {
-                    // short connect timeout while another way out exists, so a blocked host does not hold the player
-                    (if (!last) chain.withConnectTimeout(4, TimeUnit.SECONDS) else chain).proceed(req)
+                // while another way out exists an attempt gets a deadline for the response headers, so a blocked or
+                // throttled host does not hold the player until its own startup timeout
+                val resp = if (a == ProxyRouter.DIRECT && last) {
+                    chain.proceed(req)
                 } else {
-                    router.execute(a, req, chain.call())
+                    router.execute(a, req, chain.call(), if (last) 0L else if (a == ProxyRouter.DIRECT) 6000L else 9000L)
                 }
                 if (!last && resp.code in BLOCKED) {
                     DebugLog.w("Route", "$host ответил ${resp.code} (${if (a == ProxyRouter.DIRECT) "напрямую" else "через прокси $a"}) — пробую другой путь")
@@ -325,7 +380,7 @@ class ProxyFallbackInterceptor(private val router: ProxyRouter) : Interceptor {
             } catch (e: IOException) {
                 if (chain.call().isCanceled()) throw e
                 lastErr = e
-                if (a == ProxyRouter.DIRECT) router.directFailed(host)
+                if (a == ProxyRouter.DIRECT) router.directFailed(host) else router.profileFailed(a)
                 DebugLog.w("Route", "$host: ${if (a == ProxyRouter.DIRECT) "напрямую" else "через прокси $a"} не вышло (${e.javaClass.simpleName}: ${e.message?.take(80)})")
             }
         }
