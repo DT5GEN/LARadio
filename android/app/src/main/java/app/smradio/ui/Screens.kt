@@ -155,7 +155,9 @@ fun AppRoot(vm: PlayerViewModel) {
     val sleepEnd by vm.sleepEnd.collectAsState()
     val context = LocalContext.current
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
-    androidx.compose.runtime.SideEffect { CrtFx.level = settings.crt }
+    // read during composition (not inside the lambda): the effect level follows the setting at the moment of the tap
+    val crtLevel = settings.crt
+    androidx.compose.runtime.SideEffect { CrtFx.level = crtLevel }
 
     // one tab per region (America / Spain / Sweden); everything below works on the selected region only
     // the tabs are the countries the user ticked (max 3), in the order he picked them
