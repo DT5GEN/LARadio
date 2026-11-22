@@ -16,6 +16,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
@@ -54,4 +56,11 @@ fun RetroStatus(modifier: Modifier = Modifier) {
         fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 13.sp,
         modifier = modifier,
     )
+}
+
+/** Height of the band at the very top that the camera cut-out (or the status bar) takes. */
+@Composable
+fun topBandHeight(): Dp {
+    val d = LocalDensity.current
+    return with(d) { maxOf(WindowInsets.statusBars.getTop(d), WindowInsets.displayCutout.getTop(d)).toDp() }
 }

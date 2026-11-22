@@ -66,7 +66,7 @@ import kotlinx.coroutines.flow.StateFlow
 
 /** UI strings (Russian). Move to string resources when a second language is added (open question Q6). */
 private object T {
-    const val TAGLINE = "FM / ЛОС-АНДЖЕЛЕС / LIVE"
+    const val TAGLINE = "ЛОС-АНДЖЕЛЕС / LIVE"
     const val FAVORITES = "ИЗБРАННОЕ"
     const val GENRES = "ЖАНРЫ"
     const val STATIONS_SUFFIX = "ст."
@@ -398,36 +398,14 @@ private fun HomeScreen(
     onOfficial: (String) -> Unit,
 ) {
     val favStations = catalog.stations.filter { it.id in favorites }
+    Column(Modifier.fillMaxSize()) {
+    // pinned: title and buttons stay in place, only the lists below scroll
+    if (!landscape) HomeHeader(onRecs, onCountries, onCar, onSettings)
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.weight(1f).fillMaxWidth(),
         contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        if (!landscape) item {
-            Row(Modifier.fillMaxWidth().topInset().padding(top = 12.dp, bottom = 8.dp), verticalAlignment = Alignment.Top) {
-                Column(Modifier.weight(1f)) {
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text(T.TAGLINE, color = Sand, fontFamily = FontFamily.Monospace, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                        RetroStatus()
-                    }
-                    Spacer(Modifier.height(4.dp))
-                    Text("Santa Monica Radio", color = Sand, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
-                    Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                for ((label, action) in listOf("ЗАПИСИ" to onRecs, "СТРАНЫ" to onCountries, "МАШИНА" to onCar, T.SETTINGS to onSettings)) {
-                    Text(
-                        label, color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 11.sp,
-                        modifier = Modifier
-                            .padding(start = 6.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .border(BorderStroke(1.dp, Line), RoundedCornerShape(8.dp))
-                            .clickable(onClick = action)
-                            .padding(horizontal = 10.dp, vertical = 10.dp),
-                    )
-                }
-                    }
-                }
-            }
-        }
         if (regions.size > 1) item { RegionTabs(regions, regionId, onRegion) }
         if (favStations.isNotEmpty()) {
             item { SectionTitle(T.FAVORITES) }
@@ -453,6 +431,35 @@ private fun HomeScreen(
                     )
                 }
                 if (row.size == 1) Spacer(Modifier.weight(1f))
+            }
+        }
+    }
+    }
+}
+
+@Composable
+private fun HomeHeader(onRecs: () -> Unit, onCountries: () -> Unit, onCar: () -> Unit, onSettings: () -> Unit) {
+    // the first line (tagline left, clock and battery right) is allowed into the camera cut-out band: the camera sits
+    // in the middle and both texts stay at the sides; the title and the buttons start below the cut-out
+    val band = topBandHeight()
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+        Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(T.TAGLINE, color = Sand, fontFamily = FontFamily.Monospace, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            RetroStatus()
+        }
+        Spacer(Modifier.height(maxOf(band - 20.dp, 2.dp)))
+        Text("Santa Monica Radio", color = Sand, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
+        Row(Modifier.padding(top = 8.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            for ((label, action) in listOf("ЗАПИСИ" to onRecs, "СТРАНЫ" to onCountries, "МАШИНА" to onCar, T.SETTINGS to onSettings)) {
+                Text(
+                    label, color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 11.sp,
+                    modifier = Modifier
+                        .padding(start = 6.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .border(BorderStroke(1.dp, Line), RoundedCornerShape(8.dp))
+                        .clickable(onClick = action)
+                        .padding(horizontal = 10.dp, vertical = 10.dp),
+                )
             }
         }
     }
@@ -501,7 +508,7 @@ fun RegionTabs(regions: List<Region>, selectedId: String, onSelect: (String) -> 
             val shape = RoundedCornerShape(10.dp)
             Box(
                 Modifier
-                    .weight(1f)
+                    .weight(if (r.id == "la") 1.4f else 1f)
                     .clip(shape)
                     .background(if (on) Lit else Panel2)
                     .border(BorderStroke(1.dp, if (on) Lit else Line), shape)
@@ -509,7 +516,15 @@ fun RegionTabs(regions: List<Region>, selectedId: String, onSelect: (String) -> 
                     .padding(vertical = 11.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Text("${r.flag} ${r.nameRu.ifEmpty { r.name }}", color = if (on) Bg else TextMain, fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 4.dp))
+                val la = r.id == "la"
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (la) CaliforniaFlag()
+                    Text(
+                        if (la) "Лос-Анджелес" else "${r.flag} ${r.nameRu.ifEmpty { r.name }}",
+                        color = if (on) Bg else TextMain, fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(start = if (la) 6.dp else 4.dp, end = 4.dp),
+                    )
+                }
             }
         }
     }
