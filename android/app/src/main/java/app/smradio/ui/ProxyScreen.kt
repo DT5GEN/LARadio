@@ -62,11 +62,12 @@ fun ProxyScreen(
     var url by remember { mutableStateOf("") }
     var report by remember { mutableStateOf<String?>(null) }
     val clipboard = LocalClipboardManager.current
-    Column(Modifier.fillMaxSize().topInset().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp)) {
+    Column(Modifier.fillMaxSize().topInset().padding(horizontal = 16.dp)) {
         Text(
             "‹ Назад", color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold,
-            modifier = Modifier.clickable(onClick = onBack).padding(vertical = 10.dp, horizontal = 4.dp),
+            modifier = Modifier.fillMaxWidth().clickable(onClick = onBack).padding(vertical = 12.dp, horizontal = 4.dp),
         )
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
         Text("Маршрутизация", color = TextMain, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
         Text(
             "Для станций, которые блокирует провайдер или страна. Приложение открывает станцию напрямую, а если не вышло, " +
@@ -158,5 +159,6 @@ fun ProxyScreen(
                 "из VPN в настройках клиента.",
             color = Muted.copy(alpha = 0.8f), fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(top = 10.dp, bottom = 24.dp),
         )
+        }
     }
 }

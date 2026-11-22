@@ -171,7 +171,7 @@ fun AppRoot(vm: PlayerViewModel) {
 
     BackHandler(enabled = genreId != null) { genreId = null }
     BackHandler(enabled = showEq) { showEq = false }
-    BackHandler(enabled = showSettings) { showSettings = false }
+    BackHandler(enabled = showSettings) { app.smradio.debug.DebugLog.i("UI", "назад: жест или кнопка системы (настройки)"); showSettings = false }
     BackHandler(enabled = showLog) { showLog = false }
     BackHandler(enabled = showProxy) { showProxy = false }
     BackHandler(enabled = showRecs) { showRecs = false }

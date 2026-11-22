@@ -84,19 +84,31 @@ fun SettingsScreen(
     onAdmin: () -> Unit,
     onBack: () -> Unit,
 ) {
-    Column(
-        Modifier
-            .fillMaxSize()
-            .topInset()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 8.dp)
-    ) {
+    Column(Modifier.fillMaxSize().topInset().padding(horizontal = 16.dp)) {
+        // pinned: stays in place while the settings scroll; same action as the system back gesture
         Text(
             "‹ Назад", color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold,
-            modifier = Modifier.clickable(onClick = onBack).padding(vertical = 10.dp, horizontal = 4.dp),
+            modifier = Modifier.fillMaxWidth()
+                .clickable { app.smradio.debug.DebugLog.i("UI", "назад: стрелка (настройки)"); onBack() }
+                .padding(vertical = 12.dp, horizontal = 4.dp),
         )
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 8.dp)) {
         Text("Настройки", color = TextMain, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
         Spacer(Modifier.height(18.dp))
+
+        Section("ЭКРАН ЭЛТ")
+        Chips(listOf("Выкл" to 0, "Лёгкий" to 1, "Полный" to 2, "Хардкор" to 3), settings.crt, onCrt)
+        Hint(
+            when (settings.crt) {
+                0 -> "Чистый экран без эффектов."
+                1 -> "Строки развёртки, свечение текста, затемнённые углы. Почти не тратит заряд."
+                2 -> "Выпуклый экран, шум плёнки, лёгкая рябь и раз в 15–20 секунд телевизионная помеха. Нужен Android 13+, заметнее разряжает батарею."
+                else -> "Старый монитор: только зелёный и янтарный, крупное зерно, сильные строки, редкие «прыжки» картинки по вертикали и частые помехи. Нужен Android 13+, расходует заряд."
+            }
+        )
+        Hint("Эффекты работают и в режиме «Машина».", dim = true)
+        CrtPreview()
+        Spacer(Modifier.height(22.dp))
 
         Section("СТРАНЫ")
         Text(
@@ -132,18 +144,6 @@ fun SettingsScreen(
         )
         Spacer(Modifier.height(22.dp))
 
-        Section("ЭКРАН ЭЛТ")
-        Chips(listOf("Выкл" to 0, "Лёгкий" to 1, "Полный" to 2, "Хардкор" to 3), settings.crt, onCrt)
-        Hint(
-            when (settings.crt) {
-                0 -> "Чистый экран без эффектов."
-                1 -> "Строки развёртки, свечение текста, затемнённые углы. Почти не тратит заряд."
-                2 -> "Выпуклый экран, шум плёнки, лёгкая рябь и раз в 15–20 секунд телевизионная помеха. Нужен Android 13+, заметнее разряжает батарею."
-                else -> "Старый монитор: только зелёный и янтарный, крупное зерно, сильные строки, редкие «прыжки» картинки по вертикали и частые помехи. Нужен Android 13+, расходует заряд."
-            }
-        )
-        Hint("Эффекты работают и в режиме «Машина».", dim = true)
-        Spacer(Modifier.height(22.dp))
 
         Section("ПРОВЕРКА СТАНЦИЙ")
         Chips(listOf("Вкл" to true, "Выкл" to false), settings.healthScan, onHealthScan)
@@ -193,6 +193,24 @@ fun SettingsScreen(
             "Santa Monica Radio · v0.1.0", color = Muted.copy(alpha = 0.45f), fontFamily = FontFamily.Monospace, fontSize = 11.sp,
             modifier = Modifier.fillMaxWidth().clickable { taps++; if (taps >= 7) { taps = 0; onAdmin() } }.padding(vertical = 18.dp),
         )
+        }
+    }
+}
+
+/** A small sample of the home screen right under the effect chips: the change is visible at the moment of the tap. */
+@Composable
+private fun CrtPreview() {
+    val shape = RoundedCornerShape(14.dp)
+    Row(
+        Modifier.fillMaxWidth().padding(top = 12.dp).clip(shape).background(Panel2).border(BorderStroke(1.dp, Line), shape).padding(14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text("105.9", color = Sand, fontSize = 18.sp, fontFamily = FontFamily.Monospace)
+        Column(Modifier.weight(1f).padding(start = 14.dp)) {
+            Text("POWER 106", color = Lit, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+            Text("Hip-Hop", color = Muted, fontSize = 13.sp)
+        }
+        Text("♥", color = Sand, fontSize = 24.sp)
     }
 }
 
