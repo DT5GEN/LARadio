@@ -56,6 +56,8 @@ fun ProxyScreen(
     onRemove: (Int) -> Unit,
     onTest: (Int) -> Unit,
     onTestAll: () -> Unit,
+    lockedCount: Int,
+    onRules: () -> Unit,
     onBack: () -> Unit,
 ) {
     var name by remember { mutableStateOf("") }
@@ -157,7 +159,17 @@ fun ProxyScreen(
             "Другие форматы: socks5://логин:пароль@сервер:1080, http://логин:пароль@сервер:8080. Если на телефоне включён " +
                 "системный VPN, весь трафик и так идёт через него: чтобы «напрямую» было настоящим, исключите это приложение " +
                 "из VPN в настройках клиента.",
-            color = Muted.copy(alpha = 0.8f), fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(top = 10.dp, bottom = 24.dp),
+            color = Muted.copy(alpha = 0.8f), fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(top = 10.dp, bottom = 18.dp),
+        )
+
+        Text("ПРАВИЛА ДЛЯ СТРАН", color = Muted, fontFamily = FontFamily.Monospace, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 8.dp))
+        Text(
+            "Правила для стран ›" + if (lockedCount > 0) "   🛡 $lockedCount" else "", color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 14.sp,
+            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Panel2).clickable(onClick = onRules).padding(14.dp),
+        )
+        Text(
+            "Страны со щитом открываются только через профили, без попытки напрямую.",
+            color = Muted.copy(alpha = 0.8f), fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(top = 8.dp, bottom = 24.dp),
         )
         }
     }

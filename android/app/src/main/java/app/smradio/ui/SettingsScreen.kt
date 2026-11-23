@@ -82,8 +82,6 @@ fun SettingsScreen(
     onShareLog: (Int) -> Unit,
     onCountries: () -> Unit,
     onAdmin: () -> Unit,
-    lockedCount: Int,
-    onRules: () -> Unit,
     onBack: () -> Unit,
 ) {
     Column(Modifier.fillMaxSize().topInset().padding(horizontal = 16.dp)) {
@@ -188,14 +186,6 @@ fun SettingsScreen(
         Chips(SLEEP_OPTIONS, if (sleepEnd == null) 0 else -1, onSleep)
         if (sleepEnd != null) SleepLeft(sleepEnd)
         Hint("В последние 15 секунд звук плавно затихает.", dim = true)
-        Spacer(Modifier.height(22.dp))
-
-        Section("ПРАВИЛА ДЛЯ СТРАН")
-        Text(
-            "Правила для стран ›" + if (lockedCount > 0) "   🛡 $lockedCount" else "", color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 14.sp,
-            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Panel2).clickable(onClick = onRules).padding(14.dp),
-        )
-        Hint("Страны со щитом открываются только через VPN, без попытки напрямую.", dim = true)
         Spacer(Modifier.height(24.dp))
         // seven taps open the hidden administrator screen
         var taps by remember { androidx.compose.runtime.mutableIntStateOf(0) }

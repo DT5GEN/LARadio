@@ -266,6 +266,8 @@ fun AppRoot(vm: PlayerViewModel) {
                     config = proxyConfig, tests = proxyTests,
                     onMode = vm::proxyMode, onImport = vm::proxyImport, onRemove = vm::proxyRemove, onTest = vm::proxyTest,
                     onTestAll = vm::proxyTestAll,
+                    lockedCount = proxyConfig.lockedRegions.size,
+                    onRules = { showRules = true },
                     onBack = { showProxy = false },
                 )
             } else if (showSettings) {
@@ -287,8 +289,6 @@ fun AppRoot(vm: PlayerViewModel) {
                     onShareLog = vm::shareLog,
                     onCountries = { showCountries = true },
                     onAdmin = { showProxy = true },
-                    lockedCount = proxyConfig.lockedRegions.size,
-                    onRules = { showRules = true },
                     onBack = { showSettings = false },
                 )
             } else if (showEq) {
@@ -459,9 +459,9 @@ private fun HomeHeader(onRecs: () -> Unit, onCountries: () -> Unit, onCar: () ->
         }
         Spacer(Modifier.height(maxOf(band - 20.dp, 2.dp)))
         Text("Santa Monica Radio", color = Sand, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
-        // four equal tiles, edge to edge: the same side margins as the lists below, the same gap as the country tabs
+        // three equal tiles, edge to edge: the same side margins as the lists below, the same gap as the country tabs
         Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            for ((label, action) in listOf("ЗАПИСИ" to onRecs, "СТРАНЫ" to onCountries, "МАШИНА" to onCar, T.SETTINGS to onSettings)) {
+            for ((label, action) in listOf("ЗАПИСИ" to onRecs, "МАШИНА" to onCar, T.SETTINGS to onSettings)) {
                 Box(
                     Modifier
                         .weight(1f)
