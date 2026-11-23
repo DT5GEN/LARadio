@@ -33,7 +33,10 @@ class AppContainer(context: Context) {
         .addInterceptor(app.smradio.data.ProxyFallbackInterceptor(proxy))
         .build()
         .also { proxy.base = it }
-    val catalogRepo = CatalogRepository(context.applicationContext, http)
+    val catalogRepo = CatalogRepository(context.applicationContext, http).also { r ->
+        proxy.indexStations(r.full)
+        r.onComposed = { proxy.indexStations(it) }
+    }
     val prefs = Prefs(context.applicationContext)
     val eq = EqController().also { controller ->
         // tiny DataStore read, needed so the first audio buffer already uses the saved equalizer
@@ -50,7 +53,7 @@ class AppContainer(context: Context) {
 
     /** lives as long as the process: background work that must not depend on a screen */
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    val health = HealthScanner(catalogRepo, catalogRepo.checker, { net.isOnline }, appScope)
+    val health = HealthScanner(catalogRepo, catalogRepo.checker, { net.isOnline }, appScope, { proxy.isLocked(it) })
 
     private val appContext = context.applicationContext
 

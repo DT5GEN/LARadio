@@ -105,9 +105,13 @@ class CatalogRepository(private val context: Context, private val http: OkHttpCl
     private fun visible(c: Catalog): Catalog =
         if (!hideDead) c else c.copy(stations = c.stations.filter { health[it.id]?.dead != true })
 
+    /** called after every recomposition of the catalog (the router learns which host belongs to which country) */
+    var onComposed: ((Catalog) -> Unit)? = null
+
     private fun rebuild() {
         full = compose()
         _catalog.value = visible(full)
+        onComposed?.invoke(full)
     }
 
     fun healthOf(id: String): Health? = health[id]

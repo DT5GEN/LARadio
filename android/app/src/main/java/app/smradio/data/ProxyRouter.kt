@@ -34,7 +34,12 @@ data class ProxyProfile(val name: String, val url: String)
 
 /** mode: 0 off, 1 auto (direct first, proxy when the station cannot be reached), 2 always through the proxy. */
 @Serializable
-data class ProxyConfig(val mode: Int = 0, val profiles: List<ProxyProfile> = emptyList())
+data class ProxyConfig(
+    val mode: Int = 0,
+    val profiles: List<ProxyProfile> = emptyList(),
+    /** countries ("la" = Los Angeles) whose stations are opened ONLY through the profiles, never directly */
+    val lockedRegions: List<String> = emptyList(),
+)
 
 /**
  * Hidden "administrator" feature: some stations are blocked by the user's provider (or refuse his country). With a proxy
@@ -52,6 +57,33 @@ class ProxyRouter(context: Context) {
 
     /** the plain client of the app; proxied clients are derived from it (without this interceptor) */
     @Volatile var base: OkHttpClient? = null
+
+    /** host of a stream address -> countries that use it (built from the catalog) */
+    @Volatile private var hostRegions: Map<String, Set<String>> = emptyMap()
+
+    fun indexStations(c: Catalog) {
+        val m = HashMap<String, MutableSet<String>>()
+        for (st in c.stations) for (s in st.streams) {
+            val h = try { URI(s.url).host?.lowercase() } catch (_: Throwable) { null } ?: continue
+            m.getOrPut(h) { HashSet() }.add(st.region.lowercase())
+        }
+        hostRegions = m
+    }
+
+    fun setLocked(id: String, on: Boolean) {
+        val cur = _config.value.lockedRegions
+        val next = if (on) (cur + id).distinct() else cur - id
+        DebugLog.i("Route", "правило страны $id: ${if (on) "ТОЛЬКО через VPN" else "обычные правила"}")
+        save(_config.value.copy(lockedRegions = next))
+    }
+
+    /** true when [host] belongs to a locked country (any of its countries counts), or [region] is given and locked */
+    fun isLocked(host: String, region: String? = null): Boolean {
+        val locked = _config.value.lockedRegions
+        if (locked.isEmpty()) return false
+        if (region != null && region.lowercase() in locked) return true
+        return hostRegions[host.lowercase()]?.any { it in locked } == true
+    }
 
     private class Route(val profile: Int, val until: Long)
 
@@ -97,7 +129,7 @@ class ProxyRouter(context: Context) {
         profBad.clear()
         lastGood = -1
         // the embedded core is only kept alive while it can be needed
-        if (c.mode == 0 || c.profiles.none { XrayLinks.isLink(it.url) }) {
+        if ((c.mode == 0 && c.lockedRegions.isEmpty()) || c.profiles.none { XrayLinks.isLink(it.url) }) {
             Thread({ core.stop() }, "xray-stop").apply { isDaemon = true }.start()
         }
         try { file.writeText(json.encodeToString(ProxyConfig.serializer(), c)) } catch (_: Throwable) { }
@@ -178,7 +210,7 @@ class ProxyRouter(context: Context) {
         val c = _config.value
         val mode = listOf("выкл", "авто", "всегда")[c.mode.coerceIn(0, 2)]
         val via = routes.values.count { it.profile >= 0 }
-        return "Прокси: режим $mode, профилей ${c.profiles.size}, хостов через прокси $via"
+        return "Прокси: режим $mode, профилей ${c.profiles.size}, хостов через прокси $via, стран под замком ${c.lockedRegions.size}"
     }
 
     fun parse(url: String): Parsed? {
@@ -212,7 +244,7 @@ class ProxyRouter(context: Context) {
     // ---- routing decisions
 
     /** Order in which the ways out are tried for [host]: [DIRECT] or a profile index. */
-    fun attempts(host: String): List<Int> {
+    fun attempts(host: String, locked: Boolean = false): List<Int> {
         val c = _config.value
         val now = System.currentTimeMillis()
         val all = c.profiles.indices.sortedBy {
@@ -222,7 +254,7 @@ class ProxyRouter(context: Context) {
                 else -> 1
             }
         }
-        if (c.mode == 2) return all
+        if (c.mode == 2 || locked) return all
         val r = routes[host]?.takeIf { it.until > System.currentTimeMillis() }
         return when {
             r == null -> listOf(DIRECT) + all
@@ -346,16 +378,27 @@ class ProxyRouter(context: Context) {
 
     companion object {
         const val DIRECT = -1
+        /** set by callers that know the country of a request (the station list sync); removed by the interceptor */
+        const val REGION_HEADER = "X-SM-Region"
     }
 }
 
 /** Application-level interceptor: tries the ways out in the order the router suggests. */
 class ProxyFallbackInterceptor(private val router: ProxyRouter) : Interceptor {
     override fun intercept(chain: Interceptor.Chain): Response {
-        val req = chain.request()
+        var req = chain.request()
         val host = req.url.host
-        if (!router.active() || router.bypass(host)) return chain.proceed(req)
-        val attempts = router.attempts(host)
+        val region = req.header(ProxyRouter.REGION_HEADER)
+        if (region != null) req = req.newBuilder().removeHeader(ProxyRouter.REGION_HEADER).build()
+        if (router.bypass(host)) return chain.proceed(req)
+        // a locked country never goes direct: not even a first try, and no way back to direct when the profiles fail
+        val locked = router.isLocked(host, region)
+        if (!locked && !router.active()) return chain.proceed(req)
+        val attempts = router.attempts(host, locked)
+        if (attempts.isEmpty()) {
+            DebugLog.w("Route", "$host: страна под замком, профилей VPN нет — напрямую не открываю")
+            throw IOException("страна под замком: нет профилей VPN")
+        }
         var lastErr: IOException? = null
         for ((n, a) in attempts.withIndex()) {
             val last = n == attempts.lastIndex

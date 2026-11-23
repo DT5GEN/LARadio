@@ -64,6 +64,8 @@ class HealthScanner(
     private val checker: StreamChecker,
     private val isOnline: () -> Boolean,
     private val scope: CoroutineScope,
+    /** stations of locked countries go only through the VPN: a failure there says nothing about the station itself */
+    private val isLocked: (String) -> Boolean = { false },
 ) {
     private val _state = MutableStateFlow(ScanState())
     val state: StateFlow<ScanState> = _state
@@ -123,7 +125,8 @@ class HealthScanner(
                 DebugLog.i("Health", "✓ ${st.name} (${System.currentTimeMillis() - t0} мс)")
             } catch (e: IOException) {
                 val msg = e.message ?: "ошибка"
-                if (blocked(msg)) {
+                val lockedHost = try { isLocked(java.net.URI(url).host ?: "") } catch (_: Throwable) { false }
+                if (blocked(msg) || lockedHost) {
                     // the server refuses an anonymous check (geo / token): unknown, not dead
                     verdict = Health(0, System.currentTimeMillis(), "не проверено: $msg")
                     DebugLog.w("Health", "? ${st.name}: $msg")

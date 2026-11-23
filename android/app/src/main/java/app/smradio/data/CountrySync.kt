@@ -126,6 +126,7 @@ class CountrySync(private val context: Context, private val http: OkHttpClient) 
                 val req = Request.Builder()
                     .url("https://$host/json/stations/bycountrycodeexact/$cc?hidebroken=true&order=clickcount&reverse=true&limit=1500")
                     .header("User-Agent", AppContainer.USER_AGENT)
+                    .header(ProxyRouter.REGION_HEADER, cc.lowercase())
                     .build()
                 client.newCall(req).execute().use { r ->
                     if (!r.isSuccessful) throw IOException("HTTP ${r.code}")
