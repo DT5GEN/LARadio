@@ -449,17 +449,20 @@ private fun HomeHeader(onRecs: () -> Unit, onCountries: () -> Unit, onCar: () ->
         }
         Spacer(Modifier.height(maxOf(band - 20.dp, 2.dp)))
         Text("Santa Monica Radio", color = Sand, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
-        Row(Modifier.padding(top = 8.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        // four equal tiles, edge to edge: the same side margins as the lists below, the same gap as the country tabs
+        Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             for ((label, action) in listOf("ЗАПИСИ" to onRecs, "СТРАНЫ" to onCountries, "МАШИНА" to onCar, T.SETTINGS to onSettings)) {
-                Text(
-                    label, color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 11.sp,
-                    modifier = Modifier
-                        .padding(start = 6.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .border(BorderStroke(1.dp, Line), RoundedCornerShape(8.dp))
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(10.dp))
+                        .border(BorderStroke(1.dp, Line), RoundedCornerShape(10.dp))
                         .clickable(onClick = action)
-                        .padding(horizontal = 10.dp, vertical = 10.dp),
-                )
+                        .padding(vertical = 12.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(label, color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 11.sp, maxLines = 1, softWrap = false)
+                }
             }
         }
     }
