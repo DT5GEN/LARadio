@@ -29,6 +29,8 @@ import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaLibraryService.LibraryParams
 import androidx.media3.session.MediaLibraryService.MediaLibrarySession
 import androidx.media3.session.MediaSession
+import androidx.media3.session.SessionCommand
+import androidx.media3.session.SessionResult
 import app.smradio.App
 import app.smradio.AppContainer
 import app.smradio.data.BufferProfile
@@ -73,6 +75,8 @@ class PlaybackService : MediaLibraryService() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     private var builtBuffer = BufferProfile.NORMAL
+    private val liveDelay = LiveDelay()
+    private var lastState = Player.STATE_IDLE
     private var appliedQuality = QualitySetting.AUTO
     private var netCallback: ConnectivityManager.NetworkCallback? = null
 
@@ -142,8 +146,12 @@ class PlaybackService : MediaLibraryService() {
                     "${nameOf(currentId)} · ${stateName(player.playbackState)} · буфер ${player.totalBufferedDuration / 1000} с · ${infoKbps} кбит/с ${infoFmt} · ${container.net.describe()}"
                 )
             }
-            if (SpectrumBus.appForeground && player.playWhenReady) {
-                LiveStats.bufferedSec.value = (player.totalBufferedDuration / 1000).toInt().coerceAtLeast(0)
+            if (SpectrumBus.appForeground) {
+                if (player.playWhenReady) {
+                    LiveStats.bufferedSec.value = (player.totalBufferedDuration / 1000).toInt().coerceAtLeast(0)
+                }
+                LiveStats.behindSec.value =
+                    if (player.mediaItemCount == 0) 0 else (liveDelay.behindMs(nowMs, player.totalBufferedDuration) / 1000).toInt()
             }
             handler.postDelayed(this, 1_000L)
         }
@@ -244,6 +252,10 @@ class PlaybackService : MediaLibraryService() {
 
         override fun onPlaybackStateChanged(playbackState: Int) {
             DebugLog.i("Player", "состояние ${stateName(playbackState)} · ${nameOf(currentId)}")
+            if (lastState == Player.STATE_IDLE && playbackState != Player.STATE_IDLE) {
+                liveDelay.onLive(android.os.SystemClock.elapsedRealtime(), player.playWhenReady)
+            }
+            lastState = playbackState
             when (playbackState) {
                 Player.STATE_READY -> {
                     handler.removeCallbacks(startTimeout)
@@ -268,6 +280,8 @@ class PlaybackService : MediaLibraryService() {
 
         override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
             DebugLog.i("Player", "play=${playWhenReady} (причина ${pwrReason(reason)})")
+            val now = android.os.SystemClock.elapsedRealtime()
+            if (playWhenReady) liveDelay.onResume(now) else liveDelay.onPause(now)
             if (!playWhenReady) {
                 // user paused (or sleep timer): stop all recovery work
                 handler.removeCallbacks(retryRunnable)
@@ -357,6 +371,7 @@ class PlaybackService : MediaLibraryService() {
         netCallback?.let { container.net.stopListening(it) }
         scope.cancel()
         LiveStats.bufferedSec.value = 0
+        LiveStats.behindSec.value = 0
         session?.run {
             player.release()
             release()
@@ -404,6 +419,8 @@ class PlaybackService : MediaLibraryService() {
         attempt = 0
         round = 0
         wasReady = false
+        lastState = Player.STATE_IDLE
+        liveDelay.onLive(android.os.SystemClock.elapsedRealtime(), play)
     }
 
     // ---------------------------------------------------------------- stream choice
@@ -448,6 +465,7 @@ class PlaybackService : MediaLibraryService() {
         }
         player.prepare()
         player.play()
+        liveDelay.onLive(android.os.SystemClock.elapsedRealtime(), true)
         publish(station, stream)
         handler.postDelayed(startTimeout, startTimeoutMs())
     }
@@ -480,6 +498,7 @@ class PlaybackService : MediaLibraryService() {
         wasReady = false
         playedOnce = false
         stalls.clear()
+        liveDelay.onLive(android.os.SystemClock.elapsedRealtime(), player.playWhenReady)
         status = STATUS_OK
         errorStationId = null
         infoKbps = 0
@@ -564,6 +583,18 @@ class PlaybackService : MediaLibraryService() {
         openStream(station, stream)
     }
 
+    /** The listener asked for the live broadcast: drop everything buffered and open the same stream again. */
+    private fun goLive() {
+        if (player.mediaItemCount == 0) return
+        val behind = liveDelay.behindMs(android.os.SystemClock.elapsedRealtime(), player.totalBufferedDuration) / 1000
+        DebugLog.i("Player", "возврат в прямой эфир: ${nameOf(currentId)} (отставание $behind с)")
+        handler.removeCallbacks(retryRunnable)
+        retryPending = false
+        attempt = 0
+        player.playWhenReady = true
+        reconnect()
+    }
+
     private fun onNetworkAvailable() {
         DebugLog.i("Net", "сеть появилась/сменилась; play=${player.playWhenReady}, retryPending=$retryPending, состояние ${stateName(player.playbackState)}")
         if (!player.playWhenReady || player.mediaItemCount == 0) return
@@ -610,6 +641,28 @@ class PlaybackService : MediaLibraryService() {
     }
 
     private inner class LibraryCallback : MediaLibrarySession.Callback {
+
+        override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo): MediaSession.ConnectionResult {
+            val commands = MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.buildUpon()
+                .add(SessionCommand(CMD_GO_LIVE, Bundle.EMPTY))
+                .build()
+            return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
+                .setAvailableSessionCommands(commands)
+                .build()
+        }
+
+        override fun onCustomCommand(
+            session: MediaSession,
+            controller: MediaSession.ControllerInfo,
+            customCommand: SessionCommand,
+            args: Bundle,
+        ): ListenableFuture<SessionResult> {
+            if (customCommand.customAction != CMD_GO_LIVE) {
+                return Futures.immediateFuture(SessionResult(SessionResult.RESULT_ERROR_NOT_SUPPORTED))
+            }
+            goLive()
+            return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+        }
 
         override fun onGetLibraryRoot(
             session: MediaLibrarySession,
@@ -697,8 +750,7 @@ class PlaybackService : MediaLibraryService() {
                 DebugLog.w("Library", "индекс исправлен $startIndex → $idx (список был сдвинут)")
             }
             DebugLog.i("Library", "будет играть: ${nameOf(resolved.getOrNull(idx)?.mediaId)} → ${resolved.getOrNull(idx)?.localConfiguration?.uri}")
-            // Safety net: if the player did not actually switch (seen in the field: request arrives, URL is right,
-            // but no media item transition happens), apply the same list to the player directly.
+            // Guard: if the request arrived but the player did not switch, apply the same list to the player directly.
             if (wanted != null && resolved.isNotEmpty()) {
                 val token = ++setToken
                 val items = resolved.toList()
@@ -735,6 +787,9 @@ class PlaybackService : MediaLibraryService() {
         private const val OFFLINE_POLL_MS = 10_000L
         private const val STALL_WINDOW_MS = 120_000L
         private const val FADE_MS = 15_000L
+
+        /** Session command: drop the buffer and continue from the live broadcast. */
+        const val CMD_GO_LIVE = "app.smradio.GO_LIVE"
 
         const val EXTRA_ERROR_STATION = "errorStation"
         const val EXTRA_STATUS = "status"

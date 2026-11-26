@@ -10,6 +10,7 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
+import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionToken
 import app.smradio.App
 import app.smradio.debug.DebugLog
@@ -46,6 +47,10 @@ data class PlayerUi(
     val offline: Boolean = false,
     /** e.g. "128K · AAC · ВЫС" */
     val info: String = "",
+    /** seconds behind the live broadcast (paused or playing from the buffer); 0 = on air */
+    val behindSec: Int = 0,
+    /** the controls currently belong to a saved recording, not to the radio */
+    val fromRecording: Boolean = false,
 )
 
 class PlayerViewModel(app: Application) : AndroidViewModel(app) {
@@ -161,6 +166,7 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
         }
         viewModelScope.launch(Dispatchers.IO) { container.recordings.prune(); container.recordings.audit() }
         container.recPlayer.onStarted = { controller?.pause() }
+        viewModelScope.launch { LiveStats.behindSec.collect { sec -> _ui.update { it.copy(behindSec = sec) } } }
         val token = SessionToken(app, ComponentName(app, PlaybackService::class.java))
         val future = MediaController.Builder(app, token).setListener(sessionListener).buildAsync()
         controllerFuture = future
@@ -187,6 +193,7 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
             reconnecting = c.playWhenReady && status == PlaybackService.STATUS_RECONNECTING,
             offline = c.playWhenReady && status == PlaybackService.STATUS_OFFLINE,
             info = streamInfo(),
+            behindSec = LiveStats.behindSec.value,
         )
     }
 
@@ -227,6 +234,15 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
             errorStationId = null
             c.prepare(); c.play()
         } else if (c.playWhenReady) c.pause() else c.play()
+    }
+
+    /** Hold on ▶/⏸: reconnect and continue from the live broadcast instead of the buffered past. */
+    fun goLive() {
+        val c = controller ?: return
+        if (c.currentMediaItem == null) return
+        DebugLog.i("UI", "удержание ▶: в прямой эфир (отставание ${_ui.value.behindSec} с)")
+        errorStationId = null
+        c.sendCustomCommand(SessionCommand(PlaybackService.CMD_GO_LIVE, Bundle.EMPTY), Bundle.EMPTY)
     }
 
     fun next() { DebugLog.i("UI", "нажато ⏭"); controller?.seekToNextMediaItem() }

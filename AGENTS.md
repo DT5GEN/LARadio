@@ -66,10 +66,10 @@ santa-monica-radio-pwa/          (позже можно переименоват
 
 | Модуль  | Команда | Статус |
 |---------|---------|--------|
-| catalog | `cd catalog && npm i && npm run build` | ещё не создан |
+| catalog | `cd catalog && npm i && npm run build` | работает |
 | web     | `cd web && npm i && npm run dev` | ещё не создан |
 | relay   | `cd relay && npm i && npm run dev` | ещё не создан |
-| android | открыть `android/` в Android Studio → Run | ещё не создан |
+| android | открыть `android/` в Android Studio → Run; юнит-тесты: `cd android && ./gradlew testDebugUnitTest` | работает |
 
 ## Шаблон запроса для продолжения в другом ассистенте
 

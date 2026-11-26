@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 11 and older: files that must never leave the phone through the automatic cloud backup. -->
+<full-backup-content>
+    <exclude domain="file" path="proxy.json" />
+    <exclude domain="file" path="xray" />
+    <exclude domain="file" path="logs" />
+</full-backup-content>

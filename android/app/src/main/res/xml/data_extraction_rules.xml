@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12+: the same exclusions for cloud backup and for device-to-device transfer. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="file" path="proxy.json" />
+        <exclude domain="file" path="xray" />
+        <exclude domain="file" path="logs" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="file" path="proxy.json" />
+        <exclude domain="file" path="xray" />
+        <exclude domain="file" path="logs" />
+    </device-transfer>
+</data-extraction-rules>

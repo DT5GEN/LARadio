@@ -22,8 +22,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -59,6 +57,7 @@ import app.smradio.data.Genre
 import app.smradio.data.Region
 import app.smradio.data.regionOf
 import app.smradio.data.Station
+import app.smradio.playback.LiveDelay
 import app.smradio.playback.rec.RecPlayState
 import app.smradio.playback.rec.RecState
 import kotlinx.coroutines.delay
@@ -76,6 +75,10 @@ private object T {
     const val BACK = "‹ Назад"
     const val CONNECTING = "Подключение…"
     const val LIVE = "В эфире"
+    const val ON_AIR = "ON AIR"
+    const val FROM_BUFFER = "ИЗ БУФЕРА"
+    const val PAUSED = "ПАУЗА"
+    const val HOLD_FOR_LIVE = "удерживайте ▶ — вернуться в эфир"
     const val NO_STREAM = "нет прямого потока"
     const val SETTINGS = "НАСТРОЙКИ"
     const val RECONNECTING = "Переподключение…"
@@ -119,9 +122,10 @@ fun AppRoot(vm: PlayerViewModel) {
         stationName = "● ЗАПИСЬ" + playingRec.stationName.takeIf { it.isNotEmpty() }?.let { " · $it" }.orEmpty(),
         track = recPlay.error ?: ((playingRec.artist?.let { "$it — " } ?: "") + playingRec.title),
         isPlaying = recPlay.playing, buffering = false, failed = false, reconnecting = false, offline = false,
-        info = "ЗАПИСЬ",
+        info = "ЗАПИСЬ", behindSec = 0, fromRecording = true,
     ) else ui
     val doToggle: () -> Unit = if (recMode) vm::toggleRecPlay else vm::togglePlay
+    val doGoLive: (() -> Unit)? = if (recMode) null else vm::goLive
     val doPrev: () -> Unit = if (recMode) vm::previousRec else vm::previous
     val doNext: () -> Unit = if (recMode) vm::nextRec else vm::next
     var carMode by rememberSaveable { mutableStateOf(false) }
@@ -160,7 +164,7 @@ fun AppRoot(vm: PlayerViewModel) {
     val crtLevel = settings.crt
     androidx.compose.runtime.SideEffect { CrtFx.level = crtLevel }
 
-    // one tab per region (America / Spain / Sweden); everything below works on the selected region only
+    // one tab per region; everything below works on the selected region only
     // the tabs are the countries the user ticked (max 3), in the order he picked them
     val regions = selectedIds.mapNotNull { id -> catalog.regions.find { it.id == id } ?: regionOf(id) }
         .ifEmpty { catalog.regions.take(1) }
@@ -197,7 +201,7 @@ fun AppRoot(vm: PlayerViewModel) {
             catalog = regionCatalog, favorites = favorites, ui = ui,
             regions = regions, regionId = regionId, onRegion = onRegion,
             onPlay = { station, list -> vm.play(station, list) },
-            onToggle = vm::togglePlay, onPrev = vm::previous, onNext = vm::next,
+            onToggle = vm::togglePlay, onGoLive = vm::goLive, onPrev = vm::previous, onNext = vm::next,
             onExit = { carMode = false },
             landscape = landscape,
             rec = rec, onRec = vm::toggleRecord, onRecs = { showCarRecs = true },
@@ -349,6 +353,7 @@ fun AppRoot(vm: PlayerViewModel) {
                     }
                 },
                 onToggle = doToggle,
+                onGoLive = doGoLive,
                 onPrev = doPrev,
                 onNext = doNext,
                 onEq = { showEq = true },
@@ -369,6 +374,7 @@ fun AppRoot(vm: PlayerViewModel) {
                     onRecSeek = vm::seekRec,
                     onRecStop = vm::stopRec,
                     onToggle = doToggle,
+                    onGoLive = doGoLive,
                     onPrev = doPrev,
                     onNext = doNext,
                     onOfficial = { openOfficial(ui.stationId) },
@@ -615,6 +621,7 @@ private fun MiniPlayer(
     onRecSeek: (Float) -> Unit,
     onRecStop: () -> Unit,
     onToggle: () -> Unit,
+    onGoLive: (() -> Unit)?,
     onPrev: () -> Unit,
     onNext: () -> Unit,
     onOfficial: () -> Unit,
@@ -652,15 +659,19 @@ private fun MiniPlayer(
             modifier = Modifier.fillMaxWidth().height(56.dp).padding(bottom = 8.dp),
         )
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(10.dp).clip(CircleShape).background(if (ui.failed) ErrorRed else if (ui.isPlaying) Lit else Dim))
+            Box(Modifier.size(10.dp).clip(CircleShape).background(lampColor(ui)))
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
-                Text(ui.stationName ?: "", color = TextMain, fontWeight = FontWeight.Bold, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(ui.stationName ?: "", color = TextMain, fontWeight = FontWeight.Bold, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                    LiveTag(ui)
+                }
                 val sub = when {
                     ui.failed -> T.UNAVAILABLE
                     ui.offline -> T.OFFLINE
                     ui.reconnecting -> T.RECONNECTING
                     ui.buffering -> T.CONNECTING
+                    pausedBehind(ui) -> T.HOLD_FOR_LIVE
                     ui.track != null -> ui.track
                     ui.isPlaying -> T.LIVE
                     else -> ""
@@ -674,7 +685,7 @@ private fun MiniPlayer(
                 )
             }
             PlayerButton("⏮", onPrev)
-            PlayerButton(if (ui.isPlaying || ui.buffering || ui.reconnecting || ui.offline) "⏸" else "▶", onToggle, big = true)
+            PlayerButton(if (ui.isPlaying || ui.buffering || ui.reconnecting || ui.offline) "⏸" else "▶", onToggle, big = true, onLongClick = onGoLive)
             PlayerButton("⏭", onNext)
         }
         if (ui.failed) {
@@ -764,13 +775,13 @@ private fun InfoChip(text: String, filled: Boolean, color: Color, onClick: () ->
 internal fun clock(sec: Int) = "%d:%02d".format(sec / 60, sec % 60)
 
 @Composable
-internal fun PlayerButton(label: String, onClick: () -> Unit, big: Boolean = false) {
+internal fun PlayerButton(label: String, onClick: () -> Unit, big: Boolean = false, onLongClick: (() -> Unit)? = null) {
     Box(
         Modifier
             .size(if (big) 52.dp else 44.dp)
             .clip(CircleShape)
             .background(if (big) Lit else Color.Transparent)
-            .clickable(onClick = onClick),
+            .then(if (onLongClick != null) Modifier.tapOrHold(onLongClick, onTap = onClick) else Modifier.clickable(onClick = onClick)),
         contentAlignment = Alignment.Center,
     ) {
         Text(label, color = if (big) Bg else TextMain, fontSize = if (big) 22.sp else 20.sp)
@@ -778,11 +789,43 @@ internal fun PlayerButton(label: String, onClick: () -> Unit, big: Boolean = fal
 }
 
 
+/** True while the stream is paused (or plays from the buffer) well behind the live broadcast. */
+private fun behind(ui: PlayerUi) = !ui.fromRecording && LiveDelay.isBehind(ui.behindSec)
+
+private fun pausedBehind(ui: PlayerUi) = behind(ui) && !ui.isPlaying
+
+/** Green lamp = live, amber = the sound comes from the buffer, red = station failed. */
+private fun lampColor(ui: PlayerUi): Color = when {
+    ui.failed -> ErrorRed
+    behind(ui) -> Sand
+    ui.isPlaying -> Lit
+    else -> Dim
+}
+
+/** Small tag next to the station name: ON AIR (live) or the delay while listening to the buffer. */
+@Composable
+private fun LiveTag(ui: PlayerUi) {
+    if (ui.stationId == null || ui.fromRecording || ui.failed || ui.offline || ui.reconnecting || ui.buffering) return
+    val (text, color) = when {
+        behind(ui) -> (if (ui.isPlaying) T.FROM_BUFFER else T.PAUSED) + " " + LiveDelay.label(ui.behindSec) to Sand
+        ui.isPlaying -> T.ON_AIR to Lit
+        else -> return
+    }
+    Text(
+        text, color = color, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 10.sp, maxLines = 1,
+        modifier = Modifier
+            .padding(start = 8.dp)
+            .border(BorderStroke(1.dp, color.copy(alpha = 0.6f)), RoundedCornerShape(6.dp))
+            .padding(horizontal = 6.dp, vertical = 1.dp),
+    )
+}
+
 private fun statusText(ui: PlayerUi): String = when {
     ui.failed -> T.UNAVAILABLE
     ui.offline -> T.OFFLINE
     ui.reconnecting -> T.RECONNECTING
     ui.buffering -> T.CONNECTING
+    pausedBehind(ui) -> T.HOLD_FOR_LIVE
     ui.track != null -> ui.track
     ui.isPlaying -> T.LIVE
     else -> ""
@@ -801,6 +844,7 @@ private fun LandscapeShell(
     canBack: Boolean,
     onBack: () -> Unit,
     onToggle: () -> Unit,
+    onGoLive: (() -> Unit)?,
     onPrev: () -> Unit,
     onNext: () -> Unit,
     onEq: () -> Unit,
@@ -830,7 +874,7 @@ private fun LandscapeShell(
                 }
                 Row(Modifier.fillMaxWidth().padding(bottom = 2.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
                     PlayerButton("⏮", onPrev)
-                    PlayerButton(if (ui.isPlaying || ui.buffering || ui.reconnecting || ui.offline) "⏸" else "▶", onToggle, big = true)
+                    PlayerButton(if (ui.isPlaying || ui.buffering || ui.reconnecting || ui.offline) "⏸" else "▶", onToggle, big = true, onLongClick = onGoLive)
                     PlayerButton("⏭", onNext)
                 }
             }
@@ -840,9 +884,10 @@ private fun LandscapeShell(
                 Modifier.fillMaxWidth().background(Panel).padding(horizontal = 12.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Box(Modifier.size(8.dp).clip(CircleShape).background(if (ui.failed) ErrorRed else if (ui.isPlaying) Lit else Dim))
+                Box(Modifier.size(8.dp).clip(CircleShape).background(lampColor(ui)))
                 Spacer(Modifier.width(8.dp))
                 Text(ui.stationName ?: "", color = TextMain, fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                LiveTag(ui)
                 Spacer(Modifier.width(10.dp))
                 MarqueeText(
                     if (rec.recording) "● ЗАПИСЬ ${clock(rec.seconds)}" + (rec.title?.let { "  $it" } ?: "") else rec.message ?: statusText(ui),

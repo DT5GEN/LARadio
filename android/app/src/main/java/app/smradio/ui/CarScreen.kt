@@ -38,6 +38,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.smradio.data.Catalog
+import app.smradio.playback.LiveDelay
 import app.smradio.data.Genre
 import app.smradio.data.Region
 import app.smradio.data.Station
@@ -60,6 +61,7 @@ fun CarScreen(
     onRegion: (String) -> Unit,
     onPlay: (Station, List<Station>) -> Unit,
     onToggle: () -> Unit,
+    onGoLive: (() -> Unit)?,
     onPrev: () -> Unit,
     onNext: () -> Unit,
     onExit: () -> Unit,
@@ -79,6 +81,7 @@ fun CarScreen(
 
     val genre = catalog.genres.find { it.id == genreId }
     val playing = ui.isPlaying || ui.buffering || ui.reconnecting || ui.offline
+    val behind = LiveDelay.isBehind(ui.behindSec)
     val recLabel = if (rec.recording) "■ ${clock(rec.seconds)}" else if (rec.armed) "◌ ЖДУ" else "● REC"
     val sub = when {
         rec.recording -> "● ЗАПИСЬ ${clock(rec.seconds)}" + (rec.title?.let { "  $it" } ?: "")
@@ -88,6 +91,8 @@ fun CarScreen(
         ui.offline -> "Нет сети — ждём…"
         ui.reconnecting -> "Переподключение…"
         ui.buffering -> "Подключение…"
+        behind && ui.isPlaying -> "Из буфера ${LiveDelay.label(ui.behindSec)}" + (ui.track?.let { " · $it" }.orEmpty())
+        behind -> "Пауза ${LiveDelay.label(ui.behindSec)} · удерживайте ▶ — в эфир"
         ui.track != null -> ui.track
         ui.isPlaying -> "В эфире"
         else -> "Пауза"
@@ -110,7 +115,7 @@ fun CarScreen(
                     // playback at the bottom, next to the status line, under the thumb
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
                         CarButton("⏮", 56, onPrev)
-                        CarButton(if (playing) "⏸" else "▶", 72, onToggle, filled = true)
+                        CarButton(if (playing) "⏸" else "▶", 72, onToggle, filled = true, onLongClick = onGoLive)
                         CarButton("⏭", 56, onNext)
                     }
                 }
@@ -145,7 +150,7 @@ fun CarScreen(
             }
             Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
                 CarButton("⏮", 80, onPrev)
-                CarButton(if (playing) "⏸" else "▶", 96, onToggle, filled = true)
+                CarButton(if (playing) "⏸" else "▶", 96, onToggle, filled = true, onLongClick = onGoLive)
                 CarButton("⏭", 80, onNext)
             }
         }
@@ -230,9 +235,10 @@ private fun CarRow(freq: String, title: String, accent: Color, active: Boolean, 
 }
 
 @Composable
-private fun CarButton(label: String, sizeDp: Int, onClick: () -> Unit, filled: Boolean = false) {
+private fun CarButton(label: String, sizeDp: Int, onClick: () -> Unit, filled: Boolean = false, onLongClick: (() -> Unit)? = null) {
     Box(
-        Modifier.size(sizeDp.dp).clip(CircleShape).background(if (filled) Lit else Panel2).clickable(onClick = onClick),
+        Modifier.size(sizeDp.dp).clip(CircleShape).background(if (filled) Lit else Panel2)
+            .then(if (onLongClick != null) Modifier.tapOrHold(onLongClick, onTap = onClick) else Modifier.clickable(onClick = onClick)),
         contentAlignment = Alignment.Center,
     ) {
         Text(label, color = if (filled) Bg else TextMain, fontSize = (sizeDp / 2.4).sp)

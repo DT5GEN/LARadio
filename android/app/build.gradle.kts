@@ -37,6 +37,10 @@ android {
     buildFeatures {
         compose = true
     }
+    testOptions {
+        // android.util.Log and friends return defaults instead of throwing in plain JVM tests
+        unitTests.isReturnDefaultValues = true
+    }
 }
 
 // Embedded Xray core (AndroidLibXrayLite). The 60 MB AAR is not kept in git: it is downloaded once into libs/ and checked.
@@ -79,4 +83,6 @@ dependencies {
 
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.kotlinx.coroutines.android)
+
+    testImplementation(libs.junit)
 }
