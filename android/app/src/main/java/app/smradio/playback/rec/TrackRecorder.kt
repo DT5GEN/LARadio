@@ -137,6 +137,8 @@ class TrackRecorder(private val context: Context, private val store: RecordingSt
     private var message: String? = null
     private var armed: RecMeta? = null
     private var armedAt = 0L
+    /** when the user was told "this looks like a jingle"; a second press soon after records anyway */
+    private var jingleWarnedAt = 0L
     private var lastPublish = 0L
 
     // ICY parser state
@@ -157,9 +159,12 @@ class TrackRecorder(private val context: Context, private val store: RecordingSt
                             // a second press while waiting means "record right now"
                             armed = null
                             DebugLog.i("REC", "повторное нажатие при ожидании: пишу с текущего момента")
-                            begin(meta?.copy(wholeOnly = false))
+                            begin(meta?.copy(wholeOnly = false), confirmed = true)
                         }
-                        else -> begin(meta)
+                        else -> {
+                            val now = SystemClock.elapsedRealtime()
+                            begin(meta, confirmed = jingleWarnedAt > 0 && now - jingleWarnedAt <= RecPress.CONFIRM_MS)
+                        }
                     }
                 }
             } catch (t: Throwable) {
@@ -291,15 +296,12 @@ class TrackRecorder(private val context: Context, private val store: RecordingSt
     }
 
     private fun onMetadata(raw: ByteArray) {
-        var text = String(raw, Charsets.UTF_8)
-        if (text.contains('�')) text = String(raw, Charsets.ISO_8859_1)
-        text = text.trimEnd('\u0000')
-        val title = Regex("StreamTitle='(.*?)';", RegexOption.DOT_MATCHES_ALL).find(text)?.groupValues?.get(1)?.trim()
-            ?: Regex("StreamTitle='(.*)'").find(text)?.groupValues?.get(1)?.trim()
+        val title = IcyMetadata.streamTitle(raw)
         if (title.isNullOrEmpty() || title == currentRaw) return
         currentRaw = title
-        val (shownRaw, music) = parseStreamTitle(title)
-        val shown = app.smradio.decodeEntities(shownRaw)
+        val parsed = IcyMetadata.classify(title, icyName)
+        val music = parsed.music
+        val shown = app.smradio.decodeEntities(parsed.text)
         currentTitle = if (music && shown.isNotEmpty()) shown else null
         // the first title of a connection is "whatever is playing now": it is not a real song start
         DebugLog.i("REC", "метка эфира: «$shown» · песня=$music · с начала=$sawTitle · ждём=${armed != null} · пишем=${active != null} · исходное: ${title.take(80)}")
@@ -320,22 +322,6 @@ class TrackRecorder(private val context: Context, private val store: RecordingSt
         buzz(150)
         say("● ПОШЛА ЗАПИСЬ: ${m.title}")
         publish(force = true)
-    }
-
-    /**
-     * Some stations (Triton/StreamTheWorld) send XML-like metadata:
-     * text="Artist - Title" song_spot="M" ...  (song_spot "M" = music, anything else = jingle / ad / station id).
-     * Returns (readable title, is it a song).
-     */
-    private fun parseStreamTitle(raw: String): Pair<String, Boolean> {
-        if (raw.contains("text=\"") || raw.contains("song_spot=")) {
-            val text = Regex("text=\"(.*?)\"").find(raw)?.groupValues?.get(1)?.trim() ?: ""
-            val spot = Regex("song_spot=\"(.*?)\"").find(raw)?.groupValues?.get(1)
-            return text to (spot == null || spot.equals("M", ignoreCase = true))
-        }
-        // many stations show their own name while an ad or a jingle is running
-        val station = icyName
-        return raw to !(station != null && raw.equals(station, ignoreCase = true))
     }
 
     private fun appendAudio(b: ByteArray, off: Int, n: Int) {
@@ -359,7 +345,7 @@ class TrackRecorder(private val context: Context, private val store: RecordingSt
         active?.let {
             try { it.write(b, off, n) } catch (e: Exception) { Log.w(TAG, "write failed", e); finish() }
         }
-        active?.let { if (it.meta?.continuous == true && now - it.startedAt > MAX_CONT_MS) finish() }
+        active?.let { if ((it.meta?.continuous == true || !it.autoStop) && now - it.startedAt > MAX_CONT_MS) finish() }
         if (armed != null && now - armedAt > ARM_TIMEOUT_MS) { armed = null; say("Новая песня не началась за 15 минут — ожидание снято") }
         // prune by age and size
         while (chunks.size > 1 && (now - chunks.first().timeMs > BUFFER_MS || totalAbs - chunks.first().startAbs > MAX_BYTES)) {
@@ -379,39 +365,78 @@ class TrackRecorder(private val context: Context, private val store: RecordingSt
         return if (icyBitrate > 0) icyBitrate * 125.0 else 16_000.0
     }
 
-    private fun begin(meta: RecMeta?) {
+    private fun begin(meta: RecMeta?, confirmed: Boolean = false) {
         val station = meta?.stationName ?: icyName
-        if (hlsMode) return say("Станция вещает по HLS — запись таких станций пока не поддерживается")
-        val f = fmt ?: return say("Формат потока этой станции не поддерживается для записи")
-        if (chunks.isEmpty()) return say("Подождите: поток ещё подключается")
-        val bufferStart = chunks.first().startAbs
+        val cont = meta?.continuous == true
+        val bufferStart = chunks.firstOrNull()?.startAbs ?: totalAbs
         // where the listener is: what we received minus what the player still holds in its buffer
         val playAbs = (totalAbs - (aheadMs / 1000.0 * bytesPerSec()).toLong()).coerceIn(bufferStart, totalAbs)
-        val cont = meta?.continuous == true
         val cur = if (cont) null else markers.lastOrNull { it.absPos <= playAbs }
-        if (meta?.wholeOnly == true && !cont && metaint > 0 && markers.isNotEmpty()) {
-            val whole = cur != null && cur.music && cur.fromStart
-            if (!whole) {
+        val decision = RecPress.decide(
+            RecPress.Input(
+                hls = hlsMode,
+                formatSupported = fmt != null,
+                hasAudio = chunks.isNotEmpty(),
+                continuous = cont,
+                wholeOnly = meta?.wholeOnly == true,
+                titles = metaint > 0 && markers.isNotEmpty(),
+                current = cur?.let { RecPress.Mark(it.music, it.fromStart) },
+                confirmed = confirmed,
+            )
+        )
+        val f = fmt
+        when (decision) {
+            RecPress.Decision.HLS -> return say("Станция вещает по HLS — запись таких станций пока не поддерживается")
+            RecPress.Decision.UNSUPPORTED -> return say("Формат потока этой станции не поддерживается для записи")
+            RecPress.Decision.NOT_READY -> return say("Подождите: поток ещё подключается")
+            RecPress.Decision.ARM -> {
                 DebugLog.i("REC", "взвод: текущая песня ${cur?.title ?: "—"} (песня=${cur?.music}, с начала=${cur?.fromStart}), меток ${markers.size}")
                 armed = meta
                 armedAt = SystemClock.elapsedRealtime()
-                say("Эта песня началась до подключения — жду следующую и запишу её целиком (REC ещё раз — отмена)")
+                say("Эта песня началась до подключения — жду следующую и запишу её целиком (REC ещё раз — писать сразу)")
                 publish(force = true)
                 return
             }
+            RecPress.Decision.CONFIRM_JINGLE -> {
+                jingleWarnedAt = SystemClock.elapsedRealtime()
+                DebugLog.i("REC", "метка «${cur?.title}» считается не песней — жду подтверждения")
+                return say("Похоже на рекламу или джингл. Если слышите песню — нажмите REC ещё раз, запишу как есть")
+            }
+            RecPress.Decision.FORCE -> {
+                jingleWarnedAt = 0
+                if (f != null) startForced(meta, station, f, playAbs, cur)
+                return
+            }
+            RecPress.Decision.RECORD -> if (f == null) return
         }
         val next = if (cont) null else markers.firstOrNull { it.absPos > playAbs }
-        if (cur != null && !cur.music) return say("Сейчас идёт реклама или джингл — нажмите REC, когда начнётся песня")
         val startAbs = (cur?.absPos ?: playAbs).coerceAtLeast(bufferStart)
-        val title = if (cont) "Эфир " + java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date()) else cur?.title ?: currentTitle
+        val title = if (cont) "Эфир " + clockNow() else cur?.title ?: currentTitle
         val partial = !cont && (cur == null || !cur.fromStart)
         val endAbs = if (cur != null && next != null) next.absPos else null
         if (cont) say("Идёт запись эфира — нажмите СТОП, чтобы сохранить")
 
         val sink = openSink(title, station, f) ?: return say("Не удалось создать файл")
         val a = Active(sink.first, title, partial, autoStop = !cont && cur != null, startedAt = SystemClock.elapsedRealtime(), meta = meta, close = sink.second, ext = f.ext)
-        // backfill from the rolling buffer
-        val stop = endAbs ?: totalAbs
+        backfill(a, startAbs, endAbs ?: totalAbs)
+        active = a
+        if (endAbs != null) finish() else publish(force = true)
+    }
+
+    /** The user hears a song the metadata calls a jingle: record from the listening position until STOP. */
+    private fun startForced(meta: RecMeta?, station: String?, f: Fmt, playAbs: Long, cur: Marker?) {
+        DebugLog.i("REC", "запись по решению пользователя: метка «${cur?.title}» считалась не песней")
+        val title = "Запись " + clockNow()
+        val sink = openSink(title, station, f) ?: return say("Не удалось создать файл")
+        val a = Active(sink.first, title, partial = true, autoStop = false, startedAt = SystemClock.elapsedRealtime(), meta = meta, close = sink.second, ext = f.ext)
+        backfill(a, playAbs, totalAbs)
+        active = a
+        say("Пишу по вашему решению — нажмите СТОП в конце песни")
+        publish(force = true)
+    }
+
+    /** Copies [startAbs, stop) of the rolling buffer into the new file. */
+    private fun backfill(a: Active, startAbs: Long, stop: Long) {
         for (c in chunks) {
             val cEnd = c.startAbs + c.len
             if (cEnd <= startAbs || c.startAbs >= stop) continue
@@ -419,9 +444,9 @@ class TrackRecorder(private val context: Context, private val store: RecordingSt
             val to = (minOf(stop, cEnd) - c.startAbs).toInt()
             a.write(c.data, from, to - from)
         }
-        active = a
-        if (endAbs != null) finish() else publish(force = true)
     }
+
+    private fun clockNow(): String = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
 
     private fun finish() {
         val a = active ?: return
