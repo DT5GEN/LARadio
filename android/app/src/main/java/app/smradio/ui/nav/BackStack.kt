@@ -1,0 +1,56 @@
+package app.smradio.ui.nav
+
+/** A screen above the home screen. */
+sealed interface Destination {
+    data class Genre(val id: String) : Destination
+    data object Eq : Destination
+    data object Settings : Destination
+    data object Recordings : Destination
+    data object Schedule : Destination
+    data object Countries : Destination
+    data object Log : Destination
+    /** hidden routing screen (seven taps on the version line) */
+    data object Proxy : Destination
+    data object CountryRules : Destination
+    data object Car : Destination
+    data object CarRecordings : Destination
+}
+
+/**
+ * Immutable back stack of [Destination]s; empty = home screen. Plain Kotlin so it is unit-tested and saved with
+ * the activity state as text ([encode] / [decode]), surviving process death.
+ */
+data class BackStack(val entries: List<Destination> = emptyList()) {
+    val top: Destination? get() = entries.lastOrNull()
+    val canGoBack: Boolean get() = entries.isNotEmpty()
+    val inCar: Boolean get() = Destination.Car in entries
+    /** id of the genre list currently open under the overlays, if any */
+    val genre: String? get() = entries.filterIsInstance<Destination.Genre>().lastOrNull()?.id
+
+    fun open(d: Destination): BackStack = if (top == d) this else BackStack(entries + d)
+
+    fun back(): BackStack = if (entries.isEmpty()) this else BackStack(entries.dropLast(1))
+
+    fun withoutGenres(): BackStack = BackStack(entries.filterNot { it is Destination.Genre })
+
+    fun encode(): String = entries.joinToString("\n") { token(it) }
+
+    companion object {
+        private const val GENRE = "genre:"
+        private val simple: Map<String, Destination> = listOf(
+            Destination.Eq, Destination.Settings, Destination.Recordings, Destination.Schedule, Destination.Countries,
+            Destination.Log, Destination.Proxy, Destination.CountryRules, Destination.Car, Destination.CarRecordings,
+        ).associateBy { it.toString().lowercase() }
+
+        private fun token(d: Destination): String = when (d) {
+            is Destination.Genre -> GENRE + d.id
+            else -> d.toString().lowercase()
+        }
+
+        fun decode(text: String): BackStack = BackStack(
+            text.lines().filter { it.isNotEmpty() }.mapNotNull { t ->
+                if (t.startsWith(GENRE)) Destination.Genre(t.removePrefix(GENRE)) else simple[t]
+            }
+        )
+    }
+}

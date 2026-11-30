@@ -1,0 +1,254 @@
+package app.smradio.ui
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import app.smradio.data.Catalog
+import app.smradio.data.Genre
+import app.smradio.data.Region
+import app.smradio.data.Station
+
+@Composable
+internal fun HomeScreen(
+    catalog: Catalog,
+    regions: List<Region>,
+    regionId: String,
+    onRegion: (String) -> Unit,
+    favorites: Set<String>,
+    currentId: String?,
+    landscape: Boolean,
+    onGenre: (Genre) -> Unit,
+    onSettings: () -> Unit,
+    onCar: () -> Unit,
+    onRecs: () -> Unit,
+    onCountries: () -> Unit,
+    onPlay: (Station, List<Station>) -> Unit,
+    onFavorite: (String) -> Unit,
+    onOfficial: (String) -> Unit,
+) {
+    val favStations = catalog.stations.filter { it.id in favorites }
+    Column(Modifier.fillMaxSize()) {
+    // pinned: title and buttons stay in place, only the lists below scroll
+    if (!landscape) HomeHeader(onRecs, onCountries, onCar, onSettings)
+    LazyColumn(
+        modifier = Modifier.weight(1f).fillMaxWidth(),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        if (regions.size > 1) item { RegionTabs(regions, regionId, onRegion) }
+        if (favStations.isNotEmpty()) {
+            item { SectionTitle(T.FAVORITES) }
+            items(favStations, key = { "fav-" + it.id }) { station ->
+                StationRow(station, station.id == currentId, true, { onPlay(station, favStations) }, { onFavorite(station.id) }, { onOfficial(station.id) })
+            }
+        }
+        if (catalog.genres.isEmpty()) item {
+            Text(
+                "В этой стране пока нет станций. Откройте «СТРАНЫ» и нажмите «ОБНОВИТЬ» (нужен интернет).",
+                color = Muted, fontFamily = FontFamily.Monospace, fontSize = 13.sp, modifier = Modifier.padding(vertical = 12.dp),
+            )
+        }
+        item { SectionTitle(T.GENRES) }
+        items(catalog.genres.sortedBy { it.order }.chunked(if (landscape) 3 else 2), key = { row -> row.first().id }) { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                for (genre in row) {
+                    GenreTile(
+                        genre = genre,
+                        count = catalog.stations.count { genre.id in it.genres },
+                        modifier = Modifier.weight(1f),
+                        onClick = { onGenre(genre) },
+                    )
+                }
+                if (row.size == 1) Spacer(Modifier.weight(1f))
+            }
+        }
+    }
+    }
+}
+
+@Composable
+internal fun HomeHeader(onRecs: () -> Unit, onCountries: () -> Unit, onCar: () -> Unit, onSettings: () -> Unit) {
+    // the first line (tagline left, clock and battery right) is allowed into the camera cut-out band: the camera sits
+    // in the middle and both texts stay at the sides; the title and the buttons start below the cut-out
+    val band = topBandHeight()
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+        Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(T.TAGLINE, color = Sand, fontFamily = FontFamily.Monospace, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            RetroStatus()
+        }
+        Spacer(Modifier.height(maxOf(band - 20.dp, 2.dp)))
+        Text("Santa Monica Radio", color = Sand, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
+        // three equal tiles, edge to edge: the same side margins as the lists below, the same gap as the country tabs
+        Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            for ((label, action) in listOf("ЗАПИСИ" to onRecs, "МАШИНА" to onCar, T.SETTINGS to onSettings)) {
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(10.dp))
+                        .border(BorderStroke(1.dp, Line), RoundedCornerShape(10.dp))
+                        .clickable(onClick = action)
+                        .padding(vertical = 12.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(label, color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 11.sp, maxLines = 1, softWrap = false)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun GenreScreen(
+    genre: Genre,
+    landscape: Boolean,
+    stations: List<Station>,
+    favorites: Set<String>,
+    currentId: String?,
+    onBack: () -> Unit,
+    onPlay: (Station, List<Station>) -> Unit,
+    onFavorite: (String) -> Unit,
+    onOfficial: (String) -> Unit,
+) {
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        if (landscape) item {
+            Text(genre.nameRu, color = parseColor(genre.color), fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+        } else item {
+            Column(Modifier.topInset().padding(top = 8.dp, bottom = 8.dp)) {
+                Text(
+                    T.BACK, color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.clickable(onClick = onBack).padding(vertical = 10.dp, horizontal = 4.dp),
+                )
+                Text(genre.nameRu, color = parseColor(genre.color), fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
+                Text(genre.name, color = Muted, fontFamily = FontFamily.Monospace, fontSize = 12.sp)
+            }
+        }
+        items(stations, key = { it.id }) { station ->
+            StationRow(station, station.id == currentId, station.id in favorites, { onPlay(station, stations) }, { onFavorite(station.id) }, { onOfficial(station.id) })
+        }
+    }
+}
+
+@Composable
+fun RegionTabs(regions: List<Region>, selectedId: String, onSelect: (String) -> Unit, modifier: Modifier = Modifier) {
+    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (r in regions) {
+            val on = r.id == selectedId
+            val shape = RoundedCornerShape(10.dp)
+            Box(
+                Modifier
+                    .weight(if (r.id == "la") 1.4f else 1f)
+                    .clip(shape)
+                    .background(if (on) Lit else Panel2)
+                    .border(BorderStroke(1.dp, if (on) Lit else Line), shape)
+                    .clickable { onSelect(r.id) }
+                    .padding(vertical = 11.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                val la = r.id == "la"
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (la) CaliforniaFlag()
+                    Text(
+                        if (la) "Лос-Анджелес" else "${r.flag} ${r.nameRu.ifEmpty { r.name }}",
+                        color = if (on) Bg else TextMain, fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(start = if (la) 6.dp else 4.dp, end = 4.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun SectionTitle(text: String) {
+    Text(text, color = Muted, fontFamily = FontFamily.Monospace, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 6.dp))
+}
+
+@Composable
+internal fun GenreTile(genre: Genre, count: Int, modifier: Modifier, onClick: () -> Unit) {
+    val accent = parseColor(genre.color)
+    Row(
+        modifier = modifier
+            .clip(RoundedCornerShape(14.dp))
+            .background(Panel2)
+            .border(BorderStroke(1.dp, Line), RoundedCornerShape(14.dp))
+            .clickable(onClick = onClick)
+            .height(76.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.width(5.dp).fillMaxSize().background(accent))
+        Column(Modifier.padding(horizontal = 12.dp)) {
+            Text(genre.nameRu, color = TextMain, fontWeight = FontWeight.Bold, fontSize = 16.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text("$count ${T.STATIONS_SUFFIX}", color = Muted, fontFamily = FontFamily.Monospace, fontSize = 12.sp)
+        }
+    }
+}
+
+@Composable
+internal fun StationRow(
+    station: Station,
+    isCurrent: Boolean,
+    isFavorite: Boolean,
+    onClick: () -> Unit,
+    onFavorite: () -> Unit,
+    onOfficial: () -> Unit,
+) {
+    val shape = RoundedCornerShape(14.dp)
+    val borderColor = if (isCurrent) Lit.copy(alpha = 0.7f) else Line
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(Panel2)
+            .border(BorderStroke(1.dp, borderColor), shape)
+            .clickable(onClick = if (station.playable) onClick else onOfficial)
+            .padding(start = 14.dp, top = 10.dp, bottom = 10.dp, end = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            station.frequency.replace(" FM", "").replace(" AM", " AM"),
+            color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 17.sp,
+            modifier = Modifier.width(78.dp), maxLines = 1,
+        )
+        Column(Modifier.weight(1f)) {
+            Text(station.name, color = TextMain, fontWeight = FontWeight.Bold, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                if (station.playable) (station.description ?: "") else T.NO_STREAM,
+                color = Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+        }
+        if (isCurrent) Text("●", color = Lit, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 6.dp))
+        Box(Modifier.size(48.dp).clickable(onClick = onFavorite), contentAlignment = Alignment.Center) {
+            Text(if (isFavorite) "♥" else "♡", color = if (isFavorite) Hot else Muted, fontSize = 22.sp)
+        }
+    }
+}
