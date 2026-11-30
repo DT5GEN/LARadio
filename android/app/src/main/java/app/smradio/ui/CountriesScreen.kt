@@ -170,7 +170,7 @@ fun CountriesScreen(
                 }
             }
         }
-        Column(Modifier.fillMaxWidth().background(Bg.copy(alpha = HEADER_ALPHA)).onSizeChanged { headerPx = it.height }) {
+        Column(Modifier.fillMaxWidth().background(HeaderGlass).onSizeChanged { headerPx = it.height }) {
             if (!landscape) {
                 Text(
                     "‹ НАЗАД", color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 14.sp,
@@ -214,8 +214,8 @@ fun CountriesScreen(
     }
 }
 
-/** Header over the scrolling list: dark, slightly see-through. */
-private const val HEADER_ALPHA = 0.7f
+/** Header over the scrolling list: dark bottle glass, the rows below only show as shadows (0.7 mixed green text). */
+private val HeaderGlass = Bg.copy(alpha = 0.92f)
 
 /** A short bubble just above the row that was tapped, so the finger does not cover it. */
 @Composable
