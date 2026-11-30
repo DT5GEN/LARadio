@@ -23,7 +23,6 @@ import app.smradio.playback.dsp.EqState
 import app.smradio.playback.rec.RecMeta
 import app.smradio.playback.rec.RecPlayState
 import app.smradio.playback.rec.Recording
-import app.smradio.schedule.RecPlan
 import kotlinx.coroutines.Dispatchers
 import com.google.common.util.concurrent.ListenableFuture
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -71,7 +70,6 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
     /** a saved recording playing in the session (id "rec:…"), shown in the bottom panel instead of the radio */
     private val _recPlay = MutableStateFlow(RecPlayState())
     val recPlay: StateFlow<RecPlayState> = _recPlay.asStateFlow()
-    val plans: StateFlow<List<RecPlan>> = container.schedule.items
     val eq: StateFlow<EqState> = container.eq.state
     val bufferedSec: StateFlow<Int> = LiveStats.bufferedSec
 
@@ -331,12 +329,9 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
     }
-    fun addPlan(plan: RecPlan) = container.schedule.add(plan)
-    fun deletePlan(plan: RecPlan) = container.schedule.remove(plan.id)
-    fun togglePlan(plan: RecPlan) = container.schedule.setEnabled(plan.id, !plan.enabled)
-    fun deleteRecording(r: Recording) {
+    /** A recording that is playing is left before it is deleted. */
+    fun leaveIfPlaying(r: Recording) {
         if (_recPlay.value.id == r.id) stopRec()
-        viewModelScope.launch(Dispatchers.IO) { container.recordings.remove(r.id) }
     }
 
     /** Once a day (at app start) refresh the stations of the chosen countries. */

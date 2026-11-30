@@ -28,12 +28,18 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.smradio.data.Genre
 import app.smradio.data.regionOf
+import app.smradio.playback.rec.Recording
 import androidx.compose.runtime.saveable.Saver
 import app.smradio.ui.nav.BackStack
 import app.smradio.ui.nav.Destination
 
 @Composable
-fun AppRoot(vm: PlayerViewModel, settingsVm: SettingsViewModel, routingVm: RoutingViewModel) {
+fun AppRoot(
+    vm: PlayerViewModel,
+    settingsVm: SettingsViewModel,
+    routingVm: RoutingViewModel,
+    recordingsVm: RecordingsViewModel,
+) {
     val catalog by vm.catalog.collectAsState()
     val favorites by vm.favorites.collectAsState(initial = emptySet())
     val savedRegion by vm.region.collectAsState(initial = "la")
@@ -51,8 +57,8 @@ fun AppRoot(vm: PlayerViewModel, settingsVm: SettingsViewModel, routingVm: Routi
     val syncState by vm.syncState.collectAsState()
     val userMsg by vm.userMsg.collectAsState()
     val userBusy by vm.userBusy.collectAsState()
-    val plans by vm.plans.collectAsState()
-    val recordings by vm.recordings.collectAsState()
+    val plans by recordingsVm.plans.collectAsState()
+    val recordings by recordingsVm.recordings.collectAsState()
     val recPlay by vm.recPlay.collectAsState()
     // while a saved song plays, the bottom controls belong to it, not to the radio
     val playingRec = recPlay.id?.let { id -> recordings.find { it.id == id } }
@@ -64,6 +70,7 @@ fun AppRoot(vm: PlayerViewModel, settingsVm: SettingsViewModel, routingVm: Routi
         isPlaying = recPlay.playing, buffering = false, failed = false, reconnecting = false, offline = false,
         info = "ЗАПИСЬ", behindSec = 0, fromRecording = true,
     ) else ui
+    val deleteRecording: (Recording) -> Unit = { vm.leaveIfPlaying(it); recordingsVm.delete(it) }
     val doToggle: () -> Unit = if (recMode) vm::toggleRecPlay else vm::togglePlay
     val doGoLive: (() -> Unit)? = if (recMode) null else vm::goLive
     val doPrev: () -> Unit = if (recMode) vm::previousRec else vm::previous
@@ -126,7 +133,7 @@ fun AppRoot(vm: PlayerViewModel, settingsVm: SettingsViewModel, routingVm: Routi
             recs = recordings, genres = catalog.genres, play = recPlay, landscape = landscape,
             onBack = back,
             onPlay = vm::playRecording, onToggle = vm::toggleRecPlay, onPrev = vm::previousRec, onNext = vm::nextRec,
-            onSeek = vm::seekRec, onDelete = vm::deleteRecording, onSchedule = null,
+            onSeek = vm::seekRec, onDelete = deleteRecording, onSchedule = null,
         )
         return
     }
@@ -174,9 +181,9 @@ fun AppRoot(vm: PlayerViewModel, settingsVm: SettingsViewModel, routingVm: Routi
                     catalog = catalog,
                     landscape = landscape,
                     onBack = back,
-                    onAdd = vm::addPlan,
-                    onDelete = vm::deletePlan,
-                    onToggle = vm::togglePlan,
+                    onAdd = recordingsVm::addPlan,
+                    onDelete = recordingsVm::deletePlan,
+                    onToggle = recordingsVm::togglePlan,
                 )
             }
             Destination.Recordings -> {
@@ -192,7 +199,7 @@ fun AppRoot(vm: PlayerViewModel, settingsVm: SettingsViewModel, routingVm: Routi
                     onPrev = vm::previousRec,
                     onNext = vm::nextRec,
                     onSeek = vm::seekRec,
-                    onDelete = vm::deleteRecording,
+                    onDelete = deleteRecording,
                     onSchedule = { open(Destination.Schedule) },
                 )
             }

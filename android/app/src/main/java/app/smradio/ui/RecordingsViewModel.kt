@@ -1,0 +1,40 @@
+package app.smradio.ui
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import app.smradio.AppContainer
+import app.smradio.playback.rec.Recording
+import app.smradio.playback.rec.RecordingLibrary
+import app.smradio.schedule.PlanStore
+import app.smradio.schedule.RecPlan
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
+
+/** "Records" and "Schedule" screens: the list of saved recordings and the planned recordings. Playback is the player's. */
+class RecordingsViewModel(
+    private val library: RecordingLibrary,
+    private val schedule: PlanStore,
+    private val io: CoroutineDispatcher = Dispatchers.IO,
+) : ViewModel() {
+    val recordings: StateFlow<List<Recording>> = library.items
+    val plans: StateFlow<List<RecPlan>> = schedule.items
+
+    fun delete(r: Recording) {
+        viewModelScope.launch(io) { library.remove(r.id) }
+    }
+
+    fun addPlan(plan: RecPlan) = schedule.add(plan)
+    fun deletePlan(plan: RecPlan) = schedule.remove(plan.id)
+    fun togglePlan(plan: RecPlan) = schedule.setEnabled(plan.id, !plan.enabled)
+
+    companion object {
+        fun factory(container: AppContainer): ViewModelProvider.Factory = viewModelFactory {
+            initializer { RecordingsViewModel(container.recordings, container.schedule) }
+        }
+    }
+}
