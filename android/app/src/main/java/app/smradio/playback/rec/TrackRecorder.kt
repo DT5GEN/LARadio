@@ -520,7 +520,7 @@ class TrackRecorder(
                 reason = "обрыв: ${t.message ?: t.javaClass.simpleName}"
             }
             synchronized(lock) {
-                DebugLog.i("REC", "фоновая запись «${a.title}» завершена: $reason")
+                DebugLog.i("REC", "фоновая запись «${a.title ?: "без названия"}» завершена: $reason")
                 if (background === this) background = null
                 save(a)
             }
