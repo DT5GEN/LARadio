@@ -21,6 +21,8 @@ object RecPress {
         val current: Mark?,
         /** the user insists: second press while waiting, or again right after the jingle warning */
         val confirmed: Boolean,
+        /** the next title mark, already downloaded but not heard yet (the listener is behind the live edge) */
+        val upcoming: Mark? = null,
     )
 
     enum class Decision {
@@ -35,9 +37,30 @@ object RecPress {
         FORCE,
         /** record the current song (from its start when it is in the buffer) */
         RECORD,
+        /** the next song is already in the buffer: record it from its first byte */
+        RECORD_UPCOMING,
     }
 
     const val CONFIRM_MS = 10_000L
+
+    /** How a running recording ends. */
+    enum class Kind {
+        /** the song from its title mark: ends at the next mark of any kind */
+        SONG,
+        /** started by the user against the metadata or without titles: ends when the next song starts */
+        UNTIL_NEXT_SONG,
+        /** "record the air": only STOP or the time limit */
+        AIR,
+    }
+
+    /** Does the title [mark] that just arrived end a recording of this [kind]? */
+    fun stopsAt(kind: Kind, mark: Mark): Boolean = when (kind) {
+        Kind.SONG -> true
+        Kind.UNTIL_NEXT_SONG -> mark.music && mark.fromStart
+        Kind.AIR -> false
+    }
+
+    fun maxMs(kind: Kind): Long = if (kind == Kind.AIR) 3 * 60 * 60_000L else 20 * 60_000L
 
     fun decide(i: Input): Decision {
         if (i.hls) return Decision.HLS
@@ -46,8 +69,10 @@ object RecPress {
         if (i.continuous) return Decision.RECORD
         val jingle = i.current?.music == false
         if (jingle && i.confirmed) return Decision.FORCE
-        if (i.wholeOnly && i.titles && !(i.current != null && i.current.music && i.current.fromStart)) return Decision.ARM
-        if (jingle) return Decision.CONFIRM_JINGLE
+        val songAhead = i.upcoming != null && i.upcoming.music && i.upcoming.fromStart
+        val wholeNow = i.current != null && i.current.music && i.current.fromStart
+        if (i.wholeOnly && i.titles && !wholeNow) return if (songAhead) Decision.RECORD_UPCOMING else Decision.ARM
+        if (jingle) return if (songAhead) Decision.RECORD_UPCOMING else Decision.CONFIRM_JINGLE
         return Decision.RECORD
     }
 }

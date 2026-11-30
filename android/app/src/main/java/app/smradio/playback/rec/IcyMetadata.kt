@@ -19,16 +19,33 @@ object IcyMetadata {
         return title?.takeIf { it.isNotEmpty() }
     }
 
+    private val iheartTitle = Regex("title=\"(.*?)\"")
+    private val iheartArtist = Regex("artist=\"(.*?)\"")
+    private val adMarker = Regex("spot block", RegexOption.IGNORE_CASE)
+
     /**
-     * Triton/StreamTheWorld stations send `text="Artist - Title" song_spot="M"`: "M" is music, anything else is a
-     * jingle, an ad or a station id. Other stations often show their own [stationName] while no song is playing.
+     * Triton/StreamTheWorld and iHeart send structured titles:
+     *  - `Artist - text="Title" song_spot="M" …`
+     *  - `title="Title",artist="Artist",url="song_spot="F" …"`
+     *  - `- text="Spot Block End" …` around ad breaks.
+     * song_spot "T" is a station id / sweeper; "M" and "F" are songs (seen on REAL 92.3). Unknown values count as songs:
+     * refusing to record a real song is worse than recording a jingle. Other stations often show their own
+     * [stationName] while no song is playing.
      */
     fun classify(title: String, stationName: String?): IcyTitle {
-        if (title.contains("text=\"") || title.contains("song_spot=")) {
-            val text = tritonText.find(title)?.groupValues?.get(1)?.trim() ?: ""
-            val spot = tritonSpot.find(title)?.groupValues?.get(1)
-            return IcyTitle(text, spot == null || spot.equals("M", ignoreCase = true))
+        val structured = title.contains("text=\"") || title.contains("song_spot=") || title.startsWith("title=\"")
+        if (!structured) return IcyTitle(title, !(stationName != null && title.equals(stationName, ignoreCase = true)))
+        val spot = tritonSpot.find(title)?.groupValues?.get(1)
+        val text = if (title.startsWith("title=\"")) {
+            val song = iheartTitle.find(title)?.groupValues?.get(1)?.trim().orEmpty()
+            val artist = iheartArtist.find(title)?.groupValues?.get(1)?.trim().orEmpty()
+            listOf(artist, song).filter { it.isNotEmpty() }.joinToString(" - ")
+        } else {
+            val song = tritonText.find(title)?.groupValues?.get(1)?.trim().orEmpty()
+            val artist = if (title.contains(" - text=\"")) title.substringBefore(" - text=\"").trim() else ""
+            listOf(artist, song).filter { it.isNotEmpty() }.joinToString(" - ")
         }
-        return IcyTitle(title, !(stationName != null && title.equals(stationName, ignoreCase = true)))
+        val notMusic = text.isEmpty() || spot.equals("T", ignoreCase = true) || adMarker.containsMatchIn(text)
+        return IcyTitle(text, !notMusic)
     }
 }

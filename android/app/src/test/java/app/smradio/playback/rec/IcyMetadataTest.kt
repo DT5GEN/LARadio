@@ -62,4 +62,29 @@ class IcyMetadataTest {
 
     @Test fun `song_spot is case-insensitive`() =
         assertTrue(IcyMetadata.classify("text=\"A - B\" song_spot=\"m\"", stationName = null).music)
+
+    // ---- real lines from the device log of 2026-11-30 (REAL 92.3, KFI on iHeart)
+
+    @Test fun `iheart keeps the artist that comes before text=`() {
+        val t = IcyMetadata.classify("Leon Thomas - text=\"Mutt\" song_spot=\"M\" MediaBaseId=\"3048798\" itunesTrackId=\"0\"", stationName = "Real 92.3")
+        assertEquals("Leon Thomas - Mutt", t.text)
+        assertTrue(t.music)
+    }
+
+    @Test fun `iheart station id with song_spot T is not a song`() =
+        assertFalse(IcyMetadata.classify("LA's NEW Home for Hip Hop - text=\"Real 92-3\" song_spot=\"T\" MediaBaseId=\"0\"", stationName = "Real 92.3").music)
+
+    // this format made REC refuse real songs as "jingles"
+    @Test fun `iheart title-artist format with song_spot F is a song`() {
+        val raw = "title=\"Psycho\",artist=\"POST MALONE / TY DOLLA \$IGN\",url=\"song_spot=\"F\" MediaBaseId=\"0\" itunesTrackId=\"0\"\""
+        val t = IcyMetadata.classify(raw, stationName = "Real 92.3")
+        assertEquals("POST MALONE / TY DOLLA \$IGN - Psycho", t.text)
+        assertTrue(t.music)
+    }
+
+    @Test fun `iheart ad break marker is not a song`() =
+        assertFalse(IcyMetadata.classify("- text=\"Spot Block End\" amgTrackId=\"9876543\" length=\"00:00:00\"", stationName = "KFI").music)
+
+    @Test fun `metadata without any title is not a song`() =
+        assertFalse(IcyMetadata.classify("text=\"\" song_spot=\"M\"", stationName = null).music)
 }
