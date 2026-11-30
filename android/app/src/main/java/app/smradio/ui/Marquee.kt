@@ -1,6 +1,7 @@
 package app.smradio.ui
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
@@ -29,8 +30,8 @@ import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
 /**
- * One line of text. If it fits it just stands; if it is longer than the space, it waits a moment, slides to the end
- * at a calm reading speed, waits again, goes back to the start and repeats.
+ * One line of text. If it fits it just stands; if it is longer than the space, it rests at the start, slides to the
+ * end at a calm reading speed, glides back four times faster and repeats (timing in [MarqueeTiming]).
  */
 @Composable
 fun MarqueeText(
@@ -40,8 +41,7 @@ fun MarqueeText(
     modifier: Modifier = Modifier,
     fontFamily: FontFamily? = null,
     fontWeight: FontWeight? = null,
-    speedDpPerSec: Int = 36,
-    pauseMs: Long = 2_500,
+    speedDpPerSec: Int = MarqueeTiming.SPEED_DP_PER_SEC,
 ) {
     val density = LocalDensity.current
     var boxW by remember { mutableIntStateOf(0) }
@@ -52,12 +52,13 @@ fun MarqueeText(
         val overflow = textW - boxW
         if (boxW == 0 || overflow <= 0) return@LaunchedEffect
         val pxPerSec = with(density) { speedDpPerSec.dp.toPx() }
-        val ms = (overflow / pxPerSec * 1000).toInt().coerceAtLeast(600)
+        val forward = MarqueeTiming.forwardMs(overflow.toFloat(), pxPerSec)
+        val back = MarqueeTiming.backMs(forward)
         while (true) {
-            delay(pauseMs)
-            offset.animateTo(-overflow.toFloat() - 4f, tween(ms, easing = LinearEasing))
-            delay(pauseMs)
-            offset.snapTo(0f)
+            delay(MarqueeTiming.START_PAUSE_MS)
+            offset.animateTo(-overflow.toFloat() - 4f, tween(forward.toInt(), easing = LinearEasing))
+            delay(MarqueeTiming.END_PAUSE_MS)
+            offset.animateTo(0f, tween(back.toInt(), easing = FastOutSlowInEasing))
         }
     }
     Box(modifier.clipToBounds().onSizeChanged { boxW = it.width }) {
