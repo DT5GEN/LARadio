@@ -1,0 +1,65 @@
+package app.smradio.playback.rec
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class IcyMetadataTest {
+    private fun block(text: String, charset: java.nio.charset.Charset = Charsets.UTF_8): ByteArray {
+        val b = text.toByteArray(charset)
+        return b + ByteArray(16 - b.size % 16) // ICY blocks are padded with zeros to 16 bytes
+    }
+
+    // ---- StreamTitle extraction
+
+    @Test fun `title is read from a padded metadata block`() =
+        assertEquals("Daft Punk - One More Time", IcyMetadata.streamTitle(block("StreamTitle='Daft Punk - One More Time';StreamUrl='';")))
+
+    @Test fun `apostrophes inside the title survive`() =
+        assertEquals("Guns N' Roses - Patience", IcyMetadata.streamTitle(block("StreamTitle='Guns N' Roses - Patience';")))
+
+    @Test fun `a block without the closing semicolon is still read`() =
+        assertEquals("Song", IcyMetadata.streamTitle(block("StreamTitle='Song'")))
+
+    @Test fun `latin-1 titles are decoded when the bytes are not utf-8`() =
+        assertEquals("Björk - Jóga", IcyMetadata.streamTitle(block("StreamTitle='Björk - Jóga';", Charsets.ISO_8859_1)))
+
+    @Test fun `utf-8 cyrillic is kept`() =
+        assertEquals("Кино - Группа крови", IcyMetadata.streamTitle(block("StreamTitle='Кино - Группа крови';")))
+
+    @Test fun `empty or missing title gives null`() {
+        assertNull(IcyMetadata.streamTitle(block("StreamTitle='';")))
+        assertNull(IcyMetadata.streamTitle(block("StreamUrl='x';")))
+    }
+
+    // ---- song or not
+
+    @Test fun `plain artist - title is a song`() {
+        val t = IcyMetadata.classify("Daft Punk - One More Time", stationName = "KCRW")
+        assertEquals("Daft Punk - One More Time", t.text)
+        assertTrue(t.music)
+    }
+
+    @Test fun `the station name instead of a title means a jingle or an ad`() =
+        assertFalse(IcyMetadata.classify("REAL 92.3", stationName = "real 92.3").music)
+
+    @Test fun `triton metadata with song_spot M is a song`() {
+        val t = IcyMetadata.classify("text=\"Drake - Hotline Bling\" song_spot=\"M\" MediaBaseId=\"1\"", stationName = null)
+        assertEquals("Drake - Hotline Bling", t.text)
+        assertTrue(t.music)
+    }
+
+    @Test fun `triton metadata with another song_spot is not a song`() {
+        val t = IcyMetadata.classify("text=\"1567579-139 Ttwn\" song_spot=\"T\"", stationName = null)
+        assertEquals("1567579-139 Ttwn", t.text)
+        assertFalse(t.music)
+    }
+
+    @Test fun `triton metadata without song_spot counts as a song`() =
+        assertTrue(IcyMetadata.classify("text=\"Artist - Title\"", stationName = null).music)
+
+    @Test fun `song_spot is case-insensitive`() =
+        assertTrue(IcyMetadata.classify("text=\"A - B\" song_spot=\"m\"", stationName = null).music)
+}

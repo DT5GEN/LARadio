@@ -1,0 +1,60 @@
+package app.smradio.playback.rec
+
+import app.smradio.playback.rec.RecPress.Decision
+import app.smradio.playback.rec.RecPress.Input
+import app.smradio.playback.rec.RecPress.Mark
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+/** What a press on REC does (docs/CONCEPT.md 5.9a). */
+class RecPressTest {
+    private val song = Mark(music = true, fromStart = true)
+    private val songJoinedLate = Mark(music = true, fromStart = false)
+    private val jingle = Mark(music = false, fromStart = true)
+
+    private fun decide(
+        current: Mark? = song,
+        hls: Boolean = false,
+        format: Boolean = true,
+        audio: Boolean = true,
+        continuous: Boolean = false,
+        wholeOnly: Boolean = false,
+        icy: Boolean = true,
+        confirmed: Boolean = false,
+    ) = RecPress.decide(Input(hls, format, audio, continuous, wholeOnly, icy, current, confirmed))
+
+    @Test fun `a song that is playing is recorded`() = assertEquals(Decision.RECORD, decide())
+
+    @Test fun `hls stations cannot be recorded`() = assertEquals(Decision.HLS, decide(hls = true))
+
+    @Test fun `unknown stream formats cannot be recorded`() = assertEquals(Decision.UNSUPPORTED, decide(format = false))
+
+    @Test fun `nothing buffered yet means wait`() = assertEquals(Decision.NOT_READY, decide(audio = false))
+
+    @Test fun `a jingle is not recorded on the first press`() = assertEquals(Decision.CONFIRM_JINGLE, decide(current = jingle))
+
+    // the user hears a song the metadata calls a jingle: the human wins
+    @Test fun `a confirmed press records even when the metadata says jingle`() =
+        assertEquals(Decision.FORCE, decide(current = jingle, confirmed = true))
+
+    @Test fun `whole-song mode waits for the next song when this one started before we joined`() =
+        assertEquals(Decision.ARM, decide(current = songJoinedLate, wholeOnly = true))
+
+    @Test fun `whole-song mode waits during a jingle`() = assertEquals(Decision.ARM, decide(current = jingle, wholeOnly = true))
+
+    @Test fun `whole-song mode records a song that started inside the buffer`() =
+        assertEquals(Decision.RECORD, decide(wholeOnly = true))
+
+    // pressing REC again while waiting means "record now"; a jingle label must not block that
+    @Test fun `a confirmed press in whole-song mode records at once`() =
+        assertEquals(Decision.FORCE, decide(current = jingle, wholeOnly = true, confirmed = true))
+
+    @Test fun `whole-song mode without titles records as usual`() =
+        assertEquals(Decision.RECORD, decide(current = null, wholeOnly = true, icy = false))
+
+    @Test fun `stations without titles are recorded from the current moment`() =
+        assertEquals(Decision.RECORD, decide(current = null, icy = false))
+
+    @Test fun `recording the air ignores song detection`() =
+        assertEquals(Decision.RECORD, decide(current = null, continuous = true, wholeOnly = true))
+}
