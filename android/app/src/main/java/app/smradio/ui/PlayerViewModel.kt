@@ -173,6 +173,7 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
         future.addListener({
             controller = future.get().also { it.addListener(playerListener) }
             sync()
+            restoreLastStation()
         }, ContextCompat.getMainExecutor(app))
     }
 
@@ -209,6 +210,22 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
             format.takeIf { it.isNotEmpty() }?.uppercase(),
             quality.takeIf { it.isNotEmpty() },
         ).joinToString(" · ")
+    }
+
+    /**
+     * After process death the player is empty: put the last station back, paused. Not prepared, so nothing is
+     * downloaded until ▶ (togglePlay prepares an idle player).
+     */
+    private fun restoreLastStation() {
+        val c = controller ?: return
+        if (c.mediaItemCount > 0) return
+        viewModelScope.launch {
+            val last = container.prefs.lastStation.first() ?: return@launch
+            val plan = last.restore(container.catalogRepo.full.stations.map { it.id }.toSet()) ?: return@launch
+            if (c.mediaItemCount > 0) return@launch
+            DebugLog.i("UI", "восстановлена последняя станция: ${last.stationId} (на паузе)")
+            c.setMediaItems(plan.ids.map { MediaItem.Builder().setMediaId(it).build() }, plan.index, C.TIME_UNSET)
+        }
     }
 
     /** Play [station] inside [playlist] so that prev/next buttons switch stations within the list. */
