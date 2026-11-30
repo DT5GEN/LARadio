@@ -1,4 +1,4 @@
-package app.smradio.data
+package app.smradio.xray
 
 import android.net.Uri
 import android.util.Base64

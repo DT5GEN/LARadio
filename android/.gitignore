@@ -1,3 +1,4 @@
 
-# Xray core, downloaded by the build (see app/build.gradle.kts)
+# Xray core, downloaded by the build (see xray/build.gradle.kts)
+xray/libs/
 app/libs/

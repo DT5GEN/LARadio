@@ -1,9 +1,8 @@
-package app.smradio.data
+package app.smradio.xray
 
 import android.content.Context
 import android.provider.Settings
 import android.util.Base64
-import app.smradio.debug.DebugLog
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
@@ -26,7 +25,7 @@ import java.security.MessageDigest
  * No VpnService: every share link becomes a SOCKS inbound on 127.0.0.1:BASE+k that is wired to its own outbound, so the
  * router can send single requests of the app through any of them while the rest of the phone is untouched.
  */
-class XrayCore(private val context: Context) {
+class XrayCore(private val context: Context, private val log: XrayLog) {
     private var controller: CoreController? = null
     private var signature: String? = null
     private val ports = java.util.concurrent.ConcurrentHashMap<String, Int>()
@@ -71,18 +70,18 @@ class XrayCore(private val context: Context) {
 
         if (start(good)) {
             good.forEach { ports[it.first] = it.second }
-            DebugLog.i("Core", "ядро запущено, профилей: ${good.size}")
+            log.i("Core", "ядро запущено, профилей: ${good.size}")
             return
         }
         // something in the set is not accepted by the core: find out what, keep the rest working
-        DebugLog.w("Core", "набор не запустился, проверяю профили по одному")
+        log.w("Core", "набор не запустился, проверяю профили по одному")
         val ok = ArrayList<Triple<String, Int, XrayLinks.Link>>()
         for (g in good) {
             if (start(listOf(g), quiet = true)) { ok += g; stopLocked() } else errors[g.first] = lastError ?: "ядро не приняло конфиг"
         }
         if (ok.isNotEmpty() && start(ok)) {
             ok.forEach { ports[it.first] = it.second }
-            DebugLog.i("Core", "ядро запущено, профилей: ${ok.size} из ${good.size}")
+            log.i("Core", "ядро запущено, профилей: ${ok.size} из ${good.size}")
         }
     }
 
@@ -103,7 +102,7 @@ class XrayCore(private val context: Context) {
             true
         } catch (e: Throwable) {
             lastError = e.message?.take(160)
-            if (!quiet) DebugLog.e("Core", "не удалось запустить ядро", e)
+            if (!quiet) log.e("Core", "не удалось запустить ядро", e)
             controller = null
             false
         }
@@ -112,7 +111,7 @@ class XrayCore(private val context: Context) {
     private fun stopLocked() {
         val c = controller ?: return
         controller = null
-        try { c.stopLoop() } catch (e: Throwable) { DebugLog.w("Core", "остановка ядра: ${e.message}") }
+        try { c.stopLoop() } catch (e: Throwable) { log.w("Core", "остановка ядра: ${e.message}") }
     }
 
     private fun init(): Boolean {
@@ -123,11 +122,11 @@ class XrayCore(private val context: Context) {
             val id = Settings.Secure.getString(context.contentResolver, Settings.Secure.ANDROID_ID) ?: "santa-monica-radio"
             val key = Base64.encodeToString(MessageDigest.getInstance("SHA-256").digest(id.toByteArray()), Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP)
             Libv2ray.initCoreEnv(dir.absolutePath, key)
-            DebugLog.i("Core", "Xray ${Libv2ray.checkVersionX()}")
+            log.i("Core", "Xray ${Libv2ray.checkVersionX()}")
             inited = true
             true
         } catch (e: Throwable) {
-            DebugLog.e("Core", "ядро Xray недоступно (нет нативной библиотеки для этого процессора?)", e)
+            log.e("Core", "ядро Xray недоступно (нет нативной библиотеки для этого процессора?)", e)
             false
         }
     }

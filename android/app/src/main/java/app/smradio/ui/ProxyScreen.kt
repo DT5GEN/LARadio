@@ -30,7 +30,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.smradio.data.ProxyConfig
-import app.smradio.data.XrayLinks
+import app.smradio.xray.XrayLinks
 
 @Composable
 private fun proxyFieldColors() = OutlinedTextFieldDefaults.colors(
