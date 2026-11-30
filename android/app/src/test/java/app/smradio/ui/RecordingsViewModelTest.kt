@@ -1,0 +1,67 @@
+package app.smradio.ui
+
+import app.smradio.playback.rec.Recording
+import app.smradio.playback.rec.RecordingLibrary
+import app.smradio.schedule.PlanStore
+import app.smradio.schedule.RecPlan
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+
+/** Recordings list and the recording schedule, with in-memory stores instead of files and system alarms. */
+@OptIn(ExperimentalCoroutinesApi::class)
+class RecordingsViewModelTest {
+    private class FakeLibrary : RecordingLibrary {
+        override val items = MutableStateFlow(listOf(rec("r1"), rec("r2")))
+        override fun remove(id: String) { items.value = items.value.filterNot { it.id == id } }
+    }
+
+    private class FakePlans : PlanStore {
+        override val items = MutableStateFlow<List<RecPlan>>(emptyList())
+        override fun add(plan: RecPlan) { items.value = items.value + plan }
+        override fun remove(id: String) { items.value = items.value.filterNot { it.id == id } }
+        override fun setEnabled(id: String, enabled: Boolean) {
+            items.value = items.value.map { if (it.id == id) it.copy(enabled = enabled) else it }
+        }
+    }
+
+    companion object {
+        fun rec(id: String) = Recording(id = id, uri = "content://$id", fileName = "$id.mp3", title = id, timeMs = 0, sizeBytes = 0, durationSec = 0)
+        fun plan(id: String) = RecPlan(id = id, stationId = "krrl", stationName = "REAL 92.3", startMs = 0, durationMin = 60)
+    }
+
+    private val dispatcher = UnconfinedTestDispatcher()
+    private val library = FakeLibrary()
+    private val plans = FakePlans()
+    private lateinit var vm: RecordingsViewModel
+
+    @Before fun setUp() {
+        Dispatchers.setMain(dispatcher)
+        vm = RecordingsViewModel(library, plans, io = dispatcher)
+    }
+
+    @After fun tearDown() = Dispatchers.resetMain()
+
+    @Test fun `deleting a recording removes it from the list`() {
+        vm.delete(rec("r1"))
+        assertEquals(listOf("r2"), vm.recordings.value.map { it.id })
+    }
+
+    @Test fun `a plan can be added, switched off and on, and deleted`() {
+        vm.addPlan(plan("p1"))
+        vm.togglePlan(vm.plans.value.single())
+        assertEquals(false, vm.plans.value.single().enabled)
+        vm.togglePlan(vm.plans.value.single())
+        assertEquals(true, vm.plans.value.single().enabled)
+        vm.deletePlan(vm.plans.value.single())
+        assertTrue(vm.plans.value.isEmpty())
+    }
+}
