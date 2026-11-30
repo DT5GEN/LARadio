@@ -30,6 +30,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -150,7 +152,9 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     init {
-        container.catalogRepo.hideDead = container.settings.state.value.hideDead
+        viewModelScope.launch {
+            container.settings.state.map { it.hideDead }.distinctUntilChanged().collect { container.catalogRepo.hideDead = it }
+        }
         viewModelScope.launch {
             // first pass shortly after start, then every 15 minutes: only stations not checked in the last 12 hours
             kotlinx.coroutines.delay(20_000)
@@ -173,6 +177,7 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
         future.addListener({
             controller = future.get().also { it.addListener(playerListener) }
             sync()
+            restoreLastStation()
         }, ContextCompat.getMainExecutor(app))
     }
 
@@ -209,6 +214,22 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
             format.takeIf { it.isNotEmpty() }?.uppercase(),
             quality.takeIf { it.isNotEmpty() },
         ).joinToString(" · ")
+    }
+
+    /**
+     * After process death the player is empty: put the last station back, paused. Not prepared, so nothing is
+     * downloaded until ▶ (togglePlay prepares an idle player).
+     */
+    private fun restoreLastStation() {
+        val c = controller ?: return
+        if (c.mediaItemCount > 0) return
+        viewModelScope.launch {
+            val last = container.prefs.lastStation.first() ?: return@launch
+            val plan = last.restore(container.catalogRepo.full.stations.map { it.id }.toSet()) ?: return@launch
+            if (c.mediaItemCount > 0) return@launch
+            DebugLog.i("UI", "восстановлена последняя станция: ${last.stationId} (на паузе)")
+            c.setMediaItems(plan.ids.map { MediaItem.Builder().setMediaId(it).build() }, plan.index, C.TIME_UNSET)
+        }
     }
 
     /** Play [station] inside [playlist] so that prev/next buttons switch stations within the list. */

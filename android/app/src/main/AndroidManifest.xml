@@ -49,6 +49,15 @@
             </intent-filter>
         </service>
 
+        <!-- Play on a headset or in the car after the app process was killed: resumes the last station -->
+        <receiver
+            android:name="androidx.media3.session.MediaButtonReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MEDIA_BUTTON" />
+            </intent-filter>
+        </receiver>
+
         <service
             android:name=".schedule.ScheduledRecordingService"
             android:exported="false"

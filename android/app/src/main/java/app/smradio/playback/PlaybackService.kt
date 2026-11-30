@@ -44,12 +44,14 @@ import app.smradio.playback.rec.IcyTeeDataSource
 import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
+import com.google.common.util.concurrent.SettableFuture
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /**
@@ -223,6 +225,7 @@ class PlaybackService : MediaLibraryService() {
                 resetStationState(id)
                 // re-resolve with the current quality preference (playlist URLs may be older)
                 if (id != null) handler.post { applyBest() }
+                if (id != null) rememberStation(id)
             }
             execute(if (id != null) recovery.onOpened() else listOf(RecoveryAction.Disarm(RecoveryPolicy.Timer.START)))
         }
@@ -471,6 +474,12 @@ class PlaybackService : MediaLibraryService() {
         pushExtras()
     }
 
+    /** Saved so the station comes back after process death (app start, headset or car Play button). */
+    private fun rememberStation(id: String) {
+        val last = LastStation(id, List(player.mediaItemCount) { player.getMediaItemAt(it).mediaId })
+        scope.launch { container.prefs.saveLastStation(last) }
+    }
+
     // ---------------------------------------------------------------- recovery
 
     private fun isOnline() = container.net.isOnline
@@ -625,6 +634,30 @@ class PlaybackService : MediaLibraryService() {
                 if (station != null) LibraryResult.ofItem(station.toMediaItem(null), null)
                 else LibraryResult.ofError(LibraryResult.RESULT_ERROR_BAD_VALUE)
             )
+        }
+
+        /**
+         * Play pressed on a headset, in the car or in the system media controls while the app process was dead:
+         * Media3 asks what to resume. The last station is resolved like any other request.
+         */
+        override fun onPlaybackResumption(
+            mediaSession: MediaSession,
+            controller: MediaSession.ControllerInfo,
+        ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
+            val result = SettableFuture.create<MediaSession.MediaItemsWithStartPosition>()
+            scope.launch {
+                val last = container.prefs.lastStation.first()
+                val plan = last?.restore(repo.full.stations.map { it.id }.toSet())
+                if (last == null || plan == null) {
+                    result.setException(UnsupportedOperationException("nothing to resume"))
+                    return@launch
+                }
+                val resolved = resolve(plan.ids.map { MediaItem.Builder().setMediaId(it).build() })
+                val index = resolved.indexOfFirst { it.mediaId == last.stationId }.coerceAtLeast(0)
+                DebugLog.i("Library", "возобновление после перезапуска: ${nameOf(last.stationId)} от ${controller.packageName}")
+                result.set(MediaSession.MediaItemsWithStartPosition(resolved, index, C.TIME_UNSET))
+            }
+            return result
         }
 
         /** Controllers send items with only a mediaId; the service picks the real stream URL. */

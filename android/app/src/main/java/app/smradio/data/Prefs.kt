@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import app.smradio.playback.LastStation
 import app.smradio.playback.dsp.EQ_BANDS
 import app.smradio.playback.dsp.EqState
 import kotlinx.coroutines.flow.Flow
@@ -79,6 +80,15 @@ class Prefs(private val context: Context) {
             prefs[healthScanKey] = settings.healthScan
             prefs[hideDeadKey] = settings.hideDead
         }
+    }
+
+    private val lastStationKey = stringPreferencesKey("last_station")
+
+    /** The station that played last, to bring it back after the process was killed. */
+    val lastStation: Flow<LastStation?> = context.settingsStore.data.map { LastStation.decode(it[lastStationKey]) }
+
+    suspend fun saveLastStation(last: LastStation) {
+        context.settingsStore.edit { it[lastStationKey] = last.trimmed().encode() }
     }
 
     suspend fun toggleFavorite(stationId: String) {
