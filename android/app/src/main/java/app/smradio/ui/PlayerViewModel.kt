@@ -66,7 +66,6 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
     val syncState: StateFlow<Map<String, CountrySyncState>> = _syncState.asStateFlow()
     private var selection: List<String> = listOf("la", "es", "se")
     val rec = container.recorder.state
-    val recordings: StateFlow<List<Recording>> = container.recordings.items
     /** a saved recording playing in the session (id "rec:…"), shown in the bottom panel instead of the radio */
     private val _recPlay = MutableStateFlow(RecPlayState())
     val recPlay: StateFlow<RecPlayState> = _recPlay.asStateFlow()
