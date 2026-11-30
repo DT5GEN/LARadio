@@ -111,4 +111,34 @@ class RecPressTest {
 
     @Test fun `a confirmed press still records from the listening position`() =
         assertEquals(Decision.FORCE, decide(current = jingle, confirmed = true, upcoming = nextSong))
+
+    // ---- switching away while a song is being recorded: it is finished in the background (one at a time)
+
+    @Test fun `a song keeps recording after a switch for what is left of its limit`() =
+        assertEquals(20 * 60_000L - 90_000L, RecPress.afterSwitch(RecPress.Kind.SONG, backgroundBusy = false, elapsedMs = 90_000))
+
+    @Test fun `the air keeps recording five more minutes after a switch`() =
+        assertEquals(5 * 60_000L, RecPress.afterSwitch(RecPress.Kind.AIR, backgroundBusy = false, elapsedMs = 60_000))
+
+    @Test fun `only one recording is finished in the background at a time`() =
+        assertEquals(null, RecPress.afterSwitch(RecPress.Kind.SONG, backgroundBusy = true, elapsedMs = 1_000))
+
+    @Test fun `a recording at its limit is not continued`() =
+        assertEquals(null, RecPress.afterSwitch(RecPress.Kind.UNTIL_NEXT_SONG, backgroundBusy = false, elapsedMs = 20 * 60_000L))
+
+    // the background connection starts with the title of the song that is still playing
+    @Test fun `the first title of the background connection does not end the same song`() =
+        assertFalse(RecPress.backgroundStops(RecPress.Kind.SONG, music = true, first = true, sameTitle = true))
+
+    @Test fun `a new song on the background connection ends the recording`() {
+        assertTrue(RecPress.backgroundStops(RecPress.Kind.SONG, music = true, first = true, sameTitle = false))
+        assertTrue(RecPress.backgroundStops(RecPress.Kind.SONG, music = false, first = false, sameTitle = false))
+        assertTrue(RecPress.backgroundStops(RecPress.Kind.UNTIL_NEXT_SONG, music = true, first = false, sameTitle = false))
+    }
+
+    @Test fun `in the background a forced recording still ignores jingles`() =
+        assertFalse(RecPress.backgroundStops(RecPress.Kind.UNTIL_NEXT_SONG, music = false, first = false, sameTitle = false))
+
+    @Test fun `the air in the background ignores titles`() =
+        assertFalse(RecPress.backgroundStops(RecPress.Kind.AIR, music = true, first = false, sameTitle = false))
 }
