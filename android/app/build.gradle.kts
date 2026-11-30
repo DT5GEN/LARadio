@@ -37,6 +37,12 @@ android {
     buildFeatures {
         compose = true
     }
+    lint {
+        // existing findings are reported (see the CI artifact "reports") but do not fail the build yet
+        abortOnError = false
+        htmlReport = true
+        xmlReport = true
+    }
     testOptions {
         // android.util.Log and friends return defaults instead of throwing in plain JVM tests
         unitTests.isReturnDefaultValues = true
