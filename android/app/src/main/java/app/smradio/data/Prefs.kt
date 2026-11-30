@@ -14,7 +14,7 @@ import kotlinx.coroutines.flow.map
 
 private val Context.settingsStore by preferencesDataStore(name = "settings")
 
-class Prefs(private val context: Context) {
+class Prefs(private val context: Context) : CountrySelection {
     private val favoritesKey = stringSetPreferencesKey("favorites")
 
     val favorites: Flow<Set<String>> = context.settingsStore.data.map { it[favoritesKey] ?: emptySet() }
@@ -37,16 +37,16 @@ class Prefs(private val context: Context) {
 
     private val selectedKey = stringPreferencesKey("selected_regions")
     /** Up to 3 regions shown as tabs, in the order the user picked them. "la" = curated Los Angeles. */
-    val selectedRegions: Flow<List<String>> = context.settingsStore.data.map { prefs ->
+    override val selectedRegions: Flow<List<String>> = context.settingsStore.data.map { prefs ->
         (prefs[selectedKey] ?: "la,es,se").split(",").map { it.trim() }.filter { it.isNotEmpty() }.take(3)
     }
-    suspend fun saveSelectedRegions(ids: List<String>) {
+    override suspend fun saveSelectedRegions(ids: List<String>) {
         context.settingsStore.edit { it[selectedKey] = ids.take(3).joinToString(",") }
     }
 
     private val regionKey = stringPreferencesKey("region")
     val region: Flow<String> = context.settingsStore.data.map { it[regionKey] ?: "la" }
-    suspend fun saveRegion(id: String) {
+    override suspend fun saveRegion(id: String) {
         context.settingsStore.edit { it[regionKey] = id }
     }
 

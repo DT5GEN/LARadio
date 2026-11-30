@@ -34,9 +34,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/** State of "update the stations of this country". */
-data class CountrySyncState(val busy: Boolean = false, val error: String? = null)
-
 data class PlayerUi(
     val stationId: String? = null,
     val stationName: String? = null,
@@ -61,9 +58,6 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
     val favorites = container.prefs.favorites
     val region = container.prefs.region
     val selectedRegions = container.prefs.selectedRegions
-    val syncInfo: StateFlow<Map<String, Pair<Long, Int>>> = container.catalogRepo.syncInfo
-    private val _syncState = MutableStateFlow<Map<String, CountrySyncState>>(emptyMap())
-    val syncState: StateFlow<Map<String, CountrySyncState>> = _syncState.asStateFlow()
     private var selection: List<String> = listOf("la", "es", "se")
     val rec = container.recorder.state
     /** a saved recording playing in the session (id "rec:…"), shown in the bottom panel instead of the radio */
@@ -144,7 +138,6 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { container.prefs.selectedRegions.collect { selection = it } }
         viewModelScope.launch {
             container.catalogRepo.refresh()
-            autoSync()
         }
         viewModelScope.launch(Dispatchers.IO) { container.recordings.prune(); container.recordings.audit() }
         viewModelScope.launch {
@@ -333,114 +326,7 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
         if (_recPlay.value.id == r.id) stopRec()
     }
 
-    /** Once a day (at app start) refresh the stations of the chosen countries. */
-    private suspend fun autoSync() {
-        val now = System.currentTimeMillis()
-        for (id in container.prefs.selectedRegions.first().filter { it != "la" }) {
-            val at = container.catalogRepo.syncInfo.value[id]?.first
-            if (at == null || now - at > 24 * 3_600_000L) doSync(id)
-        }
-    }
 
-    private suspend fun doSync(id: String) {
-        if (id == "la" || _syncState.value[id]?.busy == true) return
-        _syncState.value = _syncState.value + (id to CountrySyncState(busy = true))
-        DebugLog.i("Sync", "синхронизация страны $id…")
-        try {
-            val r = container.catalogRepo.syncCountry(id)
-            DebugLog.i("Sync", "страна $id: получено станций ${r.stations.size}")
-            _syncState.value = _syncState.value + (id to CountrySyncState())
-        } catch (e: Exception) {
-            DebugLog.e("Sync", "страна $id не обновлена: ${e.message}")
-            _syncState.value = _syncState.value + (id to CountrySyncState(error = e.message ?: "ошибка"))
-        }
-    }
-
-    private val _userMsg = MutableStateFlow<Pair<String, Boolean>?>(null) // text, isError
-    val userMsg: StateFlow<Pair<String, Boolean>?> = _userMsg.asStateFlow()
-    private val _userBusy = MutableStateFlow(false)
-    val userBusy: StateFlow<Boolean> = _userBusy.asStateFlow()
-
-    fun clearUserMsg() { _userMsg.value = null }
-
-    /** A country that received new stations becomes a tab if there is room (max 3). */
-    private suspend fun ensureSelected(code: String): String {
-        val id = code.lowercase()
-        if (id in selection) return ""
-        if (selection.size >= 3) return " Страна не выбрана: уберите одну из трёх, чтобы увидеть её вкладку."
-        val next = selection + id
-        selection = next
-        container.prefs.saveSelectedRegions(next)
-        container.prefs.saveRegion(id)
-        return " Страна добавлена во вкладки."
-    }
-
-    /** Manual form: checks that the stream really plays, then saves the station. */
-    fun addManualStation(code: String, name: String, address: String, genre: String, freq: String) {
-        if (_userBusy.value) return
-        viewModelScope.launch {
-            _userBusy.value = true
-            _userMsg.value = "Проверяю доступ к станции…" to false
-            try {
-                if (name.isBlank()) throw java.io.IOException("введите название")
-                val ok = container.catalogRepo.checker.check(address)
-                val st = app.smradio.data.userStation(code, name.trim(), ok.url, genre, ok.format, freq, ok.bitrate)
-                val n = container.catalogRepo.addUserStations(listOf(st))
-                _userMsg.value = if (n == 0) "Такая станция уже есть." to true
-                else ("Станция «${name.trim()}» добавлена." + ensureSelected(code)) to false
-            } catch (e: Exception) {
-                DebugLog.e("User", "станция не добавлена: ${e.message}")
-                _userMsg.value = "Не добавлено: ${e.message ?: "ошибка"}" to true
-            } finally {
-                _userBusy.value = false
-            }
-        }
-    }
-
-    /** File import (Radio Browser json / m3u / pls / xspf) into the chosen country. */
-    fun importStationsFile(code: String, uri: android.net.Uri) {
-        if (_userBusy.value) return
-        viewModelScope.launch {
-            _userBusy.value = true
-            _userMsg.value = "Читаю файл…" to false
-            try {
-                val text = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                    getApplication<Application>().contentResolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8) }
-                } ?: throw java.io.IOException("не удалось открыть файл")
-                val n = container.catalogRepo.importText(code, text)
-                _userMsg.value = (if (n == 0) "Все станции из файла уже были добавлены." else "Импортировано станций: $n. Рабочий ли поток, проверяется при запуске.") +
-                    ensureSelected(code) to false
-            } catch (e: Exception) {
-                DebugLog.e("User", "импорт не удался: ${e.message}")
-                _userMsg.value = "Импорт не удался: ${e.message ?: "ошибка"}" to true
-            } finally {
-                _userBusy.value = false
-            }
-        }
-    }
-
-    fun syncCountry(id: String) { viewModelScope.launch { doSync(id) } }
-
-    fun syncAllCountries() { viewModelScope.launch { selection.forEach { doSync(it) } } }
-
-    /** Tick / untick a country (at most 3, at least 1). A newly ticked country is downloaded right away. */
-    fun toggleCountry(id: String) {
-        val cur = selection
-        val next = when {
-            id in cur -> if (cur.size > 1) cur - id else return
-            cur.size >= 3 -> return
-            else -> cur + id
-        }
-        selection = next
-        DebugLog.i("UI", "страны: ${cur.joinToString()} → ${next.joinToString()}")
-        viewModelScope.launch {
-            container.prefs.saveSelectedRegions(next)
-            if (id !in cur) {
-                container.prefs.saveRegion(id)
-                doSync(id)
-            }
-        }
-    }
 
     fun setRegion(id: String) {
         viewModelScope.launch { container.prefs.saveRegion(id) }
