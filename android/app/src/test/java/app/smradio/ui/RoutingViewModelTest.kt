@@ -68,5 +68,5 @@ class RoutingViewModelTest {
     }
 
     @Test fun `import returns the report shown on the screen`() =
-        assertTrue(vm.import("", "socks5://c:3").isNotEmpty())
+        assertTrue(vm.importLinks("", "socks5://c:3").isNotEmpty())
 }

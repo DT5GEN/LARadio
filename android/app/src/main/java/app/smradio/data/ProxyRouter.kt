@@ -49,7 +49,7 @@ data class ProxyConfig(
  * configured (a local SOCKS port of a VPN client, a server of his own, the embedded core later) such a station is opened
  * directly first, and through the proxy when that fails. The decision is remembered per host for a few hours.
  */
-class ProxyRouter(context: Context) {
+class ProxyRouter(context: Context) : RoutingControl {
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
     private val serializer = ListSerializer(ProxyProfile.serializer())
     private val file = File(context.filesDir, "proxy.json")
@@ -60,7 +60,7 @@ class ProxyRouter(context: Context) {
     })
 
     private val _config = MutableStateFlow(load())
-    val config: StateFlow<ProxyConfig> get() = _config
+    override val config: StateFlow<ProxyConfig> get() = _config
 
     /** the plain client of the app; proxied clients are derived from it (without this interceptor) */
     @Volatile var base: OkHttpClient? = null
@@ -77,7 +77,7 @@ class ProxyRouter(context: Context) {
         hostRegions = m
     }
 
-    fun setLocked(id: String, on: Boolean) {
+    override fun setLocked(id: String, on: Boolean) {
         val cur = _config.value.lockedRegions
         val next = if (on) (cur + id).distinct() else cur - id
         DebugLog.i("Route", "правило страны $id: ${if (on) "ТОЛЬКО через VPN" else "обычные правила"}")
@@ -142,7 +142,7 @@ class ProxyRouter(context: Context) {
         try { file.writeText(json.encodeToString(ProxyConfig.serializer(), c)) } catch (_: Throwable) { }
     }
 
-    fun setMode(m: Int) {
+    override fun setMode(m: Int) {
         DebugLog.i("Route", "режим прокси: ${listOf("выкл", "авто", "всегда")[m.coerceIn(0, 2)]}")
         save(_config.value.copy(mode = m.coerceIn(0, 2)))
     }
@@ -177,7 +177,7 @@ class ProxyRouter(context: Context) {
     }
 
     /** Many links at once (lines of a V2Ray client export or a base64 subscription). [name] is used only for a single link. */
-    fun importText(text: String, name: String = ""): ImportReport {
+    override fun importText(text: String, name: String): ImportReport {
         val x = XrayLinks.extract(text)
         val profiles = _config.value.profiles.toMutableList()
         var added = 0
@@ -204,7 +204,7 @@ class ProxyRouter(context: Context) {
         return ImportReport(x.links.size, added, dup, failed, x.unsupported)
     }
 
-    fun remove(index: Int) {
+    override fun remove(index: Int) {
         val l = _config.value.profiles
         if (index !in l.indices) return
         DebugLog.i("Route", "удалён прокси «${l[index].name}»")
@@ -365,7 +365,7 @@ class ProxyRouter(context: Context) {
     }
 
     /** For the admin screen: opens a test page through the profile; returns a one-line verdict. Blocking. */
-    fun test(i: Int): String {
+    override fun test(i: Int): String {
         val client = try { clientFor(i) } catch (e: Throwable) { return "✗ ${e.message}" }
         val t0 = System.currentTimeMillis()
         return try {

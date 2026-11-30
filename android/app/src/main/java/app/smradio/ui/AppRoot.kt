@@ -33,7 +33,7 @@ import app.smradio.ui.nav.BackStack
 import app.smradio.ui.nav.Destination
 
 @Composable
-fun AppRoot(vm: PlayerViewModel, settingsVm: SettingsViewModel) {
+fun AppRoot(vm: PlayerViewModel, settingsVm: SettingsViewModel, routingVm: RoutingViewModel) {
     val catalog by vm.catalog.collectAsState()
     val favorites by vm.favorites.collectAsState(initial = emptySet())
     val savedRegion by vm.region.collectAsState(initial = "la")
@@ -43,8 +43,8 @@ fun AppRoot(vm: PlayerViewModel, settingsVm: SettingsViewModel) {
     var nav by rememberSaveable(stateSaver = BackStackSaver) { mutableStateOf(BackStack()) }
     val open: (Destination) -> Unit = { nav = nav.open(it) }
     val back: () -> Unit = { nav = nav.back() }
-    val proxyConfig by vm.proxyConfig.collectAsState()
-    val proxyTests by vm.proxyTests.collectAsState()
+    val proxyConfig by routingVm.config.collectAsState()
+    val proxyTests by routingVm.tests.collectAsState()
     val scan by vm.scan.collectAsState()
     val selectedIds by vm.selectedRegions.collectAsState(initial = listOf("la", "es", "se"))
     val syncInfo by vm.syncInfo.collectAsState()
@@ -202,14 +202,14 @@ fun AppRoot(vm: PlayerViewModel, settingsVm: SettingsViewModel) {
             Destination.CountryRules -> {
                 CountryRulesScreen(
                     locked = proxyConfig.lockedRegions.toSet(), tabs = selectedIds, profilesCount = proxyConfig.profiles.size,
-                    onToggle = vm::setCountryLock, onBack = back,
+                    onToggle = routingVm::setCountryLock, onBack = back,
                 )
             }
             Destination.Proxy -> {
                 ProxyScreen(
                     config = proxyConfig, tests = proxyTests,
-                    onMode = vm::proxyMode, onImport = vm::proxyImport, onRemove = vm::proxyRemove, onTest = vm::proxyTest,
-                    onTestAll = vm::proxyTestAll,
+                    onMode = routingVm::setMode, onImport = routingVm::importLinks, onRemove = routingVm::remove, onTest = routingVm::test,
+                    onTestAll = routingVm::testAll,
                     lockedCount = proxyConfig.lockedRegions.size,
                     onRules = { open(Destination.CountryRules) },
                     onBack = back,

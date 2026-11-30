@@ -120,24 +120,6 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    // hidden routing screen (stations blocked by the provider go through the user's own proxy)
-    val proxyConfig = container.proxy.config
-    private val _proxyTests = MutableStateFlow<Map<Int, String>>(emptyMap())
-    val proxyTests: StateFlow<Map<Int, String>> = _proxyTests.asStateFlow()
-    fun proxyMode(m: Int) = container.proxy.setMode(m)
-    fun setCountryLock(id: String, on: Boolean) = container.proxy.setLocked(id, on)
-    /** text may hold one link or many (a whole export / subscription); returns the report shown on the screen */
-    fun proxyImport(name: String, text: String): String = container.proxy.importText(text, name).text()
-    fun proxyTestAll() { container.proxy.config.value.profiles.indices.forEach { proxyTest(it) } }
-    fun proxyRemove(i: Int) { container.proxy.remove(i); _proxyTests.value = emptyMap() }
-    fun proxyTest(i: Int) {
-        _proxyTests.update { it + (i to "проверяю…") }
-        viewModelScope.launch(Dispatchers.IO) {
-            val r = container.proxy.test(i)
-            DebugLog.i("Route", "проверка прокси ${i + 1}: $r")
-            _proxyTests.update { it + (i to r) }
-        }
-    }
 
     fun setHealthScan(on: Boolean) {
         DebugLog.i("UI", "фоновая проверка станций: $on")
