@@ -21,6 +21,8 @@ object RecPress {
         val current: Mark?,
         /** the user insists: second press while waiting, or again right after the jingle warning */
         val confirmed: Boolean,
+        /** the next title mark, already downloaded but not heard yet (the listener is behind the live edge) */
+        val upcoming: Mark? = null,
     )
 
     enum class Decision {
@@ -35,6 +37,8 @@ object RecPress {
         FORCE,
         /** record the current song (from its start when it is in the buffer) */
         RECORD,
+        /** the next song is already in the buffer: record it from its first byte */
+        RECORD_UPCOMING,
     }
 
     const val CONFIRM_MS = 10_000L
@@ -65,8 +69,10 @@ object RecPress {
         if (i.continuous) return Decision.RECORD
         val jingle = i.current?.music == false
         if (jingle && i.confirmed) return Decision.FORCE
-        if (i.wholeOnly && i.titles && !(i.current != null && i.current.music && i.current.fromStart)) return Decision.ARM
-        if (jingle) return Decision.CONFIRM_JINGLE
+        val songAhead = i.upcoming != null && i.upcoming.music && i.upcoming.fromStart
+        val wholeNow = i.current != null && i.current.music && i.current.fromStart
+        if (i.wholeOnly && i.titles && !wholeNow) return if (songAhead) Decision.RECORD_UPCOMING else Decision.ARM
+        if (jingle) return if (songAhead) Decision.RECORD_UPCOMING else Decision.CONFIRM_JINGLE
         return Decision.RECORD
     }
 }

@@ -376,7 +376,8 @@ class TrackRecorder(private val context: Context, private val store: RecordingSt
         val bufferStart = chunks.firstOrNull()?.startAbs ?: totalAbs
         // where the listener is: what we received minus what the player still holds in its buffer
         val playAbs = (totalAbs - (aheadMs / 1000.0 * bytesPerSec()).toLong()).coerceIn(bufferStart, totalAbs)
-        val cur = if (cont) null else markers.lastOrNull { it.absPos <= playAbs }
+        var cur = if (cont) null else markers.lastOrNull { it.absPos <= playAbs }
+        var next = if (cont) null else markers.firstOrNull { it.absPos > playAbs }
         val decision = RecPress.decide(
             RecPress.Input(
                 hls = hlsMode,
@@ -387,6 +388,7 @@ class TrackRecorder(private val context: Context, private val store: RecordingSt
                 titles = metaint > 0 && markers.isNotEmpty(),
                 current = cur?.let { RecPress.Mark(it.music, it.fromStart) },
                 confirmed = confirmed,
+                upcoming = next?.let { RecPress.Mark(it.music, it.fromStart) },
             )
         )
         val f = fmt
@@ -415,9 +417,15 @@ class TrackRecorder(private val context: Context, private val store: RecordingSt
                 if (f != null) startForced(meta, station, f, playAbs, cur)
                 return
             }
+            RecPress.Decision.RECORD_UPCOMING -> {
+                if (f == null) return
+                DebugLog.i("REC", "следующая песня уже в буфере: ${next?.title} — пишу её с начала")
+                val from = next?.absPos ?: playAbs
+                cur = next
+                next = markers.firstOrNull { it.absPos > from }
+            }
             RecPress.Decision.RECORD -> if (f == null) return
         }
-        val next = if (cont) null else markers.firstOrNull { it.absPos > playAbs }
         val startAbs = (cur?.absPos ?: playAbs).coerceAtLeast(bufferStart)
         val title = if (cont) "Эфир " + clockNow() else cur?.title ?: currentTitle
         val partial = !cont && (cur == null || !cur.fromStart)
