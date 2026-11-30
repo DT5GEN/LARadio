@@ -23,7 +23,8 @@ class RecPressTest {
         wholeOnly: Boolean = false,
         icy: Boolean = true,
         confirmed: Boolean = false,
-    ) = RecPress.decide(Input(hls, format, audio, continuous, wholeOnly, icy, current, confirmed))
+        upcoming: Mark? = null,
+    ) = RecPress.decide(Input(hls, format, audio, continuous, wholeOnly, icy, current, confirmed, upcoming))
 
     @Test fun `a song that is playing is recorded`() = assertEquals(Decision.RECORD, decide())
 
@@ -89,4 +90,25 @@ class RecPressTest {
         assertEquals(20 * 60_000L, RecPress.maxMs(RecPress.Kind.UNTIL_NEXT_SONG))
         assertEquals(3 * 60 * 60_000L, RecPress.maxMs(RecPress.Kind.AIR))
     }
+
+    // ---- the next song is already downloaded but not heard yet (the listener is behind the live edge)
+    // device log 2026-11-30 16:31: "Hollywood" arrived 15 s before the press, REC still waited for the song after it
+
+    @Test fun `whole-song mode records the song already waiting in the buffer instead of the one after it`() =
+        assertEquals(Decision.RECORD_UPCOMING, decide(current = jingle, wholeOnly = true, upcoming = nextSong))
+
+    @Test fun `a press during a jingle records the song that follows it from its start`() =
+        assertEquals(Decision.RECORD_UPCOMING, decide(current = jingle, upcoming = nextSong))
+
+    @Test fun `an upcoming jingle does not count as the next song`() =
+        assertEquals(Decision.ARM, decide(current = jingle, wholeOnly = true, upcoming = jingle))
+
+    @Test fun `an upcoming mark without a known start does not count`() =
+        assertEquals(Decision.ARM, decide(current = songJoinedLate, wholeOnly = true, upcoming = sameSongAfterReconnect))
+
+    @Test fun `a song that is being heard from its start is recorded, not the upcoming one`() =
+        assertEquals(Decision.RECORD, decide(current = song, wholeOnly = true, upcoming = nextSong))
+
+    @Test fun `a confirmed press still records from the listening position`() =
+        assertEquals(Decision.FORCE, decide(current = jingle, confirmed = true, upcoming = nextSong))
 }
