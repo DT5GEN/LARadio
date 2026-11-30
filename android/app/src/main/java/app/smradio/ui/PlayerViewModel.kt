@@ -14,8 +14,6 @@ import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionToken
 import app.smradio.App
 import app.smradio.debug.DebugLog
-import app.smradio.data.BufferProfile
-import app.smradio.data.QualitySetting
 import app.smradio.data.Settings
 import app.smradio.data.Station
 import app.smradio.playback.LiveStats
@@ -75,8 +73,6 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
     val recPlay: StateFlow<RecPlayState> = _recPlay.asStateFlow()
     val plans: StateFlow<List<RecPlan>> = container.schedule.items
     val eq: StateFlow<EqState> = container.eq.state
-    val settings: StateFlow<Settings> = container.settings.state
-    val sleepEnd: StateFlow<Long?> = container.sleep.endAtMs
     val bufferedSec: StateFlow<Int> = LiveStats.bufferedSec
 
     private val _ui = MutableStateFlow(PlayerUi())
@@ -143,7 +139,6 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun setDebug(on: Boolean) { DebugLog.i("UI", "режим отладки: $on"); updateSettings { it.copy(debug = on) } }
     fun setHealthScan(on: Boolean) {
         DebugLog.i("UI", "фоновая проверка станций: $on")
         updateSettings { it.copy(healthScan = on) }
@@ -298,24 +293,7 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { container.prefs.saveEq(container.eq.state.value) }
     }
 
-    fun setQuality(quality: QualitySetting) = updateSettings { it.copy(quality = quality) }
-
-    fun setBuffer(buffer: BufferProfile) = updateSettings { it.copy(buffer = buffer) }
-
-    fun setCrt(level: Int) = updateSettings { it.copy(crt = level) }
-
-    fun setRecMode(mode: Int) = updateSettings { it.copy(recMode = mode) }
-
-    private fun updateSettings(block: (Settings) -> Settings) {
-        container.settings.update(block)
-        DebugLog.i("Settings", container.settings.state.value.toString())
-        viewModelScope.launch { container.prefs.saveSettings(container.settings.state.value) }
-    }
-
-    /** minutes = 0 turns the sleep timer off. */
-    fun setSleepTimer(minutes: Int) {
-        if (minutes <= 0) container.sleep.cancel() else container.sleep.start(minutes)
-    }
+    private fun updateSettings(block: (Settings) -> Settings) = container.settingsRepository.update(block)
 
     /** REC: start / stop saving the song that is playing. */
     fun cancelArm() { DebugLog.i("UI", "нажато: отмена ожидания песни"); container.recorder.disarm() }
