@@ -69,7 +69,7 @@ class TrackRecorder(private val context: Context, private val store: RecordingSt
         val out: OutputStream,
         val title: String?,
         val partial: Boolean,
-        val autoStop: Boolean,
+        val kind: RecPress.Kind,
         val startedAt: Long,
         val meta: RecMeta?,
         /** returns (file name, uri) when kept */
@@ -307,8 +307,8 @@ class TrackRecorder(private val context: Context, private val store: RecordingSt
         DebugLog.i("REC", "метка эфира: «$shown» · песня=$music · с начала=$sawTitle · ждём=${armed != null} · пишем=${active != null} · исходное: ${title.take(80)}")
         markers.addLast(Marker(totalAbs, shown, fromStart = sawTitle, music = music))
         sawTitle = true
-        active?.let { if (it.autoStop) finish() }
         val m = markers.last()
+        active?.let { if (RecPress.stopsAt(it.kind, RecPress.Mark(m.music, m.fromStart))) finish() }
         if (armed != null && active == null && m.music && m.fromStart && shown.isNotEmpty()) startArmed(m)
     }
 
@@ -318,7 +318,7 @@ class TrackRecorder(private val context: Context, private val store: RecordingSt
         armed = null
         val f = fmt ?: return say("Формат потока не поддерживается для записи")
         val sink = openSink(m.title, meta.stationName ?: icyName, f) ?: return say("Не удалось создать файл")
-        active = Active(sink.first, m.title, partial = false, autoStop = true, startedAt = SystemClock.elapsedRealtime(), meta = meta, close = sink.second, ext = f.ext)
+        active = Active(sink.first, m.title, partial = false, kind = RecPress.Kind.SONG, startedAt = SystemClock.elapsedRealtime(), meta = meta, close = sink.second, ext = f.ext)
         buzz(150)
         say("● ПОШЛА ЗАПИСЬ: ${m.title}")
         publish(force = true)
@@ -345,7 +345,12 @@ class TrackRecorder(private val context: Context, private val store: RecordingSt
         active?.let {
             try { it.write(b, off, n) } catch (e: Exception) { Log.w(TAG, "write failed", e); finish() }
         }
-        active?.let { if ((it.meta?.continuous == true || !it.autoStop) && now - it.startedAt > MAX_CONT_MS) finish() }
+        active?.let {
+            if (now - it.startedAt > RecPress.maxMs(it.kind)) {
+                DebugLog.i("REC", "предел длительности записи (${RecPress.maxMs(it.kind) / 60_000} мин)")
+                finish()
+            }
+        }
         if (armed != null && now - armedAt > ARM_TIMEOUT_MS) { armed = null; say("Новая песня не началась за 15 минут — ожидание снято") }
         // prune by age and size
         while (chunks.size > 1 && (now - chunks.first().timeMs > BUFFER_MS || totalAbs - chunks.first().startAbs > MAX_BYTES)) {
@@ -393,7 +398,10 @@ class TrackRecorder(private val context: Context, private val store: RecordingSt
                 DebugLog.i("REC", "взвод: текущая песня ${cur?.title ?: "—"} (песня=${cur?.music}, с начала=${cur?.fromStart}), меток ${markers.size}")
                 armed = meta
                 armedAt = SystemClock.elapsedRealtime()
-                say("Эта песня началась до подключения — жду следующую и запишу её целиком (REC ещё раз — писать сразу)")
+                say(
+                    if (cur?.music == false) "Сейчас заставка или реклама — жду следующую песню (REC ещё раз — писать сразу)"
+                    else "Эта песня началась до подключения — жду следующую и запишу её целиком (REC ещё раз — писать сразу)"
+                )
                 publish(force = true)
                 return
             }
@@ -417,7 +425,12 @@ class TrackRecorder(private val context: Context, private val store: RecordingSt
         if (cont) say("Идёт запись эфира — нажмите СТОП, чтобы сохранить")
 
         val sink = openSink(title, station, f) ?: return say("Не удалось создать файл")
-        val a = Active(sink.first, title, partial, autoStop = !cont && cur != null, startedAt = SystemClock.elapsedRealtime(), meta = meta, close = sink.second, ext = f.ext)
+        val a = Active(sink.first, title, partial,
+            kind = when {
+                cont -> RecPress.Kind.AIR
+                cur != null -> RecPress.Kind.SONG
+                else -> RecPress.Kind.UNTIL_NEXT_SONG
+            }, startedAt = SystemClock.elapsedRealtime(), meta = meta, close = sink.second, ext = f.ext)
         backfill(a, startAbs, endAbs ?: totalAbs)
         active = a
         if (endAbs != null) finish() else publish(force = true)
@@ -426,12 +439,12 @@ class TrackRecorder(private val context: Context, private val store: RecordingSt
     /** The user hears a song the metadata calls a jingle: record from the listening position until STOP. */
     private fun startForced(meta: RecMeta?, station: String?, f: Fmt, playAbs: Long, cur: Marker?) {
         DebugLog.i("REC", "запись по решению пользователя: метка «${cur?.title}» считалась не песней")
-        val title = "Запись " + clockNow()
+        val title = "Запись с " + clockNow()
         val sink = openSink(title, station, f) ?: return say("Не удалось создать файл")
-        val a = Active(sink.first, title, partial = true, autoStop = false, startedAt = SystemClock.elapsedRealtime(), meta = meta, close = sink.second, ext = f.ext)
+        val a = Active(sink.first, title, partial = true, kind = RecPress.Kind.UNTIL_NEXT_SONG, startedAt = SystemClock.elapsedRealtime(), meta = meta, close = sink.second, ext = f.ext)
         backfill(a, playAbs, totalAbs)
         active = a
-        say("Пишу по вашему решению — нажмите СТОП в конце песни")
+        say("Пишу по вашему решению — остановлюсь, когда начнётся следующая песня (или нажмите СТОП)")
         publish(force = true)
     }
 
@@ -541,7 +554,6 @@ class TrackRecorder(private val context: Context, private val store: RecordingSt
         private const val CHUNK = 32 * 1024
         private const val BUFFER_MS = 15 * 60 * 1000L
         private const val ARM_TIMEOUT_MS = 15 * 60 * 1000L
-        private const val MAX_CONT_MS = 3 * 60 * 60 * 1000L
         private const val MAX_BYTES = 40L * 1024 * 1024
         private const val MIN_BYTES = 150_000L
     }

@@ -39,6 +39,25 @@ object RecPress {
 
     const val CONFIRM_MS = 10_000L
 
+    /** How a running recording ends. */
+    enum class Kind {
+        /** the song from its title mark: ends at the next mark of any kind */
+        SONG,
+        /** started by the user against the metadata or without titles: ends when the next song starts */
+        UNTIL_NEXT_SONG,
+        /** "record the air": only STOP or the time limit */
+        AIR,
+    }
+
+    /** Does the title [mark] that just arrived end a recording of this [kind]? */
+    fun stopsAt(kind: Kind, mark: Mark): Boolean = when (kind) {
+        Kind.SONG -> true
+        Kind.UNTIL_NEXT_SONG -> mark.music && mark.fromStart
+        Kind.AIR -> false
+    }
+
+    fun maxMs(kind: Kind): Long = if (kind == Kind.AIR) 3 * 60 * 60_000L else 20 * 60_000L
+
     fun decide(i: Input): Decision {
         if (i.hls) return Decision.HLS
         if (!i.formatSupported) return Decision.UNSUPPORTED
