@@ -33,7 +33,7 @@ import app.smradio.ui.nav.BackStack
 import app.smradio.ui.nav.Destination
 
 @Composable
-fun AppRoot(vm: PlayerViewModel) {
+fun AppRoot(vm: PlayerViewModel, settingsVm: SettingsViewModel) {
     val catalog by vm.catalog.collectAsState()
     val favorites by vm.favorites.collectAsState(initial = emptySet())
     val savedRegion by vm.region.collectAsState(initial = "la")
@@ -95,8 +95,8 @@ fun AppRoot(vm: PlayerViewModel) {
             },
         )
     }
-    val settings by vm.settings.collectAsState()
-    val sleepEnd by vm.sleepEnd.collectAsState()
+    val settings by settingsVm.settings.collectAsState()
+    val sleepEnd by settingsVm.sleepEnd.collectAsState()
     val context = LocalContext.current
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     // read during composition (not inside the lambda): the effect level follows the setting at the moment of the tap
@@ -219,17 +219,17 @@ fun AppRoot(vm: PlayerViewModel) {
                 SettingsScreen(
                     settings = settings,
                     sleepEnd = sleepEnd,
-                    onQuality = vm::setQuality,
-                    onBuffer = vm::setBuffer,
-                    onSleep = vm::setSleepTimer,
-                    onCrt = vm::setCrt,
-                    onRecMode = vm::setRecMode,
+                    onQuality = settingsVm::setQuality,
+                    onBuffer = settingsVm::setBuffer,
+                    onSleep = settingsVm::setSleepTimer,
+                    onCrt = settingsVm::setCrt,
+                    onRecMode = settingsVm::setRecMode,
                     scan = scan,
                     onHealthScan = vm::setHealthScan,
                     onHideDead = vm::setHideDead,
                     onScanNow = vm::scanNow,
                     onStopScan = vm::stopScan,
-                    onDebug = vm::setDebug,
+                    onDebug = settingsVm::setDebug,
                     onOpenLog = { open(Destination.Log) },
                     onShareLog = vm::shareLog,
                     onCountries = { open(Destination.Countries) },
@@ -315,7 +315,7 @@ fun AppRoot(vm: PlayerViewModel) {
                     rec = rec,
                     onRec = vm::toggleRecord,
                     bufferedSec = vm.bufferedSec,
-                    sleepEnd = vm.sleepEnd,
+                    sleepEnd = settingsVm.sleepEnd,
                     debug = settings.debug,
                     onLog = { open(Destination.Log) },
                     onCancelArm = vm::cancelArm,

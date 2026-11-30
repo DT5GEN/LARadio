@@ -47,8 +47,9 @@ class SettingsController(initial: Settings) {
 }
 
 /** Sleep timer end time (epoch ms), null = off. The service owns the countdown. */
-class SleepTimer {
-    val endAtMs = MutableStateFlow<Long?>(null)
-    fun start(minutes: Int) { endAtMs.value = System.currentTimeMillis() + minutes * 60_000L }
-    fun cancel() { endAtMs.value = null }
+class SleepTimer : SleepControl {
+    private val _endAtMs = MutableStateFlow<Long?>(null)
+    override val endAtMs: StateFlow<Long?> = _endAtMs
+    override fun start(minutes: Int) { _endAtMs.value = System.currentTimeMillis() + minutes * 60_000L }
+    override fun cancel() { _endAtMs.value = null }
 }
