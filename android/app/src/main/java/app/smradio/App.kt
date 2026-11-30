@@ -18,7 +18,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
 import java.util.concurrent.TimeUnit
 
@@ -38,12 +38,9 @@ class AppContainer(context: Context) {
         r.onComposed = { proxy.indexStations(it) }
     }
     val prefs = Prefs(context.applicationContext)
-    val eq = EqController().also { controller ->
-        // tiny DataStore read, needed so the first audio buffer already uses the saved equalizer
-        val saved = runBlocking { prefs.eq.first() }
-        controller.update(saved.enabled, saved.gains)
-    }
-    val settings = SettingsController(runBlocking { prefs.settings.first() })
+    /** Defaults until [appScope] has read the saved values (a few ms after start); observers react to the change. */
+    val eq = EqController()
+    val settings = SettingsController(app.smradio.data.Settings())
     val sleep = SleepTimer()
     val net = NetworkMonitor(context.applicationContext)
     val recordings = RecordingStore(context.applicationContext)
@@ -54,6 +51,16 @@ class AppContainer(context: Context) {
     /** lives as long as the process: background work that must not depend on a screen */
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     val health = HealthScanner(catalogRepo, catalogRepo.checker, { net.isOnline }, appScope, { proxy.isLocked(it) })
+
+    init {
+        // saved settings and equalizer are read off the main thread; nothing waits for them
+        appScope.launch {
+            val saved = prefs.settings.first()
+            settings.update { saved }
+            val e = prefs.eq.first()
+            eq.update(e.enabled, e.gains)
+        }
+    }
 
     private val appContext = context.applicationContext
 

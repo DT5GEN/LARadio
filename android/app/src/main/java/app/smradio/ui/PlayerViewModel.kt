@@ -30,6 +30,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -150,7 +152,9 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     init {
-        container.catalogRepo.hideDead = container.settings.state.value.hideDead
+        viewModelScope.launch {
+            container.settings.state.map { it.hideDead }.distinctUntilChanged().collect { container.catalogRepo.hideDead = it }
+        }
         viewModelScope.launch {
             // first pass shortly after start, then every 15 minutes: only stations not checked in the last 12 hours
             kotlinx.coroutines.delay(20_000)
