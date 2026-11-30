@@ -73,6 +73,8 @@ class PlaybackService : MediaLibraryService() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     private var builtBuffer = BufferProfile.NORMAL
+    /** a new buffer profile waits for a pause or a station change, see [ProfileChange] */
+    private var pendingProfile = false
     private val liveDelay = LiveDelay()
     private var lastState = Player.STATE_IDLE
     private var appliedQuality = QualitySetting.AUTO
@@ -227,6 +229,8 @@ class PlaybackService : MediaLibraryService() {
                 // re-resolve with the current quality preference (playlist URLs may be older)
                 if (id != null) handler.post { applyBest() }
                 if (id != null) rememberStation(id)
+                // a new station loads anyway: the waiting buffer profile costs no extra gap now
+                if (pendingProfile) handler.post { if (pendingProfile) rebuildPlayer() }
             }
             execute(if (id != null) recovery.onOpened() else listOf(RecoveryAction.Disarm(RecoveryPolicy.Timer.START)))
         }
@@ -266,6 +270,7 @@ class PlaybackService : MediaLibraryService() {
             if (playWhenReady) liveDelay.onResume(now) else liveDelay.onPause(now)
             if (!playWhenReady) {
                 execute(recovery.onPaused()) // user paused or sleep timer
+                if (pendingProfile) handler.post { if (pendingProfile && !player.playWhenReady) rebuildPlayer() }
                 // a saved recording resumes where it was paused, also after process death
                 val id = player.currentMediaItem?.mediaId
                 if (id != null && MediaIds.isRecording(id)) rememberStation(id, player.currentPosition)
@@ -363,10 +368,16 @@ class PlaybackService : MediaLibraryService() {
 
     private fun onSettingsChanged(s: Settings) {
         if (s.buffer != builtBuffer) {
-            DebugLog.i("Service", "профиль буфера ${builtBuffer} → ${s.buffer}, пересоздаю плеер")
+            val from = builtBuffer
             builtBuffer = s.buffer
             applyProfile()
-            rebuildPlayer()
+            if (ProfileChange.applyNow(playing = player.playWhenReady)) {
+                DebugLog.i("Service", "профиль буфера $from → ${s.buffer}, пересоздаю плеер")
+                rebuildPlayer()
+            } else {
+                pendingProfile = true
+                DebugLog.i("Service", "профиль буфера $from → ${s.buffer}: применится на паузе или при смене станции")
+            }
         }
         if (s.quality != appliedQuality) {
             DebugLog.i("Service", "качество $appliedQuality → ${s.quality}")
@@ -383,15 +394,17 @@ class PlaybackService : MediaLibraryService() {
 
     /** Buffer profile changed: build a fresh ExoPlayer with the new LoadControl and carry the playlist over. */
     private fun rebuildPlayer() {
+        pendingProfile = false
         val old = player
         val items = List(old.mediaItemCount) { old.getMediaItemAt(it) }
         val index = old.currentMediaItemIndex.coerceAtLeast(0)
         val play = old.playWhenReady
+        val start = ProfileChange.startPositionMs(old.currentMediaItem?.mediaId, old.currentPosition) ?: C.TIME_UNSET
         execute(recovery.onPlayerRebuilt())
         old.removeListener(playerListener)
         val fresh = buildPlayer(builtBuffer)
         if (items.isNotEmpty()) {
-            fresh.setMediaItems(items, index, C.TIME_UNSET)
+            fresh.setMediaItems(items, index, start)
             fresh.prepare()
             fresh.playWhenReady = play
         }
