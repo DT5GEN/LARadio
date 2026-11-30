@@ -56,11 +56,7 @@ class CountriesViewModel(
     /** Tick / untick a country (at most 3, at least 1). A newly ticked country is downloaded right away. */
     fun toggleCountry(id: String) {
         val cur = selected
-        val next = when {
-            id in cur -> if (cur.size > 1) cur - id else return
-            cur.size >= 3 -> return
-            else -> cur + id
-        }
+        val next = (CountryTabs.toggle(cur, id) as? CountryTabs.Toggle.Changed)?.next ?: return
         selected = next
         DebugLog.i("UI", "страны: ${cur.joinToString()} → ${next.joinToString()}")
         viewModelScope.launch {

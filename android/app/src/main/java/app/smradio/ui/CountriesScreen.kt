@@ -1,5 +1,7 @@
 package app.smradio.ui
 
+import kotlinx.coroutines.delay
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -76,6 +78,16 @@ fun CountriesScreen(
     onImport: (code: String, uri: android.net.Uri) -> Unit,
     onClearMsg: () -> Unit,
 ) {
+    // a refused tap gets a short explanation above the row (testers did not understand the silent limit)
+    var hint by remember { mutableStateOf<Pair<String, String>?>(null) } // row id, text
+    LaunchedEffect(hint) { if (hint != null) { delay(3_500); hint = null } }
+    val tap: (Entry) -> Unit = { e ->
+        when (CountryTabs.toggle(selected, e.id)) {
+            CountryTabs.Toggle.TooMany -> hint = e.id to CountryTabs.tooManyHint(e.name)
+            CountryTabs.Toggle.LastOne -> hint = e.id to CountryTabs.LAST_ONE_HINT
+            is CountryTabs.Toggle.Changed -> { hint = null; onToggle(e.id) }
+        }
+    }
     var showAdd by remember { mutableStateOf(false) }
     var pickForImport by remember { mutableStateOf(false) }
     var importCode by remember { mutableStateOf<String?>(null) }
@@ -150,7 +162,8 @@ fun CountriesScreen(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Panel2).padding(start = 14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Column(Modifier.weight(1f).clickable { onToggle(e.id) }.padding(vertical = 10.dp)) {
+                    Column(Modifier.weight(1f).clickable { tap(e) }.padding(vertical = 10.dp)) {
+                        if (hint?.first == e.id) HintAbove(hint?.second.orEmpty()) { hint = null }
                         Text("✓ ${e.flag} ${e.name}", color = Lit, fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(sub, color = if (st?.error != null) ErrorRed else Muted, fontFamily = FontFamily.Monospace, fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
@@ -164,14 +177,46 @@ fun CountriesScreen(
             items(others, key = { "o-" + it.id }) { e ->
                 Row(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Panel)
-                        .clickable { onToggle(e.id) }.padding(horizontal = 14.dp, vertical = 14.dp),
+                        .clickable { tap(e) }.padding(horizontal = 14.dp, vertical = 14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    if (hint?.first == e.id) HintAbove(hint?.second.orEmpty()) { hint = null }
                     Text("${e.flag} ${e.name}", color = TextMain, fontSize = 15.sp, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(if (selected.size >= 3) "" else "＋", color = Lit, fontSize = 18.sp)
                 }
             }
         }
+    }
+}
+
+/** A short bubble just above the row that was tapped, so the finger does not cover it. */
+@Composable
+private fun HintAbove(text: String, onDismiss: () -> Unit) {
+    val gap = with(androidx.compose.ui.platform.LocalDensity.current) { 6.dp.roundToPx() }
+    val above = remember(gap) {
+        object : androidx.compose.ui.window.PopupPositionProvider {
+            override fun calculatePosition(
+                anchorBounds: androidx.compose.ui.unit.IntRect,
+                windowSize: androidx.compose.ui.unit.IntSize,
+                layoutDirection: androidx.compose.ui.unit.LayoutDirection,
+                popupContentSize: androidx.compose.ui.unit.IntSize,
+            ): androidx.compose.ui.unit.IntOffset {
+                val x = (anchorBounds.left + (anchorBounds.width - popupContentSize.width) / 2)
+                    .coerceIn(0, (windowSize.width - popupContentSize.width).coerceAtLeast(0))
+                val y = (anchorBounds.top - popupContentSize.height - gap).coerceAtLeast(0)
+                return androidx.compose.ui.unit.IntOffset(x, y)
+            }
+        }
+    }
+    androidx.compose.ui.window.Popup(popupPositionProvider = above, onDismissRequest = onDismiss) {
+        Text(
+            text, color = Bg, fontWeight = FontWeight.Bold, fontSize = 13.sp,
+            modifier = Modifier
+                .padding(horizontal = 12.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(Sand)
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+        )
     }
 }
 
