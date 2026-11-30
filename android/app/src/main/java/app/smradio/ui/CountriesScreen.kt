@@ -1,5 +1,12 @@
 package app.smradio.ui
 
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.layout.Box
+import androidx.compose.animation.AnimatedVisibility
 import kotlinx.coroutines.delay
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.background
@@ -111,40 +118,17 @@ fun CountriesScreen(
     }
     val chosen = selected.mapNotNull { id -> ENTRIES.find { it.id == id } }
     val others = ENTRIES.filter { it.id !in selected }
-    Column(Modifier.fillMaxSize().background(Bg)) {
-        if (!landscape) {
-            Text(
-                "‹ НАЗАД", color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 14.sp,
-                modifier = Modifier
-                    .topInset()
-                    .padding(horizontal = 8.dp, vertical = 6.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .clickable(onClick = onBack)
-                    .padding(horizontal = 10.dp, vertical = 12.dp),
-            )
-        }
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Страны", color = TextMain, fontSize = if (landscape) 22.sp else 28.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
-            FilterChip("↻ ОБНОВИТЬ ВСЕ", false, Sand, onSyncAll)
-        }
-        Text(
-            "Выбери до 3 стран: они появятся вкладками на главном экране. Станции берутся из базы Radio Browser и обновляются раз в сутки; кнопка «ОБНОВИТЬ» заменяет нерабочие ссылки на актуальные.",
-            color = Muted, fontFamily = FontFamily.Monospace, fontSize = 12.sp,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-        )
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip("＋ СТАНЦИЯ", false, Lit) { if (!userBusy) { onClearMsg(); showAdd = true } }
-            FilterChip("⇩ ИМПОРТ ФАЙЛА", false, Sand) { if (!userBusy) { onClearMsg(); pickForImport = true } }
-        }
-        userMsg?.let { (text, isErr) ->
-            Text(
-                text, color = if (isErr) ErrorRed else Lit, fontFamily = FontFamily.Monospace, fontSize = 12.sp,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
-            )
-        }
+    // the list scrolls under a translucent header; once it moves, the long explanation folds away and the buttons
+    // move up (scrolling back to the top unfolds it again)
+    val listState = rememberLazyListState()
+    val scrolled by remember { derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0 } }
+    var headerPx by remember { mutableIntStateOf(0) }
+    val headerDp = with(LocalDensity.current) { headerPx.toDp() }
+    Box(Modifier.fillMaxSize().background(Bg)) {
         LazyColumn(
-            Modifier.weight(1f).fillMaxWidth(),
-            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+            Modifier.fillMaxSize(),
+            state = listState,
+            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = headerDp + 4.dp, bottom = 4.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             item { Text("ВЫБРАНО ${chosen.size}/3", color = Muted, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp)) }
@@ -186,8 +170,52 @@ fun CountriesScreen(
                 }
             }
         }
+        Column(Modifier.fillMaxWidth().background(Bg.copy(alpha = HEADER_ALPHA)).onSizeChanged { headerPx = it.height }) {
+            if (!landscape) {
+                Text(
+                    "‹ НАЗАД", color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 14.sp,
+                    modifier = Modifier
+                        .topInset()
+                        .padding(start = 8.dp, end = 8.dp, top = 6.dp, bottom = 2.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable(onClick = onBack)
+                        .padding(horizontal = 10.dp, vertical = 12.dp),
+                )
+            }
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("Страны", color = TextMain, fontSize = if (landscape) 22.sp else 28.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
+                FilterChip("↻ ОБНОВИТЬ ВСЕ", false, Sand, onSyncAll)
+            }
+            Text(
+                "Выбери до 3 стран: они появятся вкладками на главном экране.",
+                color = Muted, fontFamily = FontFamily.Monospace, fontSize = 12.sp,
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp),
+            )
+            AnimatedVisibility(visible = !scrolled) {
+                Text(
+                    "Станции берутся из базы Radio Browser и обновляются раз в сутки; кнопка «ОБНОВИТЬ» заменяет нерабочие ссылки на актуальные.",
+                    color = Muted, fontFamily = FontFamily.Monospace, fontSize = 12.sp,
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                )
+            }
+            Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip("＋ СТАНЦИЯ", false, Lit) { if (!userBusy) { onClearMsg(); showAdd = true } }
+                FilterChip("⇩ ИМПОРТ ФАЙЛА", false, Sand) { if (!userBusy) { onClearMsg(); pickForImport = true } }
+            }
+            userMsg?.let { (text, isErr) ->
+                Text(
+                    text, color = if (isErr) ErrorRed else Lit, fontFamily = FontFamily.Monospace, fontSize = 12.sp,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+                )
+            }
+            // a dark gap under the buttons, so they do not end exactly at the edge of the header
+            Spacer(Modifier.height(6.dp))
+        }
     }
 }
+
+/** Header over the scrolling list: dark, slightly see-through. */
+private const val HEADER_ALPHA = 0.7f
 
 /** A short bubble just above the row that was tapped, so the finger does not cover it. */
 @Composable
