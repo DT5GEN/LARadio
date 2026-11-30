@@ -5,6 +5,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import app.smradio.data.Genre
 import app.smradio.data.Station
+import app.smradio.playback.rec.Recording
 
 const val ROOT_ID = "root"
 const val GENRE_PREFIX = "genre:"
@@ -28,6 +29,22 @@ fun Station.toMediaItem(streamUrl: String?): MediaItem {
     if (streamUrl != null) builder.setUri(streamUrl)
     return builder.build()
 }
+
+/** A saved recording as a session item: id "rec:<id>", the file itself as the uri. */
+fun Recording.toMediaItem(): MediaItem = MediaItem.Builder()
+    .setMediaId(MediaIds.recording(id))
+    .setUri(uri)
+    .setMediaMetadata(
+        MediaMetadata.Builder()
+            .setTitle(title)
+            .setArtist(artist ?: stationName)
+            .setAlbumTitle(stationName)
+            .setIsPlayable(true)
+            .setIsBrowsable(false)
+            .setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC)
+            .build()
+    )
+    .build()
 
 fun Genre.toFolderItem(): MediaItem = MediaItem.Builder()
     .setMediaId(GENRE_PREFIX + id)

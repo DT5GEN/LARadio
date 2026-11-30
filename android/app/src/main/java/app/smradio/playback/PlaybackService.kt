@@ -15,6 +15,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSource
+import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
@@ -263,7 +264,12 @@ class PlaybackService : MediaLibraryService() {
             DebugLog.i("Player", "play=${playWhenReady} (причина ${pwrReason(reason)})")
             val now = android.os.SystemClock.elapsedRealtime()
             if (playWhenReady) liveDelay.onResume(now) else liveDelay.onPause(now)
-            if (!playWhenReady) execute(recovery.onPaused()) // user paused or sleep timer
+            if (!playWhenReady) {
+                execute(recovery.onPaused()) // user paused or sleep timer
+                // a saved recording resumes where it was paused, also after process death
+                val id = player.currentMediaItem?.mediaId
+                if (id != null && MediaIds.isRecording(id)) rememberStation(id, player.currentPosition)
+            }
         }
 
         override fun onPlayerError(error: PlaybackException) {
@@ -291,7 +297,9 @@ class PlaybackService : MediaLibraryService() {
     private fun buildPlayer(profile: BufferProfile): ExoPlayer {
         val httpFactory = OkHttpDataSource.Factory(container.http).setUserAgent(AppContainer.USER_AGENT)
         // the "tee" copies the raw stream for the recorder (REC button) and passes it through unchanged
-        val dataSourceFactory = DataSource.Factory { IcyTeeDataSource(httpFactory.createDataSource(), container.recorder.tap) }
+        val streamFactory = DataSource.Factory { IcyTeeDataSource(httpFactory.createDataSource(), container.recorder.tap) }
+        // radio streams go through the tee; saved recordings (content:// and file://) are read from the device
+        val dataSourceFactory = DefaultDataSource.Factory(this, streamFactory)
         val renderersFactory = object : DefaultRenderersFactory(this) {
             override fun buildAudioSink(
                 context: Context,
@@ -475,10 +483,21 @@ class PlaybackService : MediaLibraryService() {
     }
 
     /** Saved so the station comes back after process death (app start, headset or car Play button). */
-    private fun rememberStation(id: String) {
-        val last = LastStation(id, List(player.mediaItemCount) { player.getMediaItemAt(it).mediaId })
-        scope.launch { container.prefs.saveLastStation(last) }
+    private fun rememberStation(id: String, positionMs: Long = 0) {
+        val last = LastStation(id, List(player.mediaItemCount) { player.getMediaItemAt(it).mediaId }, positionMs)
+        scope.launch {
+            if (MediaIds.isRecording(id)) {
+                container.prefs.saveLastRecording(last)
+            } else {
+                container.prefs.saveLastStation(last)
+                container.prefs.saveLastSourceRadio()
+            }
+        }
     }
+
+    /** Ids that can be put back after process death: stations of the catalog and saved recordings. */
+    private fun playableIds(): Set<String> =
+        repo.full.stations.map { it.id }.toSet() + container.recordings.items.value.map { MediaIds.recording(it.id) }
 
     // ---------------------------------------------------------------- recovery
 
@@ -646,8 +665,8 @@ class PlaybackService : MediaLibraryService() {
         ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
             val result = SettableFuture.create<MediaSession.MediaItemsWithStartPosition>()
             scope.launch {
-                val last = container.prefs.lastStation.first()
-                val plan = last?.restore(repo.full.stations.map { it.id }.toSet())
+                val last = container.prefs.lastPlayed.first()
+                val plan = last?.restore(playableIds())
                 if (last == null || plan == null) {
                     result.setException(UnsupportedOperationException("nothing to resume"))
                     return@launch
@@ -655,7 +674,8 @@ class PlaybackService : MediaLibraryService() {
                 val resolved = resolve(plan.ids.map { MediaItem.Builder().setMediaId(it).build() })
                 val index = resolved.indexOfFirst { it.mediaId == last.stationId }.coerceAtLeast(0)
                 DebugLog.i("Library", "возобновление после перезапуска: ${nameOf(last.stationId)} от ${controller.packageName}")
-                result.set(MediaSession.MediaItemsWithStartPosition(resolved, index, C.TIME_UNSET))
+                val start = if (MediaIds.isRecording(last.stationId) && last.positionMs > 0) last.positionMs else C.TIME_UNSET
+                result.set(MediaSession.MediaItemsWithStartPosition(resolved, index, start))
             }
             return result
         }
@@ -664,8 +684,10 @@ class PlaybackService : MediaLibraryService() {
         private fun resolve(mediaItems: List<MediaItem>): MutableList<MediaItem> {
             val quality = effectiveQuality()
             val stations = repo.full.stations.associateBy { it.id }
+            val recordings = container.recordings.items.value.associateBy { MediaIds.recording(it.id) }
             var dropped = 0
             val resolved = mediaItems.mapNotNull { item ->
+                recordings[item.mediaId]?.let { return@mapNotNull it.toMediaItem() }
                 val station = stations[item.mediaId]
                 val url = station?.let { StreamSelector.order(it, quality).firstOrNull()?.url }
                 if (station == null || url == null) { dropped++; null } else station.toMediaItem(url)

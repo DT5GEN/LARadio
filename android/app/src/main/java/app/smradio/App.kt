@@ -7,7 +7,6 @@ import app.smradio.data.Prefs
 import app.smradio.data.SettingsController
 import app.smradio.data.SleepTimer
 import app.smradio.playback.NetworkMonitor
-import app.smradio.playback.rec.RecPlayer
 import app.smradio.schedule.ScheduleStore
 import app.smradio.playback.rec.RecordingStore
 import app.smradio.playback.rec.TrackRecorder
@@ -45,7 +44,6 @@ class AppContainer(context: Context) {
     val net = NetworkMonitor(context.applicationContext)
     val recordings = RecordingStore(context.applicationContext)
     val recorder = TrackRecorder(context.applicationContext, recordings)
-    val recPlayer = RecPlayer(context.applicationContext)
     val schedule = ScheduleStore(context.applicationContext)
 
     /** lives as long as the process: background work that must not depend on a screen */

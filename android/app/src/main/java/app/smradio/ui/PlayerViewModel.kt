@@ -19,9 +19,11 @@ import app.smradio.data.QualitySetting
 import app.smradio.data.Settings
 import app.smradio.data.Station
 import app.smradio.playback.LiveStats
+import app.smradio.playback.MediaIds
 import app.smradio.playback.PlaybackService
 import app.smradio.playback.dsp.EqState
 import app.smradio.playback.rec.RecMeta
+import app.smradio.playback.rec.RecPlayState
 import app.smradio.playback.rec.Recording
 import app.smradio.schedule.RecPlan
 import kotlinx.coroutines.Dispatchers
@@ -68,7 +70,9 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
     private var selection: List<String> = listOf("la", "es", "se")
     val rec = container.recorder.state
     val recordings: StateFlow<List<Recording>> = container.recordings.items
-    val recPlay = container.recPlayer.state
+    /** a saved recording playing in the session (id "rec:…"), shown in the bottom panel instead of the radio */
+    private val _recPlay = MutableStateFlow(RecPlayState())
+    val recPlay: StateFlow<RecPlayState> = _recPlay.asStateFlow()
     val plans: StateFlow<List<RecPlan>> = container.schedule.items
     val eq: StateFlow<EqState> = container.eq.state
     val settings: StateFlow<Settings> = container.settings.state
@@ -169,7 +173,13 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
             autoSync()
         }
         viewModelScope.launch(Dispatchers.IO) { container.recordings.prune(); container.recordings.audit() }
-        container.recPlayer.onStarted = { controller?.pause() }
+        viewModelScope.launch {
+            // position of a playing recording for the progress bar
+            while (true) {
+                kotlinx.coroutines.delay(500)
+                if (_recPlay.value.playing) sync()
+            }
+        }
         viewModelScope.launch { LiveStats.behindSec.collect { sec -> _ui.update { it.copy(behindSec = sec) } } }
         val token = SessionToken(app, ComponentName(app, PlaybackService::class.java))
         val future = MediaController.Builder(app, token).setListener(sessionListener).buildAsync()
@@ -187,7 +197,14 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
         val station = md.artist?.toString() ?: md.title?.toString()
         val title = md.title?.toString()?.let { app.smradio.decodeEntities(it) }
         val id = c.currentMediaItem?.mediaId
-        if (c.isPlaying) container.recPlayer.stop() // the radio won: stop playing a saved song
+        val recId = MediaIds.recordingId(id)
+        _recPlay.value = if (recId == null) RecPlayState() else RecPlayState(
+            id = recId,
+            playing = c.isPlaying,
+            posMs = c.currentPosition.coerceAtLeast(0).toInt(),
+            durMs = c.duration.takeIf { it != C.TIME_UNSET }?.coerceAtLeast(0)?.toInt() ?: 0,
+            error = c.playerError?.let { "Файл не воспроизводится (${it.errorCodeName})" },
+        )
         _ui.value = PlayerUi(
             stationId = id,
             stationName = station,
@@ -224,13 +241,20 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
         val c = controller ?: return
         if (c.mediaItemCount > 0) return
         viewModelScope.launch {
-            val last = container.prefs.lastStation.first() ?: return@launch
-            val plan = last.restore(container.catalogRepo.full.stations.map { it.id }.toSet()) ?: return@launch
+            val last = container.prefs.lastPlayed.first() ?: return@launch
+            val plan = last.restore(playableIds()) ?: return@launch
             if (c.mediaItemCount > 0) return@launch
-            DebugLog.i("UI", "восстановлена последняя станция: ${last.stationId} (на паузе)")
-            c.setMediaItems(plan.ids.map { MediaItem.Builder().setMediaId(it).build() }, plan.index, C.TIME_UNSET)
+            val isRec = MediaIds.isRecording(last.stationId)
+            DebugLog.i("UI", "восстановлено после перезапуска: ${last.stationId} (на паузе${if (isRec) ", ${last.positionMs / 1000} с" else ""})")
+            c.setMediaItems(
+                plan.ids.map { MediaItem.Builder().setMediaId(it).build() }, plan.index,
+                if (isRec && last.positionMs > 0) last.positionMs else C.TIME_UNSET,
+            )
         }
     }
+
+    private fun playableIds(): Set<String> =
+        container.catalogRepo.full.stations.map { it.id }.toSet() + container.recordings.items.value.map { MediaIds.recording(it.id) }
 
     /** Play [station] inside [playlist] so that prev/next buttons switch stations within the list. */
     fun play(station: Station, playlist: List<Station>) {
@@ -303,17 +327,55 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
         container.recorder.toggle(RecMeta(u.stationId, st?.name ?: u.stationName, st?.genres ?: emptyList(), container.settings.state.value.recMode == 1, container.settings.state.value.recMode == 2))
     }
 
-    fun playRecording(r: Recording, list: List<Recording>) = container.recPlayer.play(r, list)
-    fun toggleRecPlay() = container.recPlayer.toggle()
-    fun seekRec(f: Float) = container.recPlayer.seekFraction(f)
-    fun nextRec() = container.recPlayer.next()
-    fun previousRec() = container.recPlayer.previous()
-    fun stopRec() = container.recPlayer.stop()
+    // Saved recordings play through the same media session as the radio: headset and car buttons, the notification
+    // and the restore after process death work for them too.
+
+    fun playRecording(r: Recording, list: List<Recording>) {
+        val c = controller ?: return
+        val index = list.indexOfFirst { it.id == r.id }.coerceAtLeast(0)
+        DebugLog.i("RecPlay", "играть запись: ${r.fileName} · список ${list.size}")
+        c.setMediaItems(list.map { MediaItem.Builder().setMediaId(MediaIds.recording(it.id)).build() }, index, 0L)
+        c.prepare()
+        c.play()
+    }
+
+    fun toggleRecPlay() {
+        val c = controller ?: return
+        when {
+            c.playbackState == Player.STATE_IDLE && c.currentMediaItem != null -> { c.prepare(); c.play() }
+            c.playbackState == Player.STATE_ENDED -> { c.seekToDefaultPosition(); c.play() }
+            c.playWhenReady -> c.pause()
+            else -> c.play()
+        }
+    }
+
+    fun seekRec(f: Float) {
+        val c = controller ?: return
+        val d = c.duration
+        if (d != C.TIME_UNSET && d > 0) c.seekTo((d * f.coerceIn(0f, 1f)).toLong())
+    }
+
+    fun nextRec() { controller?.seekToNextMediaItem() }
+    fun previousRec() { controller?.seekToPreviousMediaItem() }
+
+    /** "✕ РАДИО": leave the recordings and put the last radio station back, paused. */
+    fun stopRec() {
+        val c = controller ?: return
+        c.pause()
+        viewModelScope.launch {
+            val plan = container.prefs.lastStation.first()?.restore(container.catalogRepo.full.stations.map { it.id }.toSet())
+            if (plan == null) {
+                c.clearMediaItems()
+            } else {
+                c.setMediaItems(plan.ids.map { MediaItem.Builder().setMediaId(it).build() }, plan.index, C.TIME_UNSET)
+            }
+        }
+    }
     fun addPlan(plan: RecPlan) = container.schedule.add(plan)
     fun deletePlan(plan: RecPlan) = container.schedule.remove(plan.id)
     fun togglePlan(plan: RecPlan) = container.schedule.setEnabled(plan.id, !plan.enabled)
     fun deleteRecording(r: Recording) {
-        if (container.recPlayer.state.value.id == r.id) container.recPlayer.stop()
+        if (_recPlay.value.id == r.id) stopRec()
         viewModelScope.launch(Dispatchers.IO) { container.recordings.remove(r.id) }
     }
 

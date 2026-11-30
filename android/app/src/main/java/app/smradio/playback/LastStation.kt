@@ -1,10 +1,18 @@
 package app.smradio.playback
 
+/** Media ids of the session: a station id, or "rec:<recording id>" for a saved recording. */
+object MediaIds {
+    private const val REC = "rec:"
+    fun recording(id: String): String = REC + id
+    fun isRecording(mediaId: String?): Boolean = mediaId?.startsWith(REC) == true
+    fun recordingId(mediaId: String?): String? = mediaId?.takeIf { isRecording(it) }?.removePrefix(REC)
+}
+
 /**
- * The station that played last and the list it was chosen from (so ⏮ ⏭ keep working), remembered across process
+ * The station (or recording) that played last and the list it was chosen from (so ⏮ ⏭ keep working), remembered across process
  * death. Plain Kotlin; stored by [app.smradio.data.Prefs] as text.
  */
-data class LastStation(val stationId: String, val playlist: List<String>) {
+data class LastStation(val stationId: String, val playlist: List<String>, val positionMs: Long = 0) {
 
     data class Restore(val ids: List<String>, val index: Int)
 
@@ -24,15 +32,18 @@ data class LastStation(val stationId: String, val playlist: List<String>) {
         return copy(playlist = playlist.subList(from, from + MAX_LIST))
     }
 
-    fun encode(): String = (listOf(stationId) + playlist).joinToString("\n")
+    fun encode(): String = (listOfNotNull(positionMs.takeIf { it > 0 }?.let { POS + it }, stationId) + playlist).joinToString("\n")
 
     companion object {
         const val MAX_LIST = 500
+        private const val POS = "pos:"
 
         fun decode(text: String?): LastStation? {
-            val lines = text?.lines()?.filter { it.isNotEmpty() }.orEmpty()
+            var lines = text?.lines()?.filter { it.isNotEmpty() }.orEmpty()
+            val pos = lines.firstOrNull()?.takeIf { it.startsWith(POS) }?.removePrefix(POS)?.toLongOrNull()
+            if (pos != null) lines = lines.drop(1)
             if (lines.isEmpty()) return null
-            return LastStation(lines.first(), lines.drop(1))
+            return LastStation(lines.first(), lines.drop(1), pos ?: 0)
         }
     }
 }
