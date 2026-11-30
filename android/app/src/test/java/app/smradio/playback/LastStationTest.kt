@@ -51,4 +51,29 @@ class LastStationTest {
         assertEquals(LastStation.MAX_LIST, s.playlist.size)
         assertEquals(true, "s1500" in s.playlist)
     }
+
+    // ---- recordings play through the same session (ids "rec:<recording id>") and resume at their position
+
+    @Test fun `recording ids are told apart from stations`() {
+        assertEquals(true, MediaIds.isRecording(MediaIds.recording("r123")))
+        assertEquals(false, MediaIds.isRecording("krrl"))
+        assertEquals("r123", MediaIds.recordingId(MediaIds.recording("r123")))
+        assertNull(MediaIds.recordingId("krrl"))
+    }
+
+    @Test fun `a recording comes back at the second where it was paused`() {
+        val s = LastStation("rec:r2", listOf("rec:r1", "rec:r2"), positionMs = 83_000)
+        val back = LastStation.decode(s.encode())!!
+        assertEquals(83_000L, back.positionMs)
+        assertEquals(s, back)
+    }
+
+    @Test fun `old saved values without a position still read`() =
+        assertEquals(0L, LastStation.decode("kiis\nkrrl\nkiis")!!.positionMs)
+
+    @Test fun `deleted recordings are skipped like stations that left the catalog`() {
+        val r = LastStation("rec:r2", listOf("rec:r1", "rec:r2", "rec:r3")).restore(setOf("rec:r2", "rec:r3"))!!
+        assertEquals(listOf("rec:r2", "rec:r3"), r.ids)
+        assertEquals(0, r.index)
+    }
 }
