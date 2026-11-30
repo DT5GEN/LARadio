@@ -6,7 +6,6 @@ import android.net.ConnectivityManager
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.util.Log
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -57,13 +56,9 @@ import kotlinx.coroutines.launch
  * Background radio playback + media session (notification, lock screen, Bluetooth/steering-wheel
  * buttons, Android Auto browse tree: Genres -> Stations).
  *
- * Resilience (docs/CONCEPT.md 5.3, 5.4):
- *  - next stream of the same station on error or if not READY in time;
- *  - when every stream failed: wait for the network / retry with backoff, never give up on a station
- *    that has already played in this session (road use: tunnels, dead zones);
- *  - stall watchdog: a stream stuck in BUFFERING too long is reconnected;
- *  - AUTO quality steps down after repeated stalls;
- *  - buffer profile (start delay, retry count, stall timeout) comes from user settings.
+ * Recovery decisions (fallback streams, retry rounds, stall watchdog, quality step-down) live in [RecoveryPolicy];
+ * this service reports player events to it and executes the returned [RecoveryAction]s.
+ * The buffer profile (start delay, retry count, stall timeout) comes from user settings.
  */
 @OptIn(UnstableApi::class)
 class PlaybackService : MediaLibraryService() {
@@ -80,20 +75,18 @@ class PlaybackService : MediaLibraryService() {
     private var appliedQuality = QualitySetting.AUTO
     private var netCallback: ConnectivityManager.NetworkCallback? = null
 
+    private val recovery = RecoveryPolicy(
+        startTimeoutMs = START_TIMEOUT_MS + BufferProfile.NORMAL.startMs,
+        stallRestartMs = BufferProfile.NORMAL.stallRestartMs,
+    )
+
     // per-station playback state (reset by resetStationState)
     private var currentId: String? = null
-    private var attempt = 0
-    private var round = 0
-    private var autoCap = 0
-    private var wasReady = false
-    private var playedOnce = false
-    private var retryPending = false
-    private var status = STATUS_OK
     private var errorStationId: String? = null
+    private var pushedStatus = STATUS_OK
     private var infoKbps = 0
     private var infoFmt = ""
     private var infoQuality = ""
-    private val stalls = ArrayDeque<Long>()
 
     private fun stateName(s: Int) = when (s) {
         Player.STATE_IDLE -> "IDLE"
@@ -112,27 +105,22 @@ class PlaybackService : MediaLibraryService() {
     private val settings: Settings get() = container.settings.state.value
     private val repo get() = container.catalogRepo
 
-    private fun startTimeoutMs() = START_TIMEOUT_MS + builtBuffer.startMs
-
     private val startTimeout = Runnable {
         if (player.playWhenReady && player.playbackState != Player.STATE_READY) {
-            Log.w(TAG, "stream start timeout for $currentId")
             DebugLog.w("Player", "таймаут запуска потока: ${nameOf(currentId)} (состояние ${stateName(player.playbackState)})")
-            onStreamFailed()
         }
+        execute(recovery.onStartTimeout(player.playWhenReady, player.playbackState == Player.STATE_READY, streamCount(), isOnline()))
     }
 
     private val stallRestart = Runnable {
         if (player.playWhenReady && player.playbackState == Player.STATE_BUFFERING) {
-            Log.w(TAG, "stalled too long, reconnecting $currentId")
             DebugLog.w("Player", "поток завис в буферизации — переподключаю ${nameOf(currentId)}")
-            reconnect()
         }
+        execute(recovery.onStallTimeout(player.playWhenReady, player.playbackState == Player.STATE_BUFFERING, isOnline()))
     }
 
     private val retryRunnable = Runnable {
-        retryPending = false
-        runRetry()
+        execute(recovery.onRetryTimer(player.playWhenReady, streamCount(), isOnline()))
     }
 
     private val statsTick = object : Runnable {
@@ -236,8 +224,7 @@ class PlaybackService : MediaLibraryService() {
                 // re-resolve with the current quality preference (playlist URLs may be older)
                 if (id != null) handler.post { applyBest() }
             }
-            handler.removeCallbacks(startTimeout)
-            if (id != null) handler.postDelayed(startTimeout, startTimeoutMs())
+            execute(if (id != null) recovery.onOpened() else listOf(RecoveryAction.Disarm(RecoveryPolicy.Timer.START)))
         }
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
@@ -256,47 +243,27 @@ class PlaybackService : MediaLibraryService() {
                 liveDelay.onLive(android.os.SystemClock.elapsedRealtime(), player.playWhenReady)
             }
             lastState = playbackState
-            when (playbackState) {
-                Player.STATE_READY -> {
-                    handler.removeCallbacks(startTimeout)
-                    handler.removeCallbacks(stallRestart)
-                    wasReady = true
-                    playedOnce = true
-                    round = 0
-                    if (status != STATUS_OK || errorStationId != null) {
-                        status = STATUS_OK
-                        errorStationId = null
-                        pushExtras()
-                    }
+            execute(
+                when (playbackState) {
+                    Player.STATE_READY -> recovery.onReady()
+                    Player.STATE_BUFFERING -> recovery.onBuffering(
+                        playing = player.playWhenReady,
+                        autoQuality = settings.quality == QualitySetting.AUTO,
+                        now = android.os.SystemClock.elapsedRealtime(),
+                    )
+                    else -> recovery.onIdle()
                 }
-                Player.STATE_BUFFERING -> if (wasReady && player.playWhenReady) {
-                    recordStall()
-                    handler.removeCallbacks(stallRestart)
-                    handler.postDelayed(stallRestart, builtBuffer.stallRestartMs)
-                }
-                else -> handler.removeCallbacks(stallRestart)
-            }
+            )
         }
 
         override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
             DebugLog.i("Player", "play=${playWhenReady} (причина ${pwrReason(reason)})")
             val now = android.os.SystemClock.elapsedRealtime()
             if (playWhenReady) liveDelay.onResume(now) else liveDelay.onPause(now)
-            if (!playWhenReady) {
-                // user paused (or sleep timer): stop all recovery work
-                handler.removeCallbacks(retryRunnable)
-                handler.removeCallbacks(stallRestart)
-                handler.removeCallbacks(startTimeout)
-                retryPending = false
-                if (status != STATUS_OK) {
-                    status = STATUS_OK
-                    pushExtras()
-                }
-            }
+            if (!playWhenReady) execute(recovery.onPaused()) // user paused or sleep timer
         }
 
         override fun onPlayerError(error: PlaybackException) {
-            Log.w(TAG, "player error for $currentId: ${error.errorCodeName}")
             DebugLog.e("Player", "ОШИБКА ${error.errorCodeName} (${error.errorCode}) для ${nameOf(currentId)} · ${error.message} · причина: ${error.cause?.javaClass?.simpleName}: ${error.cause?.message}")
             onStreamFailed()
         }
@@ -307,6 +274,7 @@ class PlaybackService : MediaLibraryService() {
         container = (application as App).container
         DebugLog.i("Service", "сервис воспроизведения создан")
         builtBuffer = settings.buffer
+        applyProfile()
         appliedQuality = settings.quality
         player = buildPlayer(builtBuffer)
         session = MediaLibrarySession.Builder(this, player, LibraryCallback()).build()
@@ -386,14 +354,20 @@ class PlaybackService : MediaLibraryService() {
         if (s.buffer != builtBuffer) {
             DebugLog.i("Service", "профиль буфера ${builtBuffer} → ${s.buffer}, пересоздаю плеер")
             builtBuffer = s.buffer
+            applyProfile()
             rebuildPlayer()
         }
         if (s.quality != appliedQuality) {
             DebugLog.i("Service", "качество $appliedQuality → ${s.quality}")
             appliedQuality = s.quality
-            autoCap = 0
+            recovery.onQualityChanged()
             applyBest()
         }
+    }
+
+    private fun applyProfile() {
+        recovery.startTimeoutMs = START_TIMEOUT_MS + builtBuffer.startMs
+        recovery.stallRestartMs = builtBuffer.stallRestartMs
     }
 
     /** Buffer profile changed: build a fresh ExoPlayer with the new LoadControl and carry the playlist over. */
@@ -402,10 +376,7 @@ class PlaybackService : MediaLibraryService() {
         val items = List(old.mediaItemCount) { old.getMediaItemAt(it) }
         val index = old.currentMediaItemIndex.coerceAtLeast(0)
         val play = old.playWhenReady
-        handler.removeCallbacks(startTimeout)
-        handler.removeCallbacks(stallRestart)
-        handler.removeCallbacks(retryRunnable)
-        retryPending = false
+        execute(recovery.onPlayerRebuilt())
         old.removeListener(playerListener)
         val fresh = buildPlayer(builtBuffer)
         if (items.isNotEmpty()) {
@@ -416,9 +387,6 @@ class PlaybackService : MediaLibraryService() {
         player = fresh
         session?.player = fresh
         old.release()
-        attempt = 0
-        round = 0
-        wasReady = false
         lastState = Player.STATE_IDLE
         liveDelay.onLive(android.os.SystemClock.elapsedRealtime(), play)
     }
@@ -433,7 +401,7 @@ class PlaybackService : MediaLibraryService() {
             val net = container.net
             // slow mobile link -> start one step lower; stalls push further down (autoCap)
             val base = if (net.isCellular && net.downKbps in 1..2_999) 1 else 0
-            QualityPref.values()[(base + autoCap).coerceAtMost(2)]
+            QualityPref.values()[(base + recovery.autoCap).coerceAtMost(2)]
         }
     }
 
@@ -455,10 +423,7 @@ class PlaybackService : MediaLibraryService() {
 
     /** (Re)open [stream] for the current playlist item: stop, swap URL if needed, prepare, play. */
     private fun openStream(station: Station, stream: Stream) {
-        DebugLog.i("Player", "открываю поток: ${station.id} «${station.name}» ${stream.format} ${stream.bitrate ?: "?"}K → ${stream.url} (попытка $attempt, круг $round)")
-        handler.removeCallbacks(startTimeout)
-        handler.removeCallbacks(stallRestart)
-        wasReady = false
+        DebugLog.i("Player", "открываю поток: ${station.id} «${station.name}» ${stream.format} ${stream.bitrate ?: "?"}K → ${stream.url}")
         player.stop()
         if (currentUrl() != stream.url) {
             player.replaceMediaItem(player.currentMediaItemIndex, station.toMediaItem(stream.url))
@@ -467,7 +432,7 @@ class PlaybackService : MediaLibraryService() {
         player.play()
         liveDelay.onLive(android.os.SystemClock.elapsedRealtime(), true)
         publish(station, stream)
-        handler.postDelayed(startTimeout, startTimeoutMs())
+        execute(recovery.onOpened())
     }
 
     private fun publish(station: Station, stream: Stream) {
@@ -477,10 +442,18 @@ class PlaybackService : MediaLibraryService() {
         pushExtras()
     }
 
+    private fun statusName(): String = when (recovery.status) {
+        RecoveryPolicy.Status.OK -> STATUS_OK
+        RecoveryPolicy.Status.RECONNECTING -> STATUS_RECONNECTING
+        RecoveryPolicy.Status.OFFLINE -> STATUS_OFFLINE
+    }
+
     private fun pushExtras() {
+        errorStationId = if (recovery.failed) errorStationId ?: player.currentMediaItem?.mediaId else null
+        pushedStatus = statusName()
         session?.setSessionExtras(Bundle().apply {
             putString(EXTRA_ERROR_STATION, errorStationId)
-            putString(EXTRA_STATUS, status)
+            putString(EXTRA_STATUS, pushedStatus)
             putInt(EXTRA_KBPS, infoKbps)
             putString(EXTRA_FORMAT, infoFmt)
             putString(EXTRA_QUALITY, infoQuality)
@@ -489,17 +462,8 @@ class PlaybackService : MediaLibraryService() {
 
     private fun resetStationState(stationId: String? = null) {
         container.recorder.onStationChanged(stationId)
-        handler.removeCallbacks(retryRunnable)
-        handler.removeCallbacks(stallRestart)
-        retryPending = false
-        attempt = 0
-        round = 0
-        autoCap = 0
-        wasReady = false
-        playedOnce = false
-        stalls.clear()
+        execute(recovery.onReset())
         liveDelay.onLive(android.os.SystemClock.elapsedRealtime(), player.playWhenReady)
-        status = STATUS_OK
         errorStationId = null
         infoKbps = 0
         infoFmt = ""
@@ -509,78 +473,55 @@ class PlaybackService : MediaLibraryService() {
 
     // ---------------------------------------------------------------- recovery
 
-    /** The current stream failed: next stream, then retry rounds with backoff, then wait for network. */
+    private fun isOnline() = container.net.isOnline
+
+    /** Number of streams of the current station, null when it is not in the catalog. */
+    private fun streamCount(): Int? = findStation(player.currentMediaItem?.mediaId)?.let { streamsFor(it).size }
+
+    private fun timerOf(t: RecoveryPolicy.Timer): Runnable = when (t) {
+        RecoveryPolicy.Timer.START -> startTimeout
+        RecoveryPolicy.Timer.STALL -> stallRestart
+        RecoveryPolicy.Timer.RETRY -> retryRunnable
+    }
+
+    /** Carries out what [RecoveryPolicy] decided, then tells the UI if the status changed. */
+    private fun execute(actions: List<RecoveryAction>) {
+        for (a in actions) when (a) {
+            is RecoveryAction.Open -> {
+                val station = findStation(player.currentMediaItem?.mediaId) ?: continue
+                val stream = streamsFor(station).getOrNull(a.index) ?: continue
+                if (a.index > 0) DebugLog.w("Player", "запасной поток #${a.index} для ${station.name}")
+                openStream(station, stream)
+            }
+            RecoveryAction.Reopen -> {
+                val station = findStation(player.currentMediaItem?.mediaId) ?: continue
+                val stream = station.streams.find { it.url == currentUrl() } ?: streamsFor(station).firstOrNull() ?: continue
+                openStream(station, stream)
+            }
+            RecoveryAction.Stop -> player.stop()
+            is RecoveryAction.Arm -> {
+                if (a.timer == RecoveryPolicy.Timer.RETRY) {
+                    DebugLog.i("Player", "повтор через ${a.delayMs / 1000} с для ${nameOf(currentId)}")
+                }
+                handler.removeCallbacks(timerOf(a.timer))
+                handler.postDelayed(timerOf(a.timer), a.delayMs)
+            }
+            is RecoveryAction.Disarm -> handler.removeCallbacks(timerOf(a.timer))
+            RecoveryAction.LowerQuality -> {
+                DebugLog.w("Player", "частые зависания: авто-качество снижено (cap=${recovery.autoCap})")
+                handler.post { applyBest() }
+            }
+        }
+        val failedNow = recovery.failed && errorStationId == null
+        if (failedNow) DebugLog.e("Player", "все потоки станции не работают: ${nameOf(currentId)} — помечена как недоступная")
+        if (statusName() != pushedStatus || failedNow || (!recovery.failed && errorStationId != null)) {
+            if (recovery.status == RecoveryPolicy.Status.OFFLINE) DebugLog.w("Player", "нет сети — жду (${nameOf(currentId)})")
+            pushExtras()
+        }
+    }
+
     private fun onStreamFailed() {
-        handler.removeCallbacks(startTimeout)
-        handler.removeCallbacks(stallRestart)
-        if (!player.playWhenReady) return
-        val station = findStation(player.currentMediaItem?.mediaId) ?: return
-        val ordered = streamsFor(station)
-        attempt++
-        if (attempt < ordered.size) {
-            Log.i(TAG, "fallback #$attempt for ${station.id}: ${ordered[attempt].url}")
-            DebugLog.w("Player", "запасной поток #$attempt для ${station.name}")
-            openStream(station, ordered[attempt])
-            return
-        }
-        // every stream of this station failed in this round
-        attempt = 0
-        player.stop()
-        if (!container.net.isOnline) {
-            Log.i(TAG, "offline, waiting for network")
-            DebugLog.w("Player", "нет сети — жду (${station.name})")
-            status = STATUS_OFFLINE
-            pushExtras()
-            scheduleRetry(OFFLINE_POLL_MS)
-            return
-        }
-        round++
-        if (!playedOnce && round >= MAX_ROUNDS_NEVER_PLAYED) {
-            Log.w(TAG, "all streams failed for ${station.id}")
-            DebugLog.e("Player", "все потоки станции не работают: ${station.id} «${station.name}» — помечена как недоступная")
-            round = 0
-            status = STATUS_OK
-            errorStationId = station.id
-            pushExtras()
-            return
-        }
-        status = STATUS_RECONNECTING
-        pushExtras()
-        scheduleRetry(BACKOFF_MS[(round - 1).coerceIn(0, BACKOFF_MS.lastIndex)])
-    }
-
-    private fun scheduleRetry(delayMs: Long) {
-        DebugLog.i("Player", "повтор через ${delayMs / 1000} с (круг $round) для ${nameOf(currentId)}")
-        retryPending = true
-        handler.removeCallbacks(retryRunnable)
-        handler.postDelayed(retryRunnable, delayMs)
-    }
-
-    private fun runRetry() {
-        if (!player.playWhenReady) return
-        val station = findStation(player.currentMediaItem?.mediaId) ?: return
-        if (!container.net.isOnline) {
-            scheduleRetry(OFFLINE_POLL_MS)
-            return
-        }
-        val first = streamsFor(station).firstOrNull() ?: return
-        openStream(station, first)
-    }
-
-    /** Re-open the stream that is currently loaded (dead socket, network handover). */
-    private fun reconnect() {
-        val station = findStation(player.currentMediaItem?.mediaId) ?: return
-        if (!container.net.isOnline) {
-            player.stop()
-            status = STATUS_OFFLINE
-            pushExtras()
-            scheduleRetry(OFFLINE_POLL_MS)
-            return
-        }
-        val stream = station.streams.find { it.url == currentUrl() } ?: streamsFor(station).firstOrNull() ?: return
-        status = STATUS_RECONNECTING
-        pushExtras()
-        openStream(station, stream)
+        execute(recovery.onStreamFailed(player.playWhenReady, streamCount(), isOnline()))
     }
 
     /** The listener asked for the live broadcast: drop everything buffered and open the same stream again. */
@@ -588,38 +529,21 @@ class PlaybackService : MediaLibraryService() {
         if (player.mediaItemCount == 0) return
         val behind = liveDelay.behindMs(android.os.SystemClock.elapsedRealtime(), player.totalBufferedDuration) / 1000
         DebugLog.i("Player", "возврат в прямой эфир: ${nameOf(currentId)} (отставание $behind с)")
-        handler.removeCallbacks(retryRunnable)
-        retryPending = false
-        attempt = 0
         player.playWhenReady = true
-        reconnect()
+        execute(recovery.onGoLive(isOnline()))
     }
 
     private fun onNetworkAvailable() {
-        DebugLog.i("Net", "сеть появилась/сменилась; play=${player.playWhenReady}, retryPending=$retryPending, состояние ${stateName(player.playbackState)}")
-        if (!player.playWhenReady || player.mediaItemCount == 0) return
-        when {
-            retryPending -> {
-                handler.removeCallbacks(retryRunnable)
-                retryPending = false
-                runRetry()
-            }
-            wasReady && player.playbackState == Player.STATE_BUFFERING -> reconnect()
-        }
-    }
-
-    /** Two stalls within two minutes on AUTO quality: step down to a lighter stream (if the station has one). */
-    private fun recordStall() {
-        val now = System.currentTimeMillis()
-        stalls.addLast(now)
-        while (stalls.isNotEmpty() && now - stalls.first() > STALL_WINDOW_MS) stalls.removeFirst()
-        if (settings.quality == QualitySetting.AUTO && stalls.size >= 2 && autoCap < 2) {
-            stalls.clear()
-            autoCap++
-            Log.i(TAG, "frequent stalls, AUTO quality steps down (cap=$autoCap)")
-            DebugLog.w("Player", "частые зависания: авто-качество снижено (cap=$autoCap)")
-            handler.post { applyBest() }
-        }
+        DebugLog.i("Net", "сеть появилась/сменилась; play=${player.playWhenReady}, состояние ${stateName(player.playbackState)}")
+        execute(
+            recovery.onNetworkAvailable(
+                playing = player.playWhenReady,
+                hasItem = player.mediaItemCount > 0,
+                buffering = player.playbackState == Player.STATE_BUFFERING,
+                streamCount = streamCount(),
+                online = isOnline(),
+            )
+        )
     }
 
     // ---------------------------------------------------------------- sleep timer
@@ -780,12 +704,7 @@ class PlaybackService : MediaLibraryService() {
     }
 
     companion object {
-        private const val TAG = "PlaybackService"
         const val START_TIMEOUT_MS = 8_000L
-        private const val MAX_ROUNDS_NEVER_PLAYED = 3
-        private val BACKOFF_MS = longArrayOf(2_000L, 4_000L, 8_000L, 15_000L)
-        private const val OFFLINE_POLL_MS = 10_000L
-        private const val STALL_WINDOW_MS = 120_000L
         private const val FADE_MS = 15_000L
 
         /** Session command: drop the buffer and continue from the live broadcast. */
