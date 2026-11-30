@@ -18,4 +18,12 @@ class MarqueeTimingTest {
 
     @Test fun `the pause before reading is three to four seconds`() =
         assertTrue(MarqueeTiming.START_PAUSE_MS in 3_000L..4_000L)
+
+    @Test fun `lines of a panel take turns in order and start over`() {
+        assertEquals(1, MarqueeTiming.nextTurn(0, 3))
+        assertEquals(2, MarqueeTiming.nextTurn(1, 3))
+        assertEquals(0, MarqueeTiming.nextTurn(2, 3))
+    }
+
+    @Test fun `a single line keeps the turn`() = assertEquals(0, MarqueeTiming.nextTurn(0, 1))
 }

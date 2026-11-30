@@ -1,0 +1,9 @@
+# Line endings are normalized to LF in the repository; Windows checkouts may use CRLF in the working tree.
+* text=auto
+# shell scripts must keep LF everywhere, or Linux CI fails with "/bin/sh^M: bad interpreter"
+gradlew text eol=lf
+*.sh text eol=lf
+*.bat text eol=crlf
+*.jar binary
+*.png binary
+*.aar binary
