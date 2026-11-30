@@ -91,6 +91,31 @@ class Prefs(private val context: Context) {
         context.settingsStore.edit { it[lastStationKey] = last.trimmed().encode() }
     }
 
+    private val lastRecordingKey = stringPreferencesKey("last_recording")
+    private val lastSourceKey = stringPreferencesKey("last_source")
+
+    /** What played last: the saved recording (with its position) or the radio station. */
+    val lastPlayed: Flow<LastStation?> = context.settingsStore.data.map {
+        if (it[lastSourceKey] == SOURCE_RECORDING) LastStation.decode(it[lastRecordingKey]) else LastStation.decode(it[lastStationKey])
+    }
+
+    /** [last] holds "rec:" ids; the radio station stays remembered for "✕ РАДИО". */
+    suspend fun saveLastRecording(last: LastStation) {
+        context.settingsStore.edit {
+            it[lastRecordingKey] = last.trimmed().encode()
+            it[lastSourceKey] = SOURCE_RECORDING
+        }
+    }
+
+    suspend fun saveLastSourceRadio() {
+        context.settingsStore.edit { it[lastSourceKey] = SOURCE_RADIO }
+    }
+
+    private companion object {
+        const val SOURCE_RECORDING = "rec"
+        const val SOURCE_RADIO = "radio"
+    }
+
     suspend fun toggleFavorite(stationId: String) {
         context.settingsStore.edit { prefs ->
             val current = prefs[favoritesKey] ?: emptySet()

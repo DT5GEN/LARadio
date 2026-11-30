@@ -62,6 +62,25 @@ object RecPress {
 
     fun maxMs(kind: Kind): Long = if (kind == Kind.AIR) 3 * 60 * 60_000L else 20 * 60_000L
 
+    const val AIR_AFTER_SWITCH_MS = 5 * 60_000L
+
+    /**
+     * The listener switched away while recording: how much longer the recording may run on its own connection,
+     * or null to save it now (another one is already finishing in the background, or the limit is reached).
+     */
+    fun afterSwitch(kind: Kind, backgroundBusy: Boolean, elapsedMs: Long): Long? {
+        if (backgroundBusy) return null
+        val left = maxMs(kind) - elapsedMs
+        if (left <= 0) return null
+        return if (kind == Kind.AIR) minOf(left, AIR_AFTER_SWITCH_MS) else left
+    }
+
+    /** Does a title on the background connection end the recording? Its [first] title is the song still playing. */
+    fun backgroundStops(kind: Kind, music: Boolean, first: Boolean, sameTitle: Boolean): Boolean {
+        if (first && sameTitle) return false
+        return stopsAt(kind, Mark(music, fromStart = true))
+    }
+
     fun decide(i: Input): Decision {
         if (i.hls) return Decision.HLS
         if (!i.formatSupported) return Decision.UNSUPPORTED

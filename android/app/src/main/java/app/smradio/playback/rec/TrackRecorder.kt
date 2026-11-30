@@ -15,6 +15,8 @@ import androidx.media3.datasource.TransferListener
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import java.io.ByteArrayOutputStream
+import okhttp3.OkHttpClient
+import okhttp3.Request
 import java.io.OutputStream
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -33,6 +35,8 @@ data class RecState(
     val message: String? = null,
     /** "whole song" mode: REC is armed and waits for the next song to start */
     val armed: Boolean = false,
+    /** title of a song that is being finished in the background after the listener switched away */
+    val background: String? = null,
 )
 
 /** Which station the song comes from (becomes the tags used for filtering recordings). */
@@ -56,7 +60,11 @@ data class RecMeta(
  * Everything here is best-effort: any failure is swallowed so that playback is never affected.
  */
 @UnstableApi
-class TrackRecorder(private val context: Context, private val store: RecordingStore) {
+class TrackRecorder(
+    private val context: Context,
+    private val store: RecordingStore,
+    private val http: OkHttpClient,
+) {
 
     private enum class Fmt(val ext: String, val mime: String) {
         MP3("mp3", "audio/mpeg"), AAC("aac", "audio/aac"), OGG("ogg", "audio/ogg")
@@ -140,6 +148,10 @@ class TrackRecorder(private val context: Context, private val store: RecordingSt
     /** when the user was told "this looks like a jingle"; a second press soon after records anyway */
     private var jingleWarnedAt = 0L
     private var lastPublish = 0L
+    /** the stream that is being tapped now (non-HLS), reopened by [Background] after a switch */
+    private var streamUrl: String? = null
+    private var background: Background? = null
+    private val backgroundExec = Executors.newSingleThreadExecutor()
 
     // ICY parser state
     private var phase = 0 // 0 audio, 1 length byte, 2 metadata
@@ -197,7 +209,7 @@ class TrackRecorder(private val context: Context, private val store: RecordingSt
                 // same station (re-issued play command, quality swap, reconnect): keep recording and the buffer
                 val a = active
                 if (a != null && newStationId != null && a.meta?.stationId == newStationId) return
-                if (active != null) finish()
+                if (a != null) handOver(a)
                 armed = null
                 chunks.clear()
                 markers.clear()
@@ -236,6 +248,7 @@ class TrackRecorder(private val context: Context, private val store: RecordingSt
                     ct.contains("ogg") -> Fmt.OGG
                     else -> null // playlists, HLS manifests, video segments...
                 }
+                if (fmt != null) streamUrl = url
                 metaint = h("icy-metaint")?.toIntOrNull() ?: 0
                 icyBitrate = h("icy-br")?.substringBefore(',')?.trim()?.toIntOrNull() ?: 0
                 icyName = h("icy-name")?.trim()?.takeIf { it.isNotEmpty() }
@@ -469,9 +482,114 @@ class TrackRecorder(private val context: Context, private val store: RecordingSt
 
     private fun clockNow(): String = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
 
+    /**
+     * The listener switched away while recording (another station or a saved recording). The song is finished on a
+     * connection of its own, so it does not end in the middle; at most one such recording runs at a time.
+     */
+    private fun handOver(a: Active) {
+        val budget = RecPress.afterSwitch(a.kind, background != null, SystemClock.elapsedRealtime() - a.startedAt)
+        val url = streamUrl
+        if (budget == null || url == null || hlsMode) {
+            if (budget == null && background != null) say("Одна песня уже дописывается в фоне — эта сохранена до текущего места")
+            finish()
+            return
+        }
+        active = null
+        val b = Background(a, url, SystemClock.elapsedRealtime() + budget)
+        background = b
+        DebugLog.i("REC", "переключение станции: «${a.title}» дописывается в фоне (не дольше ${budget / 60_000} мин) · $url")
+        backgroundExec.execute(b)
+        publish(force = true)
+    }
+
+    /** Reads the old station on its own connection and keeps writing [a] until the song ends or [deadline]. */
+    private inner class Background(val a: Active, private val url: String, private val deadline: Long) : Runnable {
+        override fun run() {
+            var reason = "песня закончилась"
+            try {
+                val request = Request.Builder().url(url)
+                    .header("Icy-MetaData", "1")
+                    .header("User-Agent", app.smradio.AppContainer.USER_AGENT)
+                    .build()
+                http.newCall(request).execute().use { resp ->
+                    val body = resp.body
+                    if (!resp.isSuccessful || body == null) { reason = "станция ответила ${resp.code}"; return@use }
+                    reason = pump(body.byteStream(), resp.header("icy-metaint")?.toIntOrNull() ?: 0, resp.header("icy-name"))
+                }
+            } catch (t: Throwable) {
+                reason = "обрыв: ${t.message ?: t.javaClass.simpleName}"
+            }
+            synchronized(lock) {
+                DebugLog.i("REC", "фоновая запись «${a.title}» завершена: $reason")
+                if (background === this) background = null
+                save(a)
+            }
+        }
+
+        /** Copies audio into the file, skipping ICY metadata; returns why it stopped. */
+        private fun pump(input: java.io.InputStream, metaint: Int, stationName: String?): String {
+            val buf = ByteArray(16 * 1024)
+            val seam = ByteArrayOutputStream()
+            var joined = false
+            var audioLeft = if (metaint > 0) metaint else Int.MAX_VALUE
+            var first = true
+            var lastRaw: String? = null
+            while (true) {
+                if (SystemClock.elapsedRealtime() > deadline) return "предел длительности"
+                val n = input.read(buf)
+                if (n < 0) return "поток закончился"
+                var i = 0
+                while (i < n) {
+                    if (audioLeft > 0) {
+                        val take = min(n - i, audioLeft)
+                        if (joined) {
+                            a.write(buf, i, take)
+                        } else {
+                            // the new connection does not start on a frame boundary: join at the first whole frame
+                            seam.write(buf, i, take)
+                            val bytes = seam.toByteArray()
+                            val at = FrameSync.find(a.ext, bytes, bytes.size)
+                            if (at >= 0 || bytes.size >= FrameSync.GIVE_UP) {
+                                val from = at.coerceAtLeast(0)
+                                a.write(bytes, from, bytes.size - from)
+                                joined = true
+                            }
+                        }
+                        i += take
+                        if (metaint > 0) audioLeft -= take
+                    } else {
+                        val len = (buf[i].toInt() and 0xFF) * 16
+                        i++
+                        val meta = ByteArray(len)
+                        var got = 0
+                        while (got < len) {
+                            val fromBuf = min(len - got, n - i)
+                            if (fromBuf > 0) { System.arraycopy(buf, i, meta, got, fromBuf); got += fromBuf; i += fromBuf }
+                            else { val r = input.read(meta, got, len - got); if (r < 0) return "поток закончился"; got += r }
+                        }
+                        audioLeft = metaint
+                        val raw = if (len > 0) IcyMetadata.streamTitle(meta) else null
+                        if (raw != null && raw != lastRaw) {
+                            lastRaw = raw
+                            val t = IcyMetadata.classify(raw, stationName)
+                            val same = app.smradio.decodeEntities(t.text) == a.title
+                            if (RecPress.backgroundStops(a.kind, t.music, first, same)) return "новая метка эфира: «${t.text}»"
+                            first = false
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     private fun finish() {
         val a = active ?: return
         active = null
+        save(a)
+    }
+
+    /** Closes [a]'s file, indexes and verifies it. Under [lock]. */
+    private fun save(a: Active) {
         try { a.flushPending() } catch (t: Throwable) { DebugLog.e("REC", "запись хвоста не удалась", t) }
         val tooShort = a.bytes < MIN_BYTES
         val saved = try { a.close(!tooShort) } catch (t: Throwable) { DebugLog.e("REC", "закрытие файла не удалось", t); null }
@@ -544,6 +662,7 @@ class TrackRecorder(private val context: Context, private val store: RecordingSt
             canRecord = fmt != null && chunks.isNotEmpty(),
             message = message,
             armed = armed != null,
+            background = background?.a?.title,
         )
     }
 

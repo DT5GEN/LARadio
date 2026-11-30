@@ -175,6 +175,7 @@ internal fun InfoLine(
         rec.recording -> "● ЗАПИСЬ ${clock(rec.seconds)}" + (rec.title?.let { "  $it" } ?: "")
         rec.armed -> "◌ ЖДУ НОВУЮ ПЕСНЮ ${clock(rec.seconds)}" + (rec.title?.let { " · сейчас: $it" } ?: "")
         rec.message != null -> rec.message
+        rec.background != null -> "⇣ ДОПИСЫВАЕТСЯ В ФОНЕ: ${rec.background}"
         else -> info
     }
     Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
