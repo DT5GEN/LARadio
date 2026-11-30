@@ -1,0 +1,330 @@
+package app.smradio.ui
+
+import android.content.Intent
+import android.content.res.Configuration
+import android.net.Uri
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import app.smradio.data.Genre
+import app.smradio.data.regionOf
+import androidx.compose.runtime.saveable.Saver
+import app.smradio.ui.nav.BackStack
+import app.smradio.ui.nav.Destination
+
+@Composable
+fun AppRoot(vm: PlayerViewModel) {
+    val catalog by vm.catalog.collectAsState()
+    val favorites by vm.favorites.collectAsState(initial = emptySet())
+    val savedRegion by vm.region.collectAsState(initial = "la")
+    val ui by vm.ui.collectAsState()
+    val eq by vm.eq.collectAsState()
+    val rec by vm.rec.collectAsState()
+    var nav by rememberSaveable(stateSaver = BackStackSaver) { mutableStateOf(BackStack()) }
+    val open: (Destination) -> Unit = { nav = nav.open(it) }
+    val back: () -> Unit = { nav = nav.back() }
+    val proxyConfig by vm.proxyConfig.collectAsState()
+    val proxyTests by vm.proxyTests.collectAsState()
+    val scan by vm.scan.collectAsState()
+    val selectedIds by vm.selectedRegions.collectAsState(initial = listOf("la", "es", "se"))
+    val syncInfo by vm.syncInfo.collectAsState()
+    val syncState by vm.syncState.collectAsState()
+    val userMsg by vm.userMsg.collectAsState()
+    val userBusy by vm.userBusy.collectAsState()
+    val plans by vm.plans.collectAsState()
+    val recordings by vm.recordings.collectAsState()
+    val recPlay by vm.recPlay.collectAsState()
+    // while a saved song plays, the bottom controls belong to it, not to the radio
+    val playingRec = recPlay.id?.let { id -> recordings.find { it.id == id } }
+    val recMode = playingRec != null
+    val shownUi = if (playingRec != null) ui.copy(
+        stationId = ui.stationId ?: "rec",
+        stationName = "● ЗАПИСЬ" + playingRec.stationName.takeIf { it.isNotEmpty() }?.let { " · $it" }.orEmpty(),
+        track = recPlay.error ?: ((playingRec.artist?.let { "$it — " } ?: "") + playingRec.title),
+        isPlaying = recPlay.playing, buffering = false, failed = false, reconnecting = false, offline = false,
+        info = "ЗАПИСЬ", behindSec = 0, fromRecording = true,
+    ) else ui
+    val doToggle: () -> Unit = if (recMode) vm::toggleRecPlay else vm::togglePlay
+    val doGoLive: (() -> Unit)? = if (recMode) null else vm::goLive
+    val doPrev: () -> Unit = if (recMode) vm::previousRec else vm::previous
+    val doNext: () -> Unit = if (recMode) vm::nextRec else vm::next
+    val appContext = LocalContext.current
+    var crash by remember { mutableStateOf(app.smradio.debug.CrashReports.pending(appContext)) }
+    crash?.let { report ->
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = {},
+            containerColor = Panel,
+            title = { Text("Прошлый запуск закончился аварийно", color = TextMain) },
+            text = {
+                Text(
+                    report.lineSequence().firstOrNull().orEmpty() + "\n\nОтправьте отчёт разработчику (Telegram, почта): в нём причина и последние события.",
+                    color = Muted,
+                )
+            },
+            confirmButton = {
+                Text(
+                    "ОТПРАВИТЬ ОТЧЁТ", color = Lit, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.clickable { try { app.smradio.debug.CrashReports.share(appContext, report) } catch (_: Throwable) { } }.padding(12.dp),
+                )
+            },
+            dismissButton = {
+                Text(
+                    "ЗАКРЫТЬ", color = Sand, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.clickable { app.smradio.debug.CrashReports.dismiss(appContext); crash = null }.padding(12.dp),
+                )
+            },
+        )
+    }
+    val settings by vm.settings.collectAsState()
+    val sleepEnd by vm.sleepEnd.collectAsState()
+    val context = LocalContext.current
+    val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    // read during composition (not inside the lambda): the effect level follows the setting at the moment of the tap
+    val crtLevel = settings.crt
+    androidx.compose.runtime.SideEffect { CrtFx.level = crtLevel }
+
+    // one tab per region; everything below works on the selected region only
+    // the tabs are the countries the user ticked (max 3), in the order he picked them
+    val regions = selectedIds.mapNotNull { id -> catalog.regions.find { it.id == id } ?: regionOf(id) }
+        .ifEmpty { catalog.regions.take(1) }
+    val regionId = regions.find { it.id == savedRegion }?.id ?: regions.firstOrNull()?.id ?: "la"
+    val regionStations = catalog.stations.filter { it.region == regionId }
+    val regionCatalog = catalog.copy(
+        stations = regionStations,
+        genres = catalog.genres.filter { g -> regionStations.any { g.id in it.genres } },
+    )
+    val onRegion: (String) -> Unit = { id -> if (id != regionId) { nav = nav.withoutGenres(); vm.setRegion(id) } }
+
+    // the car screen handles back itself (its own genre list, then exit)
+    BackHandler(enabled = nav.canGoBack && nav.top != Destination.Car) {
+        if (nav.top == Destination.Settings) app.smradio.debug.DebugLog.i("UI", "назад: жест или кнопка системы (настройки)")
+        back()
+    }
+
+    if (nav.top == Destination.CarRecordings) {
+        RecordingsScreen(
+            recs = recordings, genres = catalog.genres, play = recPlay, landscape = landscape,
+            onBack = back,
+            onPlay = vm::playRecording, onToggle = vm::toggleRecPlay, onPrev = vm::previousRec, onNext = vm::nextRec,
+            onSeek = vm::seekRec, onDelete = vm::deleteRecording, onSchedule = null,
+        )
+        return
+    }
+    if (nav.inCar) {
+        CarScreen(
+            catalog = regionCatalog, favorites = favorites, ui = ui,
+            regions = regions, regionId = regionId, onRegion = onRegion,
+            onPlay = { station, list -> vm.play(station, list) },
+            onToggle = vm::togglePlay, onGoLive = vm::goLive, onPrev = vm::previous, onNext = vm::next,
+            onExit = back,
+            landscape = landscape,
+            rec = rec, onRec = vm::toggleRecord, onRecs = { open(Destination.CarRecordings) },
+        )
+        return
+    }
+
+    fun openOfficial(stationId: String?) {
+        val url = catalog.stations.find { it.id == stationId }?.officialPlayer ?: return
+        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+
+    val body: @Composable () -> Unit = {
+        val genre = regionCatalog.genres.find { it.id == nav.genre }
+        when (nav.top) {
+            Destination.Countries -> {
+                CountriesScreen(
+                    selected = selectedIds,
+                    info = syncInfo,
+                    state = syncState,
+                    landscape = landscape,
+                    onBack = back,
+                    onToggle = vm::toggleCountry,
+                    onSync = vm::syncCountry,
+                    onSyncAll = vm::syncAllCountries,
+                    userMsg = userMsg,
+                    userBusy = userBusy,
+                    onAddStation = vm::addManualStation,
+                    onImport = vm::importStationsFile,
+                    onClearMsg = vm::clearUserMsg,
+                )
+            }
+            Destination.Schedule -> {
+                ScheduleScreen(
+                    plans = plans,
+                    catalog = catalog,
+                    landscape = landscape,
+                    onBack = back,
+                    onAdd = vm::addPlan,
+                    onDelete = vm::deletePlan,
+                    onToggle = vm::togglePlan,
+                )
+            }
+            Destination.Recordings -> {
+                RecordingsScreen(
+                    showPlayer = false,
+                    recs = recordings,
+                    genres = catalog.genres,
+                    play = recPlay,
+                    landscape = landscape,
+                    onBack = back,
+                    onPlay = vm::playRecording,
+                    onToggle = vm::toggleRecPlay,
+                    onPrev = vm::previousRec,
+                    onNext = vm::nextRec,
+                    onSeek = vm::seekRec,
+                    onDelete = vm::deleteRecording,
+                    onSchedule = { open(Destination.Schedule) },
+                )
+            }
+            Destination.Log -> {
+                DebugScreen(scan = scan, landscape = landscape, onBack = back, onShare = vm::shareLog)
+            }
+            Destination.CountryRules -> {
+                CountryRulesScreen(
+                    locked = proxyConfig.lockedRegions.toSet(), tabs = selectedIds, profilesCount = proxyConfig.profiles.size,
+                    onToggle = vm::setCountryLock, onBack = back,
+                )
+            }
+            Destination.Proxy -> {
+                ProxyScreen(
+                    config = proxyConfig, tests = proxyTests,
+                    onMode = vm::proxyMode, onImport = vm::proxyImport, onRemove = vm::proxyRemove, onTest = vm::proxyTest,
+                    onTestAll = vm::proxyTestAll,
+                    lockedCount = proxyConfig.lockedRegions.size,
+                    onRules = { open(Destination.CountryRules) },
+                    onBack = back,
+                )
+            }
+            Destination.Settings -> {
+                SettingsScreen(
+                    settings = settings,
+                    sleepEnd = sleepEnd,
+                    onQuality = vm::setQuality,
+                    onBuffer = vm::setBuffer,
+                    onSleep = vm::setSleepTimer,
+                    onCrt = vm::setCrt,
+                    onRecMode = vm::setRecMode,
+                    scan = scan,
+                    onHealthScan = vm::setHealthScan,
+                    onHideDead = vm::setHideDead,
+                    onScanNow = vm::scanNow,
+                    onStopScan = vm::stopScan,
+                    onDebug = vm::setDebug,
+                    onOpenLog = { open(Destination.Log) },
+                    onShareLog = vm::shareLog,
+                    onCountries = { open(Destination.Countries) },
+                    onAdmin = { open(Destination.Proxy) },
+                    onBack = back,
+                )
+            }
+            Destination.Eq -> {
+                EqScreen(state = eq, onChange = vm::setEq, onBack = back)
+            }
+            else -> if (genre == null) {
+                HomeScreen(
+                    catalog = regionCatalog,
+                    regions = regions,
+                    regionId = regionId,
+                    onRegion = onRegion,
+                    favorites = favorites,
+                    currentId = ui.stationId,
+                    landscape = landscape,
+                    onGenre = { open(Destination.Genre(it.id)) },
+                    onSettings = { open(Destination.Settings) },
+                    onCar = { open(Destination.Car) },
+                    onRecs = { open(Destination.Recordings) },
+                    onCountries = { open(Destination.Countries) },
+                    onPlay = { station, list -> vm.play(station, list) },
+                    onFavorite = vm::toggleFavorite,
+                    onOfficial = ::openOfficial,
+                )
+            } else {
+                GenreScreen(
+                    genre = genre,
+                    landscape = landscape,
+                    stations = regionStations.filter { genre.id in it.genres },
+                    favorites = favorites,
+                    currentId = ui.stationId,
+                    onBack = back,
+                    onPlay = { station, list -> vm.play(station, list) },
+                    onFavorite = vm::toggleFavorite,
+                    onOfficial = ::openOfficial,
+                )
+            }
+        }
+    }
+
+    if (landscape) {
+        val d = LocalDensity.current
+        CompositionLocalProvider(LocalDensity provides Density(d.density * 0.85f, d.fontScale)) {
+            LandscapeShell(
+                ui = shownUi,
+                eqOn = eq.enabled,
+                rec = rec,
+                onRec = vm::toggleRecord,
+                canBack = nav.canGoBack,
+                onBack = back,
+                onToggle = doToggle,
+                onGoLive = doGoLive,
+                onPrev = doPrev,
+                onNext = doNext,
+                onEq = { open(Destination.Eq) },
+                onSettings = { open(Destination.Settings) },
+                onCar = { open(Destination.Car) },
+                onRecs = { open(Destination.Recordings) },
+                onOfficial = { openOfficial(ui.stationId) },
+                content = body,
+            )
+        }
+    } else {
+        Scaffold(
+            containerColor = Bg,
+            bottomBar = {
+                MiniPlayer(
+                    ui = shownUi,
+                    recPlay = recPlay,
+                    onRecSeek = vm::seekRec,
+                    onRecStop = vm::stopRec,
+                    onToggle = doToggle,
+                    onGoLive = doGoLive,
+                    onPrev = doPrev,
+                    onNext = doNext,
+                    onOfficial = { openOfficial(ui.stationId) },
+                    eqOn = eq.enabled,
+                    onEq = { open(Destination.Eq) },
+                    rec = rec,
+                    onRec = vm::toggleRecord,
+                    bufferedSec = vm.bufferedSec,
+                    sleepEnd = vm.sleepEnd,
+                    debug = settings.debug,
+                    onLog = { open(Destination.Log) },
+                    onCancelArm = vm::cancelArm,
+                )
+            },
+        ) { padding ->
+            Box(Modifier.fillMaxSize().padding(padding)) { body() }
+        }
+    }
+}
+
+private val BackStackSaver = Saver<BackStack, String>(save = { it.encode() }, restore = { BackStack.decode(it) })

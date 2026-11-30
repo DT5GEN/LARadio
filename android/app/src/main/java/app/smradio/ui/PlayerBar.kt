@@ -1,0 +1,263 @@
+package app.smradio.ui
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import app.smradio.playback.LiveDelay
+import app.smradio.playback.rec.RecPlayState
+import app.smradio.playback.rec.RecState
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.StateFlow
+
+@Composable
+internal fun MiniPlayer(
+    ui: PlayerUi,
+    recPlay: RecPlayState,
+    onRecSeek: (Float) -> Unit,
+    onRecStop: () -> Unit,
+    onToggle: () -> Unit,
+    onGoLive: (() -> Unit)?,
+    onPrev: () -> Unit,
+    onNext: () -> Unit,
+    onOfficial: () -> Unit,
+    eqOn: Boolean,
+    onEq: () -> Unit,
+    rec: RecState,
+    onRec: () -> Unit,
+    bufferedSec: StateFlow<Int>,
+    sleepEnd: StateFlow<Long?>,
+    debug: Boolean,
+    onLog: () -> Unit,
+    onCancelArm: () -> Unit = {},
+) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .background(Panel)
+            .border(BorderStroke(1.dp, Line))
+            .navigationBarsPadding()
+            .padding(horizontal = 14.dp, vertical = 10.dp)
+    ) {
+        if (ui.stationId == null) {
+            Text(T.PICK_STATION, color = Muted, fontFamily = FontFamily.Monospace, fontSize = 13.sp, modifier = Modifier.padding(vertical = 12.dp))
+            return@Column
+        }
+        if (recPlay.id != null) {
+            RecProgress(recPlay, onRecSeek, onRecStop)
+        } else {
+            InfoLine(ui.info, bufferedSec, sleepEnd, rec, onRec, eqOn, onEq, onCancelArm)
+        }
+        if (debug) {
+            LogConsole(Modifier.fillMaxWidth().height(100.dp).padding(bottom = 8.dp), onLog)
+        } else SegmentBars(
+            active = ui.isPlaying,
+            modifier = Modifier.fillMaxWidth().height(56.dp).padding(bottom = 8.dp),
+        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(10.dp).clip(CircleShape).background(lampColor(ui)))
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(ui.stationName ?: "", color = TextMain, fontWeight = FontWeight.Bold, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                    LiveTag(ui)
+                }
+                val sub = when {
+                    ui.failed -> T.UNAVAILABLE
+                    ui.offline -> T.OFFLINE
+                    ui.reconnecting -> T.RECONNECTING
+                    ui.buffering -> T.CONNECTING
+                    pausedBehind(ui) -> T.HOLD_FOR_LIVE
+                    ui.track != null -> ui.track
+                    ui.isPlaying -> T.LIVE
+                    else -> ""
+                }
+                val subText = if (recPlay.id != null) sub else rec.message ?: sub
+                MarqueeText(
+                    subText,
+                    color = if (ui.failed || recPlay.error != null) ErrorRed else Lit,
+                    fontSize = 12.sp, fontFamily = FontFamily.Monospace,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            PlayerButton("⏮", onPrev)
+            PlayerButton(if (ui.isPlaying || ui.buffering || ui.reconnecting || ui.offline) "⏸" else "▶", onToggle, big = true, onLongClick = onGoLive)
+            PlayerButton("⏭", onNext)
+        }
+        if (ui.failed) {
+            Text(
+                T.OFFICIAL, color = Sand, fontWeight = FontWeight.Bold, fontSize = 14.sp,
+                modifier = Modifier.clickable(onClick = onOfficial).padding(top = 6.dp, bottom = 4.dp),
+            )
+        }
+    }
+}
+
+/** Replaces the radio info line while a saved song plays: position, seek bar, and a way back to the radio. */
+@Composable
+internal fun RecProgress(play: RecPlayState, onSeek: (Float) -> Unit, onStop: () -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(clock(play.posMs / 1000), color = Lit, fontFamily = FontFamily.Monospace, fontSize = 11.sp)
+        ProgressBar(
+            if (play.durMs > 0) play.posMs.toFloat() / play.durMs else 0f, onSeek,
+            Modifier.weight(1f).padding(horizontal = 10.dp),
+        )
+        Text(clock(play.durMs / 1000), color = Muted, fontFamily = FontFamily.Monospace, fontSize = 11.sp)
+        InfoChip("✕ РАДИО", false, Muted, onStop)
+    }
+}
+
+/** Small LED-style line above the bars: stream info on the left, buffer / sleep timer on the right. */
+@Composable
+internal fun InfoLine(
+    info: String,
+    bufferedSec: StateFlow<Int>,
+    sleepEnd: StateFlow<Long?>,
+    rec: RecState,
+    onRec: () -> Unit,
+    eqOn: Boolean,
+    onEq: () -> Unit,
+    onCancelArm: () -> Unit = {},
+) {
+    val buffered by bufferedSec.collectAsState()
+    val end by sleepEnd.collectAsState()
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(end) {
+        if (end == null) return@LaunchedEffect
+        while (true) {
+            now = System.currentTimeMillis()
+            delay(1_000)
+        }
+    }
+    val parts = buildList {
+        if (buffered > 0) add("БУФЕР ${buffered}с")
+        end?.let {
+            val left = ((it - now) / 1000).coerceAtLeast(0)
+            add("СОН %d:%02d".format(left / 60, left % 60))
+        }
+    }
+    val left = when {
+        rec.recording -> "● ЗАПИСЬ ${clock(rec.seconds)}" + (rec.title?.let { "  $it" } ?: "")
+        rec.armed -> "◌ ЖДУ НОВУЮ ПЕСНЮ ${clock(rec.seconds)}" + (rec.title?.let { " · сейчас: $it" } ?: "")
+        else -> info
+    }
+    Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            left, color = if (rec.recording) ErrorRed else if (rec.armed) Sand else Muted, fontFamily = FontFamily.Monospace, fontSize = 11.sp,
+            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
+        )
+        if (parts.isNotEmpty() && !rec.recording) {
+            Text(parts.joinToString("   "), color = Muted, fontFamily = FontFamily.Monospace, fontSize = 11.sp, maxLines = 1)
+        }
+        if (rec.armed) InfoChip("✕", false, Muted, onCancelArm)
+        InfoChip(if (rec.recording) "■ СТОП" else if (rec.armed) "● СЕЙЧАС" else "● REC", rec.recording || rec.armed, if (rec.recording || rec.canRecord || rec.armed) ErrorRed else Dim, onRec)
+        InfoChip("EQ", eqOn, if (eqOn) Lit else Muted, onEq)
+    }
+}
+
+@Composable
+internal fun InfoChip(text: String, filled: Boolean, color: Color, onClick: () -> Unit) {
+    Text(
+        text, color = color, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1,
+        modifier = Modifier
+            .padding(start = 6.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .border(BorderStroke(1.dp, color.copy(alpha = if (filled) 0.9f else 0.4f)), RoundedCornerShape(8.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+    )
+}
+
+internal fun clock(sec: Int) = "%d:%02d".format(sec / 60, sec % 60)
+
+@Composable
+internal fun PlayerButton(label: String, onClick: () -> Unit, big: Boolean = false, onLongClick: (() -> Unit)? = null) {
+    Box(
+        Modifier
+            .size(if (big) 52.dp else 44.dp)
+            .clip(CircleShape)
+            .background(if (big) Lit else Color.Transparent)
+            .then(if (onLongClick != null) Modifier.tapOrHold(onLongClick, onTap = onClick) else Modifier.clickable(onClick = onClick)),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(label, color = if (big) Bg else TextMain, fontSize = if (big) 22.sp else 20.sp)
+    }
+}
+
+
+/** True while the stream is paused (or plays from the buffer) well behind the live broadcast. */
+internal fun behind(ui: PlayerUi) = !ui.fromRecording && LiveDelay.isBehind(ui.behindSec)
+
+internal fun pausedBehind(ui: PlayerUi) = behind(ui) && !ui.isPlaying
+
+/** Green lamp = live, amber = the sound comes from the buffer, red = station failed. */
+internal fun lampColor(ui: PlayerUi): Color = when {
+    ui.failed -> ErrorRed
+    behind(ui) -> Sand
+    ui.isPlaying -> Lit
+    else -> Dim
+}
+
+/** Small tag next to the station name: ON AIR (live) or the delay while listening to the buffer. */
+@Composable
+internal fun LiveTag(ui: PlayerUi) {
+    if (ui.stationId == null || ui.fromRecording || ui.failed || ui.offline || ui.reconnecting || ui.buffering) return
+    val (text, color) = when {
+        behind(ui) -> (if (ui.isPlaying) T.FROM_BUFFER else T.PAUSED) + " " + LiveDelay.label(ui.behindSec) to Sand
+        ui.isPlaying -> T.ON_AIR to Lit
+        else -> return
+    }
+    Text(
+        text, color = color, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 10.sp, maxLines = 1,
+        modifier = Modifier
+            .padding(start = 8.dp)
+            .border(BorderStroke(1.dp, color.copy(alpha = 0.6f)), RoundedCornerShape(6.dp))
+            .padding(horizontal = 6.dp, vertical = 1.dp),
+    )
+}
+
+internal fun statusText(ui: PlayerUi): String = when {
+    ui.failed -> T.UNAVAILABLE
+    ui.offline -> T.OFFLINE
+    ui.reconnecting -> T.RECONNECTING
+    ui.buffering -> T.CONNECTING
+    pausedBehind(ui) -> T.HOLD_FOR_LIVE
+    ui.track != null -> ui.track
+    ui.isPlaying -> T.LIVE
+    else -> ""
+}
+
+/**
+ * Landscape layout: list on the left (3/4), controls on the right (1/4, under the right thumb),
+ * one thin "now playing" line at the very bottom. No visualizer, status bar hidden by MainActivity.
+ */
