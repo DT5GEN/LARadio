@@ -35,12 +35,19 @@ data class Recording(
 )
 
 /** Index of recordings (filesDir/recordings.json); the audio files themselves live in Music/SantaMonicaRadio. */
-class RecordingStore(private val context: Context) {
+/** Saved recordings as the screens see them ([RecordingStore] in the app, a fake in tests). */
+interface RecordingLibrary {
+    val items: StateFlow<List<Recording>>
+    /** Deletes the file and the index entry. Blocking (disk). */
+    fun remove(id: String)
+}
+
+class RecordingStore(private val context: Context) : RecordingLibrary {
     private val json = Json { ignoreUnknownKeys = true }
     private val serializer = ListSerializer(Recording.serializer())
     private val file = File(context.filesDir, "recordings.json")
     private val _items = MutableStateFlow(load())
-    val items: StateFlow<List<Recording>> get() = _items
+    override val items: StateFlow<List<Recording>> get() = _items
 
     private fun load(): List<Recording> = try {
         if (file.exists()) json.decodeFromString(serializer, file.readText()) else emptyList()
@@ -102,7 +109,7 @@ class RecordingStore(private val context: Context) {
     }
 
     @Synchronized
-    fun remove(id: String) {
+    override fun remove(id: String) {
         val r = _items.value.find { it.id == id } ?: return
         deleteFile(r)
         save(_items.value.filter { it.id != id })

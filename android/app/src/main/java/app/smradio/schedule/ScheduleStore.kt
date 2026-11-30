@@ -9,12 +9,20 @@ import kotlinx.serialization.json.Json
 import java.io.File
 
 /** Persistent list of plans (filesDir/plans.json); every change re-arms the system alarms. */
-class ScheduleStore(private val context: Context) {
+/** Planned recordings as the screens see them ([ScheduleStore] in the app, a fake in tests). */
+interface PlanStore {
+    val items: StateFlow<List<RecPlan>>
+    fun add(plan: RecPlan)
+    fun remove(id: String)
+    fun setEnabled(id: String, enabled: Boolean)
+}
+
+class ScheduleStore(private val context: Context) : PlanStore {
     private val json = Json { ignoreUnknownKeys = true }
     private val serializer = ListSerializer(RecPlan.serializer())
     private val file = File(context.filesDir, "plans.json")
     private val _items = MutableStateFlow(load())
-    val items: StateFlow<List<RecPlan>> get() = _items
+    override val items: StateFlow<List<RecPlan>> get() = _items
 
     private fun load(): List<RecPlan> = try {
         if (file.exists()) json.decodeFromString(serializer, file.readText()) else emptyList()
@@ -30,19 +38,19 @@ class ScheduleStore(private val context: Context) {
     }
 
     @Synchronized
-    fun add(plan: RecPlan) {
+    override fun add(plan: RecPlan) {
         save(_items.value + plan)
         Scheduler.arm(context, plan)
     }
 
     @Synchronized
-    fun remove(id: String) {
+    override fun remove(id: String) {
         Scheduler.cancel(context, id)
         save(_items.value.filter { it.id != id })
     }
 
     @Synchronized
-    fun setEnabled(id: String, enabled: Boolean) {
+    override fun setEnabled(id: String, enabled: Boolean) {
         val plan = _items.value.find { it.id == id }?.copy(enabled = enabled) ?: return
         save(_items.value.map { if (it.id == id) plan else it })
         if (enabled) Scheduler.arm(context, plan) else Scheduler.cancel(context, id)
