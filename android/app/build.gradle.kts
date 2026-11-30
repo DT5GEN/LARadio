@@ -48,8 +48,6 @@ android {
 
 dependencies {
     implementation(project(":xray"))
-    // the core's native code is packaged here: a library module cannot embed a local AAR
-    implementation(files(rootProject.file("xray/libs/libv2ray.aar")).builtBy(":xray:fetchXray"))
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
