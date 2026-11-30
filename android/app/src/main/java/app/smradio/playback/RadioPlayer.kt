@@ -1,0 +1,29 @@
+package app.smradio.playback
+
+/**
+ * The few things the screens need from the media session ([app.smradio.ui.ControllerPlayer] over Media3's
+ * MediaController in the app, a fake in tests). Items are media ids: a station id or "rec:<recording id>".
+ */
+interface RadioPlayer {
+    enum class State { IDLE, BUFFERING, READY, ENDED }
+
+    val currentId: String?
+    val itemCount: Int
+    val playWhenReady: Boolean
+    val state: State
+    /** null while unknown (live streams, not yet loaded) */
+    val durationMs: Long?
+
+    /** [startMs] null = the default position (the live edge of a station). */
+    fun setItems(ids: List<String>, index: Int, startMs: Long? = null)
+    fun prepare()
+    fun play()
+    fun pause()
+    fun seekTo(ms: Long)
+    fun seekToStart()
+    fun next()
+    fun previous()
+    fun clear()
+    /** Drop the buffer and continue from the live broadcast (session command of PlaybackService). */
+    fun goLive()
+}

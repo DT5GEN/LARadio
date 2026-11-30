@@ -7,10 +7,8 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.media3.common.C
-import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
-import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionToken
 import app.smradio.App
 import app.smradio.debug.DebugLog
@@ -70,6 +68,8 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
     val ui: StateFlow<PlayerUi> = _ui.asStateFlow()
 
     private var controller: MediaController? = null
+    /** play controls as commands (unit-tested); null until the session is connected */
+    private var actions: PlaybackActions? = null
     private var controllerFuture: ListenableFuture<MediaController>? = null
     private var errorStationId: String? = null
     private var status = PlaybackService.STATUS_OK
@@ -152,7 +152,7 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
         val future = MediaController.Builder(app, token).setListener(sessionListener).buildAsync()
         controllerFuture = future
         future.addListener({
-            controller = future.get().also { it.addListener(playerListener) }
+            controller = future.get().also { it.addListener(playerListener); actions = PlaybackActions(ControllerPlayer(it)) }
             sync()
             restoreLastStation()
         }, ContextCompat.getMainExecutor(app))
@@ -205,18 +205,13 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
      * downloaded until ▶ (togglePlay prepares an idle player).
      */
     private fun restoreLastStation() {
-        val c = controller ?: return
-        if (c.mediaItemCount > 0) return
+        val a = actions ?: return
         viewModelScope.launch {
             val last = container.prefs.lastPlayed.first() ?: return@launch
             val plan = last.restore(playableIds()) ?: return@launch
-            if (c.mediaItemCount > 0) return@launch
             val isRec = MediaIds.isRecording(last.stationId)
             DebugLog.i("UI", "восстановлено после перезапуска: ${last.stationId} (на паузе${if (isRec) ", ${last.positionMs / 1000} с" else ""})")
-            c.setMediaItems(
-                plan.ids.map { MediaItem.Builder().setMediaId(it).build() }, plan.index,
-                if (isRec && last.positionMs > 0) last.positionMs else C.TIME_UNSET,
-            )
+            a.putBack(plan, if (isRec && last.positionMs > 0) last.positionMs else null)
         }
     }
 
@@ -225,40 +220,31 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Play [station] inside [playlist] so that prev/next buttons switch stations within the list. */
     fun play(station: Station, playlist: List<Station>) {
-        val c = controller ?: run { DebugLog.e("UI", "нажата станция «${station.name}», но плеер ещё не подключён"); return }
-        val list = playlist.filter { it.playable }
-        val index = list.indexOfFirst { it.id == station.id }
-        DebugLog.i("UI", "НАЖАТА станция ${station.id} «${station.name}» · список ${list.size} · индекс $index · сейчас играет ${_ui.value.stationId}")
-        if (index < 0) { DebugLog.e("UI", "станции нет в списке — команда не отправлена"); return }
+        val a = actions ?: run { DebugLog.e("UI", "нажата станция «${station.name}», но плеер ещё не подключён"); return }
+        val ids = playlist.filter { it.playable }.map { it.id }
+        DebugLog.i("UI", "НАЖАТА станция ${station.id} «${station.name}» · список ${ids.size} · индекс ${ids.indexOf(station.id)} · сейчас играет ${_ui.value.stationId}")
         errorStationId = null
-        c.setMediaItems(list.map { MediaItem.Builder().setMediaId(it.id).build() }, index, C.TIME_UNSET)
-        c.prepare()
-        c.play()
+        if (!a.playList(ids, station.id)) DebugLog.e("UI", "станции нет в списке — команда не отправлена")
     }
 
     fun togglePlay() {
-        val c = controller ?: return
-        DebugLog.i("UI", "нажата кнопка ▶/⏸ (играет=${c.isPlaying}, playWhenReady=${c.playWhenReady}, состояние=${c.playbackState})")
+        val a = actions ?: return
         val u = _ui.value
-        if (u.reconnecting || u.offline) {
-            c.pause() // cancel the automatic reconnection
-        } else if (c.playbackState == Player.STATE_IDLE && c.currentMediaItem != null) {
-            errorStationId = null
-            c.prepare(); c.play()
-        } else if (c.playWhenReady) c.pause() else c.play()
+        DebugLog.i("UI", "нажата кнопка ▶/⏸ (играет=${u.isPlaying}, переподключение=${u.reconnecting}, нет сети=${u.offline})")
+        errorStationId = null
+        a.toggleRadio(u.reconnecting, u.offline)
     }
 
     /** Hold on ▶/⏸: reconnect and continue from the live broadcast instead of the buffered past. */
     fun goLive() {
-        val c = controller ?: return
-        if (c.currentMediaItem == null) return
+        val a = actions ?: return
         DebugLog.i("UI", "удержание ▶: в прямой эфир (отставание ${_ui.value.behindSec} с)")
         errorStationId = null
-        c.sendCustomCommand(SessionCommand(PlaybackService.CMD_GO_LIVE, Bundle.EMPTY), Bundle.EMPTY)
+        a.goLive()
     }
 
-    fun next() { DebugLog.i("UI", "нажато ⏭"); controller?.seekToNextMediaItem() }
-    fun previous() { DebugLog.i("UI", "нажато ⏮"); controller?.seekToPreviousMediaItem() }
+    fun next() { DebugLog.i("UI", "нажато ⏭"); actions?.next() }
+    fun previous() { DebugLog.i("UI", "нажато ⏮"); actions?.previous() }
 
     fun setEq(enabled: Boolean, gains: List<Float>) {
         container.eq.update(enabled, gains)
@@ -281,44 +267,27 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
     // and the restore after process death work for them too.
 
     fun playRecording(r: Recording, list: List<Recording>) {
-        val c = controller ?: return
-        val index = list.indexOfFirst { it.id == r.id }.coerceAtLeast(0)
+        val a = actions ?: return
         DebugLog.i("RecPlay", "играть запись: ${r.fileName} · список ${list.size}")
-        c.setMediaItems(list.map { MediaItem.Builder().setMediaId(MediaIds.recording(it.id)).build() }, index, 0L)
-        c.prepare()
-        c.play()
+        a.playList(list.map { MediaIds.recording(it.id) }, MediaIds.recording(r.id), startMs = 0L)
     }
 
     fun toggleRecPlay() {
-        val c = controller ?: return
-        when {
-            c.playbackState == Player.STATE_IDLE && c.currentMediaItem != null -> { c.prepare(); c.play() }
-            c.playbackState == Player.STATE_ENDED -> { c.seekToDefaultPosition(); c.play() }
-            c.playWhenReady -> c.pause()
-            else -> c.play()
-        }
+        actions?.toggleRecording()
     }
 
     fun seekRec(f: Float) {
-        val c = controller ?: return
-        val d = c.duration
-        if (d != C.TIME_UNSET && d > 0) c.seekTo((d * f.coerceIn(0f, 1f)).toLong())
+        actions?.seekFraction(f)
     }
 
-    fun nextRec() { controller?.seekToNextMediaItem() }
-    fun previousRec() { controller?.seekToPreviousMediaItem() }
+    fun nextRec() { actions?.next() }
+    fun previousRec() { actions?.previous() }
 
     /** "✕ РАДИО": leave the recordings and put the last radio station back, paused. */
     fun stopRec() {
-        val c = controller ?: return
-        c.pause()
+        val a = actions ?: return
         viewModelScope.launch {
-            val plan = container.prefs.lastStation.first()?.restore(container.catalogRepo.full.stations.map { it.id }.toSet())
-            if (plan == null) {
-                c.clearMediaItems()
-            } else {
-                c.setMediaItems(plan.ids.map { MediaItem.Builder().setMediaId(it).build() }, plan.index, C.TIME_UNSET)
-            }
+            a.backToRadio(container.prefs.lastStation.first()?.restore(container.catalogRepo.full.stations.map { it.id }.toSet()))
         }
     }
     /** A recording that is playing is left before it is deleted. */

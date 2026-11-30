@@ -1,0 +1,61 @@
+package app.smradio.ui
+
+import app.smradio.playback.LastStation
+import app.smradio.playback.RadioPlayer
+
+/** The play controls of the app as commands to a [RadioPlayer]; plain Kotlin, unit-tested with a fake player. */
+class PlaybackActions(private val player: RadioPlayer) {
+
+    /** Plays [targetId] inside [ids] (so ⏮ ⏭ stay in the list). False when it is not in the list. */
+    fun playList(ids: List<String>, targetId: String, startMs: Long? = null): Boolean {
+        val index = ids.indexOf(targetId)
+        if (index < 0) return false
+        player.setItems(ids, index, startMs)
+        player.prepare()
+        player.play()
+        return true
+    }
+
+    /** ▶/⏸ for the radio; while it reconnects or waits for the network, the press cancels that. */
+    fun toggleRadio(reconnecting: Boolean, offline: Boolean) = when {
+        reconnecting || offline -> player.pause()
+        player.state == RadioPlayer.State.IDLE && player.currentId != null -> { player.prepare(); player.play() }
+        player.playWhenReady -> player.pause()
+        else -> player.play()
+    }
+
+    /** ▶/⏸ for a saved recording; a finished list starts again from the beginning. */
+    fun toggleRecording() = when {
+        player.state == RadioPlayer.State.IDLE && player.currentId != null -> { player.prepare(); player.play() }
+        player.state == RadioPlayer.State.ENDED -> { player.seekToStart(); player.play() }
+        player.playWhenReady -> player.pause()
+        else -> player.play()
+    }
+
+    fun seekFraction(f: Float) {
+        val d = player.durationMs ?: return
+        if (d > 0) player.seekTo((d * f.coerceIn(0f, 1f)).toLong())
+    }
+
+    fun next() = player.next()
+    fun previous() = player.previous()
+
+    /** False when nothing is loaded. */
+    fun goLive(): Boolean {
+        if (player.currentId == null) return false
+        player.goLive()
+        return true
+    }
+
+    /** After process death: the last item back into an empty player, paused and not prepared. */
+    fun putBack(plan: LastStation.Restore, startMs: Long?) {
+        if (player.itemCount > 0) return
+        player.setItems(plan.ids, plan.index, startMs)
+    }
+
+    /** "✕ РАДИО": leave the recordings; the last station comes back paused, or the player is emptied. */
+    fun backToRadio(plan: LastStation.Restore?) {
+        player.pause()
+        if (plan == null) player.clear() else player.setItems(plan.ids, plan.index, null)
+    }
+}
