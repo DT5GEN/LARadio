@@ -1,5 +1,14 @@
 package app.smradio.ui
 
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.layout.Box
+import androidx.compose.animation.AnimatedVisibility
+import kotlinx.coroutines.delay
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -76,6 +85,16 @@ fun CountriesScreen(
     onImport: (code: String, uri: android.net.Uri) -> Unit,
     onClearMsg: () -> Unit,
 ) {
+    // a refused tap gets a short explanation above the row (testers did not understand the silent limit)
+    var hint by remember { mutableStateOf<Pair<String, String>?>(null) } // row id, text
+    LaunchedEffect(hint) { if (hint != null) { delay(3_500); hint = null } }
+    val tap: (Entry) -> Unit = { e ->
+        when (CountryTabs.toggle(selected, e.id)) {
+            CountryTabs.Toggle.TooMany -> hint = e.id to CountryTabs.tooManyHint(e.name)
+            CountryTabs.Toggle.LastOne -> hint = e.id to CountryTabs.LAST_ONE_HINT
+            is CountryTabs.Toggle.Changed -> { hint = null; onToggle(e.id) }
+        }
+    }
     var showAdd by remember { mutableStateOf(false) }
     var pickForImport by remember { mutableStateOf(false) }
     var importCode by remember { mutableStateOf<String?>(null) }
@@ -99,40 +118,17 @@ fun CountriesScreen(
     }
     val chosen = selected.mapNotNull { id -> ENTRIES.find { it.id == id } }
     val others = ENTRIES.filter { it.id !in selected }
-    Column(Modifier.fillMaxSize().background(Bg)) {
-        if (!landscape) {
-            Text(
-                "‹ НАЗАД", color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 14.sp,
-                modifier = Modifier
-                    .topInset()
-                    .padding(horizontal = 8.dp, vertical = 6.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .clickable(onClick = onBack)
-                    .padding(horizontal = 10.dp, vertical = 12.dp),
-            )
-        }
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Страны", color = TextMain, fontSize = if (landscape) 22.sp else 28.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
-            FilterChip("↻ ОБНОВИТЬ ВСЕ", false, Sand, onSyncAll)
-        }
-        Text(
-            "Выбери до 3 стран: они появятся вкладками на главном экране. Станции берутся из базы Radio Browser и обновляются раз в сутки; кнопка «ОБНОВИТЬ» заменяет нерабочие ссылки на актуальные.",
-            color = Muted, fontFamily = FontFamily.Monospace, fontSize = 12.sp,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-        )
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip("＋ СТАНЦИЯ", false, Lit) { if (!userBusy) { onClearMsg(); showAdd = true } }
-            FilterChip("⇩ ИМПОРТ ФАЙЛА", false, Sand) { if (!userBusy) { onClearMsg(); pickForImport = true } }
-        }
-        userMsg?.let { (text, isErr) ->
-            Text(
-                text, color = if (isErr) ErrorRed else Lit, fontFamily = FontFamily.Monospace, fontSize = 12.sp,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
-            )
-        }
+    // the list scrolls under a translucent header; once it moves, the long explanation folds away and the buttons
+    // move up (scrolling back to the top unfolds it again)
+    val listState = rememberLazyListState()
+    val scrolled by remember { derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0 } }
+    var headerPx by remember { mutableIntStateOf(0) }
+    val headerDp = with(LocalDensity.current) { headerPx.toDp() }
+    Box(Modifier.fillMaxSize().background(Bg)) {
         LazyColumn(
-            Modifier.weight(1f).fillMaxWidth(),
-            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+            Modifier.fillMaxSize(),
+            state = listState,
+            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = headerDp + 4.dp, bottom = 4.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             item { Text("ВЫБРАНО ${chosen.size}/3", color = Muted, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp)) }
@@ -150,7 +146,8 @@ fun CountriesScreen(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Panel2).padding(start = 14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Column(Modifier.weight(1f).clickable { onToggle(e.id) }.padding(vertical = 10.dp)) {
+                    Column(Modifier.weight(1f).clickable { tap(e) }.padding(vertical = 10.dp)) {
+                        if (hint?.first == e.id) HintAbove(hint?.second.orEmpty()) { hint = null }
                         Text("✓ ${e.flag} ${e.name}", color = Lit, fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(sub, color = if (st?.error != null) ErrorRed else Muted, fontFamily = FontFamily.Monospace, fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
@@ -164,14 +161,90 @@ fun CountriesScreen(
             items(others, key = { "o-" + it.id }) { e ->
                 Row(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Panel)
-                        .clickable { onToggle(e.id) }.padding(horizontal = 14.dp, vertical = 14.dp),
+                        .clickable { tap(e) }.padding(horizontal = 14.dp, vertical = 14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    if (hint?.first == e.id) HintAbove(hint?.second.orEmpty()) { hint = null }
                     Text("${e.flag} ${e.name}", color = TextMain, fontSize = 15.sp, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(if (selected.size >= 3) "" else "＋", color = Lit, fontSize = 18.sp)
                 }
             }
         }
+        Column(Modifier.fillMaxWidth().background(HeaderGlass).onSizeChanged { headerPx = it.height }) {
+            if (!landscape) {
+                Text(
+                    "‹ НАЗАД", color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 14.sp,
+                    modifier = Modifier
+                        .topInset()
+                        .padding(start = 8.dp, end = 8.dp, top = 6.dp, bottom = 2.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable(onClick = onBack)
+                        .padding(horizontal = 10.dp, vertical = 12.dp),
+                )
+            }
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("Страны", color = TextMain, fontSize = if (landscape) 22.sp else 28.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
+                FilterChip("↻ ОБНОВИТЬ ВСЕ", false, Sand, onSyncAll)
+            }
+            Text(
+                "Выбери до 3 стран: они появятся вкладками на главном экране.",
+                color = Muted, fontFamily = FontFamily.Monospace, fontSize = 12.sp,
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp),
+            )
+            AnimatedVisibility(visible = !scrolled) {
+                Text(
+                    "Станции берутся из базы Radio Browser и обновляются раз в сутки; кнопка «ОБНОВИТЬ» заменяет нерабочие ссылки на актуальные.",
+                    color = Muted, fontFamily = FontFamily.Monospace, fontSize = 12.sp,
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                )
+            }
+            Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip("＋ СТАНЦИЯ", false, Lit) { if (!userBusy) { onClearMsg(); showAdd = true } }
+                FilterChip("⇩ ИМПОРТ ФАЙЛА", false, Sand) { if (!userBusy) { onClearMsg(); pickForImport = true } }
+            }
+            userMsg?.let { (text, isErr) ->
+                Text(
+                    text, color = if (isErr) ErrorRed else Lit, fontFamily = FontFamily.Monospace, fontSize = 12.sp,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+                )
+            }
+            // a dark gap under the buttons, so they do not end exactly at the edge of the header
+            Spacer(Modifier.height(6.dp))
+        }
+    }
+}
+
+/** Header over the scrolling list: dark bottle glass, the rows below only show as shadows (0.7 mixed green text). */
+private val HeaderGlass = Bg.copy(alpha = 0.92f)
+
+/** A short bubble just above the row that was tapped, so the finger does not cover it. */
+@Composable
+private fun HintAbove(text: String, onDismiss: () -> Unit) {
+    val gap = with(androidx.compose.ui.platform.LocalDensity.current) { 6.dp.roundToPx() }
+    val above = remember(gap) {
+        object : androidx.compose.ui.window.PopupPositionProvider {
+            override fun calculatePosition(
+                anchorBounds: androidx.compose.ui.unit.IntRect,
+                windowSize: androidx.compose.ui.unit.IntSize,
+                layoutDirection: androidx.compose.ui.unit.LayoutDirection,
+                popupContentSize: androidx.compose.ui.unit.IntSize,
+            ): androidx.compose.ui.unit.IntOffset {
+                val x = (anchorBounds.left + (anchorBounds.width - popupContentSize.width) / 2)
+                    .coerceIn(0, (windowSize.width - popupContentSize.width).coerceAtLeast(0))
+                val y = (anchorBounds.top - popupContentSize.height - gap).coerceAtLeast(0)
+                return androidx.compose.ui.unit.IntOffset(x, y)
+            }
+        }
+    }
+    androidx.compose.ui.window.Popup(popupPositionProvider = above, onDismissRequest = onDismiss) {
+        Text(
+            text, color = Bg, fontWeight = FontWeight.Bold, fontSize = 13.sp,
+            modifier = Modifier
+                .padding(horizontal = 12.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(Sand)
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+        )
     }
 }
 

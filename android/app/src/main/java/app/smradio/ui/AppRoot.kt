@@ -39,6 +39,7 @@ fun AppRoot(
     settingsVm: SettingsViewModel,
     routingVm: RoutingViewModel,
     recordingsVm: RecordingsViewModel,
+    countriesVm: CountriesViewModel,
 ) {
     val catalog by vm.catalog.collectAsState()
     val favorites by vm.favorites.collectAsState(initial = emptySet())
@@ -53,10 +54,10 @@ fun AppRoot(
     val proxyTests by routingVm.tests.collectAsState()
     val scan by vm.scan.collectAsState()
     val selectedIds by vm.selectedRegions.collectAsState(initial = listOf("la", "es", "se"))
-    val syncInfo by vm.syncInfo.collectAsState()
-    val syncState by vm.syncState.collectAsState()
-    val userMsg by vm.userMsg.collectAsState()
-    val userBusy by vm.userBusy.collectAsState()
+    val syncInfo by countriesVm.syncInfo.collectAsState()
+    val syncState by countriesVm.syncState.collectAsState()
+    val userMsg by countriesVm.userMsg.collectAsState()
+    val userBusy by countriesVm.userBusy.collectAsState()
     val plans by recordingsVm.plans.collectAsState()
     val recordings by recordingsVm.recordings.collectAsState()
     val recPlay by vm.recPlay.collectAsState()
@@ -165,14 +166,14 @@ fun AppRoot(
                     state = syncState,
                     landscape = landscape,
                     onBack = back,
-                    onToggle = vm::toggleCountry,
-                    onSync = vm::syncCountry,
-                    onSyncAll = vm::syncAllCountries,
+                    onToggle = countriesVm::toggleCountry,
+                    onSync = countriesVm::syncCountry,
+                    onSyncAll = countriesVm::syncAllCountries,
                     userMsg = userMsg,
                     userBusy = userBusy,
-                    onAddStation = vm::addManualStation,
-                    onImport = vm::importStationsFile,
-                    onClearMsg = vm::clearUserMsg,
+                    onAddStation = countriesVm::addManualStation,
+                    onImport = countriesVm::importStationsFile,
+                    onClearMsg = countriesVm::clearUserMsg,
                 )
             }
             Destination.Schedule -> {

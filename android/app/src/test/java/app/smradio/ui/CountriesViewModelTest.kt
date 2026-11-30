@@ -1,0 +1,111 @@
+package app.smradio.ui
+
+import app.smradio.data.CountrySelection
+import app.smradio.data.CountryStations
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+
+/** "Countries" screen: choosing up to three tabs, downloading their stations, adding stations by hand. */
+@OptIn(ExperimentalCoroutinesApi::class)
+class CountriesViewModelTest {
+    private class FakeStations(var now: Long = 100 * DAY) : CountryStations {
+        override val syncInfo = MutableStateFlow<Map<String, Pair<Long, Int>>>(emptyMap())
+        val synced = mutableListOf<String>()
+        var failWith: String? = null
+        var added = 1
+        override suspend fun syncCountry(code: String): Int {
+            failWith?.let { throw java.io.IOException(it) }
+            synced += code
+            syncInfo.value = syncInfo.value + (code to (now to 10))
+            return 10
+        }
+        override suspend fun addManual(code: String, name: String, address: String, genre: String, freq: String): Int = added
+        override suspend fun importText(code: String, text: String): Int = 0
+    }
+
+    private class FakeSelection(initial: List<String>) : CountrySelection {
+        override val selectedRegions = MutableStateFlow(initial)
+        var region = ""
+        override suspend fun saveSelectedRegions(ids: List<String>) { selectedRegions.value = ids }
+        override suspend fun saveRegion(id: String) { region = id }
+    }
+
+    companion object { const val DAY = 24 * 3_600_000L }
+
+    private val dispatcher = UnconfinedTestDispatcher()
+    private val stations = FakeStations()
+    private lateinit var selection: FakeSelection
+    private lateinit var vm: CountriesViewModel
+
+    private fun start(selected: List<String>) {
+        selection = FakeSelection(selected)
+        vm = CountriesViewModel(stations, selection, readFile = { null }, clock = { stations.now })
+    }
+
+    @Before fun setUp() = Dispatchers.setMain(dispatcher)
+    @After fun tearDown() = Dispatchers.resetMain()
+
+    @Test fun `at start only countries not refreshed for a day are downloaded, never Los Angeles`() {
+        stations.syncInfo.value = mapOf("es" to (stations.now - 2 * DAY to 5), "se" to (stations.now - DAY / 2 to 5))
+        start(listOf("la", "es", "se"))
+        assertEquals(listOf("es"), stations.synced)
+    }
+
+    @Test fun `a newly ticked country becomes the open tab and is downloaded`() {
+        start(listOf("la"))
+        vm.toggleCountry("ua")
+        assertEquals(listOf("la", "ua"), selection.selectedRegions.value)
+        assertEquals("ua", selection.region)
+        assertTrue("ua" in stations.synced)
+    }
+
+    @Test fun `at most three countries and at least one`() {
+        start(listOf("la", "es", "se"))
+        vm.toggleCountry("ua")
+        assertEquals(listOf("la", "es", "se"), selection.selectedRegions.value)
+        start(listOf("la"))
+        vm.toggleCountry("la")
+        assertEquals(listOf("la"), selection.selectedRegions.value)
+    }
+
+    @Test fun `a failed download shows its reason and is not busy`() {
+        start(listOf("la"))
+        stations.failWith = "timeout"
+        vm.syncCountry("ua")
+        val s = vm.syncState.value.getValue("ua")
+        assertFalse(s.busy)
+        assertEquals("timeout", s.error)
+    }
+
+    @Test fun `a station added by hand reports success and adds its country if there is room`() {
+        start(listOf("la"))
+        vm.addManualStation("ua", "Радіо", "http://x", "", "")
+        val (text, error) = vm.userMsg.value!!
+        assertFalse(error)
+        assertTrue(text.contains("добавлена"))
+        assertEquals(listOf("la", "ua"), selection.selectedRegions.value)
+    }
+
+    @Test fun `a duplicate station is reported as an error`() {
+        start(listOf("la"))
+        stations.added = 0
+        vm.addManualStation("ua", "Радіо", "http://x", "", "")
+        assertTrue(vm.userMsg.value!!.second)
+    }
+
+    @Test fun `a station without a name is refused`() {
+        start(listOf("la"))
+        vm.addManualStation("ua", " ", "http://x", "", "")
+        assertTrue(vm.userMsg.value!!.second)
+    }
+}
