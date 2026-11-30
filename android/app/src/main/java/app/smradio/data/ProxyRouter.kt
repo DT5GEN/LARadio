@@ -1,5 +1,8 @@
 package app.smradio.data
 
+import app.smradio.xray.XrayCore
+import app.smradio.xray.XrayLinks
+import app.smradio.xray.XrayLog
 import android.content.Context
 import app.smradio.debug.DebugLog
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -50,7 +53,11 @@ class ProxyRouter(context: Context) {
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
     private val serializer = ListSerializer(ProxyProfile.serializer())
     private val file = File(context.filesDir, "proxy.json")
-    private val core = XrayCore(context.applicationContext)
+    private val core = XrayCore(context.applicationContext, object : XrayLog {
+        override fun i(tag: String, msg: String) = DebugLog.i(tag, msg)
+        override fun w(tag: String, msg: String) = DebugLog.w(tag, msg)
+        override fun e(tag: String, msg: String, t: Throwable?) = DebugLog.e(tag, msg, t)
+    })
 
     private val _config = MutableStateFlow(load())
     val config: StateFlow<ProxyConfig> get() = _config
