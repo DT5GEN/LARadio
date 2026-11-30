@@ -121,9 +121,16 @@ fun CarScreen(
                 }
             }
             Row(Modifier.fillMaxWidth().background(Panel).padding(horizontal = 14.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(ui.stationName ?: "Выберите станцию", color = TextMain, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                val lines = rememberMarqueeSequence(if (ui.stationId != null) 2 else 1)
+                MarqueeText(
+                    ui.stationName ?: "Выберите станцию", color = TextMain, fontSize = 16.sp, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f, fill = false), sequence = lines, slot = 0,
+                )
                 if (ui.stationId != null) {
-                    MarqueeText("   $sub", color = if (ui.failed || rec.recording) ErrorRed else Lit, fontFamily = FontFamily.Monospace, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                    MarqueeText(
+                        "   $sub", color = if (ui.failed || rec.recording) ErrorRed else Lit, fontFamily = FontFamily.Monospace, fontSize = 13.sp,
+                        modifier = Modifier.weight(1f), sequence = lines, slot = 1,
+                    )
                 }
             }
         }
@@ -143,8 +150,15 @@ fun CarScreen(
         CarList(Modifier.weight(1f).fillMaxWidth(), catalog, favorites, ui, genre, compact = false, regions = regions, regionId = regionId, onRegion = onRegion, onPlay = onPlay, onGenre = { genreId = it })
         Column(Modifier.fillMaxWidth().background(Panel).padding(horizontal = 16.dp, vertical = 10.dp)) {
             if (ui.stationId != null) {
-                Text(ui.stationName ?: "", color = TextMain, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                MarqueeText(sub ?: "", color = if (ui.failed || rec.recording) ErrorRed else Lit, fontFamily = FontFamily.Monospace, fontSize = 15.sp, modifier = Modifier.fillMaxWidth())
+                val lines = rememberMarqueeSequence(2)
+                MarqueeText(
+                    ui.stationName ?: "", color = TextMain, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold,
+                    modifier = Modifier.fillMaxWidth(), sequence = lines, slot = 0,
+                )
+                MarqueeText(
+                    sub ?: "", color = if (ui.failed || rec.recording) ErrorRed else Lit, fontFamily = FontFamily.Monospace, fontSize = 15.sp,
+                    modifier = Modifier.fillMaxWidth(), sequence = lines, slot = 1,
+                )
             } else {
                 Text("Выберите станцию", color = Muted, fontSize = 18.sp)
             }

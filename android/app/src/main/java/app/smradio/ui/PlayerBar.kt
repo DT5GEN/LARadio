@@ -61,6 +61,8 @@ internal fun MiniPlayer(
     onLog: () -> Unit,
     onCancelArm: () -> Unit = {},
 ) {
+    // station, track and the info line scroll one after another
+    val lines = rememberMarqueeSequence(if (recPlay.id != null) 2 else 3)
     Column(
         Modifier
             .fillMaxWidth()
@@ -76,7 +78,7 @@ internal fun MiniPlayer(
         if (recPlay.id != null) {
             RecProgress(recPlay, onRecSeek, onRecStop)
         } else {
-            InfoLine(ui.info, bufferedSec, sleepEnd, rec, onRec, eqOn, onEq, onCancelArm)
+            InfoLine(ui.info, bufferedSec, sleepEnd, rec, onRec, eqOn, onEq, onCancelArm, lines)
         }
         if (debug) {
             LogConsole(Modifier.fillMaxWidth().height(100.dp).padding(bottom = 8.dp), onLog)
@@ -89,7 +91,10 @@ internal fun MiniPlayer(
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(ui.stationName ?: "", color = TextMain, fontWeight = FontWeight.Bold, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                    MarqueeText(
+                        ui.stationName ?: "", color = TextMain, fontWeight = FontWeight.Bold, fontSize = 16.sp,
+                        modifier = Modifier.weight(1f, fill = false), sequence = lines, slot = 0,
+                    )
                     LiveTag(ui)
                 }
                 val sub = when {
@@ -102,12 +107,11 @@ internal fun MiniPlayer(
                     ui.isPlaying -> T.LIVE
                     else -> ""
                 }
-                val subText = if (recPlay.id != null) sub else rec.message ?: sub
                 MarqueeText(
-                    subText,
+                    sub,
                     color = if (ui.failed || recPlay.error != null) ErrorRed else Lit,
                     fontSize = 12.sp, fontFamily = FontFamily.Monospace,
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth(), sequence = lines, slot = 1,
                 )
             }
             PlayerButton("⏮", onPrev)
@@ -148,6 +152,7 @@ internal fun InfoLine(
     eqOn: Boolean,
     onEq: () -> Unit,
     onCancelArm: () -> Unit = {},
+    lines: MarqueeSequence? = null,
 ) {
     val buffered by bufferedSec.collectAsState()
     val end by sleepEnd.collectAsState()
@@ -169,12 +174,14 @@ internal fun InfoLine(
     val left = when {
         rec.recording -> "● ЗАПИСЬ ${clock(rec.seconds)}" + (rec.title?.let { "  $it" } ?: "")
         rec.armed -> "◌ ЖДУ НОВУЮ ПЕСНЮ ${clock(rec.seconds)}" + (rec.title?.let { " · сейчас: $it" } ?: "")
+        rec.message != null -> rec.message
         else -> info
     }
     Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            left, color = if (rec.recording) ErrorRed else if (rec.armed) Sand else Muted, fontFamily = FontFamily.Monospace, fontSize = 11.sp,
-            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
+        MarqueeText(
+            left, color = if (rec.recording) ErrorRed else if (rec.armed || rec.message != null) Sand else Muted,
+            fontFamily = FontFamily.Monospace, fontSize = 11.sp,
+            modifier = Modifier.weight(1f), sequence = lines, slot = 2,
         )
         if (parts.isNotEmpty() && !rec.recording) {
             Text(parts.joinToString("   "), color = Muted, fontFamily = FontFamily.Monospace, fontSize = 11.sp, maxLines = 1)

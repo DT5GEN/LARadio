@@ -15,4 +15,10 @@ object MarqueeTiming {
         (overflowPx / pxPerSec * 1000).roundToLong().coerceAtLeast(MIN_FORWARD_MS)
 
     fun backMs(forwardMs: Long): Long = (forwardMs / BACK_SPEEDUP).coerceAtLeast(MIN_BACK_MS)
+
+    /** A line that fits gives its turn away after this pause. */
+    const val SKIP_MS = 1_000L
+
+    /** Lines of one panel scroll one after another, never together. */
+    fun nextTurn(slot: Int, size: Int): Int = if (size <= 0) 0 else (slot + 1) % size
 }

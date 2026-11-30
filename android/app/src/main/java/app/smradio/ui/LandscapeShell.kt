@@ -83,12 +83,18 @@ internal fun LandscapeShell(
             ) {
                 Box(Modifier.size(8.dp).clip(CircleShape).background(lampColor(ui)))
                 Spacer(Modifier.width(8.dp))
-                Text(ui.stationName ?: "", color = TextMain, fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                val lines = rememberMarqueeSequence(2)
+                MarqueeText(
+                    ui.stationName ?: "", color = TextMain, fontWeight = FontWeight.Bold, fontSize = 14.sp,
+                    modifier = Modifier.weight(1f, fill = false), sequence = lines, slot = 0,
+                )
                 LiveTag(ui)
                 Spacer(Modifier.width(10.dp))
                 MarqueeText(
                     if (rec.recording) "● ЗАПИСЬ ${clock(rec.seconds)}" + (rec.title?.let { "  $it" } ?: "") else rec.message ?: statusText(ui),
-                    color = if (ui.failed || rec.recording) ErrorRed else Lit, fontFamily = FontFamily.Monospace, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                    color = if (ui.failed || rec.recording) ErrorRed else Lit, fontFamily = FontFamily.Monospace, fontSize = 12.sp, modifier = Modifier.weight(1f),
+                    sequence = lines, slot = 1,
+                )
                 if (ui.failed) {
                     Text(T.OFFICIAL, color = Sand, fontWeight = FontWeight.Bold, fontSize = 12.sp, modifier = Modifier.clickable(onClick = onOfficial).padding(start = 8.dp))
                 } else {
