@@ -4,6 +4,8 @@ import app.smradio.playback.rec.RecPress.Decision
 import app.smradio.playback.rec.RecPress.Input
 import app.smradio.playback.rec.RecPress.Mark
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** What a press on REC does (docs/CONCEPT.md 5.9a). */
@@ -57,4 +59,34 @@ class RecPressTest {
 
     @Test fun `recording the air ignores song detection`() =
         assertEquals(Decision.RECORD, decide(current = null, continuous = true, wholeOnly = true))
+
+    // ---- when a running recording ends
+
+    private val nextSong = Mark(music = true, fromStart = true)
+    private val sameSongAfterReconnect = Mark(music = true, fromStart = false)
+
+    @Test fun `a song recording ends at the next title of any kind`() {
+        assertTrue(RecPress.stopsAt(RecPress.Kind.SONG, jingle))
+        assertTrue(RecPress.stopsAt(RecPress.Kind.SONG, nextSong))
+    }
+
+    // the forced recording exists because the metadata is wrong, so jingle marks must not end it
+    @Test fun `a forced recording ignores jingle marks and ends when the next song starts`() {
+        assertFalse(RecPress.stopsAt(RecPress.Kind.UNTIL_NEXT_SONG, jingle))
+        assertTrue(RecPress.stopsAt(RecPress.Kind.UNTIL_NEXT_SONG, nextSong))
+    }
+
+    @Test fun `a reconnect in the middle of a forced recording does not end it`() =
+        assertFalse(RecPress.stopsAt(RecPress.Kind.UNTIL_NEXT_SONG, sameSongAfterReconnect))
+
+    @Test fun `the air recording ignores titles`() {
+        assertFalse(RecPress.stopsAt(RecPress.Kind.AIR, nextSong))
+        assertFalse(RecPress.stopsAt(RecPress.Kind.AIR, jingle))
+    }
+
+    @Test fun `song recordings are limited to 20 minutes, the air to 3 hours`() {
+        assertEquals(20 * 60_000L, RecPress.maxMs(RecPress.Kind.SONG))
+        assertEquals(20 * 60_000L, RecPress.maxMs(RecPress.Kind.UNTIL_NEXT_SONG))
+        assertEquals(3 * 60 * 60_000L, RecPress.maxMs(RecPress.Kind.AIR))
+    }
 }
