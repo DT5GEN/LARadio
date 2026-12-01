@@ -1,7 +1,9 @@
 package app.smradio.ui
 
+import app.smradio.R
 import app.smradio.data.CountrySelection
 import app.smradio.data.CountryStations
+import app.smradio.text.UiText
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -41,6 +43,9 @@ class CountriesViewModelTest {
     }
 
     companion object { const val DAY = 24 * 3_600_000L }
+
+    /** resource ids and arguments, enough to check which message was chosen */
+    private fun UiText.ids(): String = resolve { id, args -> "[$id]" + args.joinToString(",") }
 
     private val dispatcher = UnconfinedTestDispatcher()
     private val stations = FakeStations()
@@ -84,7 +89,7 @@ class CountriesViewModelTest {
         vm.syncCountry("ua")
         val s = vm.syncState.value.getValue("ua")
         assertFalse(s.busy)
-        assertEquals("timeout", s.error)
+        assertEquals(UiText.Raw("timeout"), s.error)
     }
 
     @Test fun `a station added by hand reports success and adds its country if there is room`() {
@@ -92,7 +97,8 @@ class CountriesViewModelTest {
         vm.addManualStation("ua", "Радіо", "http://x", "", "")
         val (text, error) = vm.userMsg.value!!
         assertFalse(error)
-        assertTrue(text.contains("добавлена"))
+        assertTrue(text.ids().contains("[${R.string.countries_station_added}]Радіо"))
+        assertTrue(text.ids().contains("[${R.string.countries_tab_added}]"))
         assertEquals(listOf("la", "ua"), selection.selectedRegions.value)
     }
 
@@ -106,6 +112,8 @@ class CountriesViewModelTest {
     @Test fun `a station without a name is refused`() {
         start(listOf("la"))
         vm.addManualStation("ua", " ", "http://x", "", "")
-        assertTrue(vm.userMsg.value!!.second)
+        val (text, error) = vm.userMsg.value!!
+        assertTrue(error)
+        assertTrue(text.ids().contains("[${R.string.countries_error_no_name}]"))
     }
 }
