@@ -152,6 +152,8 @@
     <string name="eq_preset_treble">Высокие</string>
     <string name="share_unsupported">Эти файлы нельзя отправить на этой версии Android</string>
     <string name="share_chooser">Отправить</string>
+    <string name="share_preparing">Готовлю записи для отправки…</string>
+    <string name="share_too_many" formatted="true">За один раз можно отправить не больше %1$d записей</string>
     <string name="share_failed">Не удалось открыть отправку</string>
     <string name="recs_selected" formatted="true">Выбрано: %1$s</string>
     <string name="recs_select_all">ВСЕ</string>
