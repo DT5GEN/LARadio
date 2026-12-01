@@ -30,11 +30,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.smradio.R
 import app.smradio.data.Catalog
 import app.smradio.data.Station
 import app.smradio.schedule.RecPlan
@@ -47,13 +49,14 @@ import java.util.Locale
 
 private val DURATIONS = listOf(30, 60, 90, 120, 180, 240)
 private val REPEATS = listOf(
-    "Один раз" to Repeat.NONE,
-    "Каждый день" to Repeat.DAILY,
-    "По будням" to Repeat.WEEKDAYS,
-    "Раз в неделю" to Repeat.WEEKLY,
+    R.string.schedule_repeat_once to Repeat.NONE,
+    R.string.schedule_repeat_daily to Repeat.DAILY,
+    R.string.schedule_repeat_weekdays to Repeat.WEEKDAYS,
+    R.string.schedule_repeat_weekly to Repeat.WEEKLY,
 )
 
-private fun repeatName(r: String) = REPEATS.firstOrNull { it.second == r }?.first ?: ""
+@Composable
+private fun repeatName(r: String): String = REPEATS.firstOrNull { it.second == r }?.first?.let { stringResource(it) } ?: ""
 
 private fun defaultStart(): Long = Calendar.getInstance().apply {
     add(Calendar.HOUR_OF_DAY, 1)
@@ -85,7 +88,7 @@ fun ScheduleScreen(
     Column(Modifier.fillMaxSize().background(Bg)) {
         if (!landscape) {
             Text(
-                if (mode == "list") "‹ НАЗАД" else "‹ ОТМЕНА", color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 14.sp,
+                if (mode == "list") stringResource(R.string.back_caps) else stringResource(R.string.cancel_back), color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 14.sp,
                 modifier = Modifier
                     .topInset()
                     .padding(horizontal = 8.dp, vertical = 6.dp)
@@ -95,7 +98,7 @@ fun ScheduleScreen(
             )
         }
         Text(
-            when (mode) { "pick" -> "Станция"; "form" -> "Новая запись"; else -> "Расписание" },
+            when (mode) { "pick" -> stringResource(R.string.schedule_pick_title); "form" -> stringResource(R.string.schedule_form_title); else -> stringResource(R.string.schedule_title) },
             color = TextMain, fontSize = if (landscape) 22.sp else 28.sp, fontWeight = FontWeight.ExtraBold,
             modifier = Modifier.padding(horizontal = 16.dp),
         )
@@ -131,11 +134,11 @@ fun ScheduleScreen(
                 val ctx = LocalContext.current
                 val st = station
                 Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp)) {
-                    Label("СТАНЦИЯ")
-                    Field(st?.name ?: "Выбрать…") { mode = "pick" }
+                    Label(stringResource(R.string.schedule_label_station))
+                    Field(st?.name ?: stringResource(R.string.schedule_pick)) { mode = "pick" }
                     Spacer(Modifier.height(16.dp))
 
-                    Label("НАЧАЛО")
+                    Label(stringResource(R.string.schedule_label_start))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Box(Modifier.weight(1f)) {
                             Field(SimpleDateFormat("EEE d MMM", Locale("ru")).format(Date(startMs))) {
@@ -159,19 +162,19 @@ fun ScheduleScreen(
                     }
                     Spacer(Modifier.height(16.dp))
 
-                    Label("ДЛИТЕЛЬНОСТЬ, МИН")
+                    Label(stringResource(R.string.schedule_label_duration))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         for (d in DURATIONS) FilterChip("$d", duration == d, Lit) { duration = d }
                     }
                     Spacer(Modifier.height(16.dp))
 
-                    Label("ПОВТОР")
+                    Label(stringResource(R.string.schedule_label_repeat))
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            for ((name, v) in REPEATS.take(2)) FilterChip(name, repeat == v, Sand) { repeat = v }
+                            for ((name, v) in REPEATS.take(2)) FilterChip(stringResource(name), repeat == v, Sand) { repeat = v }
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            for ((name, v) in REPEATS.drop(2)) FilterChip(name, repeat == v, Sand) { repeat = v }
+                            for ((name, v) in REPEATS.drop(2)) FilterChip(stringResource(name), repeat == v, Sand) { repeat = v }
                         }
                     }
                     Spacer(Modifier.height(16.dp))
@@ -180,10 +183,10 @@ fun ScheduleScreen(
                     val mb = kbps * 60L * duration / 8 / 1000
                     val past = repeat == Repeat.NONE && startMs + duration * 60_000L < System.currentTimeMillis()
                     Text(
-                        "Займёт примерно $mb МБ. Запись идёт сама, экран может быть выключен; на время записи в статус-баре будет значок будильника. Не выключайте телефон.",
+                        stringResource(R.string.schedule_size_note, mb),
                         color = Muted, fontSize = 12.sp, fontFamily = FontFamily.Monospace,
                     )
-                    if (past) Text("Это время уже прошло.", color = ErrorRed, fontSize = 12.sp, fontFamily = FontFamily.Monospace, modifier = Modifier.padding(top = 6.dp))
+                    if (past) Text(stringResource(R.string.schedule_past), color = ErrorRed, fontSize = 12.sp, fontFamily = FontFamily.Monospace, modifier = Modifier.padding(top = 6.dp))
                     Spacer(Modifier.height(16.dp))
                     val ok = st != null && !past
                     Box(
@@ -201,7 +204,7 @@ fun ScheduleScreen(
                             .padding(vertical = 14.dp),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Text("СОХРАНИТЬ", color = Bg, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
+                        Text(stringResource(R.string.save), color = Bg, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
                     }
                 }
             }
@@ -211,11 +214,11 @@ fun ScheduleScreen(
                         .clickable { startMs = defaultStart(); mode = if (station == null) "pick" else "form" }
                         .padding(horizontal = 18.dp, vertical = 12.dp),
                 ) {
-                    Text("＋ НОВАЯ ЗАПИСЬ", color = Bg, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
+                    Text(stringResource(R.string.schedule_new), color = Bg, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
                 }
                 if (plans.isEmpty()) {
                     Text(
-                        "Здесь будут записи эфиров по времени: выбираешь станцию, время и сколько писать. Готовая запись появится в списке «Записи».",
+                        stringResource(R.string.schedule_empty),
                         color = Muted, fontFamily = FontFamily.Monospace, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 16.dp),
                     )
                 } else {
@@ -239,7 +242,7 @@ private fun PlanRow(p: RecPlan, onToggle: () -> Unit, onDelete: () -> Unit) {
     val next = remember(p) { p.nextStart(System.currentTimeMillis()) }
     val sub = listOfNotNull(
         next?.let { fmt(it) },
-        "${p.durationMin} мин",
+        stringResource(R.string.minutes, p.durationMin),
         repeatName(p.repeat).takeIf { p.repeat != Repeat.NONE },
     ).joinToString(" · ")
     Row(
@@ -250,7 +253,7 @@ private fun PlanRow(p: RecPlan, onToggle: () -> Unit, onDelete: () -> Unit) {
             Text(p.stationName, color = if (p.enabled) TextMain else Muted, fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(sub, color = Muted, fontFamily = FontFamily.Monospace, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        FilterChip(if (p.enabled) "ВКЛ" else "ВЫКЛ", p.enabled, Lit, onToggle)
+        FilterChip(if (p.enabled) stringResource(R.string.on_caps) else stringResource(R.string.off_caps), p.enabled, Lit, onToggle)
         Text("✕", color = Muted, fontSize = 18.sp, modifier = Modifier.clickable(onClick = onDelete).padding(horizontal = 16.dp, vertical = 18.dp))
     }
 }

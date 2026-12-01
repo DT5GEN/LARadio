@@ -136,4 +136,83 @@
     <string name="station_genre">Жанр</string>
     <string name="station_save_note">При сохранении приложение проверит, что поток открывается и отдаёт звук.</string>
     <string name="save">СОХРАНИТЬ</string>
+
+    <!-- Recordings, schedule, log, equalizer, car mode, sharing -->
+    <string name="schedule_repeat_once">Один раз</string>
+    <string name="schedule_repeat_daily">Каждый день</string>
+    <string name="schedule_repeat_weekdays">По будням</string>
+    <string name="schedule_repeat_weekly">Раз в неделю</string>
+    <string name="eq_preset_flat">Ровно</string>
+    <string name="eq_preset_less_bass">Меньше баса</string>
+    <string name="eq_preset_more_bass">Больше баса</string>
+    <string name="eq_preset_car">Авто</string>
+    <string name="eq_preset_voice">Голос</string>
+    <string name="eq_preset_treble">Высокие</string>
+    <string name="share_unsupported">Эти файлы нельзя отправить на этой версии Android</string>
+    <string name="share_chooser">Отправить</string>
+    <string name="share_failed">Не удалось открыть отправку</string>
+    <string name="recs_selected" formatted="true">Выбрано: %1$s</string>
+    <string name="recs_select_all">ВСЕ</string>
+    <string name="recs_share">⇪ ОТПРАВИТЬ</string>
+    <string name="recs_title">Записи</string>
+    <string name="recs_schedule">⏰ РАСПИСАНИЕ</string>
+    <string name="recs_empty">Пока пусто.\nНажми ● REC во время песни — она сохранится сюда.</string>
+    <string name="recs_all_genres">ВСЕ ЖАНРЫ</string>
+    <string name="recs_all_stations">ВСЕ СТАНЦИИ</string>
+    <string name="recs_delete_title">Удалить запись?</string>
+    <string name="delete">УДАЛИТЬ</string>
+    <string name="recs_tag_air">ЭФИР</string>
+    <string name="recs_tag_broken">⚠ не читается</string>
+    <string name="cancel_back">‹ ОТМЕНА</string>
+    <string name="schedule_pick_title">Станция</string>
+    <string name="schedule_form_title">Новая запись</string>
+    <string name="schedule_title">Расписание</string>
+    <string name="schedule_label_station">СТАНЦИЯ</string>
+    <string name="schedule_pick">Выбрать…</string>
+    <string name="schedule_label_start">НАЧАЛО</string>
+    <string name="schedule_label_duration">ДЛИТЕЛЬНОСТЬ, МИН</string>
+    <string name="schedule_label_repeat">ПОВТОР</string>
+    <string name="schedule_size_note" formatted="true">Займёт примерно %1$s МБ. Запись идёт сама, экран может быть выключен; на время записи в статус-баре будет значок будильника. Не выключайте телефон.</string>
+    <string name="schedule_past">Это время уже прошло.</string>
+    <string name="schedule_new">＋ НОВАЯ ЗАПИСЬ</string>
+    <string name="schedule_empty">Здесь будут записи эфиров по времени: выбираешь станцию, время и сколько писать. Готовая запись появится в списке «Записи».</string>
+    <string name="minutes" formatted="true">%1$s мин</string>
+    <string name="on_caps">ВКЛ</string>
+    <string name="off_caps">ВЫКЛ</string>
+    <string name="log_title">Журнал</string>
+    <string name="log_intro" formatted="true">Зелёное — всё в порядке, янтарное — предупреждения и ошибки (их с запуска: %1$s). Журнал пишется всегда, даже когда режим отладки выключен.</string>
+    <string name="log_share">ОТПРАВИТЬ ЖУРНАЛ (Telegram, почта…)</string>
+    <string name="log_3">3 МИН</string>
+    <string name="log_5">5 МИН</string>
+    <string name="log_15">15 МИН</string>
+    <string name="log_all">ВСЁ</string>
+    <string name="log_only_problems">ТОЛЬКО ПРОБЛЕМЫ</string>
+    <string name="log_scan_running" formatted="true">Проверка станций: %1$s/%2$s, недоступно %3$s</string>
+    <string name="log_scan_done" formatted="true">Проверка станций закончена: недоступно %1$s (%2$s)</string>
+    <string name="log_scan_never">Проверка станций ещё не запускалась</string>
+    <string name="eq_on">● ВКЛ</string>
+    <string name="eq_off">○ ВЫКЛ</string>
+    <string name="eq_title">ЭКВАЛАЙЗЕР</string>
+    <string name="eq_subtitle">5 полос · ±12 дБ · двойное касание = 0</string>
+    <string name="eq_presets">ПРЕСЕТЫ</string>
+    <string name="eq_hz">Гц</string>
+    <string name="car_rec_armed">◌ ЖДУ</string>
+    <string name="car_recording" formatted="true">● ЗАПИСЬ %1$s</string>
+    <string name="car_waiting_song">◌ Жду начала следующей песни…</string>
+    <string name="car_failed">Станция недоступна</string>
+    <string name="car_offline">Нет сети — ждём…</string>
+    <string name="car_reconnecting">Переподключение…</string>
+    <string name="car_connecting">Подключение…</string>
+    <string name="car_from_buffer" formatted="true">Из буфера %1$s</string>
+    <string name="car_paused_behind" formatted="true">Пауза %1$s · удерживайте ▶ — в эфир</string>
+    <string name="car_on_air">В эфире</string>
+    <string name="car_paused">Пауза</string>
+    <string name="car_genres">‹ ЖАНРЫ</string>
+    <string name="car_exit">‹ ВЫХОД</string>
+    <string name="car_recs">ЗАПИСИ</string>
+    <string name="car_pick_station">Выберите станцию</string>
+    <string name="car_favorites">ИЗБРАННОЕ</string>
+    <string name="car_genres_section">ЖАНРЫ</string>
+    <string name="car_station_count" formatted="true">%1$s ст.</string>
+    <string name="log_clear">ОЧИСТИТЬ</string>
 </resources>
