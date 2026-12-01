@@ -288,6 +288,19 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
         a.playList(list.map { MediaIds.recording(it.id) }, MediaIds.recording(r.id), startMs = 0L)
     }
 
+    private var clipJob: kotlinx.coroutines.Job? = null
+
+    /** A paragraph of the lyrics from a saved recording: plays [startMs]..[endMs] and pauses there. */
+    fun playClip(recordingId: String, startMs: Long, endMs: Long) {
+        val a = actions ?: return
+        DebugLog.i("RecPlay", "абзац из записи $recordingId: ${startMs / 1000.0}–${endMs / 1000.0} с")
+        a.playClip(MediaIds.recording(recordingId), startMs, endMs)
+        clipJob?.cancel()
+        clipJob = viewModelScope.launch {
+            do { kotlinx.coroutines.delay(CLIP_TICK_MS) } while (a.clipTick())
+        }
+    }
+
     fun toggleRecPlay() {
         actions?.toggleRecording()
     }
@@ -327,3 +340,6 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
         super.onCleared()
     }
 }
+
+/** how often a paragraph played from a recording checks whether it reached its end */
+private const val CLIP_TICK_MS = 50L

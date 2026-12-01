@@ -4,9 +4,11 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -59,6 +61,7 @@ import androidx.compose.ui.unit.sp
 import app.smradio.R
 import app.smradio.lyrics.LrcLine
 import app.smradio.lyrics.LyricsSync
+import app.smradio.lyrics.ParagraphClip
 import app.smradio.lyrics.Paragraphs
 import app.smradio.lyrics.SmoothClock
 import app.smradio.text.asString
@@ -88,6 +91,10 @@ fun LyricsScreen(
     onBack: () -> Unit,
     /** a text opened for reading: no song position, no timing controls */
     reader: Boolean = false,
+    /** the reader: the saved recording of this song ("POWER 106 · 01.12") to play paragraphs from; null hides it */
+    listenFrom: String? = null,
+    listenDurationMs: Long? = null,
+    onPlayClip: (ParagraphClip.Range) -> Unit = {},
     /** star state; null hides the star (nothing to save yet) */
     saved: Boolean? = null,
     onToggleSave: () -> Unit = {},
@@ -107,6 +114,10 @@ fun LyricsScreen(
     var manual by remember(state.song) { mutableStateOf<Pair<Long, Long>?>(null) }
     // taps translate paragraphs instead of setting the timing (on from the start in the reader)
     var translateMode by rememberSaveable(reader) { mutableStateOf(reader) }
+    // the reader with a recording: taps play paragraphs from it, a hold on the sung line sets the offset
+    var listenMode by rememberSaveable { mutableStateOf(false) }
+    val canListen = reader && listenFrom != null && state.lyrics?.lines?.isNotEmpty() == true
+    val listening = canListen && listenMode
     LaunchedEffect(Unit) {
         while (true) {
             now = System.currentTimeMillis()
@@ -160,7 +171,8 @@ fun LyricsScreen(
                         val context = LocalContext.current
                         val copied = stringResource(R.string.lyrics_copied)
                         Text(
-                            stringResource(R.string.lyrics_copy), color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 12.sp,
+                            // with four buttons in the strip the copy button is only its sign
+                            if (canListen) "⧉" else stringResource(R.string.lyrics_copy), color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 12.sp,
                             modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable {
                                 clipboard.setText(AnnotatedString(lyricsText(state.song, l)))
                                 android.widget.Toast.makeText(context, copied, android.widget.Toast.LENGTH_SHORT).show()
@@ -172,7 +184,17 @@ fun LyricsScreen(
                                 fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 12.sp,
                                 modifier = Modifier.padding(start = 4.dp).clip(RoundedCornerShape(8.dp))
                                     .background(if (translateMode) Sand else Bg)
-                                    .clickable { translateMode = !translateMode }
+                                    .clickable { translateMode = !translateMode; if (translateMode) listenMode = false }
+                                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                            )
+                        }
+                        if (canListen) {
+                            Text(
+                                stringResource(R.string.lyrics_listen), color = if (listening) Bg else Sand,
+                                fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 12.sp,
+                                modifier = Modifier.padding(start = 4.dp).clip(RoundedCornerShape(8.dp))
+                                    .background(if (listening) Sand else Bg)
+                                    .clickable { listenMode = !listenMode; if (listenMode) translateMode = false }
                                     .padding(horizontal = 8.dp, vertical = 6.dp),
                             )
                         }
@@ -234,11 +256,17 @@ fun LyricsScreen(
                         tapped != null -> tapped.first + (now - tapped.second)
                         else -> null
                     }
-                    if (!reader && !translateMode) Note(stringResource(if (heard == null && tapped == null) R.string.lyrics_no_position else R.string.lyrics_tap_hint))
-                    SyncedLines(lines, if (reader) null else shown, now, Modifier.weight(1f), overrides, busyLines, plain = false) { i ->
+                    if (listening) Note(stringResource(R.string.lyrics_listen_hint, listenFrom.orEmpty()))
+                    else if (!reader && !translateMode) Note(stringResource(if (heard == null && tapped == null) R.string.lyrics_no_position else R.string.lyrics_tap_hint))
+                    val holdSung: (Int) -> Unit = { i -> heard?.let { onSetOffset(lines[i].timeMs - it) } }
+                    val onHold = if (listening) holdSung else null
+                    SyncedLines(lines, if (reader && !listening) null else shown, now, Modifier.weight(1f), overrides, busyLines, plain = false, onLineHold = onHold) { i ->
                         val lineAt = lines[i].timeMs
                         when {
                             translateMode -> paragraphOf[i]?.let(onToggleParagraph)
+                            listening -> paragraphOf[i]?.let { p ->
+                                ParagraphClip.of(lines, paragraphs[p], offsetMs, listenDurationMs)?.let(onPlayClip)
+                            }
                             reader -> Unit
                             heard != null -> onSetOffset(lineAt - heard)
                             else -> manual = lineAt to System.currentTimeMillis()
@@ -247,7 +275,7 @@ fun LyricsScreen(
                 }
             }
         }
-        if (lines.isNotEmpty() && !reader) {
+        if (lines.isNotEmpty() && (!reader || listening)) {
             Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 ShiftButton(stringResource(R.string.lyrics_minus_big)) { onShift(-BIG_STEP_MS) }
                 ShiftButton(stringResource(R.string.lyrics_minus_small)) { onShift(-SMALL_STEP_MS) }
@@ -270,6 +298,7 @@ fun LyricsScreen(
 }
 
 /** The lines, the current one large and lit, its neighbours bright, the rest dim. [positionMs] null = no highlight. */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun SyncedLines(
     lines: List<LrcLine>,
@@ -282,6 +311,8 @@ private fun SyncedLines(
     busy: Set<Int>,
     /** text without timing: blank lines are gaps, not "♪" */
     plain: Boolean,
+    /** a long press on a line; null: none */
+    onLineHold: ((Int) -> Unit)? = null,
     onLineTap: (Int) -> Unit,
 ) {
     val current = positionMs?.let { LyricsSync.indexAt(lines, it) } ?: -1
@@ -312,7 +343,8 @@ private fun SyncedLines(
                 fontSize = if (i == current) 21.sp else 17.sp,
                 lineHeight = if (i == current) 28.sp else 24.sp,
                 fontWeight = if (i == current) FontWeight.Bold else FontWeight.Normal,
-                modifier = Modifier.fillMaxWidth().clickable { onLineTap(i) }.padding(vertical = if (plain && line.text.isEmpty()) 2.dp else 5.dp),
+                modifier = Modifier.fillMaxWidth()
+                    .combinedClickable(onLongClick = onLineHold?.let { hold -> { hold(i) } }) { onLineTap(i) }.padding(vertical = if (plain && line.text.isEmpty()) 2.dp else 5.dp),
             )
         }
     }

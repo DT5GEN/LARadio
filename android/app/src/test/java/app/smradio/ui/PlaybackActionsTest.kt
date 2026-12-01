@@ -17,11 +17,12 @@ class PlaybackActionsTest {
         override var playWhenReady = false
         override var state = State.IDLE
         override var durationMs: Long? = null
+        override var positionMs = 0L
         override fun setItems(ids: List<String>, index: Int, startMs: Long?) { calls += "set ${ids.joinToString(",")} @$index from ${startMs ?: "live"}"; itemCount = ids.size; currentId = ids[index] }
         override fun prepare() { calls += "prepare" }
         override fun play() { calls += "play" }
         override fun pause() { calls += "pause" }
-        override fun seekTo(ms: Long) { calls += "seek $ms" }
+        override fun seekTo(ms: Long) { calls += "seek $ms"; positionMs = ms }
         override fun seekToStart() { calls += "start" }
         override fun next() { calls += "next" }
         override fun previous() { calls += "previous" }
@@ -101,5 +102,41 @@ class PlaybackActionsTest {
         player.currentId = "a"
         assertTrue(actions.goLive())
         assertEquals(listOf("live"), player.calls)
+    }
+
+    // a paragraph of the lyrics played from a saved recording: from its start, paused at its end
+
+    @Test fun `a paragraph loads the recording at its start and plays`() {
+        actions.playClip("rec:1", startMs = 9_600, endMs = 15_300)
+        assertEquals(listOf("set rec:1 @0 from 9600", "prepare", "play"), player.calls)
+    }
+
+    @Test fun `in the recording that is already loaded a paragraph only seeks`() {
+        player.currentId = "rec:1"; player.itemCount = 1; player.state = State.READY
+        actions.playClip("rec:1", startMs = 9_600, endMs = 15_300)
+        assertEquals(listOf("seek 9600", "play"), player.calls)
+    }
+
+    @Test fun `the paragraph pauses at its end`() {
+        actions.playClip("rec:1", startMs = 9_600, endMs = 15_300)
+        player.playWhenReady = true
+        player.positionMs = 12_000
+        assertTrue(actions.clipTick())
+        player.positionMs = 15_300
+        assertFalse(actions.clipTick())
+        assertEquals("pause", player.calls.last())
+        assertFalse(actions.clipTick())
+    }
+
+    @Test fun `pause or another item ends the paragraph without touching the player`() {
+        actions.playClip("rec:1", startMs = 0, endMs = 5_000)
+        player.playWhenReady = false
+        assertFalse(actions.clipTick())
+        actions.playClip("rec:1", startMs = 0, endMs = 5_000)
+        player.playWhenReady = true
+        player.currentId = "kiis"
+        val before = player.calls.size
+        assertFalse(actions.clipTick())
+        assertEquals(before, player.calls.size)
     }
 }
