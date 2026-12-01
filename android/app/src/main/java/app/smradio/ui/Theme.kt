@@ -48,6 +48,8 @@ val Panel2 = Color(0xFF0A1D10)
 val TextMain = Color(0xFFC8FFD4)   // pale phosphor
 val Muted = Color(0xFF5FBF7A)      // dim phosphor
 val Line = Color(0xFF14401F)
+/** the classic yellow star of saved lyrics */
+val Star = Color(0xFFFFD54A)
 val Sand = Color(0xFFFFB000)       // amber
 val Lit = Color(0xFF39FF6A)        // bright phosphor
 val Dim = Color(0xFF0F4A22)

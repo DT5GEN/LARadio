@@ -17,7 +17,7 @@ class LrclibLyrics(
     private val http: OkHttpClient,
     private val dir: File,
     private val now: () -> Long = System::currentTimeMillis,
-) : LyricsRepository {
+) : LyricsRepository, LyricsSearch {
     override suspend fun find(song: Song): Lyrics? {
         dir.mkdirs()
         val key = key(song)
@@ -46,6 +46,14 @@ class LrclibLyrics(
         val found = LrclibJson.search(sBody)
         if (found == null) miss.writeText("") else File(dir, "$key.search").writeText(sBody)
         return found
+    }
+
+    /** Free search by artist, title or words (not cached: the user types what he looks for). */
+    override suspend fun search(query: String): List<LyricsHit> {
+        val url = BASE.newBuilder().addPathSegment("search").addQueryParameter("q", query.trim()).build()
+        val (code, body) = call(url)
+        if (code != 200 || body == null) throw IOException("LRCLIB HTTP $code")
+        return LrclibJson.hits(body)
     }
 
     private fun call(url: HttpUrl): Pair<Int, String?> =

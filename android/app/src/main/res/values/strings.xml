@@ -312,4 +312,19 @@
     <string name="lyrics_shift" formatted="true">%1$s с</string>
     <string name="lyrics_tap_hint">Нажмите на строку, которая звучит сейчас, — текст подстроится.</string>
     <string name="lyrics_source">Тексты: LRCLIB (lrclib.net). Хранятся только в памяти телефона.</string>
+
+    <!-- Saved lyrics -->
+    <string name="recs_lyrics">♪ ТЕКСТЫ</string>
+    <string name="saved_lyrics_title">Тексты песен</string>
+    <string name="saved_lyrics_tab_saved" formatted="true">★ СОХРАНЁННЫЕ · %1$d</string>
+    <string name="saved_lyrics_tab_search">ПОИСК В БАЗЕ</string>
+    <string name="saved_lyrics_query">Исполнитель, название или слова</string>
+    <string name="saved_lyrics_empty">Здесь будут тексты, отмеченные звёздочкой ☆ на странице текста песни или в поиске.</string>
+    <string name="saved_lyrics_nothing">Ничего не найдено.</string>
+    <string name="saved_lyrics_search_hint">Введите хотя бы две буквы: исполнителя, название или строчку из песни.</string>
+    <string name="saved_lyrics_search_error" formatted="true">Поиск не удался: %1$s</string>
+    <string name="saved_lyrics_synced">с разметкой</string>
+    <string name="saved_lyrics_plain">только текст</string>
+    <string name="lyrics_copy">⧉ КОПИРОВАТЬ</string>
+    <string name="lyrics_copied">Текст скопирован</string>
 </resources>

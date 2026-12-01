@@ -16,6 +16,10 @@ sealed interface Destination {
     data object CarRecordings : Destination
     /** lyrics of the song that plays */
     data object Lyrics : Destination
+    /** starred lyrics and the search in the lyrics database */
+    data object SavedLyrics : Destination
+    /** a text opened from the saved list or the search */
+    data object LyricsReader : Destination
 }
 
 /**
@@ -42,7 +46,7 @@ data class BackStack(val entries: List<Destination> = emptyList()) {
         private val simple: Map<String, Destination> = listOf(
             Destination.Eq, Destination.Settings, Destination.Recordings, Destination.Schedule, Destination.Countries,
             Destination.Log, Destination.Proxy, Destination.CountryRules, Destination.Car, Destination.CarRecordings,
-            Destination.Lyrics,
+            Destination.Lyrics, Destination.SavedLyrics, Destination.LyricsReader,
         ).associateBy { it.toString().lowercase() }
 
         private fun token(d: Destination): String = when (d) {

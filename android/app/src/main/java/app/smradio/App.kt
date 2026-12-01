@@ -47,8 +47,12 @@ class AppContainer(context: Context) {
     val recordings = RecordingStore(context.applicationContext)
     val recorder = TrackRecorder(context.applicationContext, recordings, http)
     val schedule = ScheduleStore(context.applicationContext)
-    val lyrics: app.smradio.lyrics.LyricsRepository =
-        app.smradio.lyrics.LrclibLyrics(http, java.io.File(context.applicationContext.cacheDir, "lyrics"))
+    private val lrclib = app.smradio.lyrics.LrclibLyrics(http, java.io.File(context.applicationContext.cacheDir, "lyrics"))
+    val lyrics: app.smradio.lyrics.LyricsRepository = lrclib
+    val lyricsSearch: app.smradio.lyrics.LyricsSearch = lrclib
+    /** starred lyrics: in files, not cache (the system may clear the cache) */
+    val savedLyrics: app.smradio.lyrics.SavedLyricsLibrary =
+        app.smradio.lyrics.FileSavedLyricsLibrary(java.io.File(context.applicationContext.filesDir, "saved-lyrics.json"))
 
     /** lives as long as the process: background work that must not depend on a screen */
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
