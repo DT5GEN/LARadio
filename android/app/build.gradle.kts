@@ -65,6 +65,8 @@ dependencies {
     implementation(libs.okhttp)
 
     implementation(libs.kotlinx.serialization.json)
+    implementation(libs.mlkit.translate)
+    implementation(libs.mlkit.language.id)
     implementation(libs.kotlinx.coroutines.android)
 
     testImplementation(libs.junit)

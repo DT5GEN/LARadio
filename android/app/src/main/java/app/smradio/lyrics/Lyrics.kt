@@ -15,3 +15,8 @@ data class LyricsHit(val song: Song, val album: String?, val lyrics: Lyrics)
 interface LyricsSearch {
     suspend fun search(query: String): List<LyricsHit>
 }
+
+/** Translates a piece of lyrics into the language [to] (BCP-47 code), detecting the source language itself. */
+interface Translator {
+    suspend fun translate(text: String, to: String): String
+}

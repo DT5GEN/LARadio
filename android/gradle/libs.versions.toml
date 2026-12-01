@@ -14,6 +14,9 @@ junit = "4.13.2"
 libv2ray = "26.11.9"
 
 [libraries]
+# lyrics translation on the phone (models ~30 MB per language are downloaded on first use)
+mlkit-translate = { module = "com.google.mlkit:translate", version = "17.0.3" }
+mlkit-language-id = { module = "com.google.mlkit:language-id", version = "17.0.6" }
 androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "coreKtx" }
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activityCompose" }
 androidx-lifecycle-viewmodel-compose = { module = "androidx.lifecycle:lifecycle-viewmodel-compose", version.ref = "lifecycle" }
