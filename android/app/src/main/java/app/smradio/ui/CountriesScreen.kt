@@ -54,6 +54,8 @@ import app.smradio.R
 import app.smradio.data.COUNTRIES
 import app.smradio.data.DEFAULT_GENRES
 import app.smradio.data.flagOf
+import app.smradio.text.UiText
+import app.smradio.text.asString
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 
@@ -88,14 +90,14 @@ fun CountriesScreen(
     onToggle: (String) -> Unit,
     onSync: (String) -> Unit,
     onSyncAll: () -> Unit,
-    userMsg: Pair<String, Boolean>?,
+    userMsg: Pair<UiText, Boolean>?,
     userBusy: Boolean,
     onAddStation: (code: String, name: String, url: String, genre: String, freq: String) -> Unit,
     onImport: (code: String, uri: android.net.Uri) -> Unit,
     onClearMsg: () -> Unit,
 ) {
     // a refused tap gets a short explanation above the row (testers did not understand the silent limit)
-    var hint by remember { mutableStateOf<Pair<String, String>?>(null) } // row id, text
+    var hint by remember { mutableStateOf<Pair<String, UiText>?>(null) } // row id, text
     LaunchedEffect(hint) { if (hint != null) { delay(3_500); hint = null } }
     val tap: (Entry) -> Unit = { e ->
         when (CountryTabs.toggle(selected, e.id)) {
@@ -152,7 +154,7 @@ fun CountriesScreen(
                 val sub = when {
                     e.id == "la" -> stringResource(R.string.countries_la_sub)
                     st?.busy == true -> stringResource(R.string.countries_updating)
-                    !st?.error.isNullOrEmpty() -> st?.error ?: ""
+                    st?.error != null -> st.error.asString()
                     i != null -> stringResource(R.string.countries_info, i.second, ago(i.first))
                     else -> stringResource(R.string.countries_not_loaded)
                 }
@@ -216,7 +218,7 @@ fun CountriesScreen(
             }
             userMsg?.let { (text, isErr) ->
                 Text(
-                    text, color = if (isErr) ErrorRed else Lit, fontFamily = FontFamily.Monospace, fontSize = 12.sp,
+                    text.asString(), color = if (isErr) ErrorRed else Lit, fontFamily = FontFamily.Monospace, fontSize = 12.sp,
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
                 )
             }
@@ -224,7 +226,7 @@ fun CountriesScreen(
             Spacer(Modifier.height(6.dp))
         }
         hint?.let { (id, text) ->
-            rowBounds[id]?.let { (top, height) -> HintBubble(text, rowTop = top - screenTop, rowHeight = height) { hint = null } }
+            rowBounds[id]?.let { (top, height) -> HintBubble(text.asString(), rowTop = top - screenTop, rowHeight = height) { hint = null } }
         }
     }
 }

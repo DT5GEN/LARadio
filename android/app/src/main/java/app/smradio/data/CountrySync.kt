@@ -3,21 +3,23 @@ package app.smradio.data
 import android.content.Context
 import android.util.Log
 import app.smradio.AppContainer
+import app.smradio.R
 import app.smradio.debug.DebugLog
+import app.smradio.text.UiText
+import java.io.File
+import java.io.IOException
+import java.net.InetAddress
+import java.net.UnknownHostException
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
+import okhttp3.Dns
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import java.io.File
-import java.io.IOException
-import java.net.InetAddress
-import java.net.UnknownHostException
-import java.util.concurrent.TimeUnit
-import okhttp3.Dns
 
 /** Stations of one country, downloaded by the app itself and kept in filesDir/synced-<cc>.json. */
 @Serializable
@@ -74,7 +76,7 @@ class CountrySync(private val context: Context, private val http: OkHttpClient) 
         val cc = code.uppercase()
         val raw = fetch(cc)
         val stations = convert(raw, cc, genreIds, MAX_PER_COUNTRY)
-        if (stations.isEmpty()) throw IOException("В базе нет подходящих станций для этой страны")
+        if (stations.isEmpty()) throw UserError(UiText.res(R.string.sync_no_stations), "в базе нет подходящих станций")
         val result = SyncedCountry(cc.lowercase(), System.currentTimeMillis(), stations)
         val tmp = File(context.filesDir, "synced-${cc.lowercase()}.tmp")
         tmp.writeText(json.encodeToString(SyncedCountry.serializer(), result))
@@ -141,7 +143,7 @@ class CountrySync(private val context: Context, private val http: OkHttpClient) 
                 if (errors.size >= 4) break
             }
         }
-        throw IOException("Нет связи с базой станций: " + errors.entries.joinToString("; ") { "${it.key}: ${it.value}" })
+        throw errors.entries.joinToString("; ") { "${it.key}: ${it.value}" }.let { UserError(UiText.res(R.string.sync_unreachable, it), "нет связи с базой станций: $it") }
     }
 
     /** Radio Browser records -> app stations (working ones only, deduplicated, popular first). */

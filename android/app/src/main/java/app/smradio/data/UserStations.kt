@@ -3,15 +3,17 @@ package app.smradio.data
 import android.content.Context
 import android.util.Log
 import app.smradio.AppContainer
+import app.smradio.R
+import app.smradio.text.UiText
+import java.io.File
+import java.io.IOException
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import java.io.File
-import java.io.IOException
-import java.util.concurrent.TimeUnit
 
 /** Stations the user added by hand or imported from a file: filesDir/user-stations.json. Never touched by country sync. */
 class UserStationStore(private val context: Context) {
@@ -98,15 +100,15 @@ class StreamChecker(http: OkHttpClient) {
         }
     }
 
-    /** Throws [IOException] with a short Russian explanation when the station cannot be played. */
+    /** Throws [UserError] with a short explanation for the user when the station cannot be played. */
     suspend fun check(address: String): Ok = withContext(Dispatchers.IO) {
         var url = address.trim()
-        if (!url.startsWith("http://") && !url.startsWith("https://")) throw IOException("Адрес должен начинаться с http:// или https://")
+        if (!url.startsWith("http://") && !url.startsWith("https://")) throw UserError(UiText.res(R.string.station_check_scheme), "адрес не http(s)")
         for (step in 0..3) {
             val req = Request.Builder().url(url).header("User-Agent", AppContainer.USER_AGENT).header("Icy-MetaData", "1").build()
             val next: String? = try {
                 client.newCall(req).execute().use { r ->
-                    if (!r.isSuccessful) throw IOException("станция ответила HTTP ${r.code}")
+                    if (!r.isSuccessful) throw UserError(UiText.res(R.string.station_check_http, r.code), "станция ответила HTTP ${r.code}")
                     val ct = (r.header("Content-Type") ?: "").lowercase()
                     val path = url.substringBefore('?').lowercase()
                     if (ct.contains("mpegurl") && path.endsWith(".m3u8") || path.endsWith(".m3u8")) {
@@ -116,12 +118,12 @@ class StreamChecker(http: OkHttpClient) {
                     if (isList) {
                         val body = r.body?.source()?.let { it.request(65_536); it.buffer.snapshot().utf8() } ?: ""
                         return@use PlaylistParser.parse(body).map { it.second }.firstOrNull { it.startsWith("http") }
-                            ?: throw IOException("в плейлисте нет адреса потока")
+                            ?: throw UserError(UiText.res(R.string.station_check_no_stream), "в плейлисте нет адреса потока")
                     }
                     val icy = r.headers.names().any { it.startsWith("icy-", ignoreCase = true) }
                     val audio = ct.startsWith("audio/") || ct.contains("ogg") || ct.contains("octet-stream") || ct.contains("mpeg") || ct.contains("aac") || icy
-                    if (!audio) throw IOException("это не аудиопоток ($ct)")
-                    val stream = r.body?.byteStream() ?: throw IOException("пустой ответ")
+                    if (!audio) throw UserError(UiText.res(R.string.station_check_not_audio, ct), "это не аудиопоток ($ct)")
+                    val stream = r.body?.byteStream() ?: throw UserError(UiText.res(R.string.station_check_empty), "пустой ответ")
                     val buf = ByteArray(8192)
                     var got = 0
                     while (got < 4096) {
@@ -129,7 +131,7 @@ class StreamChecker(http: OkHttpClient) {
                         if (n < 0) break
                         got += n
                     }
-                    if (got < 2048) throw IOException("поток не отдаёт звук")
+                    if (got < 2048) throw UserError(UiText.res(R.string.station_check_silent), "поток не отдаёт звук")
                     val format = when {
                         ct.contains("aac") -> "aac"
                         ct.contains("ogg") -> "ogg"
@@ -142,10 +144,10 @@ class StreamChecker(http: OkHttpClient) {
             } catch (e: IOException) {
                 throw e
             } catch (e: Exception) {
-                throw IOException(e.message ?: "ошибка")
+                throw e.message?.let { IOException(it) } ?: UserError(UiText.res(R.string.error_generic), "ошибка")
             }
             url = next ?: break
         }
-        throw IOException("не удалось получить поток по этому адресу")
+        throw UserError(UiText.res(R.string.station_check_failed), "не удалось получить поток по этому адресу")
     }
 }

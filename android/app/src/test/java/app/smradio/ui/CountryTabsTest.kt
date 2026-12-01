@@ -1,5 +1,7 @@
 package app.smradio.ui
 
+import app.smradio.R
+import app.smradio.text.UiText
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -18,8 +20,8 @@ class CountryTabsTest {
         assertEquals(CountryTabs.Toggle.Changed(listOf("la", "se")), CountryTabs.toggle(listOf("la", "es", "se"), "es"))
 
     @Test fun `the hint names the country that was tapped`() =
-        assertEquals(
-            "Во вкладках может быть только 3 страны. Уберите одну из выбранных, чтобы добавить «Украина».",
-            CountryTabs.tooManyHint("Украина"),
-        )
+        assertEquals(UiText.res(R.string.countries_too_many, 3, "Украина"), CountryTabs.tooManyHint("Украина"))
+
+    @Test fun `the last country hint is a resource`() =
+        assertEquals(UiText.res(R.string.countries_last_one), CountryTabs.LAST_ONE_HINT)
 }

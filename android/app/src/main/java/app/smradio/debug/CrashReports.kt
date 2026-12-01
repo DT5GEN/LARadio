@@ -3,6 +3,7 @@ package app.smradio.debug
 import android.content.Context
 import android.content.Intent
 import androidx.core.content.FileProvider
+import app.smradio.R
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -72,7 +73,7 @@ object CrashReports {
             putExtra(Intent.EXTRA_SUBJECT, name)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-        ctx.startActivity(Intent.createChooser(send, "Отправить отчёт о падении").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        ctx.startActivity(Intent.createChooser(send, ctx.getString(R.string.crash_share_chooser)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 
     private val STAMP = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US)

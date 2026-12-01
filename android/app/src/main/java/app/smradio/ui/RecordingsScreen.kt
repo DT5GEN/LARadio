@@ -46,6 +46,7 @@ import app.smradio.R
 import app.smradio.data.Genre
 import app.smradio.playback.rec.RecPlayState
 import app.smradio.playback.rec.Recording
+import app.smradio.text.asString
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -161,7 +162,7 @@ fun RecordingsScreen(
                     color = TextMain, fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
                 if (play.error != null) {
-                    Text(play.error, color = Color(0xFFE0A030), fontFamily = FontFamily.Monospace, fontSize = 12.sp)
+                    Text(play.error.asString(), color = Color(0xFFE0A030), fontFamily = FontFamily.Monospace, fontSize = 12.sp)
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(clock(play.posMs / 1000), color = Lit, fontFamily = FontFamily.Monospace, fontSize = 12.sp)

@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -19,10 +20,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -37,6 +38,7 @@ import androidx.compose.ui.unit.sp
 import app.smradio.playback.LiveDelay
 import app.smradio.playback.rec.RecPlayState
 import app.smradio.playback.rec.RecState
+import app.smradio.text.asString
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 
@@ -60,6 +62,7 @@ internal fun MiniPlayer(
     debug: Boolean,
     onLog: () -> Unit,
     onCancelArm: () -> Unit = {},
+    onStopBackground: () -> Unit = {},
 ) {
     // station, track and the info line scroll one after another
     val lines = rememberMarqueeSequence(if (recPlay.id != null) 2 else 3)
@@ -78,7 +81,7 @@ internal fun MiniPlayer(
         if (recPlay.id != null) {
             RecProgress(recPlay, onRecSeek, onRecStop)
         } else {
-            InfoLine(ui.info, bufferedSec, sleepEnd, rec, onRec, eqOn, onEq, onCancelArm, lines)
+            InfoLine(ui.info.asString(), bufferedSec, sleepEnd, rec, onRec, eqOn, onEq, onCancelArm, lines, onStopBackground)
         }
         if (debug) {
             LogConsole(Modifier.fillMaxWidth().height(100.dp).padding(bottom = 8.dp), onLog)
@@ -153,6 +156,7 @@ internal fun InfoLine(
     onEq: () -> Unit,
     onCancelArm: () -> Unit = {},
     lines: MarqueeSequence? = null,
+    onStopBackground: () -> Unit = {},
 ) {
     val buffered by bufferedSec.collectAsState()
     val end by sleepEnd.collectAsState()
@@ -164,17 +168,11 @@ internal fun InfoLine(
             delay(1_000)
         }
     }
-    val parts = buildList {
-        if (buffered > 0) add(T.buffer(buffered))
-        end?.let {
-            val left = ((it - now) / 1000).coerceAtLeast(0)
-            add(T.sleep((left / 60).toInt(), (left % 60).toInt()))
-        }
-    }
+    val sleepLeft = end?.let { ((it - now) / 1000).coerceAtLeast(0) }
     val left = when {
         rec.recording -> T.recording(clock(rec.seconds)) + (rec.title?.let { "  $it" } ?: "")
         rec.armed -> T.waitingSong(clock(rec.seconds)) + (rec.title?.let { T.nowPlaying(it) } ?: "")
-        rec.message != null -> rec.message
+        rec.message != null -> rec.message.asString()
         rec.background != null -> T.background(rec.background)
         else -> info
     }
@@ -182,28 +180,55 @@ internal fun InfoLine(
         MarqueeText(
             left, color = if (rec.recording) ErrorRed else if (rec.armed || rec.message != null) Sand else Muted,
             fontFamily = FontFamily.Monospace, fontSize = 11.sp,
-            modifier = Modifier.weight(1f), sequence = lines, slot = 2,
+            modifier = Modifier.weight(1f).padding(end = 2.dp), sequence = lines, slot = 2,
         )
-        if (parts.isNotEmpty() && !rec.recording) {
-            Text(parts.joinToString("   "), color = Muted, fontFamily = FontFamily.Monospace, fontSize = 11.sp, maxLines = 1)
-        }
+        if (buffered > 0) StatChip(T.BUFFER, T.bufferValue(buffered))
+        if (sleepLeft != null) StatChip(T.SLEEP, T.sleepValue((sleepLeft / 60).toInt(), (sleepLeft % 60).toInt()))
         if (rec.armed) InfoChip("✕", false, Muted, onCancelArm)
-        InfoChip(if (rec.recording) T.STOP else if (rec.armed) T.NOW else T.REC, rec.recording || rec.armed, if (rec.recording || rec.canRecord || rec.armed) ErrorRed else Dim, onRec)
+        else if (rec.background != null && !rec.backgroundHere) InfoChip("■", false, Muted, onStopBackground)
+        val recBusy = rec.recording || rec.armed || rec.backgroundHere
+        InfoChip(
+            if (rec.recording) T.STOP else if (rec.armed) T.NOW else if (rec.backgroundHere) T.STOP_BACKGROUND else T.REC,
+            recBusy, if (recBusy || rec.canRecord) ErrorRed else Dim, onRec,
+        )
         InfoChip("EQ", eqOn, if (eqOn) Lit else Muted, onEq)
     }
 }
 
 @Composable
 internal fun InfoChip(text: String, filled: Boolean, color: Color, onClick: () -> Unit) {
-    Text(
-        text, color = color, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1,
-        modifier = Modifier
+    Box(
+        Modifier
             .padding(start = 6.dp)
+            .height(CHIP_HEIGHT)
             .clip(RoundedCornerShape(8.dp))
             .border(BorderStroke(1.dp, color.copy(alpha = if (filled) 0.9f else 0.4f)), RoundedCornerShape(8.dp))
             .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 8.dp),
-    )
+            .padding(horizontal = 10.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(text, color = color, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1)
+    }
+}
+
+/** All chips of the info line share one height, so their borders line up. */
+private val CHIP_HEIGHT = 36.dp
+
+/** A read-only value in a chip of the same height as the buttons: a small label over the value ("БУФЕР" / "20с"). */
+@Composable
+private fun StatChip(label: String, value: String) {
+    Column(
+        Modifier
+            .padding(start = 6.dp)
+            .height(CHIP_HEIGHT)
+            .border(BorderStroke(1.dp, Muted.copy(alpha = 0.4f)), RoundedCornerShape(8.dp))
+            .padding(horizontal = 7.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(label, color = Muted, fontFamily = FontFamily.Monospace, fontSize = 9.sp, lineHeight = 10.sp, maxLines = 1)
+        Text(value, color = Lit, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 11.sp, lineHeight = 13.sp, maxLines = 1)
+    }
 }
 
 internal fun clock(sec: Int) = "%d:%02d".format(sec / 60, sec % 60)

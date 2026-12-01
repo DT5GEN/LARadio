@@ -4,6 +4,7 @@ import app.smradio.data.ProxyConfig
 import app.smradio.data.ProxyProfile
 import app.smradio.data.ProxyRouter
 import app.smradio.data.RoutingControl
+import app.smradio.text.UiText
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -28,7 +29,7 @@ class RoutingViewModelTest {
         }
         override fun importText(text: String, name: String) = ProxyRouter.ImportReport(1, 1, 0, emptyList(), emptyList())
         override fun remove(index: Int) { config.value = config.value.copy(profiles = config.value.profiles.filterIndexed { i, _ -> i != index }) }
-        override fun test(i: Int): String { tested += i; return "✓ $i" }
+        override fun test(i: Int): UiText { tested += i; return UiText.Raw("✓ $i") }
     }
 
     private val dispatcher = UnconfinedTestDispatcher()
@@ -44,7 +45,7 @@ class RoutingViewModelTest {
 
     @Test fun `a test result appears next to its profile`() {
         vm.test(1)
-        assertEquals("✓ 1", vm.tests.value[1])
+        assertEquals(UiText.Raw("✓ 1"), vm.tests.value[1])
     }
 
     @Test fun `test all checks every profile`() {
@@ -68,5 +69,5 @@ class RoutingViewModelTest {
     }
 
     @Test fun `import returns the report shown on the screen`() =
-        assertTrue(vm.importLinks("", "socks5://c:3").isNotEmpty())
+        assertTrue(vm.importLinks("", "socks5://c:3").resolve { id, _ -> "$id" }.isNotEmpty())
 }

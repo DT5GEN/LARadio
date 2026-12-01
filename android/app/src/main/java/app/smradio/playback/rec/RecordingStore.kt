@@ -5,12 +5,13 @@ import android.net.Uri
 import android.provider.MediaStore
 import android.util.Log
 import app.smradio.debug.DebugLog
+import app.smradio.text.UiText
+import java.io.File
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
-import java.io.File
 
 /** One saved song. Tags (station, genres) are what the "Записи" screen filters by. */
 @Serializable
@@ -149,5 +150,5 @@ data class RecPlayState(
     val posMs: Int = 0,
     val durMs: Int = 0,
     /** why the file could not be played, shown under the title */
-    val error: String? = null,
+    val error: UiText? = null,
 )

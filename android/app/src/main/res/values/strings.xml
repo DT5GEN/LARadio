@@ -36,8 +36,10 @@
     <string name="rec_now">● СЕЙЧАС</string>
     <string name="rec_waiting_short">◌ ЖДУ</string>
     <string name="back_to_radio">✕ РАДИО</string>
-    <string name="info_buffer" formatted="true">БУФЕР %1$dс</string>
-    <string name="info_sleep" formatted="true">СОН %1$d:%2$02d</string>
+    <string name="info_buffer_label">БУФЕР</string>
+    <string name="info_buffer_value" formatted="true">%1$dс</string>
+    <string name="info_sleep_label">СОН</string>
+    <string name="info_sleep_value" formatted="true">%1$d:%2$02d</string>
     <string name="info_recording" formatted="true">● ЗАПИСЬ %1$s</string>
     <string name="info_waiting_song" formatted="true">◌ ЖДУ НОВУЮ ПЕСНЮ %1$s</string>
     <string name="info_now_playing" formatted="true">\u0020· сейчас: %1$s</string>
@@ -221,4 +223,69 @@
     <string name="schedule_favorites">ИЗБРАННОЕ</string>
     <string name="schedule_other">ДРУГОЕ</string>
     <string name="schedule_found" formatted="true">НАЙДЕНО: %1$d</string>
+
+    <!-- Messages from logic: countries, station check, recorder, scheduled recording -->
+    <string name="error_generic">ошибка</string>
+    <string name="countries_too_many" formatted="true">Во вкладках может быть только %1$d страны. Уберите одну из выбранных, чтобы добавить «%2$s».</string>
+    <string name="countries_last_one">Должна остаться хотя бы одна страна.</string>
+    <string name="countries_checking">Проверяю доступ к станции…</string>
+    <string name="countries_not_added" formatted="true">Не добавлено: %1$s</string>
+    <string name="countries_reading_file">Читаю файл…</string>
+    <string name="countries_import_failed" formatted="true">Импорт не удался: %1$s</string>
+    <string name="countries_error_no_name">введите название</string>
+    <string name="countries_station_exists">Такая станция уже есть.</string>
+    <string name="countries_station_added" formatted="true">Станция «%1$s» добавлена.</string>
+    <string name="countries_file_unreadable">не удалось открыть файл</string>
+    <string name="countries_import_all_known">Все станции из файла уже были добавлены.</string>
+    <string name="countries_imported" formatted="true">Импортировано станций: %1$d. Рабочий ли поток, проверяется при запуске.</string>
+    <string name="countries_tab_full">Страна не выбрана: уберите одну из трёх, чтобы увидеть её вкладку.</string>
+    <string name="countries_tab_added">Страна добавлена во вкладки.</string>
+    <string name="station_check_scheme">Адрес должен начинаться с http:// или https://</string>
+    <string name="station_check_http" formatted="true">станция ответила HTTP %1$d</string>
+    <string name="station_check_no_stream">в плейлисте нет адреса потока</string>
+    <string name="station_check_not_audio" formatted="true">это не аудиопоток (%1$s)</string>
+    <string name="station_check_empty">пустой ответ</string>
+    <string name="station_check_silent">поток не отдаёт звук</string>
+    <string name="station_check_failed">не удалось получить поток по этому адресу</string>
+    <string name="sync_no_stations">В базе нет подходящих станций для этой страны</string>
+    <string name="sync_unreachable" formatted="true">Нет связи с базой станций: %1$s</string>
+    <string name="import_no_stations">в файле не нашлось подходящих станций</string>
+    <string name="rec_arm_cancelled">Ожидание песни отменено</string>
+    <string name="rec_format_unsupported">Формат потока не поддерживается для записи</string>
+    <string name="rec_started" formatted="true">● ПОШЛА ЗАПИСЬ: %1$s</string>
+    <string name="rec_arm_timeout">Новая песня не началась за 15 минут — ожидание снято</string>
+    <string name="rec_hls">Станция вещает по HLS — запись таких станций пока не поддерживается</string>
+    <string name="rec_station_format_unsupported">Формат потока этой станции не поддерживается для записи</string>
+    <string name="rec_not_ready">Подождите: поток ещё подключается</string>
+    <string name="rec_arm_after_jingle">Сейчас заставка или реклама — жду следующую песню (REC ещё раз — писать сразу)</string>
+    <string name="rec_arm_song_started">Эта песня началась до подключения — жду следующую и запишу её целиком (REC ещё раз — писать сразу)</string>
+    <string name="rec_confirm_jingle">Похоже на рекламу или джингл. Если слышите песню — нажмите REC ещё раз, запишу как есть</string>
+    <string name="rec_title_air" formatted="true">Эфир %1$s</string>
+    <string name="rec_air_running">Идёт запись эфира — нажмите СТОП, чтобы сохранить</string>
+    <string name="rec_file_failed">Не удалось создать файл</string>
+    <string name="rec_title_from" formatted="true">Запись с %1$s</string>
+    <string name="rec_forced">Пишу по вашему решению — остановлюсь, когда начнётся следующая песня (или нажмите СТОП)</string>
+    <string name="rec_background_busy">Одна песня уже дописывается в фоне — эта сохранена до текущего места</string>
+    <string name="rec_unreadable">Файл сохранён, но система его не читает — пришлите журнал</string>
+    <string name="rec_too_short">Слишком коротко — не сохранено</string>
+    <string name="rec_save_failed">Не удалось сохранить</string>
+    <string name="rec_saved_partial" formatted="true">Сохранено (не с начала): %1$s</string>
+    <string name="rec_saved" formatted="true">Сохранено: %1$s</string>
+    <string name="rec_play_error" formatted="true">Файл не воспроизводится (%1$s)</string>
+    <string name="quality_high_short">ВЫС</string>
+    <string name="quality_medium_short">СРЕД</string>
+    <string name="quality_low_short">ЭКОН</string>
+    <string name="sched_preparing">Подготовка записи эфира…</string>
+    <string name="sched_file_title" formatted="true">Эфир %1$s %2$s</string>
+    <string name="sched_title" formatted="true">Эфир %1$s</string>
+    <string name="sched_done" formatted="true">Эфир записан: %1$s</string>
+    <string name="sched_done_details" formatted="true">%1$d МБ · %2$d мин</string>
+    <string name="sched_failed">Запись эфира не удалась</string>
+    <string name="sched_running" formatted="true">Запись эфира: %1$s</string>
+    <string name="sched_channel">Запись эфира по расписанию</string>
+    <string name="sched_stop">Остановить запись</string>
+    <string name="log_share_chooser">Отправить журнал</string>
+    <string name="crash_share_chooser">Отправить отчёт о падении</string>
+    <string name="hold_go_live">Вернуться в эфир</string>
+    <string name="rec_stop_background">■ ФОН</string>
 </resources>

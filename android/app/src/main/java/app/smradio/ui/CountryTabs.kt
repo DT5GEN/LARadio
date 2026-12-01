@@ -1,5 +1,8 @@
 package app.smradio.ui
 
+import app.smradio.R
+import app.smradio.text.UiText
+
 /** Rules of the country tabs on the main screen: at most [MAX], at least one. */
 object CountryTabs {
     const val MAX = 3
@@ -16,8 +19,7 @@ object CountryTabs {
         else -> Toggle.Changed(current + id)
     }
 
-    fun tooManyHint(countryName: String): String =
-        "Во вкладках может быть только $MAX страны. Уберите одну из выбранных, чтобы добавить «$countryName»."
+    fun tooManyHint(countryName: String): UiText = UiText.res(R.string.countries_too_many, MAX, countryName)
 
-    const val LAST_ONE_HINT = "Должна остаться хотя бы одна страна."
+    val LAST_ONE_HINT: UiText = UiText.res(R.string.countries_last_one)
 }

@@ -1,6 +1,9 @@
 package app.smradio.playback.rec
 
+import app.smradio.R
 import app.smradio.debug.DebugLog
+import app.smradio.text.UiText
+import app.smradio.text.resolve
 
 import android.content.Context
 import android.net.Uri
@@ -32,11 +35,13 @@ data class RecState(
     /** A recordable stream (MP3/AAC/OGG over HTTP) is currently flowing. */
     val canRecord: Boolean = false,
     /** Short result text ("Сохранено: ...") shown for a few seconds. */
-    val message: String? = null,
+    val message: UiText? = null,
     /** "whole song" mode: REC is armed and waits for the next song to start */
     val armed: Boolean = false,
     /** title of a song that is being finished in the background after the listener switched away */
     val background: String? = null,
+    /** that background recording belongs to the station playing now: REC stops it */
+    val backgroundHere: Boolean = false,
 )
 
 /** Which station the song comes from (becomes the tags used for filtering recordings). */
@@ -83,6 +88,8 @@ class TrackRecorder(
         /** returns (file name, uri) when kept */
         val close: (keep: Boolean) -> Pair<String, String>?,
         val ext: String,
+        /** the ICY title heard when the recording started (the file title can be "Запись с 21:05") */
+        val song: String? = title,
     ) {
         var bytes = 0L
         /** bytes dropped in front of the first whole audio frame */
@@ -142,7 +149,7 @@ class TrackRecorder(
     private var hlsMode = false
     private var sawTitle = false
     private var active: Active? = null
-    private var message: String? = null
+    private var message: UiText? = null
     private var armed: RecMeta? = null
     private var armedAt = 0L
     /** when the user was told "this looks like a jingle"; a second press soon after records anyway */
@@ -151,6 +158,8 @@ class TrackRecorder(
     /** the stream that is being tapped now (non-HLS), reopened by [Background] after a switch */
     private var streamUrl: String? = null
     private var background: Background? = null
+    /** the station the player is on, to tell whether the background recording is of this station */
+    private var currentStation: String? = null
     private val backgroundExec = Executors.newSingleThreadExecutor()
 
     // ICY parser state
@@ -167,6 +176,10 @@ class TrackRecorder(
                 synchronized(lock) {
                     when {
                         active != null -> finish()
+                        RecPress.stopsBackground(meta?.stationId ?: currentStation, background?.a?.meta?.stationId, recordingHere = false) -> {
+                            DebugLog.i("REC", "REC на станции фоновой записи: останавливаю «${background?.a?.title}»")
+                            stopBackgroundLocked()
+                        }
                         armed != null -> {
                             // a second press while waiting means "record right now"
                             armed = null
@@ -185,11 +198,22 @@ class TrackRecorder(
         }
     }
 
+    /** Stop the song that is finishing in the background and save it up to this moment. */
+    fun stopBackground() {
+        io.execute { synchronized(lock) { stopBackgroundLocked() } }
+    }
+
+    private fun stopBackgroundLocked() {
+        val b = background ?: return
+        b.stopRequested = true
+        publish(force = true)
+    }
+
     /** Cancel the "wait for the next song" state without recording. */
     fun disarm() {
         io.execute {
             synchronized(lock) {
-                if (armed != null) { armed = null; say("Ожидание песни отменено"); publish(force = true) }
+                if (armed != null) { armed = null; say(UiText.res(R.string.rec_arm_cancelled)); publish(force = true) }
             }
         }
     }
@@ -208,6 +232,7 @@ class TrackRecorder(
             synchronized(lock) {
                 // same station (re-issued play command, quality swap, reconnect): keep recording and the buffer
                 val a = active
+                if (newStationId != null) currentStation = newStationId
                 if (a != null && newStationId != null && a.meta?.stationId == newStationId) return
                 if (a != null) handOver(a)
                 armed = null
@@ -329,11 +354,11 @@ class TrackRecorder(
     private fun startArmed(m: Marker) {
         val meta = armed ?: return
         armed = null
-        val f = fmt ?: return say("Формат потока не поддерживается для записи")
-        val sink = openSink(m.title, meta.stationName ?: icyName, f) ?: return say("Не удалось создать файл")
+        val f = fmt ?: return say(UiText.res(R.string.rec_format_unsupported))
+        val sink = openSink(m.title, meta.stationName ?: icyName, f) ?: return say(UiText.res(R.string.rec_file_failed))
         active = Active(sink.first, m.title, partial = false, kind = RecPress.Kind.SONG, startedAt = SystemClock.elapsedRealtime(), meta = meta, close = sink.second, ext = f.ext)
         buzz(150)
-        say("● ПОШЛА ЗАПИСЬ: ${m.title}")
+        say(UiText.res(R.string.rec_started, m.title))
         publish(force = true)
     }
 
@@ -364,7 +389,7 @@ class TrackRecorder(
                 finish()
             }
         }
-        if (armed != null && now - armedAt > ARM_TIMEOUT_MS) { armed = null; say("Новая песня не началась за 15 минут — ожидание снято") }
+        if (armed != null && now - armedAt > ARM_TIMEOUT_MS) { armed = null; say(UiText.res(R.string.rec_arm_timeout)) }
         // prune by age and size
         while (chunks.size > 1 && (now - chunks.first().timeMs > BUFFER_MS || totalAbs - chunks.first().startAbs > MAX_BYTES)) {
             chunks.removeFirst()
@@ -406,16 +431,16 @@ class TrackRecorder(
         )
         val f = fmt
         when (decision) {
-            RecPress.Decision.HLS -> return say("Станция вещает по HLS — запись таких станций пока не поддерживается")
-            RecPress.Decision.UNSUPPORTED -> return say("Формат потока этой станции не поддерживается для записи")
-            RecPress.Decision.NOT_READY -> return say("Подождите: поток ещё подключается")
+            RecPress.Decision.HLS -> return say(UiText.res(R.string.rec_hls))
+            RecPress.Decision.UNSUPPORTED -> return say(UiText.res(R.string.rec_station_format_unsupported))
+            RecPress.Decision.NOT_READY -> return say(UiText.res(R.string.rec_not_ready))
             RecPress.Decision.ARM -> {
                 DebugLog.i("REC", "взвод: текущая песня ${cur?.title ?: "—"} (песня=${cur?.music}, с начала=${cur?.fromStart}), меток ${markers.size}")
                 armed = meta
                 armedAt = SystemClock.elapsedRealtime()
                 say(
-                    if (cur?.music == false) "Сейчас заставка или реклама — жду следующую песню (REC ещё раз — писать сразу)"
-                    else "Эта песня началась до подключения — жду следующую и запишу её целиком (REC ещё раз — писать сразу)"
+                    if (cur?.music == false) UiText.res(R.string.rec_arm_after_jingle)
+                    else UiText.res(R.string.rec_arm_song_started)
                 )
                 publish(force = true)
                 return
@@ -423,7 +448,7 @@ class TrackRecorder(
             RecPress.Decision.CONFIRM_JINGLE -> {
                 jingleWarnedAt = SystemClock.elapsedRealtime()
                 DebugLog.i("REC", "метка «${cur?.title}» считается не песней — жду подтверждения")
-                return say("Похоже на рекламу или джингл. Если слышите песню — нажмите REC ещё раз, запишу как есть")
+                return say(UiText.res(R.string.rec_confirm_jingle))
             }
             RecPress.Decision.FORCE -> {
                 jingleWarnedAt = 0
@@ -440,12 +465,12 @@ class TrackRecorder(
             RecPress.Decision.RECORD -> if (f == null) return
         }
         val startAbs = (cur?.absPos ?: playAbs).coerceAtLeast(bufferStart)
-        val title = if (cont) "Эфир " + clockNow() else cur?.title ?: currentTitle
+        val title = if (cont) context.getString(R.string.rec_title_air, clockNow()) else cur?.title ?: currentTitle
         val partial = !cont && (cur == null || !cur.fromStart)
         val endAbs = if (cur != null && next != null) next.absPos else null
-        if (cont) say("Идёт запись эфира — нажмите СТОП, чтобы сохранить")
+        if (cont) say(UiText.res(R.string.rec_air_running))
 
-        val sink = openSink(title, station, f) ?: return say("Не удалось создать файл")
+        val sink = openSink(title, station, f) ?: return say(UiText.res(R.string.rec_file_failed))
         val a = Active(sink.first, title, partial,
             kind = when {
                 cont -> RecPress.Kind.AIR
@@ -460,12 +485,12 @@ class TrackRecorder(
     /** The user hears a song the metadata calls a jingle: record from the listening position until STOP. */
     private fun startForced(meta: RecMeta?, station: String?, f: Fmt, playAbs: Long, cur: Marker?) {
         DebugLog.i("REC", "запись по решению пользователя: метка «${cur?.title}» считалась не песней")
-        val title = "Запись с " + clockNow()
-        val sink = openSink(title, station, f) ?: return say("Не удалось создать файл")
-        val a = Active(sink.first, title, partial = true, kind = RecPress.Kind.UNTIL_NEXT_SONG, startedAt = SystemClock.elapsedRealtime(), meta = meta, close = sink.second, ext = f.ext)
+        val title = context.getString(R.string.rec_title_from, clockNow())
+        val sink = openSink(title, station, f) ?: return say(UiText.res(R.string.rec_file_failed))
+        val a = Active(sink.first, title, partial = true, kind = RecPress.Kind.UNTIL_NEXT_SONG, startedAt = SystemClock.elapsedRealtime(), meta = meta, close = sink.second, ext = f.ext, song = cur?.title)
         backfill(a, playAbs, totalAbs)
         active = a
-        say("Пишу по вашему решению — остановлюсь, когда начнётся следующая песня (или нажмите СТОП)")
+        say(UiText.res(R.string.rec_forced))
         publish(force = true)
     }
 
@@ -490,7 +515,7 @@ class TrackRecorder(
         val budget = RecPress.afterSwitch(a.kind, background != null, SystemClock.elapsedRealtime() - a.startedAt)
         val url = streamUrl
         if (budget == null || url == null || hlsMode) {
-            if (budget == null && background != null) say("Одна песня уже дописывается в фоне — эта сохранена до текущего места")
+            if (budget == null && background != null) say(UiText.res(R.string.rec_background_busy))
             finish()
             return
         }
@@ -504,6 +529,9 @@ class TrackRecorder(
 
     /** Reads the old station on its own connection and keeps writing [a] until the song ends or [deadline]. */
     private inner class Background(val a: Active, private val url: String, private val deadline: Long) : Runnable {
+        /** set by the user (stop button, or REC back on this station); checked after every read */
+        @Volatile var stopRequested = false
+
         override fun run() {
             var reason = "песня закончилась"
             try {
@@ -535,6 +563,7 @@ class TrackRecorder(
             var first = true
             var lastRaw: String? = null
             while (true) {
+                if (stopRequested) return "остановлено пользователем"
                 if (SystemClock.elapsedRealtime() > deadline) return "предел длительности"
                 val n = input.read(buf)
                 if (n < 0) return "поток закончился"
@@ -572,7 +601,7 @@ class TrackRecorder(
                         if (raw != null && raw != lastRaw) {
                             lastRaw = raw
                             val t = IcyMetadata.classify(raw, stationName)
-                            val same = app.smradio.decodeEntities(t.text) == a.title
+                            val same = app.smradio.decodeEntities(t.text) == a.song
                             if (RecPress.backgroundStops(a.kind, t.music, first, same)) return "новая метка эфира: «${t.text}»"
                             first = false
                         }
@@ -628,23 +657,23 @@ class TrackRecorder(
                 } else {
                     DebugLog.e("REC", "проверка файла ✗ $name · ${r.describe()}")
                     store.update(recId) { it.copy(broken = true) }
-                    synchronized(lock) { say("Файл сохранён, но система его не читает — пришлите журнал") }
+                    synchronized(lock) { say(UiText.res(R.string.rec_unreadable)) }
                 }
             }
         }
         if (!tooShort && name != null) buzz(60)
         say(
             when {
-                tooShort -> "Слишком коротко — не сохранено"
-                name == null -> "Не удалось сохранить"
-                a.partial -> "Сохранено (не с начала): $name"
-                else -> "Сохранено: $name"
+                tooShort -> UiText.res(R.string.rec_too_short)
+                name == null -> UiText.res(R.string.rec_save_failed)
+                a.partial -> UiText.res(R.string.rec_saved_partial, name)
+                else -> UiText.res(R.string.rec_saved, name)
             }
         )
     }
 
-    private fun say(text: String) {
-        DebugLog.i("REC", text)
+    private fun say(text: UiText) {
+        DebugLog.i("REC", text.resolve(context))
         message = text
         publish(force = true)
         main.postDelayed({ if (message == text) { message = null; publish(force = true) } }, 8_000)
@@ -662,7 +691,8 @@ class TrackRecorder(
             canRecord = fmt != null && chunks.isNotEmpty(),
             message = message,
             armed = armed != null,
-            background = background?.a?.title,
+            background = background?.takeIf { !it.stopRequested }?.a?.title,
+            backgroundHere = background?.let { !it.stopRequested && it.a.meta?.stationId != null && it.a.meta.stationId == currentStation } == true,
         )
     }
 

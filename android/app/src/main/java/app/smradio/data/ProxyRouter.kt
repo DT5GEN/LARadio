@@ -1,10 +1,26 @@
 package app.smradio.data
 
+import android.content.Context
+import app.smradio.R
+import app.smradio.debug.DebugLog
+import app.smradio.text.UiText
 import app.smradio.xray.XrayCore
 import app.smradio.xray.XrayLinks
 import app.smradio.xray.XrayLog
-import android.content.Context
-import app.smradio.debug.DebugLog
+import java.io.File
+import java.io.IOException
+import java.io.InterruptedIOException
+import java.net.Authenticator
+import java.net.InetSocketAddress
+import java.net.PasswordAuthentication
+import java.net.Proxy
+import java.net.SocketTimeoutException
+import java.net.URI
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.ExecutionException
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.Serializable
@@ -16,20 +32,6 @@ import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
-import java.io.File
-import java.io.IOException
-import java.net.Authenticator
-import java.net.InetSocketAddress
-import java.net.PasswordAuthentication
-import java.net.Proxy
-import java.net.URI
-import java.io.InterruptedIOException
-import java.net.SocketTimeoutException
-import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.ExecutionException
-import java.util.concurrent.TimeoutException
-import java.util.concurrent.Executors
-import java.util.concurrent.TimeUnit
 
 /** One way out: socks5://host:port, http://host:port, optionally with user:pass@. */
 @Serializable
@@ -165,14 +167,19 @@ class ProxyRouter(context: Context) : RoutingControl {
     }
 
     class ImportReport(val found: Int, val added: Int, val duplicates: Int, val failed: List<String>, val unsupported: List<String>) {
-        fun text(): String {
-            if (found == 0 && unsupported.isEmpty()) return "✗ В тексте нет ссылок (vless://, vmess://, trojan://, ss://, socks5://, http://)."
-            val sb = StringBuilder(if (added > 0) "✓ Добавлено: $added" else "✗ Ничего не добавлено")
-            if (duplicates > 0) sb.append(" · уже были: $duplicates")
-            if (failed.isNotEmpty()) sb.append(" · не разобрано: ${failed.size}")
-            if (unsupported.isNotEmpty()) sb.append("\nНе поддерживается ядром: ${unsupported.joinToString(", ")}")
-            failed.take(5).forEach { sb.append("\n• ").append(it) }
-            return sb.toString()
+        /** The report shown on the routing screen; the failed links are listed under it (at most 5). */
+        fun text(): UiText {
+            if (found == 0 && unsupported.isEmpty()) return UiText.res(R.string.proxy_import_none)
+            val head = listOfNotNull(
+                if (added > 0) UiText.res(R.string.proxy_import_added, added) else UiText.res(R.string.proxy_import_nothing),
+                if (duplicates > 0) UiText.res(R.string.proxy_import_duplicates, duplicates) else null,
+                if (failed.isNotEmpty()) UiText.res(R.string.proxy_import_failed, failed.size) else null,
+            )
+            val lines = listOfNotNull(
+                UiText.Join(head, " · "),
+                if (unsupported.isNotEmpty()) UiText.res(R.string.proxy_import_unsupported, unsupported.joinToString(", ")) else null,
+            ) + failed.take(5).map { UiText.Raw("• $it") }
+            return UiText.Join(lines, "\n")
         }
     }
 
@@ -365,21 +372,21 @@ class ProxyRouter(context: Context) : RoutingControl {
     }
 
     /** For the admin screen: opens a test page through the profile; returns a one-line verdict. Blocking. */
-    override fun test(i: Int): String {
-        val client = try { clientFor(i) } catch (e: Throwable) { return "✗ ${e.message}" }
+    override fun test(i: Int): UiText {
+        val client = try { clientFor(i) } catch (e: Throwable) { return UiText.Raw("✗ ${e.message}") }
         val t0 = System.currentTimeMillis()
         return try {
             val ok = client.newCall(Request.Builder().url("https://www.gstatic.com/generate_204").build()).execute().use { it.code in 200..299 }
             val ms = System.currentTimeMillis() - t0
-            if (!ok) return "✗ ответ не 2xx за $ms мс"
+            if (!ok) return UiText.res(R.string.proxy_test_bad_answer, ms)
             val where = try {
                 client.newCall(Request.Builder().url("http://ip-api.com/line/?fields=countryCode,query").build()).execute().use { r ->
                     r.body?.string()?.trim()?.lines()?.joinToString(" · ")
                 }
             } catch (_: Throwable) { null }
-            "✓ работает, $ms мс" + (where?.let { " · выход: $it" } ?: "")
+            if (where == null) UiText.res(R.string.proxy_test_ok, ms) else UiText.res(R.string.proxy_test_ok_exit, ms, where)
         } catch (e: Throwable) {
-            "✗ ${e.javaClass.simpleName}: ${e.message?.take(120)}"
+            UiText.Raw("✗ ${e.javaClass.simpleName}: ${e.message?.take(120)}")
         }
     }
 

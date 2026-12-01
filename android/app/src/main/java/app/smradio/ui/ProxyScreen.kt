@@ -26,6 +26,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -33,6 +34,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.smradio.R
 import app.smradio.data.ProxyConfig
+import app.smradio.text.UiText
+import app.smradio.text.asString
+import app.smradio.text.resolve
 import app.smradio.xray.XrayLinks
 
 @Composable
@@ -53,9 +57,9 @@ private fun mask(url: String) = url.replace(Regex("//([^:@/]+):[^@/]*@"), "//$1:
 @Composable
 fun ProxyScreen(
     config: ProxyConfig,
-    tests: Map<Int, String>,
+    tests: Map<Int, UiText>,
     onMode: (Int) -> Unit,
-    onImport: (name: String, text: String) -> String,
+    onImport: (name: String, text: String) -> UiText,
     onRemove: (Int) -> Unit,
     onTest: (Int) -> Unit,
     onTestAll: () -> Unit,
@@ -66,6 +70,7 @@ fun ProxyScreen(
     var name by remember { mutableStateOf("") }
     var url by remember { mutableStateOf("") }
     var report by remember { mutableStateOf<String?>(null) }
+    val context = LocalContext.current
     // profiles are hard to get again, so removal always asks first
     var toRemove by remember { mutableStateOf<Int?>(null) }
     val clipboard = LocalClipboardManager.current
@@ -113,7 +118,7 @@ fun ProxyScreen(
                 } else {
                     Text(mask(p.url), color = Sand, fontFamily = FontFamily.Monospace, fontSize = 12.sp)
                 }
-                tests[i]?.let { Text(it, color = if (it.startsWith("✗")) ErrorRed else Lit, fontFamily = FontFamily.Monospace, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp)) }
+                tests[i]?.asString()?.let { Text(it, color = if (it.startsWith("✗")) ErrorRed else Lit, fontFamily = FontFamily.Monospace, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp)) }
                 Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     FilterChip(stringResource(R.string.proxy_test), false, Lit) { onTest(i) }
                     FilterChip(stringResource(R.string.proxy_remove), false, ErrorRed) { toRemove = i }
@@ -152,7 +157,7 @@ fun ProxyScreen(
             modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Lit)
                 .clickable {
                     val t = clipboard.getText()?.text.orEmpty()
-                    report = if (t.isBlank()) clipboardEmpty else onImport("", t)
+                    report = if (t.isBlank()) clipboardEmpty else onImport("", t).resolve(context)
                 }.padding(14.dp),
         )
         Text(
@@ -177,7 +182,7 @@ fun ProxyScreen(
             modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Sand)
                 .clickable {
                     if (url.isBlank()) { report = linkMissing } else {
-                        val r = onImport(name, url)
+                        val r = onImport(name, url).resolve(context)
                         report = r
                         if (r.startsWith("✓")) { name = ""; url = "" }
                     }
