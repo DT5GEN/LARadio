@@ -58,6 +58,8 @@ fun AppRoot(
     savedLyricsVm: SavedLyricsViewModel,
     translationVm: TranslationViewModel,
     listenVm: ListenViewModel,
+    notesVm: SongNotesViewModel,
+    aiVm: AiServicesViewModel,
 ) {
     val catalog by vm.catalog.collectAsState()
     val favorites by vm.favorites.collectAsState(initial = emptySet())
@@ -87,6 +89,14 @@ fun AppRoot(
     val savedLyrics by savedLyricsVm.saved.collectAsState()
     val translation by translationVm.state.collectAsState()
     val listenOffsets by listenVm.offsets.collectAsState()
+    val noteState by notesVm.state.collectAsState()
+    val aiConfig by aiVm.config.collectAsState()
+    val aiTests by aiVm.tests.collectAsState()
+    // the buttons "the meaning" / "the analysis" exist only with at least one AI service connected
+    val notes = noteState.takeIf { aiConfig.profiles.isNotEmpty() }
+    val explain: (app.smradio.ai.SongPrompts.Kind, Song?, app.smradio.lyrics.Lyrics?) -> Unit = { kind, song, l ->
+        if (song != null) notesVm.show(kind, song, l?.let { x -> x.lines.joinToString("\n") { it.text }.ifBlank { x.plain.orEmpty() } }, translation.language)
+    }
     val lyricsOffset by lyricsVm.offsetMs.collectAsState()
     val songNow: () -> Song? = {
         val saved = playingRec
@@ -290,6 +300,10 @@ fun AppRoot(
                         listenFrom = rec?.let { recordingLabel(it) },
                         listenDurationMs = rec?.durationSec?.takeIf { it > 0 }?.let { it * 1000L },
                         onPlayClip = { range -> rec?.let { vm.playClip(it.id, range.startMs, range.endMs) } },
+                        notes = notes,
+                        onNote = { k -> explain(k, o.song, o.lyrics) },
+                        onNoteAgain = notesVm::again,
+                        onNoteClose = notesVm::close,
                         saved = savedLyricsVm.isSaved(o.song, savedLyrics),
                         onToggleSave = { savedLyricsVm.toggleSave(o.song, o.lyrics) },
                         translation = translation,
@@ -302,6 +316,13 @@ fun AppRoot(
             }
             Destination.Log -> {
                 DebugScreen(scan = scan, landscape = landscape, onBack = back, onShare = vm::shareLog)
+            }
+            Destination.AiServices -> {
+                AiServicesScreen(
+                    config = aiConfig, tests = aiTests,
+                    onAdd = aiVm::add, onRemove = aiVm::remove, onMove = aiVm::move, onTest = aiVm::test,
+                    onBack = back,
+                )
             }
             Destination.CountryRules -> {
                 CountryRulesScreen(
@@ -316,6 +337,8 @@ fun AppRoot(
                     onTestAll = routingVm::testAll,
                     lockedCount = proxyConfig.lockedRegions.size,
                     onRules = { open(Destination.CountryRules) },
+                    aiCount = aiConfig.profiles.size,
+                    onAi = { open(Destination.AiServices) },
                     onBack = back,
                 )
             }
@@ -413,6 +436,10 @@ fun AppRoot(
                 onToggleParagraph = translationVm::toggle,
                 onTranslateAll = translationVm::toggleAll,
                 onLanguage = translationVm::setLanguage,
+                notes = notes,
+                onNote = { k -> explain(k, lyricsState.song, lyricsState.lyrics) },
+                onNoteAgain = notesVm::again,
+                onNoteClose = notesVm::close,
             )
         }
     } }

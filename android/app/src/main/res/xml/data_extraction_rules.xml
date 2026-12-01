@@ -3,11 +3,13 @@
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="file" path="proxy.json" />
+        <exclude domain="file" path="ai.json" />
         <exclude domain="file" path="xray" />
         <exclude domain="file" path="logs" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="file" path="proxy.json" />
+        <exclude domain="file" path="ai.json" />
         <exclude domain="file" path="xray" />
         <exclude domain="file" path="logs" />
     </device-transfer>

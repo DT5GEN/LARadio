@@ -1,5 +1,6 @@
 package app.smradio.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
@@ -59,6 +60,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.smradio.R
+import app.smradio.ai.SongPrompts
 import app.smradio.lyrics.LrcLine
 import app.smradio.lyrics.LyricsSync
 import app.smradio.lyrics.ParagraphClip
@@ -95,6 +97,11 @@ fun LyricsScreen(
     listenFrom: String? = null,
     listenDurationMs: Long? = null,
     onPlayClip: (ParagraphClip.Range) -> Unit = {},
+    /** "the meaning of the song" / "the detailed analysis"; null: no AI service connected, no buttons */
+    notes: NoteState? = null,
+    onNote: (SongPrompts.Kind) -> Unit = {},
+    onNoteAgain: () -> Unit = {},
+    onNoteClose: () -> Unit = {},
     /** star state; null hides the star (nothing to save yet) */
     saved: Boolean? = null,
     onToggleSave: () -> Unit = {},
@@ -118,6 +125,15 @@ fun LyricsScreen(
     var listenMode by rememberSaveable { mutableStateOf(false) }
     val canListen = reader && listenFrom != null && state.lyrics?.lines?.isNotEmpty() == true
     val listening = canListen && listenMode
+    val noteOpen = notes?.kind != null
+    // back closes the answer first, then the lyrics
+    BackHandler(enabled = noteOpen) { onNoteClose() }
+    // an answer belongs to its song: another song closes it
+    val noteSong = state.song
+    var lastSong by remember { mutableStateOf(noteSong) }
+    LaunchedEffect(noteSong) {
+        if (noteSong != lastSong) { lastSong = noteSong; if (noteOpen) onNoteClose() }
+    }
     LaunchedEffect(Unit) {
         while (true) {
             now = System.currentTimeMillis()
@@ -209,6 +225,12 @@ fun LyricsScreen(
                 maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp),
             )
         }
+        if (notes != null && state.song != null && !noteOpen) {
+            Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(stringResource(R.string.ai_gist_button), false, Hot) { onNote(SongPrompts.Kind.GIST) }
+                FilterChip(stringResource(R.string.ai_deep_button), false, Hot) { onNote(SongPrompts.Kind.DEEP) }
+            }
+        }
         val lyrics = state.lyrics
         val lines = lyrics?.lines.orEmpty()
         // text without timing is shown line by line too, so its paragraphs can be translated by a tap
@@ -228,11 +250,11 @@ fun LyricsScreen(
             out
         }
         val busyLines = remember(translation, paragraphs) { translation?.busy?.flatMap { paragraphs.getOrNull(it).orEmpty() }?.toSet().orEmpty() }
-        if (translation != null && translateMode && textLines.isNotEmpty()) {
+        if (translation != null && translateMode && textLines.isNotEmpty() && !noteOpen) {
             TranslationBar(translation, onTranslateAll, onLanguage)
         }
         Column(Modifier.weight(1f).fillMaxWidth().padding(top = 10.dp)) {
-            when {
+            if (notes != null && noteOpen) SongNotePanel(notes, onNoteAgain, onNoteClose, Modifier.weight(1f)) else when {
                 state.song == null -> Note(stringResource(R.string.lyrics_no_song))
                 state.loading -> Note(stringResource(R.string.lyrics_loading))
                 state.error != null -> {
@@ -275,7 +297,7 @@ fun LyricsScreen(
                 }
             }
         }
-        if (lines.isNotEmpty() && (!reader || listening)) {
+        if (lines.isNotEmpty() && (!reader || listening) && !noteOpen) {
             Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 ShiftButton(stringResource(R.string.lyrics_minus_big)) { onShift(-BIG_STEP_MS) }
                 ShiftButton(stringResource(R.string.lyrics_minus_small)) { onShift(-SMALL_STEP_MS) }

@@ -14,17 +14,19 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import app.smradio.playback.dsp.SpectrumBus
+import app.smradio.ui.AiServicesViewModel
 import app.smradio.ui.AppRoot
 import app.smradio.ui.CountriesViewModel
-import app.smradio.ui.LyricsViewModel
 import app.smradio.ui.ListenViewModel
-import app.smradio.ui.SavedLyricsViewModel
-import app.smradio.ui.TranslationViewModel
+import app.smradio.ui.LyricsViewModel
 import app.smradio.ui.PlayerViewModel
 import app.smradio.ui.RecordingsViewModel
-import app.smradio.ui.RoutingViewModel
-import app.smradio.ui.SettingsViewModel
 import app.smradio.ui.RetroTheme
+import app.smradio.ui.RoutingViewModel
+import app.smradio.ui.SavedLyricsViewModel
+import app.smradio.ui.SettingsViewModel
+import app.smradio.ui.SongNotesViewModel
+import app.smradio.ui.TranslationViewModel
 
 class MainActivity : ComponentActivity() {
     private val viewModel: PlayerViewModel by viewModels()
@@ -36,6 +38,8 @@ class MainActivity : ComponentActivity() {
     private val savedLyricsViewModel: SavedLyricsViewModel by viewModels { SavedLyricsViewModel.factory((application as App).container) }
     private val translationViewModel: TranslationViewModel by viewModels { TranslationViewModel.factory((application as App).container, application) }
     private val listenViewModel: ListenViewModel by viewModels { ListenViewModel.factory(application) }
+    private val songNotesViewModel: SongNotesViewModel by viewModels { SongNotesViewModel.factory((application as App).container) }
+    private val aiServicesViewModel: AiServicesViewModel by viewModels { AiServicesViewModel.factory((application as App).container) }
 
     private val notificationPermission =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { /* playback works without it */ }
@@ -45,7 +49,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         requestNotificationPermissionIfNeeded()
         setContent {
-            RetroTheme { AppRoot(viewModel, settingsViewModel, routingViewModel, recordingsViewModel, countriesViewModel, lyricsViewModel, savedLyricsViewModel, translationViewModel, listenViewModel) }
+            RetroTheme { AppRoot(viewModel, settingsViewModel, routingViewModel, recordingsViewModel, countriesViewModel, lyricsViewModel, savedLyricsViewModel, translationViewModel, listenViewModel, songNotesViewModel, aiServicesViewModel) }
         }
         applySystemBars()
     }
