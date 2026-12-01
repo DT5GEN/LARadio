@@ -34,4 +34,6 @@
     <string name="proxy_section_rules">ПРАВИЛА ДЛЯ СТРАН</string>
     <string name="proxy_rules_open">Правила для стран ›</string>
     <string name="proxy_rules_hint">Страны со щитом открываются только через профили, без попытки напрямую.</string>
+    <string name="proxy_remove_title">Удалить профиль?</string>
+    <string name="proxy_remove_text" formatted="true">%1$s\n%2$s\n\nВернуть его можно, только вставив ссылку заново.</string>
 </resources>

@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
@@ -65,6 +66,8 @@ fun ProxyScreen(
     var name by remember { mutableStateOf("") }
     var url by remember { mutableStateOf("") }
     var report by remember { mutableStateOf<String?>(null) }
+    // profiles are hard to get again, so removal always asks first
+    var toRemove by remember { mutableStateOf<Int?>(null) }
     val clipboard = LocalClipboardManager.current
     Column(Modifier.fillMaxSize().topInset().padding(horizontal = 16.dp)) {
         Text(
@@ -113,9 +116,32 @@ fun ProxyScreen(
                 tests[i]?.let { Text(it, color = if (it.startsWith("✗")) ErrorRed else Lit, fontFamily = FontFamily.Monospace, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp)) }
                 Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     FilterChip(stringResource(R.string.proxy_test), false, Lit) { onTest(i) }
-                    FilterChip(stringResource(R.string.proxy_remove), false, ErrorRed) { onRemove(i) }
+                    FilterChip(stringResource(R.string.proxy_remove), false, ErrorRed) { toRemove = i }
                 }
             }
+        }
+        val removing = toRemove?.let { i -> config.profiles.getOrNull(i)?.let { i to it } }
+        removing?.let { (i, p) ->
+            AlertDialog(
+                onDismissRequest = { toRemove = null },
+                containerColor = Panel,
+                title = { Text(stringResource(R.string.proxy_remove_title), color = TextMain) },
+                text = {
+                    Text(
+                        stringResource(R.string.proxy_remove_text, "${i + 1}. ${p.name}", if (XrayLinks.isLink(p.url)) XrayLinks.label(p.url) else mask(p.url)),
+                        color = Muted,
+                    )
+                },
+                confirmButton = {
+                    Text(
+                        stringResource(R.string.proxy_remove), color = ErrorRed, fontWeight = FontWeight.Bold,
+                        modifier = Modifier.clickable { onRemove(i); toRemove = null }.padding(12.dp),
+                    )
+                },
+                dismissButton = {
+                    Text(stringResource(R.string.cancel), color = Sand, fontWeight = FontWeight.Bold, modifier = Modifier.clickable { toRemove = null }.padding(12.dp))
+                },
+            )
         }
 
         Spacer(Modifier.height(12.dp))
