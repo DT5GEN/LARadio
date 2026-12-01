@@ -303,9 +303,13 @@
     <string name="lyrics_not_found">Текста этой песни нет в базе LRCLIB.</string>
     <string name="lyrics_instrumental">Инструментальная композиция — без слов.</string>
     <string name="lyrics_plain_only">Текст без разметки по времени — строки не подсвечиваются.</string>
-    <string name="lyrics_no_position">Песня началась до того, как вы включили станцию, — место в песне неизвестно. Подсветка заработает со следующей песни.</string>
-    <string name="lyrics_later">◂ −0,5 с</string>
-    <string name="lyrics_earlier">+0,5 с ▸</string>
-    <string name="lyrics_shift" formatted="true">СДВИГ %1$s с</string>
+    <string name="lyrics_no_position">Песня началась до того, как вы включили станцию, — место в песне неизвестно. Нажмите на строку, которая звучит сейчас, — подсветка пойдёт с неё.</string>
+    <string name="lyrics_minus_big">−5</string>
+    <string name="lyrics_minus_small">−0,5</string>
+    <string name="lyrics_plus_small">+0,5</string>
+    <string name="lyrics_plus_big">+5</string>
+    <string name="lyrics_shift_label">СДВИГ</string>
+    <string name="lyrics_shift" formatted="true">%1$s с</string>
+    <string name="lyrics_tap_hint">Нажмите на строку, которая звучит сейчас, — текст подстроится. Сдвиг запоминается для станции.</string>
     <string name="lyrics_source">Тексты: LRCLIB (lrclib.net). Хранятся только в памяти телефона.</string>
 </resources>
