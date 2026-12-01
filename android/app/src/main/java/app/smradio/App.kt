@@ -50,6 +50,7 @@ class AppContainer(context: Context) {
     private val lrclib = app.smradio.lyrics.LrclibLyrics(http, java.io.File(context.applicationContext.cacheDir, "lyrics"))
     val lyrics: app.smradio.lyrics.LyricsRepository = lrclib
     val lyricsSearch: app.smradio.lyrics.LyricsSearch = lrclib
+    val translator: app.smradio.lyrics.Translator by lazy { app.smradio.lyrics.MlKitTranslator() }
     /** starred lyrics: in files, not cache (the system may clear the cache) */
     val savedLyrics: app.smradio.lyrics.SavedLyricsLibrary =
         app.smradio.lyrics.FileSavedLyricsLibrary(java.io.File(context.applicationContext.filesDir, "saved-lyrics.json"))

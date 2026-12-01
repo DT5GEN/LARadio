@@ -14,18 +14,22 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -35,6 +39,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -54,6 +59,7 @@ import androidx.compose.ui.unit.sp
 import app.smradio.R
 import app.smradio.lyrics.LrcLine
 import app.smradio.lyrics.LyricsSync
+import app.smradio.lyrics.Paragraphs
 import app.smradio.lyrics.SmoothClock
 import app.smradio.text.asString
 import java.util.Locale
@@ -66,7 +72,8 @@ import kotlinx.coroutines.delay
  * [position] is how far into the song the listener is, null when unknown (the song began before the station was
  * opened); it is smoothed ([SmoothClock]) so the lit line does not hop. A tap on the line being sung sets the
  * timing exactly (with an unknown position it starts a clock from that line). Scrolling by hand stops following
- * for a few seconds.
+ * for a few seconds. With "Аа ПЕРЕВОД" on, a tap on a paragraph shows its translation and the next tap the original
+ * ([TranslationViewModel]); in the reader the translation mode is on from the start.
  */
 @Composable
 fun LyricsScreen(
@@ -84,6 +91,12 @@ fun LyricsScreen(
     /** star state; null hides the star (nothing to save yet) */
     saved: Boolean? = null,
     onToggleSave: () -> Unit = {},
+    /** translation by paragraph; null hides it */
+    translation: TranslationState? = null,
+    onBindParagraphs: (songKey: String, paragraphs: List<String>) -> Unit = { _, _ -> },
+    onToggleParagraph: (Int) -> Unit = {},
+    onTranslateAll: () -> Unit = {},
+    onLanguage: (String) -> Unit = {},
 ) {
     val currentPosition by rememberUpdatedState(position)
     val isPlaying by rememberUpdatedState(playing)
@@ -92,6 +105,8 @@ fun LyricsScreen(
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     // the song began before we connected: a tap on the sung line starts a clock from it (line time, tap moment)
     var manual by remember(state.song) { mutableStateOf<Pair<Long, Long>?>(null) }
+    // taps translate paragraphs instead of setting the timing (on from the start in the reader)
+    var translateMode by rememberSaveable(reader) { mutableStateOf(reader) }
     LaunchedEffect(Unit) {
         while (true) {
             now = System.currentTimeMillis()
@@ -151,6 +166,16 @@ fun LyricsScreen(
                                 android.widget.Toast.makeText(context, copied, android.widget.Toast.LENGTH_SHORT).show()
                             }.padding(horizontal = 8.dp, vertical = 6.dp),
                         )
+                        if (translation != null) {
+                            Text(
+                                stringResource(R.string.lyrics_translate), color = if (translateMode) Bg else Sand,
+                                fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 12.sp,
+                                modifier = Modifier.padding(start = 4.dp).clip(RoundedCornerShape(8.dp))
+                                    .background(if (translateMode) Sand else Bg)
+                                    .clickable { translateMode = !translateMode }
+                                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                            )
+                        }
                     }
                 }
             }
@@ -164,6 +189,26 @@ fun LyricsScreen(
         }
         val lyrics = state.lyrics
         val lines = lyrics?.lines.orEmpty()
+        // text without timing is shown line by line too, so its paragraphs can be translated by a tap
+        val textLines = remember(lyrics) { if (lines.isNotEmpty()) lines else lyrics?.plain?.lines()?.map { LrcLine(0, it.trim()) }.orEmpty() }
+        val paragraphs = remember(textLines) { Paragraphs.of(textLines, timed = lines.isNotEmpty()) }
+        val paragraphOf = remember(paragraphs) { paragraphs.flatMapIndexed { p, idx -> idx.map { it to p } }.toMap() }
+        val songKey = state.song?.let { "${it.artist}|${it.title}".lowercase() }
+        if (translation != null && songKey != null && paragraphs.isNotEmpty()) {
+            LaunchedEffect(songKey, paragraphs) { onBindParagraphs(songKey, paragraphs.map { Paragraphs.text(textLines, it) }) }
+        }
+        val overrides = remember(translation, paragraphs) {
+            val out = HashMap<Int, String>()
+            if (translation != null) for (p in translation.shown) {
+                val idx = paragraphs.getOrNull(p) ?: continue
+                out.putAll(Paragraphs.spread(idx, translation.translated[p].orEmpty()))
+            }
+            out
+        }
+        val busyLines = remember(translation, paragraphs) { translation?.busy?.flatMap { paragraphs.getOrNull(it).orEmpty() }?.toSet().orEmpty() }
+        if (translation != null && translateMode && textLines.isNotEmpty()) {
+            TranslationBar(translation, onTranslateAll, onLanguage)
+        }
         Column(Modifier.weight(1f).fillMaxWidth().padding(top = 10.dp)) {
             when {
                 state.song == null -> Note(stringResource(R.string.lyrics_no_song))
@@ -176,11 +221,10 @@ fun LyricsScreen(
                 lyrics == null -> Unit
                 lyrics?.instrumental == true -> Note(stringResource(R.string.lyrics_instrumental))
                 lines.isEmpty() -> {
-                    Note(stringResource(R.string.lyrics_plain_only))
-                    Text(
-                        lyrics?.plain.orEmpty(), color = TextMain, fontSize = 16.sp, lineHeight = 24.sp,
-                        modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(top = 8.dp),
-                    )
+                    if (!reader) Note(stringResource(R.string.lyrics_plain_only))
+                    SyncedLines(textLines, null, now, Modifier.weight(1f), overrides, busyLines, plain = true) { i ->
+                        if (translateMode) paragraphOf[i]?.let(onToggleParagraph)
+                    }
                 }
                 else -> {
                     val heard = pos
@@ -190,9 +234,15 @@ fun LyricsScreen(
                         tapped != null -> tapped.first + (now - tapped.second)
                         else -> null
                     }
-                    if (!reader) Note(stringResource(if (heard == null && tapped == null) R.string.lyrics_no_position else R.string.lyrics_tap_hint))
-                    SyncedLines(lines, if (reader) null else shown, now, Modifier.weight(1f)) { lineAt ->
-                        if (reader) Unit else if (heard != null) onSetOffset(lineAt - heard) else manual = lineAt to System.currentTimeMillis()
+                    if (!reader && !translateMode) Note(stringResource(if (heard == null && tapped == null) R.string.lyrics_no_position else R.string.lyrics_tap_hint))
+                    SyncedLines(lines, if (reader) null else shown, now, Modifier.weight(1f), overrides, busyLines, plain = false) { i ->
+                        val lineAt = lines[i].timeMs
+                        when {
+                            translateMode -> paragraphOf[i]?.let(onToggleParagraph)
+                            reader -> Unit
+                            heard != null -> onSetOffset(lineAt - heard)
+                            else -> manual = lineAt to System.currentTimeMillis()
+                        }
                     }
                 }
             }
@@ -221,7 +271,19 @@ fun LyricsScreen(
 
 /** The lines, the current one large and lit, its neighbours bright, the rest dim. [positionMs] null = no highlight. */
 @Composable
-private fun SyncedLines(lines: List<LrcLine>, positionMs: Long?, now: Long, modifier: Modifier, onLineTap: (Long) -> Unit) {
+private fun SyncedLines(
+    lines: List<LrcLine>,
+    positionMs: Long?,
+    now: Long,
+    modifier: Modifier,
+    /** translated text per line index, shown instead of the original */
+    overrides: Map<Int, String>,
+    /** lines whose paragraph is being translated */
+    busy: Set<Int>,
+    /** text without timing: blank lines are gaps, not "♪" */
+    plain: Boolean,
+    onLineTap: (Int) -> Unit,
+) {
     val current = positionMs?.let { LyricsSync.indexAt(lines, it) } ?: -1
     val listState = rememberLazyListState()
     val dragged by listState.interactionSource.collectIsDraggedAsState()
@@ -235,9 +297,13 @@ private fun SyncedLines(lines: List<LrcLine>, positionMs: Long?, now: Long, modi
     LazyColumn(modifier.fillMaxWidth(), state = listState, contentPadding = PaddingValues(vertical = 8.dp)) {
         itemsIndexed(lines) { i, line ->
             val near = current >= 0 && kotlin.math.abs(i - current) <= 2
+            val translatedLine = overrides[i]
+            // a translated paragraph spread over fewer lines leaves the rest empty
+            if (translatedLine != null && translatedLine.isEmpty()) return@itemsIndexed
             Text(
-                line.text.ifEmpty { "♪" },
+                (translatedLine ?: line.text.ifEmpty { if (plain) "" else "♪" }) + if (i in busy) "  …" else "",
                 color = when {
+                    translatedLine != null -> if (i == current) Star else Sand
                     i == current -> Lit
                     near -> TextMain
                     current < 0 -> TextMain
@@ -246,9 +312,39 @@ private fun SyncedLines(lines: List<LrcLine>, positionMs: Long?, now: Long, modi
                 fontSize = if (i == current) 21.sp else 17.sp,
                 lineHeight = if (i == current) 28.sp else 24.sp,
                 fontWeight = if (i == current) FontWeight.Bold else FontWeight.Normal,
-                modifier = Modifier.fillMaxWidth().clickable { onLineTap(line.timeMs) }.padding(vertical = 5.dp),
+                modifier = Modifier.fillMaxWidth().clickable { onLineTap(i) }.padding(vertical = if (plain && line.text.isEmpty()) 2.dp else 5.dp),
             )
         }
+    }
+}
+
+/** Languages offered for translation (ML Kit codes); names in their own language. */
+private val LANGUAGES = listOf(
+    "ru" to "Русский", "en" to "English", "uk" to "Українська", "es" to "Español", "de" to "Deutsch", "fr" to "Français",
+    "it" to "Italiano", "pt" to "Português", "pl" to "Polski", "tr" to "Türkçe", "zh" to "中文", "ja" to "日本語", "ko" to "한국어",
+)
+
+/** Under the title while translating: the language, "the whole song", the hint and an error if any. */
+@Composable
+private fun TranslationBar(t: TranslationState, onAll: () -> Unit, onLanguage: (String) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box {
+                ShiftButton((LANGUAGES.firstOrNull { it.first == t.language }?.second ?: t.language) + " ▾") { open = true }
+                DropdownMenu(expanded = open, onDismissRequest = { open = false }, containerColor = Panel) {
+                    for ((code, name) in LANGUAGES) {
+                        DropdownMenuItem(
+                            text = { Text(name, color = if (code == t.language) Sand else TextMain) },
+                            onClick = { open = false; if (code != t.language) onLanguage(code) },
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.width(8.dp))
+            ShiftButton(stringResource(R.string.lyrics_translate_all), onAll)
+        }
+        Note(t.error?.asString() ?: stringResource(R.string.lyrics_translate_hint))
     }
 }
 

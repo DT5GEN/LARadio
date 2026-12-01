@@ -55,6 +55,7 @@ fun AppRoot(
     countriesVm: CountriesViewModel,
     lyricsVm: LyricsViewModel,
     savedLyricsVm: SavedLyricsViewModel,
+    translationVm: TranslationViewModel,
 ) {
     val catalog by vm.catalog.collectAsState()
     val favorites by vm.favorites.collectAsState(initial = emptySet())
@@ -82,6 +83,7 @@ fun AppRoot(
     // (one small request per song, cached; not in the car)
     val lyricsState by lyricsVm.state.collectAsState()
     val savedLyrics by savedLyricsVm.saved.collectAsState()
+    val translation by translationVm.state.collectAsState()
     val lyricsOffset by lyricsVm.offsetMs.collectAsState()
     val songNow: () -> Song? = {
         val saved = playingRec
@@ -282,6 +284,11 @@ fun AppRoot(
                         reader = true,
                         saved = savedLyricsVm.isSaved(o.song, savedLyrics),
                         onToggleSave = { savedLyricsVm.toggleSave(o.song, o.lyrics) },
+                        translation = translation,
+                        onBindParagraphs = translationVm::bind,
+                        onToggleParagraph = translationVm::toggle,
+                        onTranslateAll = translationVm::toggleAll,
+                        onLanguage = translationVm::setLanguage,
                     )
                 }
             }
@@ -393,6 +400,11 @@ fun AppRoot(
                     val l = lyricsState.lyrics
                     if (s != null && l != null) savedLyricsVm.toggleSave(s, l)
                 },
+                translation = translation,
+                onBindParagraphs = translationVm::bind,
+                onToggleParagraph = translationVm::toggle,
+                onTranslateAll = translationVm::toggleAll,
+                onLanguage = translationVm::setLanguage,
             )
         }
     } }

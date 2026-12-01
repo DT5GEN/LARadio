@@ -326,5 +326,10 @@
     <string name="saved_lyrics_synced">с разметкой</string>
     <string name="saved_lyrics_plain">только текст</string>
     <string name="lyrics_copy">⧉ КОПИРОВАТЬ</string>
+    <string name="lyrics_translate">Аа ПЕРЕВОД</string>
+    <string name="lyrics_translate_all">⇄ ВСЯ ПЕСНЯ</string>
+    <string name="lyrics_translate_hint">Нажмите на абзац — появится перевод, нажмите ещё раз — оригинал. Первый перевод на язык загрузит модель (~30 МБ).</string>
+    <string name="lyrics_translate_error">Перевод не удался: %1$s</string>
+    <string name="translate_unsupported">Этот язык перевод не поддерживает</string>
     <string name="lyrics_copied">Текст скопирован</string>
 </resources>
