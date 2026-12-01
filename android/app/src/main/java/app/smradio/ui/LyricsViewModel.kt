@@ -11,7 +11,6 @@ import app.smradio.data.userText
 import app.smradio.debug.DebugLog
 import app.smradio.lyrics.Lyrics
 import app.smradio.lyrics.LyricsRepository
-import app.smradio.lyrics.OffsetStore
 import app.smradio.lyrics.Song
 import app.smradio.text.UiText
 import kotlinx.coroutines.CancellationException
@@ -34,12 +33,11 @@ data class LyricsState(
 )
 
 /**
- * Lyrics screen: finds the text of the song that plays. The timing shift the user sets is kept for the station
- * (its titles come late by about the same time for every song) and used for its next songs.
+ * Lyrics screen: finds the text of the song that plays. The timing shift belongs to the current song only: on the
+ * same station the needed shift differs from song to song, so every song starts without one.
  */
 class LyricsViewModel(
     private val repo: LyricsRepository,
-    private val offsets: OffsetStore = OffsetStore.None,
     private val io: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel() {
     private val _state = MutableStateFlow(LyricsState())
@@ -50,17 +48,12 @@ class LyricsViewModel(
     val offsetMs: StateFlow<Long> = _offset.asStateFlow()
 
     private var job: Job? = null
-    /** the station of the current song (null: a saved recording, its position is exact) */
-    private var station: String? = null
 
     /** Called with the song that plays now (often, so the same song is loaded once; a failed load is retried). */
-    fun load(song: Song?, station: String? = null) {
+    fun load(song: Song?) {
         val cur = _state.value
         if (song == cur.song && cur.error == null && (song == null || cur.loading || cur.lyrics != null || cur.notFound)) return
-        if (song != cur.song) {
-            this.station = station
-            _offset.value = station?.let { offsets.get(it) } ?: 0
-        }
+        if (song != cur.song) _offset.value = 0
         job?.cancel()
         if (song == null) {
             _state.value = LyricsState()
@@ -91,14 +84,13 @@ class LyricsViewModel(
     /** Exact shift, e.g. from a tap on the line that is being sung. */
     fun setOffset(ms: Long) {
         _offset.value = ms.coerceIn(-MAX_SHIFT_MS, MAX_SHIFT_MS)
-        station?.let { offsets.put(it, _offset.value) }
     }
 
     companion object {
         private const val MAX_SHIFT_MS = 120_000L
 
         fun factory(container: AppContainer): ViewModelProvider.Factory = viewModelFactory {
-            initializer { LyricsViewModel(container.lyrics, container.lyricsOffsets) }
+            initializer { LyricsViewModel(container.lyrics) }
         }
     }
 }

@@ -310,6 +310,6 @@
     <string name="lyrics_plus_big">+5</string>
     <string name="lyrics_shift_label">СДВИГ</string>
     <string name="lyrics_shift" formatted="true">%1$s с</string>
-    <string name="lyrics_tap_hint">Нажмите на строку, которая звучит сейчас, — текст подстроится. Сдвиг запоминается для станции.</string>
+    <string name="lyrics_tap_hint">Нажмите на строку, которая звучит сейчас, — текст подстроится.</string>
     <string name="lyrics_source">Тексты: LRCLIB (lrclib.net). Хранятся только в памяти телефона.</string>
 </resources>
