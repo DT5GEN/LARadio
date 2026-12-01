@@ -65,6 +65,8 @@ fun ProxyScreen(
     onTestAll: () -> Unit,
     lockedCount: Int,
     onRules: () -> Unit,
+    aiCount: Int,
+    onAi: () -> Unit,
     onBack: () -> Unit,
 ) {
     var name by remember { mutableStateOf("") }
@@ -200,6 +202,16 @@ fun ProxyScreen(
         )
         Text(
             stringResource(R.string.proxy_rules_hint),
+            color = Muted.copy(alpha = 0.8f), fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(top = 8.dp, bottom = 18.dp),
+        )
+
+        Text(stringResource(R.string.ai_section), color = Muted, fontFamily = FontFamily.Monospace, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 8.dp))
+        Text(
+            stringResource(R.string.ai_open) + if (aiCount > 0) "   ✦ $aiCount" else "", color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 14.sp,
+            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Panel2).clickable(onClick = onAi).padding(14.dp),
+        )
+        Text(
+            stringResource(R.string.ai_open_hint),
             color = Muted.copy(alpha = 0.8f), fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(top = 8.dp, bottom = 24.dp),
         )
         }

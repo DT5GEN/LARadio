@@ -48,4 +48,31 @@
     <string name="proxy_test_ok" formatted="true">✓ работает, %1$d мс</string>
     <string name="proxy_test_ok_exit" formatted="true">✓ работает, %1$d мс · выход: %2$s</string>
     <string name="proxy_test_bad_answer" formatted="true">✗ ответ не 2xx за %1$d мс</string>
+    <!-- AI services (hidden screen) -->
+    <string name="ai_section">ИИ-СЕРВИСЫ</string>
+    <string name="ai_open">ИИ-сервисы →</string>
+    <string name="ai_open_hint">Ключи OpenRouter, Z.ai, Claude и других для кнопок «Смысл песни» и «Подробный разбор» на странице текста.</string>
+    <string name="ai_title">ИИ-сервисы</string>
+    <string name="ai_intro">Сервисы пробуются по порядку: если первый не ответил или вернул ошибку, запрос сам уходит на следующий, а ответивший в следующий раз пробуется первым. «Смысл песни» — короткий пересказ без поиска (бесплатные модели подходят). «Подробный разбор» — с поиском в сети и ссылками на источники (у OpenRouter поиск стоит около $0,007 за запрос, у Z.ai — $0,01).</string>
+    <string name="ai_section_list">ПОРЯДОК</string>
+    <string name="ai_none_yet">Пока ни одного сервиса.</string>
+    <string name="ai_models">смысл: %1$s · разбор: %2$s</string>
+    <string name="ai_remove_title">Удалить сервис?</string>
+    <string name="ai_remove_text">%1$s (%2$s). Ключ сохранён только на этом телефоне — после удаления его придётся вставить заново.</string>
+    <string name="ai_section_add">ДОБАВИТЬ</string>
+    <string name="ai_hint_openrouter">openrouter.ai → Keys → Create key. Ключ показывается один раз — скопируйте его сразу. Модель «openrouter/free» сама выбирает бесплатную модель (до 50 запросов в день, с пополнением от $10 — до 1000).</string>
+    <string name="ai_hint_zai">z.ai → API Keys. Модели GLM Flash бесплатные; поиск в сети платный.</string>
+    <string name="ai_hint_claude">console.anthropic.com → API Keys. Оплата по использованию; поиск в сети — $10 за 1000 запросов.</string>
+    <string name="ai_hint_openai">Любой сервер с API OpenAI (/v1/chat/completions): укажите адрес, ключ и модель. Поиск в сети для таких серверов не включается.</string>
+    <string name="ai_key">Ключ</string>
+    <string name="ai_paste_key">⧉ ВСТАВИТЬ КЛЮЧ ИЗ БУФЕРА</string>
+    <string name="ai_name">Название (необязательно)</string>
+    <string name="ai_model">Модель для «Смысла песни»</string>
+    <string name="ai_deep_model">Модель для «Подробного разбора»</string>
+    <string name="ai_same_model">та же</string>
+    <string name="ai_address">Адрес API</string>
+    <string name="ai_add">＋ ДОБАВИТЬ СЕРВИС</string>
+    <string name="ai_privacy">Ключи хранятся только на телефоне и не попадают в резервную копию Google. В запросе сервису уходят название песни, исполнитель и текст.</string>
+    <string name="ai_testing">… спрашиваю</string>
+    <string name="ai_test_ok">✓ ответил за %1$s с · %2$s</string>
 </resources>

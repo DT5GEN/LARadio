@@ -55,6 +55,21 @@ class AppContainer(context: Context) {
     val savedLyrics: app.smradio.lyrics.SavedLyricsLibrary =
         app.smradio.lyrics.FileSavedLyricsLibrary(java.io.File(context.applicationContext.filesDir, "saved-lyrics.json"))
 
+    /** AI services for "the meaning of the song" and "the detailed analysis" (hidden screen; keys only on the phone) */
+    val aiConfig: app.smradio.ai.AiConfigStore =
+        app.smradio.ai.FileAiConfigStore(java.io.File(context.applicationContext.filesDir, "ai.json"))
+    /** answers take tens of seconds and must not go through the station proxy fallback with its short timeouts */
+    val aiAsk: app.smradio.ai.AiAsk by lazy {
+        app.smradio.ai.HttpAiAsk(
+            http.newBuilder().apply { interceptors().clear() }
+                .readTimeout(150, TimeUnit.SECONDS).callTimeout(180, TimeUnit.SECONDS).build(),
+        )
+    }
+    val songExplainer: app.smradio.ai.SongExplainer by lazy { app.smradio.ai.AiSongExplainer({ aiConfig.config.value.profiles }, aiAsk) }
+    val songNotes: app.smradio.ai.SongNotesStore by lazy {
+        app.smradio.ai.FileSongNotes(java.io.File(context.applicationContext.filesDir, "song-notes.json"))
+    }
+
     /** lives as long as the process: background work that must not depend on a screen */
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     val settingsRepository: SettingsRepository = PersistentSettings(settings, prefs::saveSettings, appScope)

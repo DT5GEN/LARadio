@@ -334,4 +334,26 @@
     <string name="lyrics_listen">▶ СЛУШАТЬ</string>
     <string name="lyrics_listen_hint">Нажмите на абзац — он прозвучит из вашей записи (%1$s). Если подсветка спешит или отстаёт, удерживайте строку, которая звучит сейчас, или сдвигайте кнопками: сдвиг запомнится для этой записи.</string>
     <string name="lyrics_copied">Текст скопирован</string>
+    <!-- the meaning of the song (AI) -->
+    <string name="ai_gist_button">✦ СМЫСЛ ПЕСНИ</string>
+    <string name="ai_deep_button">✦ ПОДРОБНЫЙ РАЗБОР</string>
+    <string name="ai_gist">СМЫСЛ ПЕСНИ</string>
+    <string name="ai_deep">ПОДРОБНЫЙ РАЗБОР</string>
+    <string name="ai_again">↻ ЗАНОВО</string>
+    <string name="ai_thinking">Пишу пересказ песни… Обычно это 5–20 секунд.</string>
+    <string name="ai_thinking_deep">Ищу интервью, статьи и обсуждения песни и пишу разбор… С поиском это может занять до минуты.</string>
+    <string name="ai_sources">ИСТОЧНИКИ</string>
+    <string name="ai_answered_by">Ответил: %1$s · %2$s</string>
+    <string name="ai_gist_caution">Пересказ по знаниям модели, без поиска в сети: даты и факты могут быть неточны.</string>
+    <string name="ai_none">Сервисы для ответа не подключены.</string>
+    <string name="ai_all_failed">Ни один сервис не ответил:</string>
+    <string name="ai_no_address">Не указан адрес сервиса</string>
+    <string name="ai_no_key">Не указан ключ</string>
+    <string name="ai_no_model_name">Не указана модель</string>
+    <string name="ai_bad_key">Ключ не подошёл (%1$d): %2$s</string>
+    <string name="ai_no_credits">Закончились средства на счёте сервиса (%1$d): %2$s</string>
+    <string name="ai_no_model">Такой модели нет (%1$d): %2$s</string>
+    <string name="ai_limit">Слишком много запросов, лимит сервиса (%1$d): %2$s</string>
+    <string name="ai_http">Ошибка сервиса %1$d: %2$s</string>
+    <string name="ai_empty">Сервис вернул пустой ответ</string>
 </resources>

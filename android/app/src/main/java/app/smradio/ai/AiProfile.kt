@@ -1,0 +1,48 @@
+package app.smradio.ai
+
+import kotlinx.serialization.Serializable
+
+/**
+ * One AI service the user connected: OpenRouter, Z.ai, Claude or any OpenAI-compatible server. [model] answers
+ * "the meaning of the song" (cheap or free), [deepModel] the detailed analysis with a web search (empty = [model]).
+ * The key lives only on the phone (`filesDir/ai.json`, excluded from backup, like the proxy profiles).
+ */
+@Serializable
+data class AiProfile(
+    val id: String,
+    val name: String,
+    val kind: String,
+    val baseUrl: String,
+    val apiKey: String,
+    val model: String,
+    val deepModel: String = "",
+) {
+    val deep: String get() = deepModel.ifBlank { model }
+}
+
+/** The services in the order they are tried: the first that answers wins (see [AiFallback]). */
+@Serializable
+data class AiConfig(val profiles: List<AiProfile> = emptyList())
+
+/** What the app knows about each kind of service: where it lives, how to talk to it and sensible models. */
+object AiKinds {
+    const val OPENROUTER = "openrouter"
+    const val ZAI = "zai"
+    const val CLAUDE = "claude"
+    const val OPENAI = "openai"
+
+    data class Kind(val id: String, val label: String, val baseUrl: String, val model: String, val deepModel: String)
+
+    val ALL = listOf(
+        // "openrouter/free" picks a free model that is up right now (free models come and go)
+        Kind(OPENROUTER, "OpenRouter", "https://openrouter.ai/api/v1", "openrouter/free", "openrouter/free"),
+        Kind(ZAI, "Z.ai", "https://api.z.ai/api/paas/v4", "glm-4.7-flash", "glm-4.7-flash"),
+        Kind(CLAUDE, "Claude", "https://api.anthropic.com/v1", "claude-haiku-5-5", "claude-sonnet-5-5"),
+        Kind(OPENAI, "OpenAI-совместимый", "", "", ""),
+    )
+
+    fun of(id: String): Kind = ALL.firstOrNull { it.id == id } ?: ALL.last()
+
+    /** Claude speaks its own API; everything else the OpenAI chat completions one. */
+    fun anthropic(p: AiProfile) = p.kind == CLAUDE
+}
