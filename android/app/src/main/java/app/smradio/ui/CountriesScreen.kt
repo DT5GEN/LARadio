@@ -128,10 +128,10 @@ fun CountriesScreen(
     val scrolled by remember { derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0 } }
     var headerPx by remember { mutableIntStateOf(0) }
     val headerDp = with(LocalDensity.current) { headerPx.toDp() }
-    // the hint bubble must stay within the list (in landscape the player panel is on the right)
-    var screenPx by remember { mutableIntStateOf(0) }
-    val screenDp = with(LocalDensity.current) { screenPx.toDp() }
-    Box(Modifier.fillMaxSize().background(Bg).onSizeChanged { screenPx = it.width }) {
+    // the hint bubble is no wider than a country row (in landscape the player panel is on the right)
+    var rowPx by remember { mutableIntStateOf(0) }
+    val rowDp = with(LocalDensity.current) { rowPx.toDp() }
+    Box(Modifier.fillMaxSize().background(Bg)) {
         LazyColumn(
             Modifier.fillMaxSize(),
             state = listState,
@@ -150,11 +150,11 @@ fun CountriesScreen(
                     else -> stringResource(R.string.countries_not_loaded)
                 }
                 Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Panel2).padding(start = 14.dp),
+                    Modifier.fillMaxWidth().onSizeChanged { rowPx = it.width }.clip(RoundedCornerShape(12.dp)).background(Panel2).padding(start = 14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    if (hint?.first == e.id) HintAbove(hint?.second.orEmpty(), rowDp) { hint = null }
                     Column(Modifier.weight(1f).clickable { tap(e) }.padding(vertical = 10.dp)) {
-                        if (hint?.first == e.id) HintAbove(hint?.second.orEmpty(), screenDp) { hint = null }
                         Text("✓ ${e.flag} ${e.name}", color = Lit, fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(sub, color = if (st?.error != null) ErrorRed else Muted, fontFamily = FontFamily.Monospace, fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
@@ -167,11 +167,11 @@ fun CountriesScreen(
             item { Text(stringResource(R.string.countries_all), color = Muted, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 12.sp, modifier = Modifier.padding(top = 12.dp)) }
             items(others, key = { "o-" + it.id }) { e ->
                 Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Panel)
+                    Modifier.fillMaxWidth().onSizeChanged { rowPx = it.width }.clip(RoundedCornerShape(12.dp)).background(Panel)
                         .clickable { tap(e) }.padding(horizontal = 14.dp, vertical = 14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    if (hint?.first == e.id) HintAbove(hint?.second.orEmpty(), screenDp) { hint = null }
+                    if (hint?.first == e.id) HintAbove(hint?.second.orEmpty(), rowDp) { hint = null }
                     Text("${e.flag} ${e.name}", color = TextMain, fontSize = 15.sp, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(if (selected.size >= 3) "" else "＋", color = Lit, fontSize = 18.sp)
                 }
@@ -236,9 +236,8 @@ private fun HintAbove(text: String, maxWidth: androidx.compose.ui.unit.Dp, onDis
                 layoutDirection: androidx.compose.ui.unit.LayoutDirection,
                 popupContentSize: androidx.compose.ui.unit.IntSize,
             ): androidx.compose.ui.unit.IntOffset {
-                // centred over the row, never past its edges (the bubble is no wider than the list)
+                // the anchor is the whole row and the bubble is no wider, so centring keeps it inside the row
                 val x = (anchorBounds.left + (anchorBounds.width - popupContentSize.width) / 2)
-                    .coerceAtMost(anchorBounds.right - popupContentSize.width)
                     .coerceIn(0, (windowSize.width - popupContentSize.width).coerceAtLeast(0))
                 val y = (anchorBounds.top - popupContentSize.height - gap).coerceAtLeast(0)
                 return androidx.compose.ui.unit.IntOffset(x, y)
@@ -249,8 +248,7 @@ private fun HintAbove(text: String, maxWidth: androidx.compose.ui.unit.Dp, onDis
         Text(
             text, color = Bg, fontWeight = FontWeight.Bold, fontSize = 13.sp,
             modifier = Modifier
-                .widthIn(max = (maxWidth - 24.dp).coerceAtLeast(160.dp))
-                .padding(horizontal = 12.dp)
+                .widthIn(max = maxWidth.coerceAtLeast(160.dp))
                 .clip(RoundedCornerShape(10.dp))
                 .background(Sand)
                 .padding(horizontal = 12.dp, vertical = 8.dp),
