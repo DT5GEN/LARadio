@@ -4,6 +4,7 @@ import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import app.smradio.R
 import app.smradio.debug.DebugLog
 import app.smradio.playback.rec.Recording
 
@@ -14,7 +15,7 @@ object RecShare {
     /** Returns an error text or null. */
     fun share(context: Context, recs: List<Recording>): String? {
         val uris = recs.map { Uri.parse(it.uri) }.filter { it.scheme == "content" }
-        if (uris.isEmpty()) return "Эти файлы нельзя отправить на этой версии Android"
+        if (uris.isEmpty()) return context.getString(R.string.share_unsupported)
         val intent = if (uris.size == 1) {
             Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_STREAM, uris[0])
         } else {
@@ -38,11 +39,11 @@ object RecShare {
                     DebugLog.w("Share", "Telegram не принял: ${t.message}")
                 }
             }
-            context.startActivity(Intent.createChooser(intent, "Отправить").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            context.startActivity(Intent.createChooser(intent, context.getString(R.string.share_chooser)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             null
         } catch (t: Throwable) {
             DebugLog.e("Share", "не удалось открыть отправку", t)
-            "Не удалось открыть отправку"
+            context.getString(R.string.share_failed)
         }
     }
 }

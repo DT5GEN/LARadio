@@ -5,6 +5,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -13,7 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -26,10 +26,12 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.smradio.R
 import app.smradio.data.COUNTRIES
 import app.smradio.data.flagOf
 
@@ -54,20 +56,19 @@ fun CountryRulesScreen(
     val sorted = all.sortedWith(compareBy({ if (it.id in locked) 0 else if (it.id in tabs) 1 else 2 }, { all.indexOf(it) }))
     Column(Modifier.fillMaxSize().topInset().padding(horizontal = 16.dp)) {
         Text(
-            "‹ Назад", color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold,
+            stringResource(R.string.back), color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold,
             modifier = Modifier.fillMaxWidth().clickable(onClick = onBack).padding(vertical = 12.dp, horizontal = 4.dp),
         )
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             item {
-                Text("Правила для стран", color = TextMain, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
+                Text(stringResource(R.string.rules_title), color = TextMain, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
                 Text(
-                    "Горящий щит с замком: все станции этой страны открываются ТОЛЬКО через VPN-профили. Напрямую приложение " +
-                        "даже не пытается, какой бы режим ни стоял в «Маршрутизации». Если профилей нет или они не отвечают, станция не играет.",
+                    stringResource(R.string.rules_intro),
                     color = Muted, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 8.dp, bottom = 6.dp),
                 )
                 if (profilesCount == 0) {
                     Text(
-                        "Профилей VPN пока нет — станции стран с замком не будут играть. Добавьте профили: «Настройки» → семь нажатий на строку версии.",
+                        stringResource(R.string.rules_no_profiles),
                         color = ErrorRed, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(bottom = 6.dp),
                     )
                 }

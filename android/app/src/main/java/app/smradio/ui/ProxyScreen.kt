@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
@@ -25,10 +26,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.smradio.R
 import app.smradio.data.ProxyConfig
 import app.smradio.xray.XrayLinks
 
@@ -63,42 +66,42 @@ fun ProxyScreen(
     var name by remember { mutableStateOf("") }
     var url by remember { mutableStateOf("") }
     var report by remember { mutableStateOf<String?>(null) }
+    // profiles are hard to get again, so removal always asks first
+    var toRemove by remember { mutableStateOf<Int?>(null) }
     val clipboard = LocalClipboardManager.current
     Column(Modifier.fillMaxSize().topInset().padding(horizontal = 16.dp)) {
         Text(
-            "‹ Назад", color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold,
+            stringResource(R.string.back), color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold,
             modifier = Modifier.fillMaxWidth().clickable(onClick = onBack).padding(vertical = 12.dp, horizontal = 4.dp),
         )
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
-        Text("Маршрутизация", color = TextMain, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
+        Text(stringResource(R.string.proxy_title), color = TextMain, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
         Text(
-            "Для станций, которые блокирует провайдер или страна. Приложение открывает станцию напрямую, а если не вышло, " +
-                "пробует профили из списка по порядку и запоминает, какой путь сработал. Встроенное ядро Xray понимает ссылки " +
-                "vless://, vmess://, trojan://, ss:// — отдельный VPN-клиент не нужен.",
+            stringResource(R.string.proxy_intro),
             color = Muted, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 8.dp, bottom = 14.dp),
         )
 
-        Text("РЕЖИМ", color = Muted, fontFamily = FontFamily.Monospace, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 8.dp))
+        Text(stringResource(R.string.proxy_section_mode), color = Muted, fontFamily = FontFamily.Monospace, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip("ВЫКЛ", config.mode == 0, Lit) { onMode(0) }
-            FilterChip("АВТО", config.mode == 1, Lit) { onMode(1) }
-            FilterChip("ВСЕГДА", config.mode == 2, Lit) { onMode(2) }
+            FilterChip(stringResource(R.string.proxy_mode_off), config.mode == 0, Lit) { onMode(0) }
+            FilterChip(stringResource(R.string.proxy_mode_auto), config.mode == 1, Lit) { onMode(1) }
+            FilterChip(stringResource(R.string.proxy_mode_always), config.mode == 2, Lit) { onMode(2) }
         }
         Text(
             when (config.mode) {
-                0 -> "Прокси не используются."
-                1 -> "Сначала напрямую (4 с), затем через профили."
-                else -> "Всё идёт через профили; прямое подключение не пробуется."
-            } + if (config.profiles.isEmpty() && config.mode != 0) "\nСписок пуст — добавьте профили ниже, иначе режим не действует." else "",
+                0 -> stringResource(R.string.proxy_mode_off_hint)
+                1 -> stringResource(R.string.proxy_mode_auto_hint)
+                else -> stringResource(R.string.proxy_mode_always_hint)
+            } + if (config.profiles.isEmpty() && config.mode != 0) stringResource(R.string.proxy_mode_empty_hint) else "",
             color = Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp, bottom = 18.dp),
         )
 
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 8.dp)) {
-            Text("ПРОФИЛИ", color = Muted, fontFamily = FontFamily.Monospace, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-            if (config.profiles.size > 1) FilterChip("ПРОВЕРИТЬ ВСЕ", false, Lit) { onTestAll() }
+            Text(stringResource(R.string.proxy_section_profiles), color = Muted, fontFamily = FontFamily.Monospace, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            if (config.profiles.size > 1) FilterChip(stringResource(R.string.proxy_test_all), false, Lit) { onTestAll() }
         }
         if (config.profiles.isEmpty()) {
-            Text("Пока нет ни одного.", color = Muted, fontSize = 13.sp, modifier = Modifier.padding(bottom = 8.dp))
+            Text(stringResource(R.string.proxy_none), color = Muted, fontSize = 13.sp, modifier = Modifier.padding(bottom = 8.dp))
         }
         config.profiles.forEachIndexed { i, p ->
             val core = XrayLinks.isLink(p.url)
@@ -112,43 +115,68 @@ fun ProxyScreen(
                 }
                 tests[i]?.let { Text(it, color = if (it.startsWith("✗")) ErrorRed else Lit, fontFamily = FontFamily.Monospace, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp)) }
                 Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    FilterChip("ПРОВЕРИТЬ", false, Lit) { onTest(i) }
-                    FilterChip("УДАЛИТЬ", false, ErrorRed) { onRemove(i) }
+                    FilterChip(stringResource(R.string.proxy_test), false, Lit) { onTest(i) }
+                    FilterChip(stringResource(R.string.proxy_remove), false, ErrorRed) { toRemove = i }
                 }
             }
         }
+        val removing = toRemove?.let { i -> config.profiles.getOrNull(i)?.let { i to it } }
+        removing?.let { (i, p) ->
+            AlertDialog(
+                onDismissRequest = { toRemove = null },
+                containerColor = Panel,
+                title = { Text(stringResource(R.string.proxy_remove_title), color = TextMain) },
+                text = {
+                    Text(
+                        stringResource(R.string.proxy_remove_text, "${i + 1}. ${p.name}", if (XrayLinks.isLink(p.url)) XrayLinks.label(p.url) else mask(p.url)),
+                        color = Muted,
+                    )
+                },
+                confirmButton = {
+                    Text(
+                        stringResource(R.string.proxy_remove), color = ErrorRed, fontWeight = FontWeight.Bold,
+                        modifier = Modifier.clickable { onRemove(i); toRemove = null }.padding(12.dp),
+                    )
+                },
+                dismissButton = {
+                    Text(stringResource(R.string.cancel), color = Sand, fontWeight = FontWeight.Bold, modifier = Modifier.clickable { toRemove = null }.padding(12.dp))
+                },
+            )
+        }
 
         Spacer(Modifier.height(12.dp))
-        Text("ДОБАВИТЬ", color = Muted, fontFamily = FontFamily.Monospace, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 8.dp))
+        Text(stringResource(R.string.proxy_add), color = Muted, fontFamily = FontFamily.Monospace, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 8.dp))
+        val clipboardEmpty = stringResource(R.string.proxy_clipboard_empty)
         Text(
-            "ВСТАВИТЬ ИЗ БУФЕРА", color = Bg, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 14.sp,
+            stringResource(R.string.proxy_paste), color = Bg, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 14.sp,
             modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Lit)
                 .clickable {
                     val t = clipboard.getText()?.text.orEmpty()
-                    report = if (t.isBlank()) "✗ Буфер обмена пуст. Скопируйте ссылки в V2RayTun (или другом клиенте) и вернитесь сюда." else onImport("", t)
+                    report = if (t.isBlank()) clipboardEmpty else onImport("", t)
                 }.padding(14.dp),
         )
         Text(
-            "Можно сразу все ссылки одним куском: по одной в строке, а также подписка целиком. Каждая станет отдельным профилем.",
+            stringResource(R.string.proxy_paste_hint),
             color = Muted, fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(top = 6.dp, bottom = 12.dp),
         )
         report?.let {
             Text(it, color = if (it.startsWith("✓")) Lit else ErrorRed, fontFamily = FontFamily.Monospace, fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(bottom = 12.dp))
         }
 
-        Text("ИЛИ ВРУЧНУЮ", color = Muted, fontFamily = FontFamily.Monospace, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 8.dp))
-        OutlinedTextField(name, { name = it }, label = { Text("Название (необязательно)") }, singleLine = true, colors = proxyFieldColors(), modifier = Modifier.fillMaxWidth())
+        Text(stringResource(R.string.proxy_section_manual), color = Muted, fontFamily = FontFamily.Monospace, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 8.dp))
+        OutlinedTextField(name, { name = it }, label = { Text(stringResource(R.string.proxy_name)) }, singleLine = true, colors = proxyFieldColors(), modifier = Modifier.fillMaxWidth())
         Spacer(Modifier.height(8.dp))
         OutlinedTextField(
-            url, { url = it; report = null }, label = { Text("Ссылка или адрес: vless://…, socks5://127.0.0.1:10808") },
+            url, { url = it; report = null }, label = { Text(stringResource(R.string.proxy_url)) },
             minLines = 2, maxLines = 5, colors = proxyFieldColors(), modifier = Modifier.fillMaxWidth(),
         )
         Spacer(Modifier.height(8.dp))
+        val linkMissing = stringResource(R.string.proxy_link_missing)
         Text(
-            "ДОБАВИТЬ", color = Bg, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 14.sp,
+            stringResource(R.string.proxy_add), color = Bg, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 14.sp,
             modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Sand)
                 .clickable {
-                    if (url.isBlank()) { report = "✗ Вставьте ссылку." } else {
+                    if (url.isBlank()) { report = linkMissing } else {
                         val r = onImport(name, url)
                         report = r
                         if (r.startsWith("✓")) { name = ""; url = "" }
@@ -156,19 +184,17 @@ fun ProxyScreen(
                 }.padding(14.dp),
         )
         Text(
-            "Другие форматы: socks5://логин:пароль@сервер:1080, http://логин:пароль@сервер:8080. Если на телефоне включён " +
-                "системный VPN, весь трафик и так идёт через него: чтобы «напрямую» было настоящим, исключите это приложение " +
-                "из VPN в настройках клиента.",
+            stringResource(R.string.proxy_formats_hint),
             color = Muted.copy(alpha = 0.8f), fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(top = 10.dp, bottom = 18.dp),
         )
 
-        Text("ПРАВИЛА ДЛЯ СТРАН", color = Muted, fontFamily = FontFamily.Monospace, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 8.dp))
+        Text(stringResource(R.string.proxy_section_rules), color = Muted, fontFamily = FontFamily.Monospace, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 8.dp))
         Text(
-            "Правила для стран ›" + if (lockedCount > 0) "   🛡 $lockedCount" else "", color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 14.sp,
+            stringResource(R.string.proxy_rules_open) + if (lockedCount > 0) "   🛡 $lockedCount" else "", color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 14.sp,
             modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Panel2).clickable(onClick = onRules).padding(14.dp),
         )
         Text(
-            "Страны со щитом открываются только через профили, без попытки напрямую.",
+            stringResource(R.string.proxy_rules_hint),
             color = Muted.copy(alpha = 0.8f), fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(top = 8.dp, bottom = 24.dp),
         )
         }

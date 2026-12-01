@@ -20,11 +20,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.smradio.R
 import app.smradio.data.ScanState
 import app.smradio.debug.DebugLog
 import kotlinx.coroutines.delay
@@ -83,7 +85,7 @@ fun DebugScreen(
     Column(Modifier.fillMaxSize().background(Bg)) {
         if (!landscape) {
             Text(
-                "‹ НАЗАД", color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 14.sp,
+                stringResource(R.string.back_caps), color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 14.sp,
                 modifier = Modifier
                     .topInset()
                     .padding(horizontal = 8.dp, vertical = 6.dp)
@@ -92,29 +94,29 @@ fun DebugScreen(
                     .padding(horizontal = 10.dp, vertical = 12.dp),
             )
         }
-        Text("Журнал", color = TextMain, fontSize = if (landscape) 22.sp else 28.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(horizontal = 16.dp))
+        Text(stringResource(R.string.log_title), color = TextMain, fontSize = if (landscape) 22.sp else 28.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(horizontal = 16.dp))
         Text(
-            "Зелёное — всё в порядке, янтарное — предупреждения и ошибки (их с запуска: $errors). Журнал пишется всегда, даже когда режим отладки выключен.",
+            stringResource(R.string.log_intro, errors),
             color = Muted, fontFamily = FontFamily.Monospace, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
         )
         Text(
-            "ОТПРАВИТЬ ЖУРНАЛ (Telegram, почта…)", color = Lit, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 12.sp,
+            stringResource(R.string.log_share), color = Lit, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 12.sp,
             modifier = Modifier.padding(horizontal = 16.dp),
         )
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip("3 МИН", false, Lit) { onShare(3) }
-            FilterChip("5 МИН", false, Lit) { onShare(5) }
-            FilterChip("15 МИН", false, Lit) { onShare(15) }
-            FilterChip("ВСЁ", false, Lit) { onShare(24 * 60) }
+            FilterChip(stringResource(R.string.log_3), false, Lit) { onShare(3) }
+            FilterChip(stringResource(R.string.log_5), false, Lit) { onShare(5) }
+            FilterChip(stringResource(R.string.log_15), false, Lit) { onShare(15) }
+            FilterChip(stringResource(R.string.log_all), false, Lit) { onShare(24 * 60) }
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip("ТОЛЬКО ПРОБЛЕМЫ", onlyProblems, Sand) { onlyProblems = !onlyProblems }
-            FilterChip("ОЧИСТИТЬ", false, Sand) { DebugLog.clear() }
+            FilterChip(stringResource(R.string.log_only_problems), onlyProblems, Sand) { onlyProblems = !onlyProblems }
+            FilterChip(stringResource(R.string.log_clear), false, Sand) { DebugLog.clear() }
         }
         val scanText = when {
-            scan.running -> "Проверка станций: ${scan.done}/${scan.total}, недоступно ${scan.dead}" + (if (scan.current.isNotEmpty()) " · ${scan.current}" else "") + (if (scan.note.isNotEmpty()) " · ${scan.note}" else "")
-            scan.finishedAt > 0 -> "Проверка станций закончена: недоступно ${scan.dead} (${scan.note})"
-            else -> "Проверка станций ещё не запускалась"
+            scan.running -> stringResource(R.string.log_scan_running, scan.done, scan.total, scan.dead) + (if (scan.current.isNotEmpty()) " · ${scan.current}" else "") + (if (scan.note.isNotEmpty()) " · ${scan.note}" else "")
+            scan.finishedAt > 0 -> stringResource(R.string.log_scan_done, scan.dead, scan.note)
+            else -> stringResource(R.string.log_scan_never)
         }
         Text(scanText, color = Muted, fontFamily = FontFamily.Monospace, fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
         LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp)) {

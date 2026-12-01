@@ -30,10 +30,12 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.smradio.R
 import app.smradio.playback.dsp.EqState
 import kotlin.math.roundToInt
 
@@ -42,12 +44,12 @@ private val BAND_LABELS = listOf("60", "230", "910", "3.6k", "14k")
 
 // Same presets as design/tokens.json
 private val PRESETS = listOf(
-    "Ровно" to listOf(0f, 0f, 0f, 0f, 0f),
-    "Меньше баса" to listOf(-6f, -3f, 0f, 0f, 0f),
-    "Больше баса" to listOf(6f, 3f, 0f, 0f, 0f),
-    "Авто" to listOf(-3f, 0f, 1f, 3f, 4f),
-    "Голос" to listOf(-2f, -1f, 3f, 3f, 1f),
-    "Высокие" to listOf(0f, 0f, 0f, 3f, 6f),
+    R.string.eq_preset_flat to listOf(0f, 0f, 0f, 0f, 0f),
+    R.string.eq_preset_less_bass to listOf(-6f, -3f, 0f, 0f, 0f),
+    R.string.eq_preset_more_bass to listOf(6f, 3f, 0f, 0f, 0f),
+    R.string.eq_preset_car to listOf(-3f, 0f, 1f, 3f, 4f),
+    R.string.eq_preset_voice to listOf(-2f, -1f, 3f, 3f, 1f),
+    R.string.eq_preset_treble to listOf(0f, 0f, 0f, 3f, 6f),
 )
 
 @Composable
@@ -55,13 +57,13 @@ fun EqScreen(state: EqState, onChange: (enabled: Boolean, gains: List<Float>) ->
     Column(Modifier.fillMaxSize().topInset().padding(horizontal = 16.dp, vertical = 8.dp)) {
         Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
-                "‹ Назад", color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold,
+                stringResource(R.string.back), color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold,
                 modifier = Modifier.clickable(onClick = onBack).padding(vertical = 10.dp, horizontal = 4.dp),
             )
             Spacer(Modifier.weight(1f))
             val shape = RoundedCornerShape(10.dp)
             Text(
-                if (state.enabled) "● ВКЛ" else "○ ВЫКЛ",
+                if (state.enabled) stringResource(R.string.eq_on) else stringResource(R.string.eq_off),
                 color = if (state.enabled) Lit else Muted, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold,
                 modifier = Modifier
                     .clip(shape)
@@ -70,8 +72,8 @@ fun EqScreen(state: EqState, onChange: (enabled: Boolean, gains: List<Float>) ->
                     .padding(horizontal = 14.dp, vertical = 10.dp),
             )
         }
-        Text("ЭКВАЛАЙЗЕР", color = TextMain, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(top = 8.dp))
-        Text("5 полос · ±12 дБ · двойное касание = 0", color = Muted, fontFamily = FontFamily.Monospace, fontSize = 12.sp)
+        Text(stringResource(R.string.eq_title), color = TextMain, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(top = 8.dp))
+        Text(stringResource(R.string.eq_subtitle), color = Muted, fontFamily = FontFamily.Monospace, fontSize = 12.sp)
 
         Row(Modifier.fillMaxWidth().padding(top = 20.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
             for (i in BAND_LABELS.indices) {
@@ -84,13 +86,13 @@ fun EqScreen(state: EqState, onChange: (enabled: Boolean, gains: List<Float>) ->
             }
         }
 
-        Text("ПРЕСЕТЫ", color = Muted, fontFamily = FontFamily.Monospace, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 24.dp, bottom = 8.dp))
+        Text(stringResource(R.string.eq_presets), color = Muted, fontFamily = FontFamily.Monospace, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 24.dp, bottom = 8.dp))
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             for ((name, gains) in PRESETS) {
                 val active = state.gains == gains
                 val shape = RoundedCornerShape(10.dp)
                 Text(
-                    name, color = if (active) Bg else TextMain, fontWeight = FontWeight.Bold, fontSize = 14.sp,
+                    stringResource(name), color = if (active) Bg else TextMain, fontWeight = FontWeight.Bold, fontSize = 14.sp,
                     modifier = Modifier
                         .clip(shape)
                         .background(if (active) Lit else Panel2)
@@ -154,7 +156,7 @@ private fun Fader(value: Float, label: String, enabled: Boolean, onValue: (Float
         }
         Spacer(Modifier.height(6.dp))
         Text(label, color = TextMain, fontFamily = FontFamily.Monospace, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-        Text("Гц", color = Muted, fontFamily = FontFamily.Monospace, fontSize = 10.sp)
+        Text(stringResource(R.string.eq_hz), color = Muted, fontFamily = FontFamily.Monospace, fontSize = 10.sp)
     }
 }
 

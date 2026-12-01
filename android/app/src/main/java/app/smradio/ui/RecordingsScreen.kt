@@ -12,12 +12,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -36,11 +36,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.smradio.R
 import app.smradio.data.Genre
 import app.smradio.playback.rec.RecPlayState
 import app.smradio.playback.rec.Recording
@@ -92,43 +94,43 @@ fun RecordingsScreen(
         if (!landscape) {
             Row(Modifier.fillMaxWidth().topInset().padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    "‹ НАЗАД", color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 14.sp,
+                    stringResource(R.string.back_caps), color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 14.sp,
                     modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable(onClick = onBack).padding(horizontal = 10.dp, vertical = 12.dp),
                 )
             }
         }
         if (selecting) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Выбрано: ${sel.size}", color = TextMain, fontSize = if (landscape) 18.sp else 22.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
-                FilterChip("ВСЕ", false, Sand) { selected = shown.map { it.id }.toSet() }
-                FilterChip("⇪ ОТПРАВИТЬ", true, Lit) { doShare(recs.filter { it.id in sel }) }
+                Text(stringResource(R.string.recs_selected, sel.size), color = TextMain, fontSize = if (landscape) 18.sp else 22.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
+                FilterChip(stringResource(R.string.recs_select_all), false, Sand) { selected = shown.map { it.id }.toSet() }
+                FilterChip(stringResource(R.string.recs_share), true, Lit) { doShare(recs.filter { it.id in sel }) }
                 FilterChip("✕", false, Muted) { selected = emptySet() }
             }
         } else Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.Bottom) {
-            Text("Записи", color = TextMain, fontSize = if (landscape) 22.sp else 28.sp, fontWeight = FontWeight.ExtraBold)
+            Text(stringResource(R.string.recs_title), color = TextMain, fontSize = if (landscape) 22.sp else 28.sp, fontWeight = FontWeight.ExtraBold)
             Spacer(Modifier.padding(start = 10.dp))
             Text("${shown.size}", color = Muted, fontFamily = FontFamily.Monospace, fontSize = 14.sp, modifier = Modifier.padding(bottom = 4.dp))
             Spacer(Modifier.weight(1f))
-            if (onSchedule != null) FilterChip("⏰ РАСПИСАНИЕ", false, Sand, onSchedule)
+            if (onSchedule != null) FilterChip(stringResource(R.string.recs_schedule), false, Sand, onSchedule)
         }
 
         if (recs.isEmpty()) {
             Box(Modifier.weight(1f).fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
                 Text(
-                    "Пока пусто.\nНажми ● REC во время песни — она сохранится сюда.",
+                    stringResource(R.string.recs_empty),
                     color = Muted, fontFamily = FontFamily.Monospace, fontSize = 14.sp,
                 )
             }
         } else {
             if (genreChips.isNotEmpty()) {
                 ChipRow {
-                    FilterChip("ВСЕ ЖАНРЫ", gf == null, Lit) { genreFilter = null }
+                    FilterChip(stringResource(R.string.recs_all_genres), gf == null, Lit) { genreFilter = null }
                     for (g in genreChips) FilterChip(g.nameRu, gf == g.id, parseColor(g.color)) { genreFilter = if (gf == g.id) null else g.id }
                 }
             }
             if (stationChips.isNotEmpty()) {
                 ChipRow {
-                    FilterChip("ВСЕ СТАНЦИИ", sf == null, Lit) { stationFilter = null }
+                    FilterChip(stringResource(R.string.recs_all_stations), sf == null, Lit) { stationFilter = null }
                     for (s in stationChips) FilterChip(s, sf == s, Sand) { stationFilter = if (sf == s) null else s }
                 }
             }
@@ -182,16 +184,16 @@ fun RecordingsScreen(
         AlertDialog(
             onDismissRequest = { toDelete = null },
             containerColor = Panel,
-            title = { Text("Удалить запись?", color = TextMain) },
+            title = { Text(stringResource(R.string.recs_delete_title), color = TextMain) },
             text = { Text((r.artist?.let { "$it — " } ?: "") + r.title, color = Muted) },
             confirmButton = {
                 Text(
-                    "УДАЛИТЬ", color = ErrorRed, fontWeight = FontWeight.Bold,
+                    stringResource(R.string.delete), color = ErrorRed, fontWeight = FontWeight.Bold,
                     modifier = Modifier.clickable { onDelete(r); toDelete = null }.padding(12.dp),
                 )
             },
             dismissButton = {
-                Text("ОТМЕНА", color = Sand, fontWeight = FontWeight.Bold, modifier = Modifier.clickable { toDelete = null }.padding(12.dp))
+                Text(stringResource(R.string.cancel), color = Sand, fontWeight = FontWeight.Bold, modifier = Modifier.clickable { toDelete = null }.padding(12.dp))
             },
         )
     }
@@ -235,12 +237,12 @@ private fun RecordingRow(
     val shape = RoundedCornerShape(12.dp)
     val date = remember(r.timeMs) { SimpleDateFormat("d MMM HH:mm", Locale("ru")).format(Date(r.timeMs)) }
     val tags = listOf(
-        if (r.kind == "show") "ЭФИР" else null,
+        if (r.kind == "show") stringResource(R.string.recs_tag_air) else null,
         r.stationName.takeIf { it.isNotEmpty() },
         r.genres.mapNotNull { genreName[it] }.take(2).joinToString(", ").takeIf { it.isNotEmpty() },
         date,
         clock(r.durationSec).let { if (r.partial) "~$it" else it },
-        if (r.broken) "⚠ не читается" else null,
+        if (r.broken) stringResource(R.string.recs_tag_broken) else null,
     ).filterNotNull().joinToString(" · ")
     Row(
         Modifier

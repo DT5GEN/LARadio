@@ -1,53 +1,61 @@
 package app.smradio.ui
 
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.derivedStateOf
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.layout.Box
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
-import kotlinx.coroutines.delay
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import app.smradio.data.DEFAULT_GENRES
-import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.smradio.R
 import app.smradio.data.COUNTRIES
+import app.smradio.data.DEFAULT_GENRES
 import app.smradio.data.flagOf
+import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
 
 private data class Entry(val id: String, val flag: String, val name: String)
 
@@ -55,13 +63,14 @@ private val ENTRIES: List<Entry> =
     listOf(Entry("la", "🇺🇸", "Лос-Анджелес (подборка)")) +
         COUNTRIES.map { Entry(it.code.lowercase(), flagOf(it.code), it.nameRu) }
 
+@Composable
 private fun ago(ms: Long): String {
     val min = (System.currentTimeMillis() - ms) / 60_000
     return when {
-        min < 1 -> "только что"
-        min < 60 -> "$min мин назад"
-        min < 48 * 60 -> "${min / 60} ч назад"
-        else -> "${min / (24 * 60)} дн назад"
+        min < 1 -> stringResource(R.string.countries_ago_now)
+        min < 60 -> stringResource(R.string.countries_ago_min, min)
+        min < 48 * 60 -> stringResource(R.string.countries_ago_hours, min / 60)
+        else -> stringResource(R.string.countries_ago_days, min / (24 * 60))
     }
 }
 
@@ -104,7 +113,7 @@ fun CountriesScreen(
         importCode = null
     }
     if (pickForImport) {
-        CountryPickDialog("В какую страну импортировать?", selected, { pickForImport = false }) { code ->
+        CountryPickDialog(stringResource(R.string.countries_import_pick), selected, { pickForImport = false }) { code ->
             pickForImport = false
             importCode = code
             filePicker.launch(arrayOf("*/*"))
@@ -124,47 +133,50 @@ fun CountriesScreen(
     val scrolled by remember { derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0 } }
     var headerPx by remember { mutableIntStateOf(0) }
     val headerDp = with(LocalDensity.current) { headerPx.toDp() }
-    Box(Modifier.fillMaxSize().background(Bg)) {
+    // The hint bubble is drawn inside this screen's own area (not in a popup window), so in landscape it can
+    // never reach the player panel on the right. Row positions are kept here to place it above the tapped row.
+    val rowBounds = remember { mutableMapOf<String, Pair<Float, Int>>() } // row id -> top in root, height
+    var screenTop by remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(listState.isScrollInProgress) { if (listState.isScrollInProgress) hint = null }
+    Box(Modifier.fillMaxSize().background(Bg).onGloballyPositioned { screenTop = it.positionInRoot().y }) {
         LazyColumn(
             Modifier.fillMaxSize(),
             state = listState,
             contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = headerDp + 4.dp, bottom = 4.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            item { Text("ВЫБРАНО ${chosen.size}/3", color = Muted, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp)) }
+            item { Text(stringResource(R.string.countries_chosen, chosen.size), color = Muted, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp)) }
             items(chosen, key = { "c-" + it.id }) { e ->
                 val st = state[e.id]
                 val i = info[e.id]
                 val sub = when {
-                    e.id == "la" -> "готовая подборка, обновляется вместе с каталогом"
-                    st?.busy == true -> "обновляю…"
+                    e.id == "la" -> stringResource(R.string.countries_la_sub)
+                    st?.busy == true -> stringResource(R.string.countries_updating)
                     !st?.error.isNullOrEmpty() -> st?.error ?: ""
-                    i != null -> "${i.second} ст. · ${ago(i.first)}"
-                    else -> "ещё не загружено"
+                    i != null -> stringResource(R.string.countries_info, i.second, ago(i.first))
+                    else -> stringResource(R.string.countries_not_loaded)
                 }
                 Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Panel2).padding(start = 14.dp),
+                    Modifier.fillMaxWidth().onGloballyPositioned { rowBounds[e.id] = it.positionInRoot().y to it.size.height }.clip(RoundedCornerShape(12.dp)).background(Panel2).padding(start = 14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(Modifier.weight(1f).clickable { tap(e) }.padding(vertical = 10.dp)) {
-                        if (hint?.first == e.id) HintAbove(hint?.second.orEmpty()) { hint = null }
                         Text("✓ ${e.flag} ${e.name}", color = Lit, fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(sub, color = if (st?.error != null) ErrorRed else Muted, fontFamily = FontFamily.Monospace, fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
                     if (e.id != "la") {
-                        FilterChip(if (st?.busy == true) "…" else "ОБНОВИТЬ", false, Sand) { if (st?.busy != true) onSync(e.id) }
+                        FilterChip(if (st?.busy == true) "…" else stringResource(R.string.countries_update), false, Sand) { if (st?.busy != true) onSync(e.id) }
                         androidx.compose.foundation.layout.Spacer(Modifier.padding(end = 8.dp))
                     }
                 }
             }
-            item { Text("ВСЕ СТРАНЫ", color = Muted, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 12.sp, modifier = Modifier.padding(top = 12.dp)) }
+            item { Text(stringResource(R.string.countries_all), color = Muted, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 12.sp, modifier = Modifier.padding(top = 12.dp)) }
             items(others, key = { "o-" + it.id }) { e ->
                 Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Panel)
+                    Modifier.fillMaxWidth().onGloballyPositioned { rowBounds[e.id] = it.positionInRoot().y to it.size.height }.clip(RoundedCornerShape(12.dp)).background(Panel)
                         .clickable { tap(e) }.padding(horizontal = 14.dp, vertical = 14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    if (hint?.first == e.id) HintAbove(hint?.second.orEmpty()) { hint = null }
                     Text("${e.flag} ${e.name}", color = TextMain, fontSize = 15.sp, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(if (selected.size >= 3) "" else "＋", color = Lit, fontSize = 18.sp)
                 }
@@ -173,7 +185,7 @@ fun CountriesScreen(
         Column(Modifier.fillMaxWidth().background(HeaderGlass).onSizeChanged { headerPx = it.height }) {
             if (!landscape) {
                 Text(
-                    "‹ НАЗАД", color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 14.sp,
+                    stringResource(R.string.back_caps), color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 14.sp,
                     modifier = Modifier
                         .topInset()
                         .padding(start = 8.dp, end = 8.dp, top = 6.dp, bottom = 2.dp)
@@ -183,24 +195,24 @@ fun CountriesScreen(
                 )
             }
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Страны", color = TextMain, fontSize = if (landscape) 22.sp else 28.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
-                FilterChip("↻ ОБНОВИТЬ ВСЕ", false, Sand, onSyncAll)
+                Text(stringResource(R.string.countries_title), color = TextMain, fontSize = if (landscape) 22.sp else 28.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
+                FilterChip(stringResource(R.string.countries_update_all), false, Sand, onSyncAll)
             }
             Text(
-                "Выбери до 3 стран: они появятся вкладками на главном экране.",
+                stringResource(R.string.countries_intro),
                 color = Muted, fontFamily = FontFamily.Monospace, fontSize = 12.sp,
                 modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp),
             )
             AnimatedVisibility(visible = !scrolled) {
                 Text(
-                    "Станции берутся из базы Radio Browser и обновляются раз в сутки; кнопка «ОБНОВИТЬ» заменяет нерабочие ссылки на актуальные.",
+                    stringResource(R.string.countries_intro_more),
                     color = Muted, fontFamily = FontFamily.Monospace, fontSize = 12.sp,
                     modifier = Modifier.padding(horizontal = 16.dp),
                 )
             }
             Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip("＋ СТАНЦИЯ", false, Lit) { if (!userBusy) { onClearMsg(); showAdd = true } }
-                FilterChip("⇩ ИМПОРТ ФАЙЛА", false, Sand) { if (!userBusy) { onClearMsg(); pickForImport = true } }
+                FilterChip(stringResource(R.string.countries_add_station), false, Lit) { if (!userBusy) { onClearMsg(); showAdd = true } }
+                FilterChip(stringResource(R.string.countries_import_file), false, Sand) { if (!userBusy) { onClearMsg(); pickForImport = true } }
             }
             userMsg?.let { (text, isErr) ->
                 Text(
@@ -211,38 +223,36 @@ fun CountriesScreen(
             // a dark gap under the buttons, so they do not end exactly at the edge of the header
             Spacer(Modifier.height(6.dp))
         }
+        hint?.let { (id, text) ->
+            rowBounds[id]?.let { (top, height) -> HintBubble(text, rowTop = top - screenTop, rowHeight = height) { hint = null } }
+        }
     }
 }
 
 /** Header over the scrolling list: dark bottle glass, the rows below only show as shadows (0.7 mixed green text). */
 private val HeaderGlass = Bg.copy(alpha = 0.92f)
 
-/** A short bubble just above the row that was tapped, so the finger does not cover it. */
+/**
+ * A short bubble just above the tapped row (below it when there is no room above), so the finger does not cover
+ * it. It is as wide as the list at most and wraps to more lines; [rowTop] is relative to this screen.
+ */
 @Composable
-private fun HintAbove(text: String, onDismiss: () -> Unit) {
-    val gap = with(androidx.compose.ui.platform.LocalDensity.current) { 6.dp.roundToPx() }
-    val above = remember(gap) {
-        object : androidx.compose.ui.window.PopupPositionProvider {
-            override fun calculatePosition(
-                anchorBounds: androidx.compose.ui.unit.IntRect,
-                windowSize: androidx.compose.ui.unit.IntSize,
-                layoutDirection: androidx.compose.ui.unit.LayoutDirection,
-                popupContentSize: androidx.compose.ui.unit.IntSize,
-            ): androidx.compose.ui.unit.IntOffset {
-                val x = (anchorBounds.left + (anchorBounds.width - popupContentSize.width) / 2)
-                    .coerceIn(0, (windowSize.width - popupContentSize.width).coerceAtLeast(0))
-                val y = (anchorBounds.top - popupContentSize.height - gap).coerceAtLeast(0)
-                return androidx.compose.ui.unit.IntOffset(x, y)
-            }
-        }
-    }
-    androidx.compose.ui.window.Popup(popupPositionProvider = above, onDismissRequest = onDismiss) {
+private fun HintBubble(text: String, rowTop: Float, rowHeight: Int, onDismiss: () -> Unit) {
+    val gap = with(LocalDensity.current) { 6.dp.toPx() }
+    var bubbleHeight by remember { mutableIntStateOf(0) }
+    val above = rowTop - bubbleHeight - gap
+    val y = if (above >= 0f) above else rowTop + rowHeight + gap
+    Box(
+        Modifier.fillMaxWidth().offset { IntOffset(0, y.roundToInt()) }.padding(horizontal = 12.dp),
+        contentAlignment = Alignment.TopCenter,
+    ) {
         Text(
             text, color = Bg, fontWeight = FontWeight.Bold, fontSize = 13.sp,
             modifier = Modifier
-                .padding(horizontal = 12.dp)
+                .onSizeChanged { bubbleHeight = it.height }
                 .clip(RoundedCornerShape(10.dp))
                 .background(Sand)
+                .clickable(onClick = onDismiss)
                 .padding(horizontal = 12.dp, vertical = 8.dp),
         )
     }
@@ -268,7 +278,7 @@ private fun CountryPickDialog(title: String, selected: List<String>, onDismiss: 
             }
         },
         confirmButton = {},
-        dismissButton = { Text("ОТМЕНА", color = Sand, fontWeight = FontWeight.Bold, modifier = Modifier.clickable(onClick = onDismiss).padding(12.dp)) },
+        dismissButton = { Text(stringResource(R.string.cancel), color = Sand, fontWeight = FontWeight.Bold, modifier = Modifier.clickable(onClick = onDismiss).padding(12.dp)) },
     )
 }
 
@@ -294,36 +304,36 @@ private fun AddStationDialog(
     var freq by remember { mutableStateOf("") }
     var genre by remember { mutableStateOf("eclectic") }
     var pickCountry by remember { mutableStateOf(false) }
-    if (pickCountry) CountryPickDialog("Страна станции", selected, { pickCountry = false }) { code = it; pickCountry = false }
+    if (pickCountry) CountryPickDialog(stringResource(R.string.station_country_pick), selected, { pickCountry = false }) { code = it; pickCountry = false }
     val ent = ENTRIES.find { it.id == code }
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = Panel,
-        title = { Text("Новая станция", color = TextMain, fontSize = 18.sp) },
+        title = { Text(stringResource(R.string.station_new_title), color = TextMain, fontSize = 18.sp) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    "Страна: ${ent?.flag ?: ""} ${ent?.name ?: code}  ▾", color = Lit, fontWeight = FontWeight.Bold,
+                    stringResource(R.string.station_country, ent?.flag.orEmpty(), ent?.name ?: code), color = Lit, fontWeight = FontWeight.Bold,
                     modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Panel2).clickable { pickCountry = true }.padding(14.dp),
                 )
-                OutlinedTextField(name, { name = it }, label = { Text("Название") }, singleLine = true, colors = fieldColors(), modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(url, { url = it }, label = { Text("Ссылка на поток (http…)") }, colors = fieldColors(), modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(freq, { freq = it }, label = { Text("Частота (необязательно, напр. 101.2 FM)") }, singleLine = true, colors = fieldColors(), modifier = Modifier.fillMaxWidth())
-                Text("Жанр", color = Muted, fontFamily = FontFamily.Monospace, fontSize = 12.sp)
+                OutlinedTextField(name, { name = it }, label = { Text(stringResource(R.string.station_name)) }, singleLine = true, colors = fieldColors(), modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(url, { url = it }, label = { Text(stringResource(R.string.station_url)) }, colors = fieldColors(), modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(freq, { freq = it }, label = { Text(stringResource(R.string.station_freq)) }, singleLine = true, colors = fieldColors(), modifier = Modifier.fillMaxWidth())
+                Text(stringResource(R.string.station_genre), color = Muted, fontFamily = FontFamily.Monospace, fontSize = 12.sp)
                 val genres = DEFAULT_GENRES
                 androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     genres.forEach { g -> FilterChip(g.nameRu, genre == g.id, Lit) { genre = g.id } }
                 }
                 Spacer(Modifier.height(2.dp))
-                Text("При сохранении приложение проверит, что поток открывается и отдаёт звук.", color = Muted, fontFamily = FontFamily.Monospace, fontSize = 11.sp)
+                Text(stringResource(R.string.station_save_note), color = Muted, fontFamily = FontFamily.Monospace, fontSize = 11.sp)
             }
         },
         confirmButton = {
             Text(
-                if (busy) "…" else "СОХРАНИТЬ", color = Lit, fontWeight = FontWeight.Bold,
+                if (busy) "…" else stringResource(R.string.save), color = Lit, fontWeight = FontWeight.Bold,
                 modifier = Modifier.clickable(enabled = !busy) { onSave(code, name, url, genre, freq) }.padding(12.dp),
             )
         },
-        dismissButton = { Text("ОТМЕНА", color = Sand, fontWeight = FontWeight.Bold, modifier = Modifier.clickable(onClick = onDismiss).padding(12.dp)) },
+        dismissButton = { Text(stringResource(R.string.cancel), color = Sand, fontWeight = FontWeight.Bold, modifier = Modifier.clickable(onClick = onDismiss).padding(12.dp)) },
     )
 }

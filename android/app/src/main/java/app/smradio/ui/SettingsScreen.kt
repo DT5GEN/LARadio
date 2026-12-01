@@ -26,42 +26,48 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.smradio.R
 import app.smradio.data.BufferProfile
 import app.smradio.data.QualitySetting
 import app.smradio.data.Settings
 import kotlinx.coroutines.delay
 
 private val QUALITY_OPTIONS = listOf(
-    "Авто" to QualitySetting.AUTO,
-    "Высокое" to QualitySetting.HIGH,
-    "Среднее" to QualitySetting.MEDIUM,
-    "Экономия" to QualitySetting.LOW,
+    R.string.settings_quality_auto to QualitySetting.AUTO,
+    R.string.settings_quality_high to QualitySetting.HIGH,
+    R.string.settings_quality_medium to QualitySetting.MEDIUM,
+    R.string.settings_quality_low to QualitySetting.LOW,
 )
 
 private val QUALITY_HINT = mapOf(
-    QualitySetting.AUTO to "По Wi-Fi — лучший поток. В мобильной сети и после частых запинок само переходит на более лёгкий поток (если у станции он есть).",
-    QualitySetting.HIGH to "Всегда самый качественный поток станции.",
-    QualitySetting.MEDIUM to "Золотая середина: потоки примерно 64–96 кбит/с.",
-    QualitySetting.LOW to "Минимум трафика (до 48 кбит/с). Для слабой связи.",
+    QualitySetting.AUTO to R.string.settings_quality_auto_hint,
+    QualitySetting.HIGH to R.string.settings_quality_high_hint,
+    QualitySetting.MEDIUM to R.string.settings_quality_medium_hint,
+    QualitySetting.LOW to R.string.settings_quality_low_hint,
 )
 
 private val BUFFER_OPTIONS = listOf(
-    "Быстрый" to BufferProfile.FAST,
-    "Обычный" to BufferProfile.NORMAL,
-    "Дорога" to BufferProfile.ROAD,
+    R.string.settings_buffer_fast to BufferProfile.FAST,
+    R.string.settings_buffer_normal to BufferProfile.NORMAL,
+    R.string.settings_buffer_road to BufferProfile.ROAD,
 )
 
 private val BUFFER_HINT = mapOf(
-    BufferProfile.FAST to "Звук через ~1 с. Запас маленький — для хорошей связи.",
-    BufferProfile.NORMAL to "Звук через ~3 с, 6 повторных подключений при обрыве.",
-    BufferProfile.ROAD to "Звук через ~6 с, запас до 10 минут, 12 повторных подключений. Для дороги и слабой связи.",
+    BufferProfile.FAST to R.string.settings_buffer_fast_hint,
+    BufferProfile.NORMAL to R.string.settings_buffer_normal_hint,
+    BufferProfile.ROAD to R.string.settings_buffer_road_hint,
 )
 
-private val SLEEP_OPTIONS = listOf("Выкл" to 0, "15" to 15, "30" to 30, "60" to 60, "90" to 90)
+private val SLEEP_OPTIONS = listOf(R.string.settings_off to 0, R.string.settings_sleep_15 to 15, R.string.settings_sleep_30 to 30, R.string.settings_sleep_60 to 60, R.string.settings_sleep_90 to 90)
+
+/** Resolves `@StringRes` labels of a chip row in composition. */
+@Composable
+private fun <T> labels(options: List<Pair<Int, T>>): List<Pair<String, T>> = options.map { stringResource(it.first) to it.second }
 
 @Composable
 fun SettingsScreen(
@@ -87,105 +93,102 @@ fun SettingsScreen(
     Column(Modifier.fillMaxSize().topInset().padding(horizontal = 16.dp)) {
         // pinned: stays in place while the settings scroll; same action as the system back gesture
         Text(
-            "‹ Назад", color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold,
+            stringResource(R.string.back), color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold,
             modifier = Modifier.fillMaxWidth()
                 .clickable { app.smradio.debug.DebugLog.i("UI", "назад: стрелка (настройки)"); onBack() }
                 .padding(vertical = 12.dp, horizontal = 4.dp),
         )
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 8.dp)) {
-        Text("Настройки", color = TextMain, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
+        Text(stringResource(R.string.settings_title), color = TextMain, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
         Spacer(Modifier.height(18.dp))
 
 
-        Section("СТРАНЫ")
+        Section(stringResource(R.string.settings_section_countries))
         Text(
-            "Выбрать страны и обновить станции ›", color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 14.sp,
+            stringResource(R.string.settings_countries_open), color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 14.sp,
             modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Panel2).clickable(onClick = onCountries).padding(14.dp),
         )
         Spacer(Modifier.height(22.dp))
 
-        Section("КАЧЕСТВО ПОТОКА")
-        Chips(QUALITY_OPTIONS, settings.quality, onQuality)
-        Hint(QUALITY_HINT[settings.quality] ?: "")
+        Section(stringResource(R.string.settings_section_quality))
+        Chips(labels(QUALITY_OPTIONS), settings.quality, onQuality)
+        Hint(stringResource(QUALITY_HINT.getValue(settings.quality)))
         Spacer(Modifier.height(22.dp))
 
-        Section("БУФЕР И СВЯЗЬ")
-        Chips(BUFFER_OPTIONS, settings.buffer, onBuffer)
-        Hint(BUFFER_HINT[settings.buffer] ?: "")
+        Section(stringResource(R.string.settings_section_buffer))
+        Chips(labels(BUFFER_OPTIONS), settings.buffer, onBuffer)
+        Hint(stringResource(BUFFER_HINT.getValue(settings.buffer)))
         Hint(
-            "Радио идёт в реальном времени, поэтому запас не накапливается быстрее воспроизведения. " +
-                "Главная защита от обрывов — автоматическое переподключение: при потере сети плеер ждёт её и сам продолжает эфир.",
+            stringResource(R.string.settings_buffer_note),
             dim = true,
         )
         Spacer(Modifier.height(22.dp))
 
-        Section("ЗАПИСЬ (REC)")
-        Chips(listOf("Один трек" to 0, "Целая песня" to 2, "Эфир" to 1), settings.recMode, onRecMode)
+        Section(stringResource(R.string.settings_section_rec))
+        Chips(listOf(stringResource(R.string.settings_rec_track) to 0, stringResource(R.string.settings_rec_whole) to 2, stringResource(R.string.settings_rec_air) to 1), settings.recMode, onRecMode)
         Hint(
             if (settings.recMode == 0)
-                "Пишется одна песня: запись сама останавливается, когда начинается джингл, реклама или другой трек. Если песня началась до того, как вы открыли станцию, она сохранится не с начала."
+                stringResource(R.string.settings_rec_track_hint)
             else if (settings.recMode == 2)
-                "Только целые песни. Если нажали REC посреди песни, начало которой не поймано, кнопка «взводится» («ЖДУ») и записывает следующую песню с первой секунды, до её конца. Если песня началась уже после подключения, она пишется сразу целиком — начало берётся из буфера последних 15 минут. Повторное нажатие во время ожидания начинает запись сразу (с текущего момента), крестик рядом отменяет ожидание. Начало песни подтверждается вибрацией и красной строкой «● ЗАПИСЬ»."
+                stringResource(R.string.settings_rec_whole_hint)
             else
-                "Пишется эфир подряд, с песнями, джинглами и рекламой, начиная с текущего момента. Остановить — кнопкой СТОП (не дольше 3 часов). Сохраняется как «Эфир» в списке записей."
+                stringResource(R.string.settings_rec_air_hint)
         )
         Spacer(Modifier.height(22.dp))
 
 
-        Section("СТИЛЬ ЭЛТ")
-        Chips(listOf("Выкл" to 0, "Лёгкий" to 1, "Полный" to 2, "Хардкор" to 3), settings.crt, onCrt)
+        Section(stringResource(R.string.settings_section_crt))
+        Chips(listOf(stringResource(R.string.settings_off) to 0, stringResource(R.string.settings_crt_light) to 1, stringResource(R.string.settings_crt_full) to 2, stringResource(R.string.settings_crt_hardcore) to 3), settings.crt, onCrt)
         Hint(
             when (settings.crt) {
-                0 -> "Чистый экран без эффектов."
-                1 -> "Строки развёртки, свечение текста, затемнённые углы. Почти не тратит заряд."
-                2 -> "Выпуклый экран, шум плёнки, лёгкая рябь и раз в 15–20 секунд телевизионная помеха. Нужен Android 13+, заметнее разряжает батарею."
-                else -> "Старый монитор: только зелёный и янтарный, крупное зерно, сильные строки, редкие «прыжки» картинки по вертикали и частые помехи. Нужен Android 13+, расходует заряд."
+                0 -> stringResource(R.string.settings_crt_off_hint)
+                1 -> stringResource(R.string.settings_crt_light_hint)
+                2 -> stringResource(R.string.settings_crt_full_hint)
+                else -> stringResource(R.string.settings_crt_hardcore_hint)
             }
         )
-        Hint("Эффекты работают и в режиме «Машина».", dim = true)
+        Hint(stringResource(R.string.settings_crt_car_note), dim = true)
         CrtPreview()
         Spacer(Modifier.height(22.dp))
-        Section("ПРОВЕРКА СТАНЦИЙ")
-        Chips(listOf("Вкл" to true, "Выкл" to false), settings.healthScan, onHealthScan)
+        Section(stringResource(R.string.settings_section_scan))
+        Chips(listOf(stringResource(R.string.settings_on) to true, stringResource(R.string.settings_off) to false), settings.healthScan, onHealthScan)
         Hint(
-            "Пока приложение работает, оно по одной станции раз в 5 секунд пробует подключиться (без прослушивания, несколько КБ на станцию) " +
-                "и узнаёт, какие станции сейчас недоступны. Сначала проверяются страны из вкладок главного экрана, потом все остальные загруженные."
+            stringResource(R.string.settings_scan_hint)
         )
         Spacer(Modifier.height(8.dp))
-        Chips(listOf("Скрывать недоступные" to true, "Показывать все" to false), settings.hideDead, onHideDead)
-        Hint("Станция считается недоступной после двух неудачных проверок подряд. Сети без интернета на результат не влияют.", dim = true)
+        Chips(listOf(stringResource(R.string.settings_hide_dead) to true, stringResource(R.string.settings_show_all) to false), settings.hideDead, onHideDead)
+        Hint(stringResource(R.string.settings_scan_dead_rule), dim = true)
         Spacer(Modifier.height(8.dp))
         val scanLine = when {
-            scan.running -> "Идёт: ${scan.done}/${scan.total} · недоступно ${scan.dead}" + (if (scan.current.isNotEmpty()) " · ${scan.current}" else "")
-            scan.finishedAt > 0 -> "Закончено: недоступно ${scan.dead}"
-            else -> "Ещё не запускалась"
+            scan.running -> stringResource(R.string.settings_scan_running, scan.done, scan.total, scan.dead) + (if (scan.current.isNotEmpty()) " · ${scan.current}" else "")
+            scan.finishedAt > 0 -> stringResource(R.string.settings_scan_done, scan.dead)
+            else -> stringResource(R.string.settings_scan_never)
         }
         Text(scanLine, color = Lit, fontFamily = FontFamily.Monospace, fontSize = 12.sp, maxLines = 2)
         Text(
-            if (scan.running) "■ ОСТАНОВИТЬ ПРОВЕРКУ" else "↻ ПРОВЕРИТЬ ВСЕ СЕЙЧАС", color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 13.sp,
+            if (scan.running) stringResource(R.string.settings_scan_stop) else stringResource(R.string.settings_scan_now), color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 13.sp,
             modifier = Modifier.padding(top = 8.dp).clip(RoundedCornerShape(12.dp)).background(Panel2).clickable { if (scan.running) onStopScan() else onScanNow() }.padding(14.dp),
         )
         Spacer(Modifier.height(22.dp))
 
-        Section("РЕЖИМ ОТЛАДКИ")
-        Chips(listOf("Выкл" to false, "Вкл" to true), settings.debug, onDebug)
+        Section(stringResource(R.string.settings_section_debug))
+        Chips(listOf(stringResource(R.string.settings_off) to false, stringResource(R.string.settings_on) to true), settings.debug, onDebug)
         Hint(
-            "Вместо индикатора уровня внизу показывается журнал событий: команды, нажатия, подключения к потокам, состояние плеера, сеть, ошибки. " +
-                "Зелёное — норма, янтарное — предупреждения и ошибки. Журнал пишется всегда, переключатель только показывает его."
+            stringResource(R.string.settings_debug_hint)
         )
         Spacer(Modifier.height(8.dp))
         Text(
-            "Открыть журнал ›", color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 14.sp,
+            stringResource(R.string.settings_log_open), color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 14.sp,
             modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Panel2).clickable(onClick = onOpenLog).padding(14.dp),
         )
-        Text("Быстро отправить журнал за последние…", color = Muted, fontFamily = FontFamily.Monospace, fontSize = 12.sp, modifier = Modifier.padding(top = 10.dp, bottom = 4.dp))
-        Chips(listOf("3 мин" to 3, "5 мин" to 5, "15 мин" to 15), -1) { onShareLog(it) }
+        Text(stringResource(R.string.settings_log_share), color = Muted, fontFamily = FontFamily.Monospace, fontSize = 12.sp, modifier = Modifier.padding(top = 10.dp, bottom = 4.dp))
+        Chips(listOf(stringResource(R.string.settings_log_3) to 3, stringResource(R.string.settings_log_5) to 5, stringResource(R.string.settings_log_15) to 15), -1) { onShareLog(it) }
         Spacer(Modifier.height(22.dp))
 
-        Section("ТАЙМЕР СНА, МИН")
-        Chips(SLEEP_OPTIONS, if (sleepEnd == null) 0 else -1, onSleep)
+        Section(stringResource(R.string.settings_section_sleep))
+        Chips(labels(SLEEP_OPTIONS), if (sleepEnd == null) 0 else -1, onSleep)
         if (sleepEnd != null) SleepLeft(sleepEnd)
-        Hint("В последние 15 секунд звук плавно затихает.", dim = true)
+        Hint(stringResource(R.string.settings_sleep_fade), dim = true)
         Spacer(Modifier.height(24.dp))
         // seven taps open the hidden administrator screen
         var taps by remember { androidx.compose.runtime.mutableIntStateOf(0) }
@@ -224,7 +227,7 @@ private fun SleepLeft(endAtMs: Long) {
         }
     }
     val left = ((endAtMs - now) / 1000).coerceAtLeast(0)
-    Hint("Выключится через %d:%02d".format(left / 60, left % 60))
+    Hint(stringResource(R.string.settings_sleep_left, left / 60, left % 60))
 }
 
 @Composable

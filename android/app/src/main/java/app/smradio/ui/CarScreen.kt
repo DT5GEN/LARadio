@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -32,18 +33,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.smradio.R
 import app.smradio.data.Catalog
-import app.smradio.playback.LiveDelay
 import app.smradio.data.Genre
 import app.smradio.data.Region
 import app.smradio.data.Station
+import app.smradio.playback.LiveDelay
 import app.smradio.playback.rec.RecState
-import androidx.compose.foundation.layout.Spacer
 
 /**
  * Car mode: black screen, big targets, NO animation (cheap to mirror over CarLife / Miracast),
@@ -82,20 +84,20 @@ fun CarScreen(
     val genre = catalog.genres.find { it.id == genreId }
     val playing = ui.isPlaying || ui.buffering || ui.reconnecting || ui.offline
     val behind = LiveDelay.isBehind(ui.behindSec)
-    val recLabel = if (rec.recording) "■ ${clock(rec.seconds)}" else if (rec.armed) "◌ ЖДУ" else "● REC"
+    val recLabel = if (rec.recording) "■ ${clock(rec.seconds)}" else if (rec.armed) stringResource(R.string.car_rec_armed) else "● REC"
     val sub = when {
-        rec.recording -> "● ЗАПИСЬ ${clock(rec.seconds)}" + (rec.title?.let { "  $it" } ?: "")
-        rec.armed -> "◌ Жду начала следующей песни…"
+        rec.recording -> stringResource(R.string.car_recording, clock(rec.seconds)) + (rec.title?.let { "  $it" } ?: "")
+        rec.armed -> stringResource(R.string.car_waiting_song)
         rec.message != null -> rec.message
-        ui.failed -> "Станция недоступна"
-        ui.offline -> "Нет сети — ждём…"
-        ui.reconnecting -> "Переподключение…"
-        ui.buffering -> "Подключение…"
-        behind && ui.isPlaying -> "Из буфера ${LiveDelay.label(ui.behindSec)}" + (ui.track?.let { " · $it" }.orEmpty())
-        behind -> "Пауза ${LiveDelay.label(ui.behindSec)} · удерживайте ▶ — в эфир"
+        ui.failed -> stringResource(R.string.car_failed)
+        ui.offline -> stringResource(R.string.car_offline)
+        ui.reconnecting -> stringResource(R.string.car_reconnecting)
+        ui.buffering -> stringResource(R.string.car_connecting)
+        behind && ui.isPlaying -> stringResource(R.string.car_from_buffer, LiveDelay.label(ui.behindSec)) + (ui.track?.let { " · $it" }.orEmpty())
+        behind -> stringResource(R.string.car_paused_behind, LiveDelay.label(ui.behindSec))
         ui.track != null -> ui.track
-        ui.isPlaying -> "В эфире"
-        else -> "Пауза"
+        ui.isPlaying -> stringResource(R.string.car_on_air)
+        else -> stringResource(R.string.car_paused)
     }
 
     if (landscape) {
@@ -108,9 +110,9 @@ fun CarScreen(
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        CarTextButton(if (genre != null) "‹ ЖАНРЫ" else "‹ ВЫХОД", { if (genre != null) genreId = null else onExit() })
+                        CarTextButton(if (genre != null) stringResource(R.string.car_genres) else stringResource(R.string.car_exit), { if (genre != null) genreId = null else onExit() })
                         CarTextButton(recLabel, onRec, color = ErrorRed)
-                        CarTextButton("ЗАПИСИ", onRecs)
+                        CarTextButton(stringResource(R.string.car_recs), onRecs)
                     }
                     // playback at the bottom, next to the status line, under the thumb
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
@@ -123,7 +125,7 @@ fun CarScreen(
             Row(Modifier.fillMaxWidth().background(Panel).padding(horizontal = 14.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 val lines = rememberMarqueeSequence(if (ui.stationId != null) 2 else 1)
                 MarqueeText(
-                    ui.stationName ?: "Выберите станцию", color = TextMain, fontSize = 16.sp, fontWeight = FontWeight.Bold,
+                    ui.stationName ?: stringResource(R.string.car_pick_station), color = TextMain, fontSize = 16.sp, fontWeight = FontWeight.Bold,
                     modifier = Modifier.weight(1f, fill = false), sequence = lines, slot = 0,
                 )
                 if (ui.stationId != null) {
@@ -139,13 +141,13 @@ fun CarScreen(
 
     Column(Modifier.fillMaxSize().background(Color.Black).topInset().navigationBarsPadding()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            CarTextButton("‹ ВЫХОД", onExit)
+            CarTextButton(stringResource(R.string.car_exit), onExit)
             Spacer(Modifier.weight(1f))
             CarTextButton(recLabel, onRec, color = ErrorRed)
-            CarTextButton("ЗАПИСИ", onRecs)
+            CarTextButton(stringResource(R.string.car_recs), onRecs)
         }
         if (genre != null) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) { CarTextButton("‹ ЖАНРЫ", { genreId = null }) }
+            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) { CarTextButton(stringResource(R.string.car_genres), { genreId = null }) }
         }
         CarList(Modifier.weight(1f).fillMaxWidth(), catalog, favorites, ui, genre, compact = false, regions = regions, regionId = regionId, onRegion = onRegion, onPlay = onPlay, onGenre = { genreId = it })
         Column(Modifier.fillMaxWidth().background(Panel).padding(horizontal = 16.dp, vertical = 10.dp)) {
@@ -160,7 +162,7 @@ fun CarScreen(
                     modifier = Modifier.fillMaxWidth(), sequence = lines, slot = 1,
                 )
             } else {
-                Text("Выберите станцию", color = Muted, fontSize = 18.sp)
+                Text(stringResource(R.string.car_pick_station), color = Muted, fontSize = 18.sp)
             }
             Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
                 CarButton("⏮", 80, onPrev)
@@ -194,15 +196,15 @@ private fun CarList(
         if (genre == null) {
             if (regions.size > 1) item { RegionTabs(regions, regionId, onRegion) }
             if (favStations.isNotEmpty()) {
-                item { CarSection("ИЗБРАННОЕ") }
+                item { CarSection(stringResource(R.string.car_favorites)) }
                 items(favStations, key = { "f-" + it.id }) { st ->
                     CarRow(st.frequency.replace(" FM", ""), st.name, Lit, st.id == ui.stationId, compact) { onPlay(st, favStations) }
                 }
-                item { CarSection("ЖАНРЫ") }
+                item { CarSection(stringResource(R.string.car_genres_section)) }
             }
             items(catalog.genres.sortedBy { it.order }, key = { it.id }) { g ->
                 val count = catalog.stations.count { g.id in it.genres }
-                CarRow("", g.nameRu, parseColor(g.color), false, compact, sub = "$count ст.") { onGenre(g.id) }
+                CarRow("", g.nameRu, parseColor(g.color), false, compact, sub = stringResource(R.string.car_station_count, count)) { onGenre(g.id) }
             }
         } else {
             val list = catalog.stations.filter { genre.id in it.genres && it.playable }
