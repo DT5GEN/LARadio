@@ -64,7 +64,7 @@ internal fun LandscapeShell(
                     Box(Modifier.alpha(if (canBack) 1f else 0f)) {
                         SideButton(T.BACK_CAPS, if (canBack) onBack else ({}))
                     }
-                    SideButton(if (rec.recording) "■ ${clock(rec.seconds)}" else if (rec.armed) T.WAITING else T.REC, onRec, active = rec.recording || rec.armed, danger = true)
+                    SideButton(if (rec.recording) "■ ${clock(rec.seconds)}" else if (rec.armed) T.WAITING else if (rec.backgroundHere) T.STOP_BACKGROUND else T.REC, onRec, active = rec.recording || rec.armed || rec.backgroundHere, danger = true)
                     SideButton("EQ", onEq, active = eqOn)
                     SideButton(T.RECORDINGS, onRecs)
                     SideButton(T.CAR, onCar)

@@ -85,7 +85,7 @@ fun CarScreen(
     val genre = catalog.genres.find { it.id == genreId }
     val playing = ui.isPlaying || ui.buffering || ui.reconnecting || ui.offline
     val behind = LiveDelay.isBehind(ui.behindSec)
-    val recLabel = if (rec.recording) "■ ${clock(rec.seconds)}" else if (rec.armed) stringResource(R.string.car_rec_armed) else "● REC"
+    val recLabel = if (rec.recording) "■ ${clock(rec.seconds)}" else if (rec.armed) stringResource(R.string.car_rec_armed) else if (rec.backgroundHere) T.STOP_BACKGROUND else "● REC"
     val sub = when {
         rec.recording -> stringResource(R.string.car_recording, clock(rec.seconds)) + (rec.title?.let { "  $it" } ?: "")
         rec.armed -> stringResource(R.string.car_waiting_song)

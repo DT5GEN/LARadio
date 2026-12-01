@@ -40,6 +40,8 @@ data class RecState(
     val armed: Boolean = false,
     /** title of a song that is being finished in the background after the listener switched away */
     val background: String? = null,
+    /** that background recording belongs to the station playing now: REC stops it */
+    val backgroundHere: Boolean = false,
 )
 
 /** Which station the song comes from (becomes the tags used for filtering recordings). */
@@ -86,6 +88,8 @@ class TrackRecorder(
         /** returns (file name, uri) when kept */
         val close: (keep: Boolean) -> Pair<String, String>?,
         val ext: String,
+        /** the ICY title heard when the recording started (the file title can be "Запись с 21:05") */
+        val song: String? = title,
     ) {
         var bytes = 0L
         /** bytes dropped in front of the first whole audio frame */
@@ -154,6 +158,8 @@ class TrackRecorder(
     /** the stream that is being tapped now (non-HLS), reopened by [Background] after a switch */
     private var streamUrl: String? = null
     private var background: Background? = null
+    /** the station the player is on, to tell whether the background recording is of this station */
+    private var currentStation: String? = null
     private val backgroundExec = Executors.newSingleThreadExecutor()
 
     // ICY parser state
@@ -170,6 +176,10 @@ class TrackRecorder(
                 synchronized(lock) {
                     when {
                         active != null -> finish()
+                        RecPress.stopsBackground(meta?.stationId ?: currentStation, background?.a?.meta?.stationId, recordingHere = false) -> {
+                            DebugLog.i("REC", "REC на станции фоновой записи: останавливаю «${background?.a?.title}»")
+                            stopBackgroundLocked()
+                        }
                         armed != null -> {
                             // a second press while waiting means "record right now"
                             armed = null
@@ -186,6 +196,17 @@ class TrackRecorder(
                 Log.w(TAG, "toggle failed", t)
             }
         }
+    }
+
+    /** Stop the song that is finishing in the background and save it up to this moment. */
+    fun stopBackground() {
+        io.execute { synchronized(lock) { stopBackgroundLocked() } }
+    }
+
+    private fun stopBackgroundLocked() {
+        val b = background ?: return
+        b.stopRequested = true
+        publish(force = true)
     }
 
     /** Cancel the "wait for the next song" state without recording. */
@@ -211,6 +232,7 @@ class TrackRecorder(
             synchronized(lock) {
                 // same station (re-issued play command, quality swap, reconnect): keep recording and the buffer
                 val a = active
+                if (newStationId != null) currentStation = newStationId
                 if (a != null && newStationId != null && a.meta?.stationId == newStationId) return
                 if (a != null) handOver(a)
                 armed = null
@@ -465,7 +487,7 @@ class TrackRecorder(
         DebugLog.i("REC", "запись по решению пользователя: метка «${cur?.title}» считалась не песней")
         val title = context.getString(R.string.rec_title_from, clockNow())
         val sink = openSink(title, station, f) ?: return say(UiText.res(R.string.rec_file_failed))
-        val a = Active(sink.first, title, partial = true, kind = RecPress.Kind.UNTIL_NEXT_SONG, startedAt = SystemClock.elapsedRealtime(), meta = meta, close = sink.second, ext = f.ext)
+        val a = Active(sink.first, title, partial = true, kind = RecPress.Kind.UNTIL_NEXT_SONG, startedAt = SystemClock.elapsedRealtime(), meta = meta, close = sink.second, ext = f.ext, song = cur?.title)
         backfill(a, playAbs, totalAbs)
         active = a
         say(UiText.res(R.string.rec_forced))
@@ -507,6 +529,9 @@ class TrackRecorder(
 
     /** Reads the old station on its own connection and keeps writing [a] until the song ends or [deadline]. */
     private inner class Background(val a: Active, private val url: String, private val deadline: Long) : Runnable {
+        /** set by the user (stop button, or REC back on this station); checked after every read */
+        @Volatile var stopRequested = false
+
         override fun run() {
             var reason = "песня закончилась"
             try {
@@ -538,6 +563,7 @@ class TrackRecorder(
             var first = true
             var lastRaw: String? = null
             while (true) {
+                if (stopRequested) return "остановлено пользователем"
                 if (SystemClock.elapsedRealtime() > deadline) return "предел длительности"
                 val n = input.read(buf)
                 if (n < 0) return "поток закончился"
@@ -575,7 +601,7 @@ class TrackRecorder(
                         if (raw != null && raw != lastRaw) {
                             lastRaw = raw
                             val t = IcyMetadata.classify(raw, stationName)
-                            val same = app.smradio.decodeEntities(t.text) == a.title
+                            val same = app.smradio.decodeEntities(t.text) == a.song
                             if (RecPress.backgroundStops(a.kind, t.music, first, same)) return "новая метка эфира: «${t.text}»"
                             first = false
                         }
@@ -665,7 +691,8 @@ class TrackRecorder(
             canRecord = fmt != null && chunks.isNotEmpty(),
             message = message,
             armed = armed != null,
-            background = background?.a?.title,
+            background = background?.takeIf { !it.stopRequested }?.a?.title,
+            backgroundHere = background?.let { !it.stopRequested && it.a.meta?.stationId != null && it.a.meta.stationId == currentStation } == true,
         )
     }
 

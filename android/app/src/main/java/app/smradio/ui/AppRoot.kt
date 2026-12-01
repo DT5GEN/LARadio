@@ -332,6 +332,7 @@ fun AppRoot(
                     debug = settings.debug,
                     onLog = { open(Destination.Log) },
                     onCancelArm = vm::cancelArm,
+                    onStopBackground = vm::stopBackground,
                 )
             },
         ) { padding ->

@@ -81,6 +81,13 @@ object RecPress {
         return stopsAt(kind, Mark(music, fromStart = true))
     }
 
+    /**
+     * The listener came back to the station whose song is finishing in the background: REC stops and saves that
+     * recording instead of starting a second one of the same air. A recording running here is stopped first.
+     */
+    fun stopsBackground(currentStation: String?, backgroundStation: String?, recordingHere: Boolean): Boolean =
+        !recordingHere && currentStation != null && currentStation == backgroundStation
+
     fun decide(i: Input): Decision {
         if (i.hls) return Decision.HLS
         if (!i.formatSupported) return Decision.UNSUPPORTED
