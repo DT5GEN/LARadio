@@ -37,4 +37,18 @@ class LrclibJsonTest {
         assertNull(LrclibJson.record("not json"))
         assertNull(LrclibJson.search("{\"code\":404}"))
     }
+
+    @Test fun `search results keep artist, title, length and their lyrics`() {
+        val hits = LrclibJson.hits("""[$record,{"id":9,"trackName":"Live Your Life","artistName":"T.I.","albumName":"Paper Trail","duration":338,"instrumental":false,"plainLyrics":"My life","syncedLyrics":null}]""")
+        assertEquals(2, hits.size)
+        assertEquals(Song("Rihanna", "Umbrella", 275), hits[0].song)
+        assertEquals(2, hits[0].lyrics.lines.size)
+        assertEquals("Paper Trail", hits[1].album)
+        assertEquals("My life", hits[1].lyrics.plain)
+    }
+
+    @Test fun `results without any text are left out`() =
+        assertTrue(LrclibJson.hits("""[{"id":2,"trackName":"Intro","artistName":"X","instrumental":true,"plainLyrics":null,"syncedLyrics":null}]""").isEmpty())
+
+    @Test fun `a broken answer gives no results`() = assertTrue(LrclibJson.hits("oops").isEmpty())
 }
