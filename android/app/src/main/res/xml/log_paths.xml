@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <paths>
     <cache-path name="logs" path="logs/" />
+    <!-- saved songs repacked for sending (AAC -> M4A) -->
+    <cache-path name="share" path="share/" />
 </paths>

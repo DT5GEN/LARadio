@@ -41,6 +41,7 @@ import app.smradio.data.Stream
 import app.smradio.playback.dsp.EqAudioProcessor
 import app.smradio.playback.dsp.FftTapProcessor
 import app.smradio.playback.dsp.SpectrumBus
+import app.smradio.playback.rec.IcyMetadata
 import app.smradio.playback.rec.IcyTeeDataSource
 import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.Futures
@@ -92,6 +93,8 @@ class PlaybackService : MediaLibraryService() {
     private var infoKbps = 0
     private var infoFmt = ""
     private var infoQuality = ""
+    /** the song heard now (stream metadata), pushed to the screens */
+    private var liveTrack: String? = null
 
     private fun stateName(s: Int) = when (s) {
         Player.STATE_IDLE -> "IDLE"
@@ -246,10 +249,29 @@ class PlaybackService : MediaLibraryService() {
             DebugLog.i("Player", if (isPlaying) "звук идёт: ${nameOf(currentId)}" else "звук остановлен (${stateName(player.playbackState)}, playWhenReady=${player.playWhenReady})")
         }
 
-        override fun onMediaMetadataChanged(mediaMetadata: androidx.media3.common.MediaMetadata) {
-            val t = mediaMetadata.title?.toString()
-            val a = mediaMetadata.artist?.toString()
-            if (t != null && t != a) DebugLog.i("Track", "название трека: $t")
+        // The track title is taken from the stream metadata itself: the player's MediaMetadata keeps the station
+        // name of the MediaItem as the title (MediaItem metadata wins over stream metadata in Media3).
+        override fun onMetadata(metadata: androidx.media3.common.Metadata) {
+            var icy: String? = null
+            var id3Title: String? = null
+            var id3Artist: String? = null
+            for (i in 0 until metadata.length()) {
+                when (val e = metadata.get(i)) {
+                    is androidx.media3.extractor.metadata.icy.IcyInfo -> icy = e.title
+                    is androidx.media3.extractor.metadata.id3.TextInformationFrame -> when (e.id) {
+                        "TIT2" -> id3Title = e.values.firstOrNull()
+                        "TPE1" -> id3Artist = e.values.firstOrNull()
+                    }
+                }
+            }
+            if (icy == null && id3Title == null) return
+            val station = findStation(currentId ?: return)?.name
+            val track = (icy?.let { IcyMetadata.liveTrack(it, station) } ?: IcyMetadata.id3Track(id3Title, id3Artist))
+                ?.let { app.smradio.decodeEntities(it) }
+            if (track == liveTrack) return
+            liveTrack = track
+            DebugLog.i("Track", if (track != null) "название трека: $track" else "не песня: ${(icy ?: id3Title).orEmpty().take(80)}")
+            pushExtras()
         }
 
         override fun onPlaybackStateChanged(playbackState: Int) {
@@ -488,6 +510,7 @@ class PlaybackService : MediaLibraryService() {
             putInt(EXTRA_KBPS, infoKbps)
             putString(EXTRA_FORMAT, infoFmt)
             putString(EXTRA_QUALITY, infoQuality)
+            putString(EXTRA_TRACK, liveTrack)
         })
     }
 
@@ -499,6 +522,7 @@ class PlaybackService : MediaLibraryService() {
         infoKbps = 0
         infoFmt = ""
         infoQuality = ""
+        liveTrack = null
         pushExtras()
     }
 
@@ -790,6 +814,8 @@ class PlaybackService : MediaLibraryService() {
         const val EXTRA_KBPS = "kbps"
         const val EXTRA_FORMAT = "format"
         const val EXTRA_QUALITY = "quality"
+        /** the song heard now, from the stream metadata (null: jingle, ad, no titles) */
+        const val EXTRA_TRACK = "track"
         const val STATUS_OK = "ok"
         const val STATUS_RECONNECTING = "reconnecting"
         const val STATUS_OFFLINE = "offline"

@@ -1,9 +1,17 @@
 package app.smradio.ui
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,6 +30,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -30,6 +39,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -277,6 +287,70 @@ internal fun LiveTag(ui: PlayerUi) {
             .border(BorderStroke(1.dp, color.copy(alpha = 0.6f)), RoundedCornerShape(6.dp))
             .padding(horizontal = 6.dp, vertical = 1.dp),
     )
+}
+
+/** Landscape: "♪ ТЕКСТ" in the status row once the lyrics of the song are found (dim: text without timing). */
+@Composable
+internal fun LyricsTag(available: Boolean, synced: Boolean, onClick: () -> Unit) {
+    if (!available) return
+    val color = if (synced) Sand else Muted
+    Text(
+        T.LYRICS, color = color, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 10.sp, maxLines = 1,
+        modifier = Modifier
+            .padding(start = 6.dp)
+            .clip(RoundedCornerShape(6.dp))
+            .border(BorderStroke(1.dp, color.copy(alpha = 0.6f)), RoundedCornerShape(6.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 6.dp, vertical = 1.dp),
+    )
+}
+
+/**
+ * Portrait: a tab that slides up over the bottom of the screen once the lyrics of the song are found. It blinks
+ * three times for a new song whose lines will be lit, then stays steady (constant blinking tires and redraws the
+ * CRT effect); dim when the text has no timing. Tap or swipe up opens the lyrics.
+ */
+@Composable
+internal fun LyricsTeaser(
+    visible: Boolean,
+    synced: Boolean,
+    songKey: Any?,
+    pulse: () -> Boolean,
+    onOpen: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    AnimatedVisibility(
+        visible = visible, modifier = modifier,
+        enter = slideInVertically { it } + fadeIn(), exit = slideOutVertically { it } + fadeOut(),
+    ) {
+        val glow = remember { Animatable(1f) }
+        LaunchedEffect(songKey, synced) {
+            glow.snapTo(1f)
+            if (synced && pulse()) repeat(3) {
+                glow.animateTo(0.35f, tween(450))
+                glow.animateTo(1f, tween(450))
+            }
+        }
+        val color = if (synced) Sand else Muted
+        val shape = RoundedCornerShape(topStart = 10.dp, topEnd = 10.dp)
+        var dragged by remember { mutableFloatStateOf(0f) }
+        Text(
+            T.LYRICS_TAB, color = color.copy(alpha = glow.value), fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 12.sp,
+            modifier = Modifier
+                .padding(start = 16.dp)
+                .clip(shape)
+                .background(Panel2)
+                .border(BorderStroke(1.dp, color.copy(alpha = 0.6f * glow.value)), shape)
+                .clickable(onClick = onOpen)
+                .pointerInput(Unit) {
+                    detectVerticalDragGestures(
+                        onDragStart = { dragged = 0f },
+                        onVerticalDrag = { _, dy -> dragged += dy; if (dragged < -24.dp.toPx()) { dragged = 0f; onOpen() } },
+                    )
+                }
+                .padding(horizontal = 14.dp, vertical = 7.dp),
+        )
+    }
 }
 
 @Composable

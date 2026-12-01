@@ -16,6 +16,7 @@ import androidx.core.view.WindowInsetsControllerCompat
 import app.smradio.playback.dsp.SpectrumBus
 import app.smradio.ui.AppRoot
 import app.smradio.ui.CountriesViewModel
+import app.smradio.ui.LyricsViewModel
 import app.smradio.ui.PlayerViewModel
 import app.smradio.ui.RecordingsViewModel
 import app.smradio.ui.RoutingViewModel
@@ -28,6 +29,7 @@ class MainActivity : ComponentActivity() {
     private val routingViewModel: RoutingViewModel by viewModels { RoutingViewModel.factory((application as App).container) }
     private val recordingsViewModel: RecordingsViewModel by viewModels { RecordingsViewModel.factory((application as App).container) }
     private val countriesViewModel: CountriesViewModel by viewModels { CountriesViewModel.factory((application as App).container, application) }
+    private val lyricsViewModel: LyricsViewModel by viewModels { LyricsViewModel.factory((application as App).container) }
 
     private val notificationPermission =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { /* playback works without it */ }
@@ -37,7 +39,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         requestNotificationPermissionIfNeeded()
         setContent {
-            RetroTheme { AppRoot(viewModel, settingsViewModel, routingViewModel, recordingsViewModel, countriesViewModel) }
+            RetroTheme { AppRoot(viewModel, settingsViewModel, routingViewModel, recordingsViewModel, countriesViewModel, lyricsViewModel) }
         }
         applySystemBars()
     }

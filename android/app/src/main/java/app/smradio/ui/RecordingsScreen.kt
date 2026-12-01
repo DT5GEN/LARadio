@@ -50,6 +50,7 @@ import app.smradio.text.asString
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlinx.coroutines.launch
 
 /**
  * Saved songs. Filter by genre and by station (tags set when the song was recorded), tap to play.
@@ -78,8 +79,13 @@ fun RecordingsScreen(
     val sel = selected.filter { id -> recs.any { it.id == id } }.toSet()
     val selecting = sel.isNotEmpty()
     androidx.activity.compose.BackHandler(enabled = selecting) { selected = emptySet() }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val preparing = stringResource(R.string.share_preparing)
     val doShare: (List<Recording>) -> Unit = { list ->
-        RecShare.share(ctx, list)?.let { android.widget.Toast.makeText(ctx, it, android.widget.Toast.LENGTH_LONG).show() }
+        if (RecShare.needsRepack(list)) android.widget.Toast.makeText(ctx, preparing, android.widget.Toast.LENGTH_SHORT).show()
+        scope.launch {
+            RecShare.share(ctx, list)?.let { android.widget.Toast.makeText(ctx, it, android.widget.Toast.LENGTH_LONG).show() }
+        }
     }
 
     val genreIds = recs.flatMap { it.genres }.toSet()

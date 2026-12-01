@@ -78,6 +78,7 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
     private var kbps = 0
     private var format = ""
     private var qualityTag = ""
+    private var liveTrack: String? = null
 
     private val playerListener = object : Player.Listener {
         override fun onEvents(player: Player, events: Player.Events) = sync()
@@ -90,6 +91,7 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
             kbps = extras.getInt(PlaybackService.EXTRA_KBPS, 0)
             format = extras.getString(PlaybackService.EXTRA_FORMAT) ?: ""
             qualityTag = extras.getString(PlaybackService.EXTRA_QUALITY) ?: ""
+            liveTrack = extras.getString(PlaybackService.EXTRA_TRACK)
             sync()
         }
     }
@@ -177,7 +179,8 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
         _ui.value = PlayerUi(
             stationId = id,
             stationName = station,
-            track = title?.takeIf { it != station },
+            // the radio: the song from the stream metadata; a saved recording: its own title
+            track = if (recId == null) liveTrack?.takeIf { it != station } else title?.takeIf { it != station },
             isPlaying = c.isPlaying,
             buffering = c.playWhenReady && c.playbackState == Player.STATE_BUFFERING,
             failed = id != null && id == errorStationId,
@@ -259,6 +262,13 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
     private fun updateSettings(block: (Settings) -> Settings) = container.settingsRepository.update(block)
 
     /** REC: start / stop saving the song that is playing. */
+    /** The song on the radio for the lyrics screen and where the listener is in it (null: unknown). */
+    fun radioSong(): Pair<app.smradio.lyrics.Song?, Long?> {
+        val clock = container.recorder.songClock()
+        val title = clock?.title?.let { app.smradio.decodeEntities(it) } ?: _ui.value.track
+        return app.smradio.lyrics.TrackName.parse(title) to clock?.positionMs
+    }
+
     fun cancelArm() { DebugLog.i("UI", "нажато: отмена ожидания песни"); container.recorder.disarm() }
     fun stopBackground() { DebugLog.i("UI", "нажато: остановить фоновую запись"); container.recorder.stopBackground() }
 
