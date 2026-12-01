@@ -90,6 +90,16 @@ class TranslationViewModelTest {
         assertEquals(setOf(0), vm.state.value.shown)
     }
 
+    @Test fun `coming back to a song shows its originals but does not translate again`() {
+        vm.toggle(0)
+        vm.bind("drake|nokia", listOf("Pick up the phone"))
+        vm.bind("rihanna|umbrella", paragraphs)
+        assertTrue(vm.state.value.shown.isEmpty())
+        vm.toggle(0)
+        assertEquals(setOf(0), vm.state.value.shown)
+        assertEquals(1, translator.asked.size)
+    }
+
     @Test fun `a failed translation says so and the original stays`() {
         translator.fail = true
         vm.toggle(0)
