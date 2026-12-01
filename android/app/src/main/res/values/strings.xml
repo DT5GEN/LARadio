@@ -288,4 +288,20 @@
     <string name="crash_share_chooser">Отправить отчёт о падении</string>
     <string name="hold_go_live">Вернуться в эфир</string>
     <string name="rec_stop_background">■ ФОН</string>
+
+    <!-- Lyrics -->
+    <string name="lyrics_button">♪ ТЕКСТ</string>
+    <string name="lyrics_title">Текст песни</string>
+    <string name="lyrics_no_song">Сейчас не песня, или станция не присылает название трека. Текст появится, когда начнётся песня.</string>
+    <string name="lyrics_loading">Ищу текст…</string>
+    <string name="lyrics_error" formatted="true">Не удалось загрузить текст: %1$s</string>
+    <string name="lyrics_retry">↻ ПОВТОРИТЬ</string>
+    <string name="lyrics_not_found">Текста этой песни нет в базе LRCLIB.</string>
+    <string name="lyrics_instrumental">Инструментальная композиция — без слов.</string>
+    <string name="lyrics_plain_only">Текст без разметки по времени — строки не подсвечиваются.</string>
+    <string name="lyrics_no_position">Песня началась до того, как вы включили станцию, — место в песне неизвестно. Подсветка заработает со следующей песни.</string>
+    <string name="lyrics_later">◂ −0,5 с</string>
+    <string name="lyrics_earlier">+0,5 с ▸</string>
+    <string name="lyrics_shift" formatted="true">СДВИГ %1$s с</string>
+    <string name="lyrics_source">Тексты: LRCLIB (lrclib.net). Хранятся только в памяти телефона.</string>
 </resources>

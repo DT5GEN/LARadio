@@ -50,6 +50,7 @@ internal fun LandscapeShell(
     onCar: () -> Unit,
     onRecs: () -> Unit,
     onOfficial: () -> Unit,
+    onLyrics: () -> Unit = {},
     content: @Composable () -> Unit,
 ) {
     Column(Modifier.fillMaxSize().background(Bg).displayCutoutPadding().navigationBarsPadding()) {
@@ -90,6 +91,7 @@ internal fun LandscapeShell(
                     modifier = Modifier.weight(1f, fill = false), sequence = lines, slot = 0,
                 )
                 LiveTag(ui)
+                LyricsTag(ui, onLyrics)
                 Spacer(Modifier.width(10.dp))
                 MarqueeText(
                     if (rec.recording) T.recording(clock(rec.seconds)) + (rec.title?.let { "  $it" } ?: "") else rec.message?.asString() ?: statusText(ui),

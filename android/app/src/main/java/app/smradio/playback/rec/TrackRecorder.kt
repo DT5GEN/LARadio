@@ -44,6 +44,9 @@ data class RecState(
     val backgroundHere: Boolean = false,
 )
 
+/** The ICY title the listener hears now and the time since that song began (null: it began before we connected). */
+data class SongClock(val title: String, val positionMs: Long?)
+
 /** Which station the song comes from (becomes the tags used for filtering recordings). */
 /** [continuous] = "record the air": no song detection, runs until STOP (max 3 h). */
 data class RecMeta(
@@ -207,6 +210,17 @@ class TrackRecorder(
         val b = background ?: return
         b.stopRequested = true
         publish(force = true)
+    }
+
+    /** For the lyrics screen: the song at the listening position and how far into it the listener is. */
+    fun songClock(): SongClock? {
+        synchronized(lock) {
+            val first = chunks.firstOrNull() ?: return null
+            val playAbs = (totalAbs - (aheadMs / 1000.0 * bytesPerSec()).toLong()).coerceIn(first.startAbs, totalAbs)
+            val cur = markers.lastOrNull { it.absPos <= playAbs } ?: return null
+            val pos = if (cur.music && cur.fromStart) ((playAbs - cur.absPos) * 1000 / bytesPerSec()).toLong() else null
+            return SongClock(cur.title, pos)
+        }
     }
 
     /** Cancel the "wait for the next song" state without recording. */

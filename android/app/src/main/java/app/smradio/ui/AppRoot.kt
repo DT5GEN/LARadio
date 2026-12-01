@@ -13,6 +13,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -29,11 +30,14 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import app.smradio.data.Genre
 import app.smradio.data.regionOf
+import app.smradio.lyrics.Song
+import app.smradio.lyrics.TrackName
 import app.smradio.playback.rec.Recording
 import app.smradio.text.UiText
 import app.smradio.text.asString
 import app.smradio.ui.nav.BackStack
 import app.smradio.ui.nav.Destination
+import kotlinx.coroutines.delay
 
 @Composable
 fun AppRoot(
@@ -42,6 +46,7 @@ fun AppRoot(
     routingVm: RoutingViewModel,
     recordingsVm: RecordingsViewModel,
     countriesVm: CountriesViewModel,
+    lyricsVm: LyricsViewModel,
 ) {
     val catalog by vm.catalog.collectAsState()
     val favorites by vm.favorites.collectAsState(initial = emptySet())
@@ -253,6 +258,32 @@ fun AppRoot(
             Destination.Eq -> {
                 EqScreen(state = eq, onChange = vm::setEq, onBack = back)
             }
+            Destination.Lyrics -> {
+                val lyricsState by lyricsVm.state.collectAsState()
+                val offset by lyricsVm.offsetMs.collectAsState()
+                // a saved song: its own artist and title; the radio: the title at the listening position
+                val savedSong = playingRec
+                val songNow: () -> Song? = {
+                    if (savedSong != null) TrackName.of(savedSong.artist, savedSong.title, savedSong.durationSec.takeIf { !savedSong.partial }) else vm.radioSong().first
+                }
+                LaunchedEffect(savedSong?.id) {
+                    while (true) {
+                        lyricsVm.load(songNow())
+                        delay(1_000)
+                    }
+                }
+                LyricsScreen(
+                    state = lyricsState,
+                    offsetMs = offset,
+                    position = {
+                        if (savedSong != null) vm.recPlay.value.posMs.toLong().takeIf { !savedSong.partial } else vm.radioSong().second
+                    },
+                    landscape = landscape,
+                    onShift = lyricsVm::shift,
+                    onRetry = { lyricsVm.load(songNow()) },
+                    onBack = back,
+                )
+            }
             else -> if (genre == null) {
                 HomeScreen(
                     catalog = regionCatalog,
@@ -306,6 +337,7 @@ fun AppRoot(
                 onCar = { open(Destination.Car) },
                 onRecs = { open(Destination.Recordings) },
                 onOfficial = { openOfficial(ui.stationId) },
+                onLyrics = { open(Destination.Lyrics) },
                 content = body,
             )
         }
@@ -333,6 +365,7 @@ fun AppRoot(
                     onLog = { open(Destination.Log) },
                     onCancelArm = vm::cancelArm,
                     onStopBackground = vm::stopBackground,
+                    onLyrics = { open(Destination.Lyrics) },
                 )
             },
         ) { padding ->

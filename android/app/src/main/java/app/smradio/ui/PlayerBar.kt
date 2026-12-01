@@ -63,6 +63,7 @@ internal fun MiniPlayer(
     onLog: () -> Unit,
     onCancelArm: () -> Unit = {},
     onStopBackground: () -> Unit = {},
+    onLyrics: () -> Unit = {},
 ) {
     // station, track and the info line scroll one after another
     val lines = rememberMarqueeSequence(if (recPlay.id != null) 2 else 3)
@@ -99,6 +100,7 @@ internal fun MiniPlayer(
                         modifier = Modifier.weight(1f, fill = false), sequence = lines, slot = 0,
                     )
                     LiveTag(ui)
+                    LyricsTag(ui, onLyrics)
                 }
                 val sub = when {
                     ui.failed -> T.UNAVAILABLE
@@ -275,6 +277,21 @@ internal fun LiveTag(ui: PlayerUi) {
         modifier = Modifier
             .padding(start = 8.dp)
             .border(BorderStroke(1.dp, color.copy(alpha = 0.6f)), RoundedCornerShape(6.dp))
+            .padding(horizontal = 6.dp, vertical = 1.dp),
+    )
+}
+
+/** "♪ ТЕКСТ" next to the station name while a song with a title plays: opens its lyrics. */
+@Composable
+internal fun LyricsTag(ui: PlayerUi, onClick: () -> Unit) {
+    if (ui.track == null || ui.failed) return
+    Text(
+        T.LYRICS, color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 10.sp, maxLines = 1,
+        modifier = Modifier
+            .padding(start = 6.dp)
+            .clip(RoundedCornerShape(6.dp))
+            .border(BorderStroke(1.dp, Sand.copy(alpha = 0.6f)), RoundedCornerShape(6.dp))
+            .clickable(onClick = onClick)
             .padding(horizontal = 6.dp, vertical = 1.dp),
     )
 }

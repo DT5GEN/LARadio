@@ -259,6 +259,13 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
     private fun updateSettings(block: (Settings) -> Settings) = container.settingsRepository.update(block)
 
     /** REC: start / stop saving the song that is playing. */
+    /** The song on the radio for the lyrics screen and where the listener is in it (null: unknown). */
+    fun radioSong(): Pair<app.smradio.lyrics.Song?, Long?> {
+        val clock = container.recorder.songClock()
+        val title = clock?.title?.let { app.smradio.decodeEntities(it) } ?: _ui.value.track
+        return app.smradio.lyrics.TrackName.parse(title) to clock?.positionMs
+    }
+
     fun cancelArm() { DebugLog.i("UI", "нажато: отмена ожидания песни"); container.recorder.disarm() }
     fun stopBackground() { DebugLog.i("UI", "нажато: остановить фоновую запись"); container.recorder.stopBackground() }
 
