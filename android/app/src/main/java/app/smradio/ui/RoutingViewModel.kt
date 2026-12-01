@@ -6,9 +6,11 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import app.smradio.AppContainer
+import app.smradio.R
 import app.smradio.data.ProxyConfig
 import app.smradio.data.RoutingControl
 import app.smradio.debug.DebugLog
+import app.smradio.text.UiText
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -24,15 +26,15 @@ class RoutingViewModel(
 ) : ViewModel() {
     val config: StateFlow<ProxyConfig> = routing.config
 
-    private val _tests = MutableStateFlow<Map<Int, String>>(emptyMap())
+    private val _tests = MutableStateFlow<Map<Int, UiText>>(emptyMap())
     /** test verdict per profile index */
-    val tests: StateFlow<Map<Int, String>> = _tests.asStateFlow()
+    val tests: StateFlow<Map<Int, UiText>> = _tests.asStateFlow()
 
     fun setMode(m: Int) = routing.setMode(m)
     fun setCountryLock(id: String, on: Boolean) = routing.setLocked(id, on)
 
     /** Returns the report shown on the screen. */
-    fun importLinks(name: String, text: String): String = routing.importText(text, name).text()
+    fun importLinks(name: String, text: String): UiText = routing.importText(text, name).text()
 
     fun remove(i: Int) {
         routing.remove(i)
@@ -40,7 +42,7 @@ class RoutingViewModel(
     }
 
     fun test(i: Int) {
-        _tests.update { it + (i to "проверяю…") }
+        _tests.update { it + (i to UiText.res(R.string.proxy_testing)) }
         viewModelScope.launch(io) {
             val r = routing.test(i)
             DebugLog.i("Route", "проверка прокси ${i + 1}: $r")

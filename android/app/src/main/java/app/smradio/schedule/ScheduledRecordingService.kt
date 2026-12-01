@@ -16,15 +16,16 @@ import androidx.core.app.ServiceCompat
 import app.smradio.App
 import app.smradio.AppContainer
 import app.smradio.MainActivity
+import app.smradio.R
 import app.smradio.playback.rec.RecSink
 import app.smradio.playback.rec.Recording
-import okhttp3.Call
-import okhttp3.Request
 import java.io.IOException
 import java.io.OutputStream
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import okhttp3.Call
+import okhttp3.Request
 
 /**
  * Records a whole broadcast on schedule: opens the station stream itself (independent of the player),
@@ -47,7 +48,7 @@ class ScheduledRecordingService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         // a foreground service must call startForeground() right away
-        val n = notification("Подготовка записи эфира…")
+        val n = notification(getString(R.string.sched_preparing))
         try {
             ServiceCompat.startForeground(
                 this, NOTIFICATION_ID, n,
@@ -118,7 +119,7 @@ class ScheduledRecordingService : Service() {
                         if (sink == null) {
                             val label = SimpleDateFormat("d MMM HH:mm", Locale("ru")).format(Date(job.startMs))
                             val base = RecSink.sanitize("${plan.stationName} ${SimpleDateFormat("yyyy-MM-dd HH-mm", Locale.US).format(Date(job.startMs))}")
-                            val opened = RecSink.open(this, base, "Эфир ${plan.stationName} $label", null, plan.stationName, ext, mime, ext == "mp3")
+                            val opened = RecSink.open(this, base, getString(R.string.sched_file_title, plan.stationName, label), null, plan.stationName, ext, mime, ext == "mp3")
                                 ?: throw IllegalStateException("cannot create file")
                             sink = Sink(opened.first, opened.second, ext)
                         } else if (sink!!.ext != ext) {
@@ -161,7 +162,7 @@ class ScheduledRecordingService : Service() {
                     id = "s" + System.currentTimeMillis(),
                     uri = saved.second,
                     fileName = saved.first,
-                    title = "Эфир $label",
+                    title = getString(R.string.sched_title, label),
                     artist = null,
                     stationId = plan.stationId,
                     stationName = plan.stationName,
@@ -173,9 +174,9 @@ class ScheduledRecordingService : Service() {
                     kind = "show",
                 )
             )
-            notifyDone("Эфир записан: ${plan.stationName}", "${bytes / 1_000_000} МБ · ${seconds / 60} мин")
+            notifyDone(getString(R.string.sched_done, plan.stationName), getString(R.string.sched_done_details, bytes / 1_000_000, seconds / 60))
         } else {
-            notifyDone("Запись эфира не удалась", plan.stationName)
+            notifyDone(getString(R.string.sched_failed), plan.stationName)
         }
         synchronized(jobs) { jobs.remove(plan.id) }
         updateNotification()
@@ -205,7 +206,7 @@ class ScheduledRecordingService : Service() {
     private fun updateNotification() {
         val names = synchronized(jobs) { jobs.values.map { it.plan.stationName } }
         if (names.isEmpty()) return
-        val text = "Запись эфира: " + names.joinToString(", ")
+        val text = getString(R.string.sched_running, names.joinToString(", "))
         getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification(text))
     }
 
@@ -213,7 +214,7 @@ class ScheduledRecordingService : Service() {
         if (Build.VERSION.SDK_INT >= 26) {
             val nm = getSystemService(NotificationManager::class.java)
             if (nm.getNotificationChannel(CHANNEL) == null) {
-                nm.createNotificationChannel(NotificationChannel(CHANNEL, "Запись эфира по расписанию", NotificationManager.IMPORTANCE_LOW))
+                nm.createNotificationChannel(NotificationChannel(CHANNEL, getString(R.string.sched_channel), NotificationManager.IMPORTANCE_LOW))
             }
         }
     }
@@ -229,7 +230,7 @@ class ScheduledRecordingService : Service() {
             .setContentTitle("Santa Monica Radio")
             .setContentText(text)
             .setContentIntent(open)
-            .addAction(0, "Остановить запись", stop)
+            .addAction(0, getString(R.string.sched_stop), stop)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .build()

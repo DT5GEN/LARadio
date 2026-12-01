@@ -11,9 +11,10 @@ import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import app.smradio.App
-import app.smradio.debug.DebugLog
+import app.smradio.R
 import app.smradio.data.Settings
 import app.smradio.data.Station
+import app.smradio.debug.DebugLog
 import app.smradio.playback.LiveStats
 import app.smradio.playback.MediaIds
 import app.smradio.playback.PlaybackService
@@ -21,13 +22,14 @@ import app.smradio.playback.dsp.EqState
 import app.smradio.playback.rec.RecMeta
 import app.smradio.playback.rec.RecPlayState
 import app.smradio.playback.rec.Recording
-import kotlinx.coroutines.Dispatchers
+import app.smradio.text.UiText
 import com.google.common.util.concurrent.ListenableFuture
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -42,7 +44,7 @@ data class PlayerUi(
     val reconnecting: Boolean = false,
     val offline: Boolean = false,
     /** e.g. "128K · AAC · ВЫС" */
-    val info: String = "",
+    val info: UiText = UiText.Raw(""),
     /** seconds behind the live broadcast (paused or playing from the buffer); 0 = on air */
     val behindSec: Int = 0,
     /** the controls currently belong to a saved recording, not to the radio */
@@ -170,7 +172,7 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
             playing = c.isPlaying,
             posMs = c.currentPosition.coerceAtLeast(0).toInt(),
             durMs = c.duration.takeIf { it != C.TIME_UNSET }?.coerceAtLeast(0)?.toInt() ?: 0,
-            error = c.playerError?.let { "Файл не воспроизводится (${it.errorCodeName})" },
+            error = c.playerError?.let { UiText.res(R.string.rec_play_error, it.errorCodeName) },
         )
         _ui.value = PlayerUi(
             stationId = id,
@@ -186,18 +188,21 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
         )
     }
 
-    private fun streamInfo(): String {
+    private fun streamInfo(): UiText {
         val quality = when (qualityTag) {
-            "high" -> "ВЫС"
-            "medium" -> "СРЕД"
-            "low" -> "ЭКОН"
-            else -> ""
+            "high" -> UiText.res(R.string.quality_high_short)
+            "medium" -> UiText.res(R.string.quality_medium_short)
+            "low" -> UiText.res(R.string.quality_low_short)
+            else -> null
         }
-        return listOfNotNull(
-            kbps.takeIf { it > 0 }?.let { "${it}K" },
-            format.takeIf { it.isNotEmpty() }?.uppercase(),
-            quality.takeIf { it.isNotEmpty() },
-        ).joinToString(" · ")
+        return UiText.Join(
+            listOfNotNull(
+                kbps.takeIf { it > 0 }?.let { UiText.Raw("${it}K") },
+                format.takeIf { it.isNotEmpty() }?.let { UiText.Raw(it.uppercase()) },
+                quality,
+            ),
+            " · ",
+        )
     }
 
     /**

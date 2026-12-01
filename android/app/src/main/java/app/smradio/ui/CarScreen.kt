@@ -46,6 +46,7 @@ import app.smradio.data.Region
 import app.smradio.data.Station
 import app.smradio.playback.LiveDelay
 import app.smradio.playback.rec.RecState
+import app.smradio.text.asString
 
 /**
  * Car mode: black screen, big targets, NO animation (cheap to mirror over CarLife / Miracast),
@@ -88,7 +89,7 @@ fun CarScreen(
     val sub = when {
         rec.recording -> stringResource(R.string.car_recording, clock(rec.seconds)) + (rec.title?.let { "  $it" } ?: "")
         rec.armed -> stringResource(R.string.car_waiting_song)
-        rec.message != null -> rec.message
+        rec.message != null -> rec.message.asString()
         ui.failed -> stringResource(R.string.car_failed)
         ui.offline -> stringResource(R.string.car_offline)
         ui.reconnecting -> stringResource(R.string.car_reconnecting)

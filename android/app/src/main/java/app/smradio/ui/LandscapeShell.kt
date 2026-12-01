@@ -31,6 +31,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.smradio.playback.rec.RecState
+import app.smradio.text.asString
 
 @Composable
 internal fun LandscapeShell(
@@ -91,14 +92,14 @@ internal fun LandscapeShell(
                 LiveTag(ui)
                 Spacer(Modifier.width(10.dp))
                 MarqueeText(
-                    if (rec.recording) T.recording(clock(rec.seconds)) + (rec.title?.let { "  $it" } ?: "") else rec.message ?: statusText(ui),
+                    if (rec.recording) T.recording(clock(rec.seconds)) + (rec.title?.let { "  $it" } ?: "") else rec.message?.asString() ?: statusText(ui),
                     color = if (ui.failed || rec.recording) ErrorRed else Lit, fontFamily = FontFamily.Monospace, fontSize = 12.sp, modifier = Modifier.weight(1f),
                     sequence = lines, slot = 1,
                 )
                 if (ui.failed) {
                     Text(T.OFFICIAL, color = Sand, fontWeight = FontWeight.Bold, fontSize = 12.sp, modifier = Modifier.clickable(onClick = onOfficial).padding(start = 8.dp))
                 } else {
-                    Text(ui.info, color = Muted, fontFamily = FontFamily.Monospace, fontSize = 11.sp, maxLines = 1)
+                    Text(ui.info.asString(), color = Muted, fontFamily = FontFamily.Monospace, fontSize = 11.sp, maxLines = 1)
                 }
             }
         }

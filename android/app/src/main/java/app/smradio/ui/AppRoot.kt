@@ -13,23 +13,25 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import app.smradio.data.Genre
 import app.smradio.data.regionOf
 import app.smradio.playback.rec.Recording
-import androidx.compose.runtime.saveable.Saver
+import app.smradio.text.UiText
+import app.smradio.text.asString
 import app.smradio.ui.nav.BackStack
 import app.smradio.ui.nav.Destination
 
@@ -67,9 +69,9 @@ fun AppRoot(
     val shownUi = if (playingRec != null) ui.copy(
         stationId = ui.stationId ?: "rec",
         stationName = T.REC_SOURCE + playingRec.stationName.takeIf { it.isNotEmpty() }?.let { " · $it" }.orEmpty(),
-        track = recPlay.error ?: ((playingRec.artist?.let { "$it — " } ?: "") + playingRec.title),
+        track = recPlay.error?.asString() ?: ((playingRec.artist?.let { "$it — " } ?: "") + playingRec.title),
         isPlaying = recPlay.playing, buffering = false, failed = false, reconnecting = false, offline = false,
-        info = T.REC_INFO, behindSec = 0, fromRecording = true,
+        info = UiText.Raw(T.REC_INFO), behindSec = 0, fromRecording = true,
     ) else ui
     val deleteRecording: (Recording) -> Unit = { vm.leaveIfPlaying(it); recordingsVm.delete(it) }
     val doToggle: () -> Unit = if (recMode) vm::toggleRecPlay else vm::togglePlay

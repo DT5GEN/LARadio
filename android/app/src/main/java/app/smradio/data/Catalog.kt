@@ -2,6 +2,9 @@ package app.smradio.data
 
 import android.content.Context
 import android.util.Log
+import app.smradio.R
+import app.smradio.text.UiText
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -10,7 +13,6 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import java.io.File
 
 // Mirrors docs/CONCEPT.md section 4.3 (schemaVersion 1). Unknown fields are ignored.
 @Serializable
@@ -197,7 +199,7 @@ class CatalogRepository(private val context: Context, private val http: OkHttpCl
         val ids = genreIds()
         val list = if (t.startsWith("[") || t.startsWith("{")) countrySync.fromJson(t, code, ids)
         else countrySync.fromEntries(PlaylistParser.parse(t), code, ids)
-        if (list.isEmpty()) throw java.io.IOException("в файле не нашлось подходящих станций")
+        if (list.isEmpty()) throw UserError(UiText.res(R.string.import_no_stations), "в файле не нашлось подходящих станций")
         return addUserStations(list)
     }
 

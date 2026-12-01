@@ -14,9 +14,11 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.semantics
+import app.smradio.R
 
 /** How long a button has to be held for [tapOrHold] to treat the press as a hold. */
 const val HOLD_MS = 1_000L
@@ -30,11 +32,12 @@ fun Modifier.tapOrHold(onHold: (() -> Unit)?, holdMs: Long = HOLD_MS, onTap: () 
     val tap by rememberUpdatedState(onTap)
     val hold by rememberUpdatedState(onHold)
     var pressed by remember { mutableStateOf(false) }
+    val goLiveLabel = stringResource(R.string.hold_go_live)
     this
         .alpha(if (pressed) 0.6f else 1f)
         .semantics {
             onClick { tap(); true }
-            hold?.let { h -> onLongClick(label = "Вернуться в эфир") { h(); true } }
+            hold?.let { h -> onLongClick(label = goLiveLabel) { h(); true } }
         }
         .pointerInput(Unit) {
             awaitEachGesture {

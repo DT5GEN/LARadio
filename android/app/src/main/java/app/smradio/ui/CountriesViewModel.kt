@@ -8,10 +8,14 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import app.smradio.AppContainer
+import app.smradio.R
 import app.smradio.data.CatalogCountryStations
 import app.smradio.data.CountrySelection
 import app.smradio.data.CountryStations
+import app.smradio.data.UserError
+import app.smradio.data.userText
 import app.smradio.debug.DebugLog
+import app.smradio.text.UiText
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -21,7 +25,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** State of "update the stations of this country". */
-data class CountrySyncState(val busy: Boolean = false, val error: String? = null)
+data class CountrySyncState(val busy: Boolean = false, val error: UiText? = null)
 
 /** "Countries" screen: up to three country tabs, their stations from Radio Browser, stations added by hand. */
 class CountriesViewModel(
@@ -35,8 +39,8 @@ class CountriesViewModel(
     val syncState: StateFlow<Map<String, CountrySyncState>> = _syncState.asStateFlow()
 
     /** text, isError */
-    private val _userMsg = MutableStateFlow<Pair<String, Boolean>?>(null)
-    val userMsg: StateFlow<Pair<String, Boolean>?> = _userMsg.asStateFlow()
+    private val _userMsg = MutableStateFlow<Pair<UiText, Boolean>?>(null)
+    val userMsg: StateFlow<Pair<UiText, Boolean>?> = _userMsg.asStateFlow()
     private val _userBusy = MutableStateFlow(false)
     val userBusy: StateFlow<Boolean> = _userBusy.asStateFlow()
 
@@ -70,24 +74,26 @@ class CountriesViewModel(
 
     /** Manual form: checks that the stream really plays, then saves the station. */
     fun addManualStation(code: String, name: String, address: String, genre: String, freq: String) {
-        busy("Проверяю доступ к станции…", "станция не добавлена", "Не добавлено") {
-            if (name.isBlank()) throw java.io.IOException("введите название")
+        busy(UiText.res(R.string.countries_checking), "станция не добавлена", R.string.countries_not_added) {
+            if (name.isBlank()) throw UserError(UiText.res(R.string.countries_error_no_name), "нет названия")
             val n = stations.addManual(code, name.trim(), address, genre, freq)
-            if (n == 0) "Такая станция уже есть." to true else ("Станция «${name.trim()}» добавлена." + ensureSelected(code)) to false
+            if (n == 0) UiText.res(R.string.countries_station_exists) to true
+            else UiText.Join(listOfNotNull(UiText.res(R.string.countries_station_added, name.trim()), ensureSelected(code))) to false
         }
     }
 
     /** File import (Radio Browser json / m3u / pls / xspf) into the chosen country. */
     fun importStationsFile(code: String, uri: Uri) {
-        busy("Читаю файл…", "импорт не удался", "Импорт не удался") {
-            val text = readFile(uri) ?: throw java.io.IOException("не удалось открыть файл")
+        busy(UiText.res(R.string.countries_reading_file), "импорт не удался", R.string.countries_import_failed) {
+            val text = readFile(uri) ?: throw UserError(UiText.res(R.string.countries_file_unreadable), "файл не открывается")
             val n = stations.importText(code, text)
-            val head = if (n == 0) "Все станции из файла уже были добавлены." else "Импортировано станций: $n. Рабочий ли поток, проверяется при запуске."
-            (head + ensureSelected(code)) to false
+            val head = if (n == 0) UiText.res(R.string.countries_import_all_known) else UiText.res(R.string.countries_imported, n)
+            UiText.Join(listOfNotNull(head, ensureSelected(code))) to false
         }
     }
 
-    private fun busy(progress: String, logText: String, errorText: String, work: suspend () -> Pair<String, Boolean>) {
+    /** [errorRes] is a resource with one argument, the reason. */
+    private fun busy(progress: UiText, logText: String, errorRes: Int, work: suspend () -> Pair<UiText, Boolean>) {
         if (_userBusy.value) return
         viewModelScope.launch {
             _userBusy.value = true
@@ -96,7 +102,7 @@ class CountriesViewModel(
                 _userMsg.value = work()
             } catch (e: Exception) {
                 DebugLog.e("User", "$logText: ${e.message}")
-                _userMsg.value = "$errorText: ${e.message ?: "ошибка"}" to true
+                _userMsg.value = UiText.res(errorRes, e.userText(UiText.res(R.string.error_generic))) to true
             } finally {
                 _userBusy.value = false
             }
@@ -122,20 +128,20 @@ class CountriesViewModel(
             _syncState.value = _syncState.value + (id to CountrySyncState())
         } catch (e: Exception) {
             DebugLog.e("Sync", "страна $id не обновлена: ${e.message}")
-            _syncState.value = _syncState.value + (id to CountrySyncState(error = e.message ?: "ошибка"))
+            _syncState.value = _syncState.value + (id to CountrySyncState(error = e.userText(UiText.res(R.string.error_generic))))
         }
     }
 
     /** A country that received new stations becomes a tab if there is room (max 3). */
-    private suspend fun ensureSelected(code: String): String {
+    private suspend fun ensureSelected(code: String): UiText? {
         val id = code.lowercase()
-        if (id in selected) return ""
-        if (selected.size >= 3) return " Страна не выбрана: уберите одну из трёх, чтобы увидеть её вкладку."
+        if (id in selected) return null
+        if (selected.size >= 3) return UiText.res(R.string.countries_tab_full)
         val next = selected + id
         selected = next
         selection.saveSelectedRegions(next)
         selection.saveRegion(id)
-        return " Страна добавлена во вкладки."
+        return UiText.res(R.string.countries_tab_added)
     }
 
     companion object {

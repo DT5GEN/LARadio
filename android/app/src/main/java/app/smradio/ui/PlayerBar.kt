@@ -19,10 +19,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.sp
 import app.smradio.playback.LiveDelay
 import app.smradio.playback.rec.RecPlayState
 import app.smradio.playback.rec.RecState
+import app.smradio.text.asString
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 
@@ -78,7 +79,7 @@ internal fun MiniPlayer(
         if (recPlay.id != null) {
             RecProgress(recPlay, onRecSeek, onRecStop)
         } else {
-            InfoLine(ui.info, bufferedSec, sleepEnd, rec, onRec, eqOn, onEq, onCancelArm, lines)
+            InfoLine(ui.info.asString(), bufferedSec, sleepEnd, rec, onRec, eqOn, onEq, onCancelArm, lines)
         }
         if (debug) {
             LogConsole(Modifier.fillMaxWidth().height(100.dp).padding(bottom = 8.dp), onLog)
@@ -174,7 +175,7 @@ internal fun InfoLine(
     val left = when {
         rec.recording -> T.recording(clock(rec.seconds)) + (rec.title?.let { "  $it" } ?: "")
         rec.armed -> T.waitingSong(clock(rec.seconds)) + (rec.title?.let { T.nowPlaying(it) } ?: "")
-        rec.message != null -> rec.message
+        rec.message != null -> rec.message.asString()
         rec.background != null -> T.background(rec.background)
         else -> info
     }
