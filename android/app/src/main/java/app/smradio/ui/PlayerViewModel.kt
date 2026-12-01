@@ -78,6 +78,7 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
     private var kbps = 0
     private var format = ""
     private var qualityTag = ""
+    private var liveTrack: String? = null
 
     private val playerListener = object : Player.Listener {
         override fun onEvents(player: Player, events: Player.Events) = sync()
@@ -90,6 +91,7 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
             kbps = extras.getInt(PlaybackService.EXTRA_KBPS, 0)
             format = extras.getString(PlaybackService.EXTRA_FORMAT) ?: ""
             qualityTag = extras.getString(PlaybackService.EXTRA_QUALITY) ?: ""
+            liveTrack = extras.getString(PlaybackService.EXTRA_TRACK)
             sync()
         }
     }
@@ -177,7 +179,8 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
         _ui.value = PlayerUi(
             stationId = id,
             stationName = station,
-            track = title?.takeIf { it != station },
+            // the radio: the song from the stream metadata; a saved recording: its own title
+            track = if (recId == null) liveTrack?.takeIf { it != station } else title?.takeIf { it != station },
             isPlaying = c.isPlaying,
             buffering = c.playWhenReady && c.playbackState == Player.STATE_BUFFERING,
             failed = id != null && id == errorStationId,

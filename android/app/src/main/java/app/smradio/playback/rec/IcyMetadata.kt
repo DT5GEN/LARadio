@@ -33,6 +33,7 @@ object IcyMetadata {
      * [stationName] while no song is playing.
      */
     fun classify(title: String, stationName: String?): IcyTitle {
+        if (junk(title)) return IcyTitle("", false)
         val structured = title.contains("text=\"") || title.contains("song_spot=") || title.startsWith("title=\"")
         if (!structured) return IcyTitle(title, !(stationName != null && title.equals(stationName, ignoreCase = true)))
         val spot = tritonSpot.find(title)?.groupValues?.get(1)
@@ -47,5 +48,24 @@ object IcyMetadata {
         }
         val notMusic = text.isEmpty() || spot.equals("T", ignoreCase = true) || adMarker.containsMatchIn(text)
         return IcyTitle(text, !notMusic)
+    }
+
+    /** The track line under the station name: the song, or null for jingles, ads, the station's own name and junk. */
+    fun liveTrack(title: String, stationName: String?): String? =
+        classify(title, stationName).takeIf { it.music && it.text.isNotBlank() }?.text
+
+    /** HLS streams carry ID3 frames instead of ICY: TIT2 (title) and TPE1 (artist). */
+    fun id3Track(title: String?, artist: String?): String? {
+        val t = title?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        val a = artist?.trim()?.takeIf { it.isNotEmpty() }
+        return if (a != null) "$a - $t" else t
+    }
+
+    private val webAddress = Regex("""^(https?://|www\.)\S+$""", RegexOption.IGNORE_CASE)
+
+    /** Not a title at all: a JSON blob some stations send, a web address, a lone dash. */
+    private fun junk(title: String): Boolean {
+        val t = title.trim()
+        return t.startsWith("{") || t.startsWith("[") || webAddress.matches(t) || t.all { it == '-' || it.isWhitespace() }
     }
 }
