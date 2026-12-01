@@ -215,4 +215,10 @@
     <string name="car_genres_section">ЖАНРЫ</string>
     <string name="car_station_count" formatted="true">%1$s ст.</string>
     <string name="log_clear">ОЧИСТИТЬ</string>
+    <string name="schedule_all_countries">ВСЕ СТРАНЫ</string>
+    <string name="schedule_search">Поиск: название, частота, город</string>
+    <string name="schedule_nothing_found">Ничего не найдено.</string>
+    <string name="schedule_favorites">ИЗБРАННОЕ</string>
+    <string name="schedule_other">ДРУГОЕ</string>
+    <string name="schedule_found" formatted="true">НАЙДЕНО: %1$d</string>
 </resources>

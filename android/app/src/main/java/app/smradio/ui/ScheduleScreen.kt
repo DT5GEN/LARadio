@@ -4,6 +4,7 @@ import android.app.DatePickerDialog
 import android.app.TimePickerDialog
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,6 +19,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -38,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.smradio.R
 import app.smradio.data.Catalog
+import app.smradio.data.Region
 import app.smradio.data.Station
 import app.smradio.schedule.RecPlan
 import app.smradio.schedule.Repeat
@@ -73,6 +77,9 @@ private fun fmt(ms: Long) = SimpleDateFormat("EEE d MMM, HH:mm", Locale("ru")).f
 fun ScheduleScreen(
     plans: List<RecPlan>,
     catalog: Catalog,
+    tabs: List<Region>,
+    playingRegion: String?,
+    favorites: Set<String>,
     landscape: Boolean,
     onBack: () -> Unit,
     onAdd: (RecPlan) -> Unit,
@@ -84,6 +91,8 @@ fun ScheduleScreen(
     var startMs by remember { mutableLongStateOf(defaultStart()) }
     var duration by rememberSaveable { mutableStateOf(60) }
     var repeat by rememberSaveable { mutableStateOf(Repeat.NONE) }
+    var pickRegion by rememberSaveable { mutableStateOf<String?>(null) }
+    var query by rememberSaveable { mutableStateOf("") }
 
     Column(Modifier.fillMaxSize().background(Bg)) {
         if (!landscape) {
@@ -105,25 +114,56 @@ fun ScheduleScreen(
 
         when (mode) {
             "pick" -> {
-                val stations = catalog.stations.filter { it.playable }
+                val region = pickRegion ?: StationPicker.startRegion(tabs.map { it.id }, playingRegion)
+                val sections = remember(catalog, region, query, favorites) {
+                    StationPicker.sections(catalog.stations, catalog.genres, region, query, favorites)
+                }
+                val genreName = remember(catalog) { catalog.genres.associate { it.id to it.nameRu } }
+                val flagOf = remember(catalog, tabs) { (catalog.regions + tabs).associate { it.id to it.flag } }
+                Row(
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    for (t in tabs) FilterChip("${t.flag} ${t.nameRu.ifEmpty { t.name }}".trim(), region == t.id, Lit) { pickRegion = t.id }
+                    FilterChip(stringResource(R.string.schedule_all_countries), region == StationPicker.ALL, Sand) { pickRegion = StationPicker.ALL }
+                }
+                OutlinedTextField(
+                    query, { query = it }, singleLine = true,
+                    label = { Text(stringResource(R.string.schedule_search)) },
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedTextColor = TextMain, unfocusedTextColor = TextMain,
+                        focusedBorderColor = Lit, unfocusedBorderColor = Line,
+                        focusedLabelColor = Lit, unfocusedLabelColor = Muted, cursorColor = Lit,
+                    ),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+                )
                 LazyColumn(
                     Modifier.weight(1f).fillMaxWidth(),
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    for (r in catalog.regions) {
-                        val list = stations.filter { it.region == r.id }
-                        if (list.isEmpty()) continue
-                        item(key = "h-" + r.id) {
-                            Text("${r.flag} ${r.nameRu.ifEmpty { r.name }}".trim(), color = Muted, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
+                    if (sections.isEmpty()) {
+                        item { Text(stringResource(R.string.schedule_nothing_found), color = Muted, fontSize = 14.sp, modifier = Modifier.padding(top = 12.dp)) }
+                    }
+                    for (sec in sections) {
+                        val key = "${sec.kind}-${sec.genreId}"
+                        item(key = "h-$key") {
+                            val title = when (sec.kind) {
+                                StationPicker.Kind.FAVORITES -> stringResource(R.string.schedule_favorites)
+                                StationPicker.Kind.GENRE -> genreName[sec.genreId].orEmpty().uppercase()
+                                StationPicker.Kind.OTHER -> stringResource(R.string.schedule_other)
+                                StationPicker.Kind.RESULTS -> stringResource(R.string.schedule_found, sec.stations.size)
+                            }
+                            Text(title, color = Muted, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
                         }
-                        items(list, key = { it.id }) { st ->
+                        items(sec.stations, key = { "$key-${it.id}" }) { st ->
                             Row(
                                 Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Panel2)
                                     .clickable { station = st; mode = "form" }.padding(horizontal = 14.dp, vertical = 14.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Text(st.name, color = TextMain, fontWeight = FontWeight.Bold, fontSize = 15.sp, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                val flag = if (region == StationPicker.ALL) flagOf[st.region].orEmpty() else ""
+                                Text("$flag ${st.name}".trim(), color = TextMain, fontWeight = FontWeight.Bold, fontSize = 15.sp, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Text(st.frequency, color = Muted, fontFamily = FontFamily.Monospace, fontSize = 12.sp)
                             }
                         }

@@ -180,6 +180,9 @@ fun AppRoot(
                 ScheduleScreen(
                     plans = plans,
                     catalog = catalog,
+                    tabs = regions,
+                    playingRegion = catalog.stations.find { it.id == ui.stationId }?.region,
+                    favorites = favorites,
                     landscape = landscape,
                     onBack = back,
                     onAdd = recordingsVm::addPlan,
