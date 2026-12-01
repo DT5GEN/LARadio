@@ -61,12 +61,12 @@ internal fun LandscapeShell(
                 // fixed slots: nothing jumps when "back" appears; playback sits at the bottom, under the thumb
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Box(Modifier.alpha(if (canBack) 1f else 0f)) {
-                        SideButton("‹ НАЗАД", if (canBack) onBack else ({}))
+                        SideButton(T.BACK_CAPS, if (canBack) onBack else ({}))
                     }
-                    SideButton(if (rec.recording) "■ ${clock(rec.seconds)}" else if (rec.armed) "◌ ЖДУ" else "● REC", onRec, active = rec.recording || rec.armed, danger = true)
+                    SideButton(if (rec.recording) "■ ${clock(rec.seconds)}" else if (rec.armed) T.WAITING else T.REC, onRec, active = rec.recording || rec.armed, danger = true)
                     SideButton("EQ", onEq, active = eqOn)
-                    SideButton("ЗАПИСИ", onRecs)
-                    SideButton("МАШИНА", onCar)
+                    SideButton(T.RECORDINGS, onRecs)
+                    SideButton(T.CAR, onCar)
                     SideButton(T.SETTINGS, onSettings)
                 }
                 Row(Modifier.fillMaxWidth().padding(bottom = 2.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
@@ -91,7 +91,7 @@ internal fun LandscapeShell(
                 LiveTag(ui)
                 Spacer(Modifier.width(10.dp))
                 MarqueeText(
-                    if (rec.recording) "● ЗАПИСЬ ${clock(rec.seconds)}" + (rec.title?.let { "  $it" } ?: "") else rec.message ?: statusText(ui),
+                    if (rec.recording) T.recording(clock(rec.seconds)) + (rec.title?.let { "  $it" } ?: "") else rec.message ?: statusText(ui),
                     color = if (ui.failed || rec.recording) ErrorRed else Lit, fontFamily = FontFamily.Monospace, fontSize = 12.sp, modifier = Modifier.weight(1f),
                     sequence = lines, slot = 1,
                 )

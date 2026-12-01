@@ -1,3 +1,45 @@
 <resources>
     <string name="app_name">Santa Monica Radio</string>
+
+    <!-- player, main screen, landscape panel -->
+    <string name="tagline">ЛОС-АНДЖЕЛЕС / LIVE</string>
+    <string name="favorites">ИЗБРАННОЕ</string>
+    <string name="genres">ЖАНРЫ</string>
+    <string name="stations_suffix">ст.</string>
+    <string name="pick_station">Выберите станцию</string>
+    <string name="unavailable">Станция недоступна</string>
+    <string name="official_player">Официальный плеер</string>
+    <string name="back">‹ Назад</string>
+    <string name="back_caps">‹ НАЗАД</string>
+    <string name="connecting">Подключение…</string>
+    <string name="live">В эфире</string>
+    <string name="on_air">ON AIR</string>
+    <string name="from_buffer">ИЗ БУФЕРА</string>
+    <string name="paused">ПАУЗА</string>
+    <string name="hold_for_live">удерживайте ▶ — вернуться в эфир</string>
+    <string name="no_stream">нет прямого потока</string>
+    <string name="settings">НАСТРОЙКИ</string>
+    <string name="recordings">ЗАПИСИ</string>
+    <string name="car">МАШИНА</string>
+    <string name="los_angeles">Лос-Анджелес</string>
+    <string name="reconnecting">Переподключение…</string>
+    <string name="offline">Нет сети — ждём…</string>
+    <string name="empty_country">В этой стране пока нет станций. Откройте «СТРАНЫ» и нажмите «ОБНОВИТЬ» (нужен интернет).</string>
+    <string name="rec_source_name">● ЗАПИСЬ</string>
+    <string name="rec_info">ЗАПИСЬ</string>
+    <string name="crash_title">Прошлый запуск закончился аварийно</string>
+    <string name="crash_text">Отправьте отчёт разработчику (Telegram, почта): в нём причина и последние события.</string>
+    <string name="send_report">ОТПРАВИТЬ ОТЧЁТ</string>
+    <string name="close">ЗАКРЫТЬ</string>
+    <string name="rec_button">● REC</string>
+    <string name="rec_stop">■ СТОП</string>
+    <string name="rec_now">● СЕЙЧАС</string>
+    <string name="rec_waiting_short">◌ ЖДУ</string>
+    <string name="back_to_radio">✕ РАДИО</string>
+    <string name="info_buffer" formatted="true">БУФЕР %1$dс</string>
+    <string name="info_sleep" formatted="true">СОН %1$d:%2$02d</string>
+    <string name="info_recording" formatted="true">● ЗАПИСЬ %1$s</string>
+    <string name="info_waiting_song" formatted="true">◌ ЖДУ НОВУЮ ПЕСНЮ %1$s</string>
+    <string name="info_now_playing" formatted="true">\u0020· сейчас: %1$s</string>
+    <string name="info_background" formatted="true">⇣ ДОПИСЫВАЕТСЯ В ФОНЕ: %1$s</string>
 </resources>

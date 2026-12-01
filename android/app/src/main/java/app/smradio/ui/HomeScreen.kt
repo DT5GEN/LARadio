@@ -70,7 +70,7 @@ internal fun HomeScreen(
         }
         if (catalog.genres.isEmpty()) item {
             Text(
-                "В этой стране пока нет станций. Откройте «СТРАНЫ» и нажмите «ОБНОВИТЬ» (нужен интернет).",
+                T.EMPTY_COUNTRY,
                 color = Muted, fontFamily = FontFamily.Monospace, fontSize = 13.sp, modifier = Modifier.padding(vertical = 12.dp),
             )
         }
@@ -106,7 +106,7 @@ internal fun HomeHeader(onRecs: () -> Unit, onCountries: () -> Unit, onCar: () -
         Text("Santa Monica Radio", color = Sand, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
         // three equal tiles, edge to edge: the same side margins as the lists below, the same gap as the country tabs
         Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            for ((label, action) in listOf("ЗАПИСИ" to onRecs, "МАШИНА" to onCar, T.SETTINGS to onSettings)) {
+            for ((label, action) in listOf(T.RECORDINGS to onRecs, T.CAR to onCar, T.SETTINGS to onSettings)) {
                 Box(
                     Modifier
                         .weight(1f)
@@ -178,7 +178,7 @@ fun RegionTabs(regions: List<Region>, selectedId: String, onSelect: (String) -> 
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (la) CaliforniaFlag()
                     Text(
-                        if (la) "Лос-Анджелес" else "${r.flag} ${r.nameRu.ifEmpty { r.name }}",
+                        if (la) T.LOS_ANGELES else "${r.flag} ${r.nameRu.ifEmpty { r.name }}",
                         color = if (on) Bg else TextMain, fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(start = if (la) 6.dp else 4.dp, end = 4.dp),
                     )
