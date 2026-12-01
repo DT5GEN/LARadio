@@ -3,7 +3,9 @@ package app.smradio.ui
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
@@ -49,6 +51,7 @@ import androidx.compose.ui.unit.sp
 import app.smradio.R
 import app.smradio.lyrics.LrcLine
 import app.smradio.lyrics.LyricsSync
+import app.smradio.lyrics.SmoothClock
 import app.smradio.text.asString
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -58,25 +61,33 @@ import kotlinx.coroutines.delay
  * Lyrics of the song that plays, the current line lit (docs: D-060, D-086). A page over the current screen:
  * dragging its top strip down (not the text, which scrolls the lines) or "˅" or the back gesture closes it.
  * [position] is how far into the song the listener is, null when unknown (the song began before the station was
- * opened). Scrolling the lines by hand stops following the song for a few seconds.
+ * opened); it is smoothed ([SmoothClock]) so the lit line does not hop. A tap on the line being sung sets the
+ * timing exactly (with an unknown position it starts a clock from that line). Scrolling by hand stops following
+ * for a few seconds.
  */
 @Composable
 fun LyricsScreen(
     state: LyricsState,
     offsetMs: Long,
     position: () -> Long?,
+    playing: () -> Boolean,
     landscape: Boolean,
     onShift: (Long) -> Unit,
+    onSetOffset: (Long) -> Unit,
     onRetry: () -> Unit,
     onBack: () -> Unit,
 ) {
     val currentPosition by rememberUpdatedState(position)
+    val isPlaying by rememberUpdatedState(playing)
+    val clock = remember { SmoothClock() }
     var pos by remember { mutableStateOf<Long?>(null) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    // the song began before we connected: a tap on the sung line starts a clock from it (line time, tap moment)
+    var manual by remember(state.song) { mutableStateOf<Pair<Long, Long>?>(null) }
     LaunchedEffect(Unit) {
         while (true) {
-            pos = currentPosition()
             now = System.currentTimeMillis()
+            pos = clock.update(currentPosition(), now, isPlaying())
             delay(TICK_MS)
         }
     }
@@ -141,19 +152,33 @@ fun LyricsScreen(
                     )
                 }
                 else -> {
-                    if (pos == null) Note(stringResource(R.string.lyrics_no_position))
-                    SyncedLines(lines, pos?.let { it + offsetMs }, now, Modifier.weight(1f))
+                    val heard = pos
+                    val tapped = manual
+                    val shown = when {
+                        heard != null -> heard + offsetMs
+                        tapped != null -> tapped.first + (now - tapped.second)
+                        else -> null
+                    }
+                    Note(stringResource(if (heard == null && tapped == null) R.string.lyrics_no_position else R.string.lyrics_tap_hint))
+                    SyncedLines(lines, shown, now, Modifier.weight(1f)) { lineAt ->
+                        if (heard != null) onSetOffset(lineAt - heard) else manual = lineAt to System.currentTimeMillis()
+                    }
                 }
             }
         }
         if (lines.isNotEmpty()) {
-            Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-                FilterChip(stringResource(R.string.lyrics_later), false, Sand) { onShift(-SHIFT_STEP_MS) }
-                Text(
-                    stringResource(R.string.lyrics_shift, String.format(Locale.US, "%+.1f", offsetMs / 1000.0)),
-                    color = Muted, fontFamily = FontFamily.Monospace, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 12.dp),
-                )
-                FilterChip(stringResource(R.string.lyrics_earlier), false, Sand) { onShift(SHIFT_STEP_MS) }
+            Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                ShiftButton(stringResource(R.string.lyrics_minus_big)) { onShift(-BIG_STEP_MS) }
+                ShiftButton(stringResource(R.string.lyrics_minus_small)) { onShift(-SMALL_STEP_MS) }
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(stringResource(R.string.lyrics_shift_label), color = Muted, fontFamily = FontFamily.Monospace, fontSize = 10.sp)
+                    Text(
+                        stringResource(R.string.lyrics_shift, String.format(Locale.US, "%+.1f", offsetMs / 1000.0)),
+                        color = TextMain, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 13.sp,
+                    )
+                }
+                ShiftButton(stringResource(R.string.lyrics_plus_small)) { onShift(SMALL_STEP_MS) }
+                ShiftButton(stringResource(R.string.lyrics_plus_big)) { onShift(BIG_STEP_MS) }
             }
         }
         Text(
@@ -165,7 +190,7 @@ fun LyricsScreen(
 
 /** The lines, the current one large and lit, its neighbours bright, the rest dim. [positionMs] null = no highlight. */
 @Composable
-private fun SyncedLines(lines: List<LrcLine>, positionMs: Long?, now: Long, modifier: Modifier) {
+private fun SyncedLines(lines: List<LrcLine>, positionMs: Long?, now: Long, modifier: Modifier, onLineTap: (Long) -> Unit) {
     val current = positionMs?.let { LyricsSync.indexAt(lines, it) } ?: -1
     val listState = rememberLazyListState()
     val dragged by listState.interactionSource.collectIsDraggedAsState()
@@ -190,10 +215,24 @@ private fun SyncedLines(lines: List<LrcLine>, positionMs: Long?, now: Long, modi
                 fontSize = if (i == current) 21.sp else 17.sp,
                 lineHeight = if (i == current) 28.sp else 24.sp,
                 fontWeight = if (i == current) FontWeight.Bold else FontWeight.Normal,
-                modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp),
+                modifier = Modifier.fillMaxWidth().clickable { onLineTap(line.timeMs) }.padding(vertical = 5.dp),
             )
         }
     }
+}
+
+/** One step of the timing shift: compact, so four fit beside the value on a phone. */
+@Composable
+private fun ShiftButton(text: String, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(10.dp)
+    Text(
+        text, color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 13.sp,
+        modifier = Modifier
+            .clip(shape)
+            .border(BorderStroke(1.dp, Sand.copy(alpha = 0.5f)), shape)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 9.dp),
+    )
 }
 
 @Composable
@@ -202,6 +241,7 @@ private fun Note(text: String) {
 }
 
 private const val TICK_MS = 200L
-private const val SHIFT_STEP_MS = 500L
+private const val SMALL_STEP_MS = 500L
+private const val BIG_STEP_MS = 5_000L
 private const val PAUSE_AFTER_TOUCH_MS = 5_000L
 private val CLOSE_DRAG = 96.dp

@@ -3,6 +3,7 @@ package app.smradio.ui
 import app.smradio.lyrics.LrcLine
 import app.smradio.lyrics.Lyrics
 import app.smradio.lyrics.LyricsRepository
+import app.smradio.lyrics.OffsetStore
 import app.smradio.lyrics.Song
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -32,14 +33,21 @@ class LyricsViewModelTest {
         }
     }
 
+    private class FakeOffsets : OffsetStore {
+        val saved = mutableMapOf<String, Long>()
+        override fun get(station: String): Long? = saved[station]
+        override fun put(station: String, ms: Long) { saved[station] = ms }
+    }
+
     private val dispatcher = UnconfinedTestDispatcher()
     private val repo = FakeRepo()
+    private val offsets = FakeOffsets()
     private lateinit var vm: LyricsViewModel
     private val umbrella = Song("Rihanna", "Umbrella")
 
     @Before fun setUp() {
         Dispatchers.setMain(dispatcher)
-        vm = LyricsViewModel(repo, io = dispatcher)
+        vm = LyricsViewModel(repo, offsets, io = dispatcher)
     }
 
     @After fun tearDown() = Dispatchers.resetMain()
@@ -90,5 +98,34 @@ class LyricsViewModelTest {
         assertEquals(1_500L, vm.offsetMs.value)
         vm.load(Song("Drake", "Nokia"))
         assertEquals(0L, vm.offsetMs.value)
+    }
+
+    // a station's titles come late by about the same time for every song: one adjustment serves the next songs
+    @Test fun `a shift is remembered for the station and used for its next song`() {
+        vm.load(umbrella, station = "real")
+        vm.shift(+10_000)
+        vm.load(Song("Drake", "Nokia"), station = "real")
+        assertEquals(10_000L, vm.offsetMs.value)
+        assertEquals(10_000L, offsets.saved["real"])
+    }
+
+    @Test fun `another station starts from its own shift`() {
+        vm.load(umbrella, station = "real")
+        vm.shift(+10_000)
+        vm.load(Song("Drake", "Nokia"), station = "power")
+        assertEquals(0L, vm.offsetMs.value)
+    }
+
+    @Test fun `tapping the line that is sung sets the shift exactly`() {
+        vm.load(umbrella, station = "real")
+        vm.setOffset(12_345)
+        assertEquals(12_345L, vm.offsetMs.value)
+        assertEquals(12_345L, offsets.saved["real"])
+    }
+
+    @Test fun `a saved song is not tied to a station`() {
+        vm.load(umbrella, station = null)
+        vm.shift(+5_000)
+        assertTrue(offsets.saved.isEmpty())
     }
 }

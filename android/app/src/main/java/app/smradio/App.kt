@@ -49,6 +49,7 @@ class AppContainer(context: Context) {
     val schedule = ScheduleStore(context.applicationContext)
     val lyrics: app.smradio.lyrics.LyricsRepository =
         app.smradio.lyrics.LrclibLyrics(http, java.io.File(context.applicationContext.cacheDir, "lyrics"))
+    val lyricsOffsets: app.smradio.lyrics.OffsetStore = app.smradio.lyrics.PrefsOffsetStore(context)
 
     /** lives as long as the process: background work that must not depend on a screen */
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
