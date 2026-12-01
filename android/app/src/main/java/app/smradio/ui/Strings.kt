@@ -43,6 +43,7 @@ internal object T {
     val NOW: String @Composable get() = stringResource(R.string.rec_now)
     val STOP_BACKGROUND: String @Composable get() = stringResource(R.string.rec_stop_background)
     val LYRICS: String @Composable get() = stringResource(R.string.lyrics_button)
+    val LYRICS_TAB: String @Composable get() = stringResource(R.string.lyrics_tab)
     val BUFFER: String @Composable get() = stringResource(R.string.info_buffer_label)
     val SLEEP: String @Composable get() = stringResource(R.string.info_sleep_label)
     val WAITING: String @Composable get() = stringResource(R.string.rec_waiting_short)

@@ -1,23 +1,34 @@
 package app.smradio.ui
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -25,23 +36,29 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.smradio.R
 import app.smradio.lyrics.LrcLine
 import app.smradio.lyrics.LyricsSync
 import app.smradio.text.asString
-import kotlinx.coroutines.delay
 import java.util.Locale
+import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
 
 /**
- * Lyrics of the song that plays, the current line lit (docs: D-060). [position] is how far into the song the
- * listener is, null when unknown (the song began before the station was opened). Scrolling by hand stops
- * following the song for a few seconds.
+ * Lyrics of the song that plays, the current line lit (docs: D-060, D-086). A page over the current screen:
+ * dragging its top strip down (not the text, which scrolls the lines) or "˅" or the back gesture closes it.
+ * [position] is how far into the song the listener is, null when unknown (the song began before the station was
+ * opened). Scrolling the lines by hand stops following the song for a few seconds.
  */
 @Composable
 fun LyricsScreen(
@@ -64,11 +81,36 @@ fun LyricsScreen(
         }
     }
 
-    Column(Modifier.fillMaxSize().topInset().padding(horizontal = 16.dp)) {
-        if (!landscape) {
+    var drag by remember { mutableFloatStateOf(0f) }
+    var dragging by remember { mutableStateOf(false) }
+    val shownDrag by animateFloatAsState(drag, if (dragging) snap() else spring(), label = "lyrics-drag")
+    val closeAt = with(LocalDensity.current) { CLOSE_DRAG.toPx() }
+    Column(
+        Modifier
+            .fillMaxSize()
+            .offset { IntOffset(0, shownDrag.roundToInt()) }
+            .background(Bg)
+            .topInset()
+            .padding(horizontal = 16.dp),
+    ) {
+        // the top strip: drag down to close
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(40.dp)
+                .pointerInput(Unit) {
+                    detectVerticalDragGestures(
+                        onDragStart = { dragging = true },
+                        onVerticalDrag = { change, dy -> change.consume(); drag = (drag + dy).coerceAtLeast(0f) },
+                        onDragEnd = { dragging = false; if (drag > closeAt) onBack() else drag = 0f },
+                        onDragCancel = { dragging = false; drag = 0f },
+                    )
+                },
+        ) {
+            Box(Modifier.align(Alignment.Center).size(width = 40.dp, height = 4.dp).clip(RoundedCornerShape(2.dp)).background(Muted.copy(alpha = 0.6f)))
             Text(
-                T.BACK_CAPS, color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 14.sp,
-                modifier = Modifier.clickable(onClick = onBack).padding(vertical = 12.dp, horizontal = 4.dp),
+                stringResource(R.string.lyrics_close), color = Sand, fontWeight = FontWeight.Bold, fontSize = 20.sp,
+                modifier = Modifier.align(Alignment.CenterEnd).clip(RoundedCornerShape(8.dp)).clickable(onClick = onBack).padding(horizontal = 12.dp, vertical = 4.dp),
             )
         }
         Text(stringResource(R.string.lyrics_title), color = TextMain, fontSize = if (landscape) 22.sp else 28.sp, fontWeight = FontWeight.ExtraBold)
@@ -162,3 +204,4 @@ private fun Note(text: String) {
 private const val TICK_MS = 200L
 private const val SHIFT_STEP_MS = 500L
 private const val PAUSE_AFTER_TOUCH_MS = 5_000L
+private val CLOSE_DRAG = 96.dp

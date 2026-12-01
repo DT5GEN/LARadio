@@ -4,8 +4,14 @@ import android.content.Intent
 import android.content.res.Configuration
 import android.net.Uri
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -21,6 +27,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -70,6 +77,27 @@ fun AppRoot(
     val recPlay by vm.recPlay.collectAsState()
     // while a saved song plays, the bottom controls belong to it, not to the radio
     val playingRec = recPlay.id?.let { id -> recordings.find { it.id == id } }
+    // lyrics are looked up ahead for every new song, so the "lyrics" tab appears only when there is a text
+    // (one small request per song, cached; not in the car)
+    val lyricsState by lyricsVm.state.collectAsState()
+    val lyricsOffset by lyricsVm.offsetMs.collectAsState()
+    val songNow: () -> Song? = {
+        val saved = playingRec
+        if (saved != null) TrackName.of(saved.artist, saved.title, saved.durationSec.takeIf { !saved.partial }) else vm.radioSong().first
+    }
+    val songPosition: () -> Long? = {
+        val saved = playingRec
+        if (saved != null) vm.recPlay.value.posMs.toLong().takeIf { !saved.partial } else vm.radioSong().second
+    }
+    LaunchedEffect(playingRec?.id, nav.inCar) {
+        if (nav.inCar) return@LaunchedEffect
+        while (true) {
+            lyricsVm.load(songNow())
+            delay(1_000)
+        }
+    }
+    val lyricsReady = lyricsState.lyrics?.let { !it.instrumental && (it.lines.isNotEmpty() || !it.plain.isNullOrBlank()) } == true
+    val lyricsSynced = lyricsState.lyrics?.lines?.isNotEmpty() == true
     val recMode = playingRec != null
     val shownUi = if (playingRec != null) ui.copy(
         stationId = ui.stationId ?: "rec",
@@ -163,9 +191,11 @@ fun AppRoot(
         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 
-    val body: @Composable () -> Unit = {
+    val body: @Composable () -> Unit = { Box(Modifier.fillMaxSize()) {
         val genre = regionCatalog.genres.find { it.id == nav.genre }
-        when (nav.top) {
+        // the lyrics page slides over the screen it was opened from
+        val under = if (nav.top == Destination.Lyrics) nav.back().top else nav.top
+        when (under) {
             Destination.Countries -> {
                 CountriesScreen(
                     selected = selectedIds,
@@ -258,32 +288,6 @@ fun AppRoot(
             Destination.Eq -> {
                 EqScreen(state = eq, onChange = vm::setEq, onBack = back)
             }
-            Destination.Lyrics -> {
-                val lyricsState by lyricsVm.state.collectAsState()
-                val offset by lyricsVm.offsetMs.collectAsState()
-                // a saved song: its own artist and title; the radio: the title at the listening position
-                val savedSong = playingRec
-                val songNow: () -> Song? = {
-                    if (savedSong != null) TrackName.of(savedSong.artist, savedSong.title, savedSong.durationSec.takeIf { !savedSong.partial }) else vm.radioSong().first
-                }
-                LaunchedEffect(savedSong?.id) {
-                    while (true) {
-                        lyricsVm.load(songNow())
-                        delay(1_000)
-                    }
-                }
-                LyricsScreen(
-                    state = lyricsState,
-                    offsetMs = offset,
-                    position = {
-                        if (savedSong != null) vm.recPlay.value.posMs.toLong().takeIf { !savedSong.partial } else vm.radioSong().second
-                    },
-                    landscape = landscape,
-                    onShift = lyricsVm::shift,
-                    onRetry = { lyricsVm.load(songNow()) },
-                    onBack = back,
-                )
-            }
             else -> if (genre == null) {
                 HomeScreen(
                     catalog = regionCatalog,
@@ -316,7 +320,33 @@ fun AppRoot(
                 )
             }
         }
-    }
+        // portrait: a tab over the bottom of the screen says the song has lyrics (landscape: a tag in the status row)
+        if (!landscape) {
+            LyricsTeaser(
+                visible = lyricsReady && nav.top != Destination.Lyrics,
+                synced = lyricsSynced,
+                songKey = lyricsState.song,
+                pulse = { songPosition() != null },
+                onOpen = { open(Destination.Lyrics) },
+                modifier = Modifier.align(Alignment.BottomStart),
+            )
+        }
+        AnimatedVisibility(
+            visible = nav.top == Destination.Lyrics,
+            enter = slideInVertically { it } + fadeIn(),
+            exit = slideOutVertically { it } + fadeOut(),
+        ) {
+            LyricsScreen(
+                state = lyricsState,
+                offsetMs = lyricsOffset,
+                position = songPosition,
+                landscape = landscape,
+                onShift = lyricsVm::shift,
+                onRetry = { lyricsVm.load(songNow()) },
+                onBack = back,
+            )
+        }
+    } }
 
     if (landscape) {
         val d = LocalDensity.current
@@ -338,6 +368,8 @@ fun AppRoot(
                 onRecs = { open(Destination.Recordings) },
                 onOfficial = { openOfficial(ui.stationId) },
                 onLyrics = { open(Destination.Lyrics) },
+                lyricsReady = lyricsReady,
+                lyricsSynced = lyricsSynced,
                 content = body,
             )
         }
@@ -365,7 +397,6 @@ fun AppRoot(
                     onLog = { open(Destination.Log) },
                     onCancelArm = vm::cancelArm,
                     onStopBackground = vm::stopBackground,
-                    onLyrics = { open(Destination.Lyrics) },
                 )
             },
         ) { padding ->

@@ -291,6 +291,8 @@
 
     <!-- Lyrics -->
     <string name="lyrics_button">♪ ТЕКСТ</string>
+    <string name="lyrics_tab">♪ ТЕКСТ ПЕСНИ  ˄</string>
+    <string name="lyrics_close">˅</string>
     <string name="lyrics_title">Текст песни</string>
     <string name="lyrics_no_song">Сейчас не песня, или станция не присылает название трека. Текст появится, когда начнётся песня.</string>
     <string name="lyrics_loading">Ищу текст…</string>
