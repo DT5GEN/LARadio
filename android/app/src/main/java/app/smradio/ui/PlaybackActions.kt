@@ -53,6 +53,36 @@ class PlaybackActions(private val player: RadioPlayer) {
         player.setItems(plan.ids, plan.index, startMs)
     }
 
+    /** the paragraph being played from a recording: its item and where it stops */
+    private var clip: Pair<String, Long>? = null
+
+    /** A paragraph of the lyrics from a saved recording: from [startMs], paused at [endMs] by [clipTick]. */
+    fun playClip(id: String, startMs: Long, endMs: Long) {
+        if (player.currentId == id && player.state != RadioPlayer.State.IDLE) {
+            player.seekTo(startMs)
+        } else {
+            player.setItems(listOf(id), 0, startMs)
+            player.prepare()
+        }
+        player.play()
+        clip = id to endMs
+    }
+
+    /** Called often while a paragraph plays; false when it is over (paused at its end, or the listener paused or switched). */
+    fun clipTick(): Boolean {
+        val (id, end) = clip ?: return false
+        if (player.currentId != id || !player.playWhenReady) {
+            clip = null
+            return false
+        }
+        if (player.positionMs >= end) {
+            player.pause()
+            clip = null
+            return false
+        }
+        return true
+    }
+
     /** "✕ РАДИО": leave the recordings; the last station comes back paused, or the player is emptied. */
     fun backToRadio(plan: LastStation.Restore?) {
         player.pause()

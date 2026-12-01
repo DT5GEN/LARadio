@@ -22,6 +22,7 @@ class ControllerPlayer(private val c: MediaController) : RadioPlayer {
             else -> RadioPlayer.State.IDLE
         }
     override val durationMs: Long? get() = c.duration.takeIf { it != C.TIME_UNSET && it >= 0 }
+    override val positionMs: Long get() = c.currentPosition.coerceAtLeast(0)
 
     override fun setItems(ids: List<String>, index: Int, startMs: Long?) =
         c.setMediaItems(ids.map { MediaItem.Builder().setMediaId(it).build() }, index, startMs ?: C.TIME_UNSET)

@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import app.smradio.data.Genre
 import app.smradio.data.regionOf
+import app.smradio.lyrics.RecordingMatch
 import app.smradio.lyrics.Song
 import app.smradio.lyrics.TrackName
 import app.smradio.playback.rec.Recording
@@ -56,6 +57,7 @@ fun AppRoot(
     lyricsVm: LyricsViewModel,
     savedLyricsVm: SavedLyricsViewModel,
     translationVm: TranslationViewModel,
+    listenVm: ListenViewModel,
 ) {
     val catalog by vm.catalog.collectAsState()
     val favorites by vm.favorites.collectAsState(initial = emptySet())
@@ -84,6 +86,7 @@ fun AppRoot(
     val lyricsState by lyricsVm.state.collectAsState()
     val savedLyrics by savedLyricsVm.saved.collectAsState()
     val translation by translationVm.state.collectAsState()
+    val listenOffsets by listenVm.offsets.collectAsState()
     val lyricsOffset by lyricsVm.offsetMs.collectAsState()
     val songNow: () -> Song? = {
         val saved = playingRec
@@ -271,17 +274,22 @@ fun AppRoot(
                     // after process death the opened text is gone: back to the list
                     LaunchedEffect(Unit) { back() }
                 } else {
+                    // a saved recording of this song: a tap on a paragraph plays it from there
+                    val rec = remember(o.song, recordings) { RecordingMatch.find(o.song, recordings) }
                     LyricsScreen(
                         state = LyricsState(song = o.song, lyrics = o.lyrics),
-                        offsetMs = 0,
-                        position = { null },
-                        playing = { false },
+                        offsetMs = rec?.let { listenOffsets[it.id] } ?: 0,
+                        position = { rec?.let { r -> vm.recPlay.value.takeIf { it.id == r.id }?.posMs?.toLong() } },
+                        playing = { rec != null && vm.recPlay.value.let { it.id == rec.id && it.playing } },
                         landscape = landscape,
-                        onShift = {},
-                        onSetOffset = {},
+                        onShift = { d -> rec?.let { listenVm.shift(it.id, d) } },
+                        onSetOffset = { v -> rec?.let { listenVm.set(it.id, v) } },
                         onRetry = {},
                         onBack = back,
                         reader = true,
+                        listenFrom = rec?.let { recordingLabel(it) },
+                        listenDurationMs = rec?.durationSec?.takeIf { it > 0 }?.let { it * 1000L },
+                        onPlayClip = { range -> rec?.let { vm.playClip(it.id, range.startMs, range.endMs) } },
                         saved = savedLyricsVm.isSaved(o.song, savedLyrics),
                         onToggleSave = { savedLyricsVm.toggleSave(o.song, o.lyrics) },
                         translation = translation,
@@ -467,3 +475,9 @@ fun AppRoot(
 }
 
 private val BackStackSaver = Saver<BackStack, String>(save = { it.encode() }, restore = { BackStack.decode(it) })
+
+/** "POWER 106 · 01.12": which recording the paragraphs of the lyrics play from. */
+private fun recordingLabel(r: Recording): String {
+    val date = java.text.SimpleDateFormat("dd.MM", java.util.Locale.getDefault()).format(java.util.Date(r.timeMs))
+    return listOf(r.stationName, date).filter { it.isNotBlank() }.joinToString(" · ")
+}

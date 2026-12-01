@@ -1,0 +1,34 @@
+package app.smradio.ui
+
+import android.content.Context
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import app.smradio.lyrics.PrefsRecOffsets
+import app.smradio.lyrics.RecOffsets
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
+/** Lyrics read along with a saved recording: the offset of each recording, set by a hold on the sung line or the buttons. */
+class ListenViewModel(private val store: RecOffsets) : ViewModel() {
+    private val _offsets = MutableStateFlow(store.all())
+    val offsets: StateFlow<Map<String, Long>> = _offsets.asStateFlow()
+
+    fun shift(recordingId: String, deltaMs: Long) = set(recordingId, (_offsets.value[recordingId] ?: 0L) + deltaMs)
+
+    fun set(recordingId: String, offsetMs: Long) {
+        val v = offsetMs.coerceIn(-MAX_MS, MAX_MS)
+        _offsets.value = _offsets.value + (recordingId to v)
+        store.save(recordingId, v)
+    }
+
+    companion object {
+        const val MAX_MS = 120_000L
+
+        fun factory(context: Context): ViewModelProvider.Factory = viewModelFactory {
+            initializer { ListenViewModel(PrefsRecOffsets(context)) }
+        }
+    }
+}

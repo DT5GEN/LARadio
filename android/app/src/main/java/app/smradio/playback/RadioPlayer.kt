@@ -13,6 +13,8 @@ interface RadioPlayer {
     val state: State
     /** null while unknown (live streams, not yet loaded) */
     val durationMs: Long?
+    /** where the current item is now (0 for a live stream that has not started) */
+    val positionMs: Long
 
     /** [startMs] null = the default position (the live edge of a station). */
     fun setItems(ids: List<String>, index: Int, startMs: Long? = null)
