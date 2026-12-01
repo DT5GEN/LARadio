@@ -89,13 +89,11 @@ fun AppRoot(
         val saved = playingRec
         if (saved != null) vm.recPlay.value.posMs.toLong().takeIf { !saved.partial } else vm.radioSong().second
     }
-    // the shift is kept per station; a saved song has an exact position and none
-    val songStation: () -> String? = { if (playingRec != null) null else vm.ui.value.stationId }
     val songPlaying: () -> Boolean = { if (playingRec != null) vm.recPlay.value.playing else vm.ui.value.isPlaying }
     LaunchedEffect(playingRec?.id, nav.inCar) {
         if (nav.inCar) return@LaunchedEffect
         while (true) {
-            lyricsVm.load(songNow(), songStation())
+            lyricsVm.load(songNow())
             delay(1_000)
         }
     }
@@ -347,7 +345,7 @@ fun AppRoot(
                 landscape = landscape,
                 onShift = lyricsVm::shift,
                 onSetOffset = lyricsVm::setOffset,
-                onRetry = { lyricsVm.load(songNow(), songStation()) },
+                onRetry = { lyricsVm.load(songNow()) },
                 onBack = back,
             )
         }
