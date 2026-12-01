@@ -54,6 +54,7 @@ fun AppRoot(
     recordingsVm: RecordingsViewModel,
     countriesVm: CountriesViewModel,
     lyricsVm: LyricsViewModel,
+    savedLyricsVm: SavedLyricsViewModel,
 ) {
     val catalog by vm.catalog.collectAsState()
     val favorites by vm.favorites.collectAsState(initial = emptySet())
@@ -80,6 +81,7 @@ fun AppRoot(
     // lyrics are looked up ahead for every new song, so the "lyrics" tab appears only when there is a text
     // (one small request per song, cached; not in the car)
     val lyricsState by lyricsVm.state.collectAsState()
+    val savedLyrics by savedLyricsVm.saved.collectAsState()
     val lyricsOffset by lyricsVm.offsetMs.collectAsState()
     val songNow: () -> Song? = {
         val saved = playingRec
@@ -243,7 +245,45 @@ fun AppRoot(
                     onSeek = vm::seekRec,
                     onDelete = deleteRecording,
                     onSchedule = { open(Destination.Schedule) },
+                    onLyrics = { open(Destination.SavedLyrics) },
                 )
+            }
+            Destination.SavedLyrics -> {
+                val results by savedLyricsVm.results.collectAsState()
+                SavedLyricsScreen(
+                    saved = savedLyrics,
+                    results = results,
+                    landscape = landscape,
+                    onSearch = savedLyricsVm::search,
+                    onOpenSaved = { savedLyricsVm.open(it); open(Destination.LyricsReader) },
+                    onOpenHit = { savedLyricsVm.open(it); open(Destination.LyricsReader) },
+                    isSaved = { savedLyricsVm.isSaved(it, savedLyrics) },
+                    onToggleSave = savedLyricsVm::toggleSave,
+                    onBack = back,
+                )
+            }
+            Destination.LyricsReader -> {
+                val opened by savedLyricsVm.opened.collectAsState()
+                val o = opened
+                if (o == null) {
+                    // after process death the opened text is gone: back to the list
+                    LaunchedEffect(Unit) { back() }
+                } else {
+                    LyricsScreen(
+                        state = LyricsState(song = o.song, lyrics = o.lyrics),
+                        offsetMs = 0,
+                        position = { null },
+                        playing = { false },
+                        landscape = landscape,
+                        onShift = {},
+                        onSetOffset = {},
+                        onRetry = {},
+                        onBack = back,
+                        reader = true,
+                        saved = savedLyricsVm.isSaved(o.song, savedLyrics),
+                        onToggleSave = { savedLyricsVm.toggleSave(o.song, o.lyrics) },
+                    )
+                }
             }
             Destination.Log -> {
                 DebugScreen(scan = scan, landscape = landscape, onBack = back, onShare = vm::shareLog)
@@ -347,6 +387,12 @@ fun AppRoot(
                 onSetOffset = lyricsVm::setOffset,
                 onRetry = { lyricsVm.load(songNow()) },
                 onBack = back,
+                saved = lyricsState.song?.takeIf { lyricsReady }?.let { savedLyricsVm.isSaved(it, savedLyrics) },
+                onToggleSave = {
+                    val s = lyricsState.song
+                    val l = lyricsState.lyrics
+                    if (s != null && l != null) savedLyricsVm.toggleSave(s, l)
+                },
             )
         }
     } }

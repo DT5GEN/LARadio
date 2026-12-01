@@ -7,3 +7,11 @@ data class Lyrics(val lines: List<LrcLine>, val plain: String?, val instrumental
 interface LyricsRepository {
     suspend fun find(song: Song): Lyrics?
 }
+
+/** One result of a search in the lyrics database: the song, its album and its text (the answer carries it). */
+data class LyricsHit(val song: Song, val album: String?, val lyrics: Lyrics)
+
+/** Search in the whole lyrics database by artist, title or words. */
+interface LyricsSearch {
+    suspend fun search(query: String): List<LyricsHit>
+}

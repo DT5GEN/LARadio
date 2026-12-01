@@ -40,8 +40,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -76,6 +79,11 @@ fun LyricsScreen(
     onSetOffset: (Long) -> Unit,
     onRetry: () -> Unit,
     onBack: () -> Unit,
+    /** a text opened for reading: no song position, no timing controls */
+    reader: Boolean = false,
+    /** star state; null hides the star (nothing to save yet) */
+    saved: Boolean? = null,
+    onToggleSave: () -> Unit = {},
 ) {
     val currentPosition by rememberUpdatedState(position)
     val isPlaying by rememberUpdatedState(playing)
@@ -123,6 +131,29 @@ fun LyricsScreen(
                 stringResource(R.string.lyrics_close), color = Sand, fontWeight = FontWeight.Bold, fontSize = 20.sp,
                 modifier = Modifier.align(Alignment.CenterEnd).clip(RoundedCornerShape(8.dp)).clickable(onClick = onBack).padding(horizontal = 12.dp, vertical = 4.dp),
             )
+            // star (save to "saved lyrics") and copy the whole text
+            Row(Modifier.align(Alignment.CenterStart), verticalAlignment = Alignment.CenterVertically) {
+                if (saved != null) {
+                    Text(
+                        if (saved) "★" else "☆", color = Star, fontSize = 24.sp,
+                        modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onToggleSave).padding(horizontal = 8.dp, vertical = 2.dp),
+                    )
+                }
+                state.lyrics?.let { l ->
+                    if (l.lines.isNotEmpty() || !l.plain.isNullOrBlank()) {
+                        val clipboard = LocalClipboardManager.current
+                        val context = LocalContext.current
+                        val copied = stringResource(R.string.lyrics_copied)
+                        Text(
+                            stringResource(R.string.lyrics_copy), color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 12.sp,
+                            modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable {
+                                clipboard.setText(AnnotatedString(lyricsText(state.song, l)))
+                                android.widget.Toast.makeText(context, copied, android.widget.Toast.LENGTH_SHORT).show()
+                            }.padding(horizontal = 8.dp, vertical = 6.dp),
+                        )
+                    }
+                }
+            }
         }
         Text(stringResource(R.string.lyrics_title), color = TextMain, fontSize = if (landscape) 22.sp else 28.sp, fontWeight = FontWeight.ExtraBold)
         state.song?.let {
@@ -159,14 +190,14 @@ fun LyricsScreen(
                         tapped != null -> tapped.first + (now - tapped.second)
                         else -> null
                     }
-                    Note(stringResource(if (heard == null && tapped == null) R.string.lyrics_no_position else R.string.lyrics_tap_hint))
-                    SyncedLines(lines, shown, now, Modifier.weight(1f)) { lineAt ->
-                        if (heard != null) onSetOffset(lineAt - heard) else manual = lineAt to System.currentTimeMillis()
+                    if (!reader) Note(stringResource(if (heard == null && tapped == null) R.string.lyrics_no_position else R.string.lyrics_tap_hint))
+                    SyncedLines(lines, if (reader) null else shown, now, Modifier.weight(1f)) { lineAt ->
+                        if (reader) Unit else if (heard != null) onSetOffset(lineAt - heard) else manual = lineAt to System.currentTimeMillis()
                     }
                 }
             }
         }
-        if (lines.isNotEmpty()) {
+        if (lines.isNotEmpty() && !reader) {
             Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 ShiftButton(stringResource(R.string.lyrics_minus_big)) { onShift(-BIG_STEP_MS) }
                 ShiftButton(stringResource(R.string.lyrics_minus_small)) { onShift(-SMALL_STEP_MS) }
@@ -219,6 +250,12 @@ private fun SyncedLines(lines: List<LrcLine>, positionMs: Long?, now: Long, modi
             )
         }
     }
+}
+
+/** The whole text for the clipboard: "Artist — Title", then the lines (or the plain text). */
+private fun lyricsText(song: app.smradio.lyrics.Song?, l: app.smradio.lyrics.Lyrics): String {
+    val body = if (l.lines.isNotEmpty()) l.lines.joinToString("\n") { it.text } else l.plain.orEmpty()
+    return listOfNotNull(song?.let { "${it.artist} — ${it.title}" }, body).joinToString("\n\n")
 }
 
 /** One step of the timing shift: compact, so four fit beside the value on a phone. */
