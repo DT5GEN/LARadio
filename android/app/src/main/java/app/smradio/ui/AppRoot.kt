@@ -66,10 +66,10 @@ fun AppRoot(
     val recMode = playingRec != null
     val shownUi = if (playingRec != null) ui.copy(
         stationId = ui.stationId ?: "rec",
-        stationName = "● ЗАПИСЬ" + playingRec.stationName.takeIf { it.isNotEmpty() }?.let { " · $it" }.orEmpty(),
+        stationName = T.REC_SOURCE + playingRec.stationName.takeIf { it.isNotEmpty() }?.let { " · $it" }.orEmpty(),
         track = recPlay.error ?: ((playingRec.artist?.let { "$it — " } ?: "") + playingRec.title),
         isPlaying = recPlay.playing, buffering = false, failed = false, reconnecting = false, offline = false,
-        info = "ЗАПИСЬ", behindSec = 0, fromRecording = true,
+        info = T.REC_INFO, behindSec = 0, fromRecording = true,
     ) else ui
     val deleteRecording: (Recording) -> Unit = { vm.leaveIfPlaying(it); recordingsVm.delete(it) }
     val doToggle: () -> Unit = if (recMode) vm::toggleRecPlay else vm::togglePlay
@@ -82,22 +82,22 @@ fun AppRoot(
         androidx.compose.material3.AlertDialog(
             onDismissRequest = {},
             containerColor = Panel,
-            title = { Text("Прошлый запуск закончился аварийно", color = TextMain) },
+            title = { Text(T.CRASH_TITLE, color = TextMain) },
             text = {
                 Text(
-                    report.lineSequence().firstOrNull().orEmpty() + "\n\nОтправьте отчёт разработчику (Telegram, почта): в нём причина и последние события.",
+                    report.lineSequence().firstOrNull().orEmpty() + "\n\n" + T.CRASH_TEXT,
                     color = Muted,
                 )
             },
             confirmButton = {
                 Text(
-                    "ОТПРАВИТЬ ОТЧЁТ", color = Lit, fontWeight = FontWeight.Bold,
+                    T.SEND_REPORT, color = Lit, fontWeight = FontWeight.Bold,
                     modifier = Modifier.clickable { try { app.smradio.debug.CrashReports.share(appContext, report) } catch (_: Throwable) { } }.padding(12.dp),
                 )
             },
             dismissButton = {
                 Text(
-                    "ЗАКРЫТЬ", color = Sand, fontWeight = FontWeight.Bold,
+                    T.CLOSE, color = Sand, fontWeight = FontWeight.Bold,
                     modifier = Modifier.clickable { app.smradio.debug.CrashReports.dismiss(appContext); crash = null }.padding(12.dp),
                 )
             },

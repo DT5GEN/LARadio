@@ -137,7 +137,7 @@ internal fun RecProgress(play: RecPlayState, onSeek: (Float) -> Unit, onStop: ()
             Modifier.weight(1f).padding(horizontal = 10.dp),
         )
         Text(clock(play.durMs / 1000), color = Muted, fontFamily = FontFamily.Monospace, fontSize = 11.sp)
-        InfoChip("✕ РАДИО", false, Muted, onStop)
+        InfoChip(T.BACK_TO_RADIO, false, Muted, onStop)
     }
 }
 
@@ -165,17 +165,17 @@ internal fun InfoLine(
         }
     }
     val parts = buildList {
-        if (buffered > 0) add("БУФЕР ${buffered}с")
+        if (buffered > 0) add(T.buffer(buffered))
         end?.let {
             val left = ((it - now) / 1000).coerceAtLeast(0)
-            add("СОН %d:%02d".format(left / 60, left % 60))
+            add(T.sleep((left / 60).toInt(), (left % 60).toInt()))
         }
     }
     val left = when {
-        rec.recording -> "● ЗАПИСЬ ${clock(rec.seconds)}" + (rec.title?.let { "  $it" } ?: "")
-        rec.armed -> "◌ ЖДУ НОВУЮ ПЕСНЮ ${clock(rec.seconds)}" + (rec.title?.let { " · сейчас: $it" } ?: "")
+        rec.recording -> T.recording(clock(rec.seconds)) + (rec.title?.let { "  $it" } ?: "")
+        rec.armed -> T.waitingSong(clock(rec.seconds)) + (rec.title?.let { T.nowPlaying(it) } ?: "")
         rec.message != null -> rec.message
-        rec.background != null -> "⇣ ДОПИСЫВАЕТСЯ В ФОНЕ: ${rec.background}"
+        rec.background != null -> T.background(rec.background)
         else -> info
     }
     Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -188,7 +188,7 @@ internal fun InfoLine(
             Text(parts.joinToString("   "), color = Muted, fontFamily = FontFamily.Monospace, fontSize = 11.sp, maxLines = 1)
         }
         if (rec.armed) InfoChip("✕", false, Muted, onCancelArm)
-        InfoChip(if (rec.recording) "■ СТОП" else if (rec.armed) "● СЕЙЧАС" else "● REC", rec.recording || rec.armed, if (rec.recording || rec.canRecord || rec.armed) ErrorRed else Dim, onRec)
+        InfoChip(if (rec.recording) T.STOP else if (rec.armed) T.NOW else T.REC, rec.recording || rec.armed, if (rec.recording || rec.canRecord || rec.armed) ErrorRed else Dim, onRec)
         InfoChip("EQ", eqOn, if (eqOn) Lit else Muted, onEq)
     }
 }
@@ -254,6 +254,7 @@ internal fun LiveTag(ui: PlayerUi) {
     )
 }
 
+@Composable
 internal fun statusText(ui: PlayerUi): String = when {
     ui.failed -> T.UNAVAILABLE
     ui.offline -> T.OFFLINE
