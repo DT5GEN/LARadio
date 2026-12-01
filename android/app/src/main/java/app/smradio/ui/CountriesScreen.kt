@@ -15,8 +15,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -31,6 +31,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -38,18 +39,22 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.smradio.R
 import app.smradio.data.COUNTRIES
 import app.smradio.data.DEFAULT_GENRES
 import app.smradio.data.flagOf
+import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 
 private data class Entry(val id: String, val flag: String, val name: String)
@@ -128,10 +133,12 @@ fun CountriesScreen(
     val scrolled by remember { derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0 } }
     var headerPx by remember { mutableIntStateOf(0) }
     val headerDp = with(LocalDensity.current) { headerPx.toDp() }
-    // the hint bubble is no wider than a country row (in landscape the player panel is on the right)
-    var rowPx by remember { mutableIntStateOf(0) }
-    val rowDp = with(LocalDensity.current) { rowPx.toDp() }
-    Box(Modifier.fillMaxSize().background(Bg)) {
+    // The hint bubble is drawn inside this screen's own area (not in a popup window), so in landscape it can
+    // never reach the player panel on the right. Row positions are kept here to place it above the tapped row.
+    val rowBounds = remember { mutableMapOf<String, Pair<Float, Int>>() } // row id -> top in root, height
+    var screenTop by remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(listState.isScrollInProgress) { if (listState.isScrollInProgress) hint = null }
+    Box(Modifier.fillMaxSize().background(Bg).onGloballyPositioned { screenTop = it.positionInRoot().y }) {
         LazyColumn(
             Modifier.fillMaxSize(),
             state = listState,
@@ -150,10 +157,9 @@ fun CountriesScreen(
                     else -> stringResource(R.string.countries_not_loaded)
                 }
                 Row(
-                    Modifier.fillMaxWidth().onSizeChanged { rowPx = it.width }.clip(RoundedCornerShape(12.dp)).background(Panel2).padding(start = 14.dp),
+                    Modifier.fillMaxWidth().onGloballyPositioned { rowBounds[e.id] = it.positionInRoot().y to it.size.height }.clip(RoundedCornerShape(12.dp)).background(Panel2).padding(start = 14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    if (hint?.first == e.id) HintAbove(hint?.second.orEmpty(), rowDp) { hint = null }
                     Column(Modifier.weight(1f).clickable { tap(e) }.padding(vertical = 10.dp)) {
                         Text("✓ ${e.flag} ${e.name}", color = Lit, fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(sub, color = if (st?.error != null) ErrorRed else Muted, fontFamily = FontFamily.Monospace, fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -167,11 +173,10 @@ fun CountriesScreen(
             item { Text(stringResource(R.string.countries_all), color = Muted, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 12.sp, modifier = Modifier.padding(top = 12.dp)) }
             items(others, key = { "o-" + it.id }) { e ->
                 Row(
-                    Modifier.fillMaxWidth().onSizeChanged { rowPx = it.width }.clip(RoundedCornerShape(12.dp)).background(Panel)
+                    Modifier.fillMaxWidth().onGloballyPositioned { rowBounds[e.id] = it.positionInRoot().y to it.size.height }.clip(RoundedCornerShape(12.dp)).background(Panel)
                         .clickable { tap(e) }.padding(horizontal = 14.dp, vertical = 14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    if (hint?.first == e.id) HintAbove(hint?.second.orEmpty(), rowDp) { hint = null }
                     Text("${e.flag} ${e.name}", color = TextMain, fontSize = 15.sp, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(if (selected.size >= 3) "" else "＋", color = Lit, fontSize = 18.sp)
                 }
@@ -218,39 +223,36 @@ fun CountriesScreen(
             // a dark gap under the buttons, so they do not end exactly at the edge of the header
             Spacer(Modifier.height(6.dp))
         }
+        hint?.let { (id, text) ->
+            rowBounds[id]?.let { (top, height) -> HintBubble(text, rowTop = top - screenTop, rowHeight = height) { hint = null } }
+        }
     }
 }
 
 /** Header over the scrolling list: dark bottle glass, the rows below only show as shadows (0.7 mixed green text). */
 private val HeaderGlass = Bg.copy(alpha = 0.92f)
 
-/** A short bubble just above the row that was tapped, so the finger does not cover it. */
+/**
+ * A short bubble just above the tapped row (below it when there is no room above), so the finger does not cover
+ * it. It is as wide as the list at most and wraps to more lines; [rowTop] is relative to this screen.
+ */
 @Composable
-private fun HintAbove(text: String, maxWidth: androidx.compose.ui.unit.Dp, onDismiss: () -> Unit) {
-    val gap = with(androidx.compose.ui.platform.LocalDensity.current) { 6.dp.roundToPx() }
-    val above = remember(gap) {
-        object : androidx.compose.ui.window.PopupPositionProvider {
-            override fun calculatePosition(
-                anchorBounds: androidx.compose.ui.unit.IntRect,
-                windowSize: androidx.compose.ui.unit.IntSize,
-                layoutDirection: androidx.compose.ui.unit.LayoutDirection,
-                popupContentSize: androidx.compose.ui.unit.IntSize,
-            ): androidx.compose.ui.unit.IntOffset {
-                // the anchor is the whole row and the bubble is no wider, so centring keeps it inside the row
-                val x = (anchorBounds.left + (anchorBounds.width - popupContentSize.width) / 2)
-                    .coerceIn(0, (windowSize.width - popupContentSize.width).coerceAtLeast(0))
-                val y = (anchorBounds.top - popupContentSize.height - gap).coerceAtLeast(0)
-                return androidx.compose.ui.unit.IntOffset(x, y)
-            }
-        }
-    }
-    androidx.compose.ui.window.Popup(popupPositionProvider = above, onDismissRequest = onDismiss) {
+private fun HintBubble(text: String, rowTop: Float, rowHeight: Int, onDismiss: () -> Unit) {
+    val gap = with(LocalDensity.current) { 6.dp.toPx() }
+    var bubbleHeight by remember { mutableIntStateOf(0) }
+    val above = rowTop - bubbleHeight - gap
+    val y = if (above >= 0f) above else rowTop + rowHeight + gap
+    Box(
+        Modifier.fillMaxWidth().offset { IntOffset(0, y.roundToInt()) }.padding(horizontal = 12.dp),
+        contentAlignment = Alignment.TopCenter,
+    ) {
         Text(
             text, color = Bg, fontWeight = FontWeight.Bold, fontSize = 13.sp,
             modifier = Modifier
-                .widthIn(max = maxWidth.coerceAtLeast(160.dp))
+                .onSizeChanged { bubbleHeight = it.height }
                 .clip(RoundedCornerShape(10.dp))
                 .background(Sand)
+                .clickable(onClick = onDismiss)
                 .padding(horizontal = 12.dp, vertical = 8.dp),
         )
     }
