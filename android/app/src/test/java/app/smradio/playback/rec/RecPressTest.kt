@@ -141,4 +141,20 @@ class RecPressTest {
 
     @Test fun `the air in the background ignores titles`() =
         assertFalse(RecPress.backgroundStops(RecPress.Kind.AIR, music = true, first = false, sameTitle = false))
+
+    // back on the station whose song is finishing in the background: REC is the way to stop it
+    @Test fun `REC on the station of a background recording stops that recording`() =
+        assertTrue(RecPress.stopsBackground(currentStation = "real", backgroundStation = "real", recordingHere = false))
+
+    @Test fun `REC on another station does not touch the background recording`() =
+        assertFalse(RecPress.stopsBackground(currentStation = "power", backgroundStation = "real", recordingHere = false))
+
+    @Test fun `without a background recording REC records as usual`() =
+        assertFalse(RecPress.stopsBackground(currentStation = "real", backgroundStation = null, recordingHere = false))
+
+    @Test fun `a recording running here is stopped first`() =
+        assertFalse(RecPress.stopsBackground(currentStation = "real", backgroundStation = "real", recordingHere = true))
+
+    @Test fun `an unknown station never matches`() =
+        assertFalse(RecPress.stopsBackground(currentStation = null, backgroundStation = null, recordingHere = false))
 }
