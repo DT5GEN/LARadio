@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Texts of the hidden screens (Settings → seven taps on the version line). Not used by public screens. -->
+<resources>
+    <!-- Country rules (hidden) -->
+    <string name="rules_title">Правила для стран</string>
+    <string name="rules_intro">Горящий щит с замком: все станции этой страны открываются ТОЛЬКО через VPN-профили. Напрямую приложение даже не пытается, какой бы режим ни стоял в «Маршрутизации». Если профилей нет или они не отвечают, станция не играет.</string>
+    <string name="rules_no_profiles">Профилей VPN пока нет — станции стран с замком не будут играть. Добавьте профили: «Настройки» → семь нажатий на строку версии.</string>
+
+    <!-- Routing (hidden) -->
+    <string name="proxy_clipboard_empty">✗ Буфер обмена пуст. Скопируйте ссылки в V2RayTun (или другом клиенте) и вернитесь сюда.</string>
+    <string name="proxy_link_missing">✗ Вставьте ссылку.</string>
+    <string name="proxy_title">Маршрутизация</string>
+    <string name="proxy_intro">Для станций, которые блокирует провайдер или страна. Приложение открывает станцию напрямую, а если не вышло, пробует профили из списка по порядку и запоминает, какой путь сработал. Встроенное ядро Xray понимает ссылки vless://, vmess://, trojan://, ss:// — отдельный VPN-клиент не нужен.</string>
+    <string name="proxy_section_mode">РЕЖИМ</string>
+    <string name="proxy_mode_off">ВЫКЛ</string>
+    <string name="proxy_mode_auto">АВТО</string>
+    <string name="proxy_mode_always">ВСЕГДА</string>
+    <string name="proxy_mode_off_hint">Прокси не используются.</string>
+    <string name="proxy_mode_auto_hint">Сначала напрямую (4 с), затем через профили.</string>
+    <string name="proxy_mode_always_hint">Всё идёт через профили; прямое подключение не пробуется.</string>
+    <string name="proxy_mode_empty_hint">\nСписок пуст — добавьте профили ниже, иначе режим не действует.</string>
+    <string name="proxy_section_profiles">ПРОФИЛИ</string>
+    <string name="proxy_test_all">ПРОВЕРИТЬ ВСЕ</string>
+    <string name="proxy_none">Пока нет ни одного.</string>
+    <string name="proxy_test">ПРОВЕРИТЬ</string>
+    <string name="proxy_remove">УДАЛИТЬ</string>
+    <string name="proxy_add">ДОБАВИТЬ</string>
+    <string name="proxy_paste">ВСТАВИТЬ ИЗ БУФЕРА</string>
+    <string name="proxy_paste_hint">Можно сразу все ссылки одним куском: по одной в строке, а также подписка целиком. Каждая станет отдельным профилем.</string>
+    <string name="proxy_section_manual">ИЛИ ВРУЧНУЮ</string>
+    <string name="proxy_name">Название (необязательно)</string>
+    <string name="proxy_url">Ссылка или адрес: vless://…, socks5://127.0.0.1:10808</string>
+    <string name="proxy_formats_hint">Другие форматы: socks5://логин:пароль@сервер:1080, http://логин:пароль@сервер:8080. Если на телефоне включён системный VPN, весь трафик и так идёт через него: чтобы «напрямую» было настоящим, исключите это приложение из VPN в настройках клиента.</string>
+    <string name="proxy_section_rules">ПРАВИЛА ДЛЯ СТРАН</string>
+    <string name="proxy_rules_open">Правила для стран ›</string>
+    <string name="proxy_rules_hint">Страны со щитом открываются только через профили, без попытки напрямую.</string>
+</resources>
