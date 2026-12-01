@@ -87,4 +87,30 @@ class IcyMetadataTest {
 
     @Test fun `metadata without any title is not a song`() =
         assertFalse(IcyMetadata.classify("text=\"\" song_spot=\"M\"", stationName = null).music)
+
+    // ВИА СССР (Radio Browser, Russia) sends a JSON blob in StreamTitle: {"status":1,...}
+    @Test fun `a JSON blob instead of a title is not a song and shows nothing`() {
+        assertEquals(IcyTitle("", false), IcyMetadata.classify("""{"status":1,"data":{"artist":"x"}}""", "ВИА СССР"))
+        assertEquals(IcyTitle("", false), IcyMetadata.classify("""[{"title":"x"}]""", null))
+    }
+
+    @Test fun `a web address or a lone dash is not a title`() {
+        assertEquals(IcyTitle("", false), IcyMetadata.classify("https://radio.example.com", null))
+        assertEquals(IcyTitle("", false), IcyMetadata.classify(" - ", null))
+    }
+
+    @Test fun `the track shown under the station is the song, nothing for jingles and junk`() {
+        assertEquals("Rihanna - Umbrella", IcyMetadata.liveTrack("Rihanna - Umbrella", "POWER 106"))
+        assertEquals("Leon Thomas - Mutt", IcyMetadata.liveTrack("""title="Mutt",artist="Leon Thomas",url="song_spot=\"M\""""", "REAL 92.3"))
+        assertEquals(null, IcyMetadata.liveTrack("REAL 92.3", "REAL 92.3"))
+        assertEquals(null, IcyMetadata.liveTrack("""{"status":1}""", "ВИА СССР"))
+        assertEquals(null, IcyMetadata.liveTrack("   ", null))
+    }
+
+    // HLS stations send ID3 frames instead: TIT2 title, TPE1 artist
+    @Test fun `id3 title and artist make one line`() {
+        assertEquals("Drake - Nokia", IcyMetadata.id3Track(title = "Nokia", artist = "Drake"))
+        assertEquals("Nokia", IcyMetadata.id3Track(title = "Nokia", artist = null))
+        assertEquals(null, IcyMetadata.id3Track(title = " ", artist = "Drake"))
+    }
 }
