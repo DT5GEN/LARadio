@@ -65,4 +65,9 @@ class BackStackTest {
 
     @Test fun `an empty saved stack is the home screen`() =
         assertNull(BackStack.decode("").top)
+
+    @Test fun `the lyrics screen survives process death too`() {
+        val s = BackStack().open(Destination.Lyrics)
+        assertEquals(s, BackStack.decode(s.encode()))
+    }
 }
