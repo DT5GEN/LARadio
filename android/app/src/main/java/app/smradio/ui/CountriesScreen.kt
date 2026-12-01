@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -127,7 +128,10 @@ fun CountriesScreen(
     val scrolled by remember { derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0 } }
     var headerPx by remember { mutableIntStateOf(0) }
     val headerDp = with(LocalDensity.current) { headerPx.toDp() }
-    Box(Modifier.fillMaxSize().background(Bg)) {
+    // the hint bubble must stay within the list (in landscape the player panel is on the right)
+    var screenPx by remember { mutableIntStateOf(0) }
+    val screenDp = with(LocalDensity.current) { screenPx.toDp() }
+    Box(Modifier.fillMaxSize().background(Bg).onSizeChanged { screenPx = it.width }) {
         LazyColumn(
             Modifier.fillMaxSize(),
             state = listState,
@@ -150,7 +154,7 @@ fun CountriesScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(Modifier.weight(1f).clickable { tap(e) }.padding(vertical = 10.dp)) {
-                        if (hint?.first == e.id) HintAbove(hint?.second.orEmpty()) { hint = null }
+                        if (hint?.first == e.id) HintAbove(hint?.second.orEmpty(), screenDp) { hint = null }
                         Text("✓ ${e.flag} ${e.name}", color = Lit, fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(sub, color = if (st?.error != null) ErrorRed else Muted, fontFamily = FontFamily.Monospace, fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
@@ -167,7 +171,7 @@ fun CountriesScreen(
                         .clickable { tap(e) }.padding(horizontal = 14.dp, vertical = 14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    if (hint?.first == e.id) HintAbove(hint?.second.orEmpty()) { hint = null }
+                    if (hint?.first == e.id) HintAbove(hint?.second.orEmpty(), screenDp) { hint = null }
                     Text("${e.flag} ${e.name}", color = TextMain, fontSize = 15.sp, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(if (selected.size >= 3) "" else "＋", color = Lit, fontSize = 18.sp)
                 }
@@ -222,7 +226,7 @@ private val HeaderGlass = Bg.copy(alpha = 0.92f)
 
 /** A short bubble just above the row that was tapped, so the finger does not cover it. */
 @Composable
-private fun HintAbove(text: String, onDismiss: () -> Unit) {
+private fun HintAbove(text: String, maxWidth: androidx.compose.ui.unit.Dp, onDismiss: () -> Unit) {
     val gap = with(androidx.compose.ui.platform.LocalDensity.current) { 6.dp.roundToPx() }
     val above = remember(gap) {
         object : androidx.compose.ui.window.PopupPositionProvider {
@@ -232,7 +236,9 @@ private fun HintAbove(text: String, onDismiss: () -> Unit) {
                 layoutDirection: androidx.compose.ui.unit.LayoutDirection,
                 popupContentSize: androidx.compose.ui.unit.IntSize,
             ): androidx.compose.ui.unit.IntOffset {
+                // centred over the row, never past its edges (the bubble is no wider than the list)
                 val x = (anchorBounds.left + (anchorBounds.width - popupContentSize.width) / 2)
+                    .coerceAtMost(anchorBounds.right - popupContentSize.width)
                     .coerceIn(0, (windowSize.width - popupContentSize.width).coerceAtLeast(0))
                 val y = (anchorBounds.top - popupContentSize.height - gap).coerceAtLeast(0)
                 return androidx.compose.ui.unit.IntOffset(x, y)
@@ -243,6 +249,7 @@ private fun HintAbove(text: String, onDismiss: () -> Unit) {
         Text(
             text, color = Bg, fontWeight = FontWeight.Bold, fontSize = 13.sp,
             modifier = Modifier
+                .widthIn(max = (maxWidth - 24.dp).coerceAtLeast(160.dp))
                 .padding(horizontal = 12.dp)
                 .clip(RoundedCornerShape(10.dp))
                 .background(Sand)
