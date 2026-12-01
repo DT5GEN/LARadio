@@ -105,6 +105,7 @@ class PlaybackService : MediaLibraryService() {
 
     private var setToken = 0
     private var lastStat = 0L
+    private var lastPositionSave = 0L
     private var lastBw = 0L
 
     private val settings: Settings get() = container.settings.state.value
@@ -132,6 +133,11 @@ class PlaybackService : MediaLibraryService() {
         override fun run() {
             container.recorder.aheadMs = player.totalBufferedDuration
             val nowMs = android.os.SystemClock.elapsedRealtime()
+            val playingId = player.currentMediaItem?.mediaId
+            if (PositionSave.due(nowMs, lastPositionSave, player.isPlaying, playingId) && playingId != null) {
+                lastPositionSave = nowMs
+                rememberStation(playingId, player.currentPosition)
+            }
             if (player.playWhenReady && nowMs - lastStat >= 10_000L) {
                 lastStat = nowMs
                 DebugLog.i(
@@ -228,7 +234,8 @@ class PlaybackService : MediaLibraryService() {
                 resetStationState(id)
                 // re-resolve with the current quality preference (playlist URLs may be older)
                 if (id != null) handler.post { applyBest() }
-                if (id != null) rememberStation(id)
+                // a restored recording starts at its saved second: keep that, do not overwrite it with 0
+                if (id != null) rememberStation(id, if (MediaIds.isRecording(id)) player.currentPosition.coerceAtLeast(0) else 0)
                 // a new station loads anyway: the waiting buffer profile costs no extra gap now
                 if (pendingProfile) handler.post { if (pendingProfile) rebuildPlayer() }
             }
