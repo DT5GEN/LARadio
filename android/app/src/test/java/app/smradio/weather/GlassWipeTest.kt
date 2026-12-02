@@ -25,22 +25,24 @@ class GlassWipeTest {
         assertFalse(g.isUntouched())
     }
 
-    @Test fun `a still finger thaws a spot in about 5 s at minus 5 and about 10 s in a hard frost`() {
+    @Test fun `a still finger melts the middle at once and the whole spot in about 5 s at minus 5, 10 s in a hard frost`() {
         assertEquals(5000f, GlassWipe.thawMs(atMinus5), 600f)
         assertEquals(10_000f, GlassWipe.thawMs(hard), 1f)
         val g = GlassWipe(360f, 780f)
-        repeat(30) { g.thaw(180f, 400f, 100L, atMinus5) }      // 3 s
-        assertTrue(g.clearAt(180f, 400f) in 0.3f..0.9f)
-        repeat(30) { g.thaw(180f, 400f, 100L, atMinus5) }      // 6 s
+        repeat(20) { g.thaw(180f, 400f, 100L, atMinus5) }      // 2 s: the middle is through
         assertEquals(1f, g.clearAt(180f, 400f))
+        assertTrue(g.clearAt(180f + GlassWipe.THAW_R * 0.9f, 400f) < 0.5f)
+        repeat(35) { g.thaw(180f, 400f, 100L, atMinus5) }      // 5.5 s: the whole spot
+        assertEquals(1f, g.clearAt(180f + GlassWipe.THAW_R * 0.9f, 400f))
         val h = GlassWipe(360f, 780f)
-        repeat(60) { h.thaw(180f, 400f, 100L, hard) }          // 6 s
-        assertTrue(h.clearAt(180f, 400f) < 1f)
+        repeat(40) { h.thaw(180f, 400f, 100L, hard) }          // 4 s in a hard frost: the middle only
+        assertEquals(1f, h.clearAt(180f, 400f))
+        assertTrue(h.clearAt(180f + GlassWipe.THAW_R * 0.9f, 400f) < 0.5f)
     }
 
     @Test fun `the thawed spot is round and grows from the middle`() {
         val g = GlassWipe(360f, 780f)
-        repeat(30) { g.thaw(180f, 400f, 100L, atMinus5) }
+        repeat(10) { g.thaw(180f, 400f, 100L, atMinus5) }
         assertTrue(g.clearAt(180f, 400f) > g.clearAt(195f, 400f))
         assertEquals(0f, g.clearAt(180f, 460f))
     }

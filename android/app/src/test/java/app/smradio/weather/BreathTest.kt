@@ -18,6 +18,16 @@ class BreathTest {
 
     @Test fun `a loud rush of air is a breath`() = assertTrue(BreathSignal.isBreath(noise(6000.0)))
 
+    @Test fun `a rush of air rumbling in the microphone (mostly low, noisy) is a breath`() {
+        var acc = 0.0
+        val r = Random(2)
+        val raw = DoubleArray(n) { acc = 0.97 * acc + r.nextGaussian() * 1000; acc }
+        val k = 6000 / kotlin.math.sqrt(raw.sumOf { it * it } / n)
+        assertTrue(BreathSignal.isBreath(ShortArray(n) { (raw[it] * k).toInt().coerceIn(-32768, 32767).toShort() }))
+    }
+
+    @Test fun `a loud bass tone is not a breath`() = assertFalse(BreathSignal.isBreath(tone(12000.0, 80.0)))
+
     @Test fun `a loud tone or chord is not a breath`() {
         assertFalse(BreathSignal.isBreath(tone(12000.0, 440.0)))
         val chord = ShortArray(n) { (tone(5000.0, 220.0)[it] + tone(4000.0, 330.0)[it] + tone(3000.0, 554.0)[it]).toShort() }
