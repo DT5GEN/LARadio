@@ -62,7 +62,8 @@ class MainActivity : ComponentActivity() {
         setContent {
             RetroTheme {
                 Box(Modifier.fillMaxSize()) {
-                    AppRoot(viewModel, settingsViewModel, routingViewModel, recordingsViewModel, countriesViewModel, lyricsViewModel, savedLyricsViewModel, translationViewModel, listenViewModel, songNotesViewModel, aiServicesViewModel, weatherViewModel)
+                    AppRoot(viewModel, settingsViewModel, routingViewModel, recordingsViewModel, countriesViewModel, lyricsViewModel, savedLyricsViewModel, translationViewModel, listenViewModel, songNotesViewModel, aiServicesViewModel, weatherViewModel,
+                        isVisible = { (application as App).container.visibility.visible.value })
                     // the weather glass lies over every screen, the settings and the weather test included
                     val weather by weatherViewModel.state.collectAsState()
                     GlassOverlay(weather.shownGlass, weather.frostStyle, weather.wiping, weatherViewModel::stopWiping, breathMic)
@@ -89,12 +90,12 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         SpectrumBus.appForeground = true
-        AppVisibility.set(true)
+        (application as App).container.visibility.set(true)
     }
 
     override fun onStop() {
         SpectrumBus.appForeground = false
-        AppVisibility.set(false)
+        (application as App).container.visibility.set(false)
         super.onStop()
     }
 
