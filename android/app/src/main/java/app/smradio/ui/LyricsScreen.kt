@@ -269,6 +269,10 @@ fun LyricsScreen(
         // the text runs under the controls: they lie on dark glass, 60 % dark at the top edge to solid at the bottom,
         // so the next lines show through a little (the same idea as the glass header of the countries screen)
         var footerH by remember { mutableIntStateOf(0) }
+        // the hints over the text go away once the user has done what they say a couple of times (they take space)
+        val hintPrefs = LocalContext.current.let { c -> remember { c.getSharedPreferences("lyrics-hints", android.content.Context.MODE_PRIVATE) } }
+        var tapUses by remember { mutableIntStateOf(hintPrefs.getInt("tap", 0)) }
+        var listenUses by remember { mutableIntStateOf(hintPrefs.getInt("listen", 0)) }
         val footerDp = with(LocalDensity.current) { footerH.toDp() }
         Box(Modifier.weight(1f).fillMaxWidth()) {
             Column(Modifier.fillMaxSize().padding(top = 10.dp)) {
@@ -296,8 +300,12 @@ fun LyricsScreen(
                             tapped != null -> tapped.first + (now - tapped.second)
                             else -> null
                         }
-                        if (listening) Note(stringResource(R.string.lyrics_listen_hint, listenFrom.orEmpty()))
-                        else if (!reader && !translateMode) Note(stringResource(if (heard == null && tapped == null) R.string.lyrics_no_position else R.string.lyrics_tap_hint))
+                        when {
+                            listening -> if (listenUses < HINT_USES) Note(stringResource(R.string.lyrics_listen_hint, listenFrom.orEmpty()))
+                            reader || translateMode -> Unit
+                            heard == null && tapped == null -> Note(stringResource(R.string.lyrics_no_position))
+                            tapUses < HINT_USES -> Note(stringResource(R.string.lyrics_tap_hint))
+                        }
                         val holdSung: (Int) -> Unit = { i -> heard?.let { onSetOffset(lines[i].timeMs - it) } }
                         val onHold = if (listening) holdSung else null
                         SyncedLines(lines, if (reader && !listening) null else shown, now, Modifier.weight(1f), overrides, busyLines, plain = false, onLineHold = onHold, bottomPad = footerDp) { i ->
@@ -306,9 +314,13 @@ fun LyricsScreen(
                                 translateMode -> paragraphOf[i]?.let(onToggleParagraph)
                                 listening -> paragraphOf[i]?.let { p ->
                                     ParagraphClip.of(lines, paragraphs[p], offsetMs, listenDurationMs)?.let(onPlayClip)
+                                    if (listenUses < HINT_USES) { listenUses++; hintPrefs.edit().putInt("listen", listenUses).apply() }
                                 }
                                 reader -> Unit
-                                heard != null -> onSetOffset(lineAt - heard)
+                                heard != null -> {
+                                    onSetOffset(lineAt - heard)
+                                    if (tapUses < HINT_USES) { tapUses++; hintPrefs.edit().putInt("tap", tapUses).apply() }
+                                }
                                 else -> manual = lineAt to System.currentTimeMillis()
                             }
                         }
@@ -322,7 +334,8 @@ fun LyricsScreen(
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
                     .onSizeChanged { footerH = it.height }
-                    .background(Brush.verticalGradient(listOf(Bg.copy(alpha = 0.6f), Bg))),
+                    // 60 % dark at the top edge, solid from the middle down: nothing shows at the border with the player
+                    .background(Brush.verticalGradient(0f to Bg.copy(alpha = 0.6f), 0.55f to Bg, 1f to Bg)),
             ) {
                 if (lines.isNotEmpty() && (!reader || listening) && !noteOpen) {
                     Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
@@ -382,6 +395,9 @@ fun LyricsScreen(
         }
     }
 }
+
+/** a hint over the text is shown until the user has done what it says this many times */
+private const val HINT_USES = 2
 
 private enum class Gem { IDLE, BUSY, READY, FAILED }
 
