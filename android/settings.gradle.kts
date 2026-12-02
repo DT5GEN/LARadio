@@ -65,3 +65,4 @@ dependencyResolutionManagement {
 rootProject.name = "SantaMonicaRadio"
 include(":app")
 include(":xray")
+include(":core:weather")
