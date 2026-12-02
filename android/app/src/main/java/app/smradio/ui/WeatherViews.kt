@@ -327,8 +327,11 @@ private const val ICE = 0xFFE1FFEB.toInt()
  * Draws the glass once: a coarse grid of matte ice (thick at the edges, fading smoothly) and fog, then the crystals
  * of [app.smradio.weather.FrostCrystals] as thin anti-aliased lines, then a soft copy of them (scaled down and up
  * again — a cheap blur) for the green glow of the screen shining through the ice.
+ * [scale]: pixels of the picture per dp (the frost is laid out in dp, so it looks the same on any screen).
  */
-fun renderGlass(w: Int, h: Int, frost: Float, fog: Float, style: app.smradio.weather.FrostStyle): GlassPicture {
+fun renderGlass(w: Int, h: Int, frost: Float, fog: Float, style: app.smradio.weather.FrostStyle, scale: Float): GlassPicture {
+    val wDp = w / scale
+    val hDp = h / scale
     val cell = 4
     val cols = w / cell + 1
     val rows = h / cell + 1
@@ -337,7 +340,7 @@ fun renderGlass(w: Int, h: Int, frost: Float, fog: Float, style: app.smradio.wea
         val x = i * cell.toFloat()
         val y = j * cell.toFloat()
         val grain = ((i * 73856093) xor (j * 19349663)).let { ((it ushr 8) and 0xFFFF) / 65535f }
-        val ice = app.smradio.weather.FrostCrystals.haze(x, y, w.toFloat(), h.toFloat(), frost, style, grain)
+        val ice = app.smradio.weather.FrostCrystals.haze(x / scale, y / scale, wDp, hDp, frost, style, grain)
         val mist = if (fog > 0.01f) app.smradio.weather.FrostPattern.alpha(x / 2f, y / 2f, w / 2f, h / 2f, 0f, fog) else 0f
         val a = (ice + mist * (1 - ice)).coerceIn(0f, app.smradio.weather.FrostPattern.MAX_ALPHA)
         px[j * cols + i] = ((a * 255).toInt() shl 24) or (ICE and 0xFFFFFF)
@@ -351,14 +354,10 @@ fun renderGlass(w: Int, h: Int, frost: Float, fog: Float, style: app.smradio.wea
         this.style = android.graphics.Paint.Style.STROKE
         strokeCap = android.graphics.Paint.Cap.ROUND
     }
-    app.smradio.weather.FrostCrystals.generate(w, h, frost, style, seed = 7) { x0, y0, x1, y1, a, kind ->
-        paint.strokeWidth = when (kind) {
-            app.smradio.weather.FrostCrystals.FEATHER -> 1f
-            app.smradio.weather.FrostCrystals.NEEDLE -> 0.6f
-            else -> 0.75f
-        }
-        paint.alpha = (a * 0.9f * 255).toInt().coerceIn(0, 240)
-        canvas.drawLine(x0, y0, x1, y1, paint)
+    app.smradio.weather.FrostCrystals.generate(wDp, hDp, frost, style, seed = 7) { x0, y0, x1, y1, a, kind ->
+        paint.strokeWidth = (app.smradio.weather.FrostCrystals.width(kind) * scale).coerceAtLeast(0.5f)
+        paint.alpha = (a * 0.95f * 255).toInt().coerceIn(0, 235)
+        canvas.drawLine(x0 * scale, y0 * scale, x1 * scale, y1 * scale, paint)
     }
     val glow = android.graphics.Bitmap.createScaledBitmap(lines, (w / 6).coerceAtLeast(1), (h / 6).coerceAtLeast(1), true)
     return GlassPicture(haze.asImageBitmap(), lines.asImageBitmap(), glow.asImageBitmap())
@@ -377,11 +376,12 @@ fun GlassOverlay(glass: app.smradio.weather.Glass, style: app.smradio.weather.Fr
     var size by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
     val qFrost = (frost * 20).roundToInt() / 20f
     val qFog = (fog * 20).roundToInt() / 20f
+    val density = androidx.compose.ui.platform.LocalDensity.current.density
     var picture by remember { mutableStateOf<GlassPicture?>(null) }
-    androidx.compose.runtime.LaunchedEffect(size, qFrost, qFog, style) {
+    androidx.compose.runtime.LaunchedEffect(size, qFrost, qFog, style, density) {
         if (size.width < 2 || size.height < 2) return@LaunchedEffect
         picture = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
-            renderGlass(size.width / 2, size.height / 2, qFrost, qFog, style)
+            renderGlass(size.width / 2, size.height / 2, qFrost, qFog, style, density / 2)
         }
     }
     Canvas(Modifier.fillMaxSize().onSizeChanged { size = it }) {

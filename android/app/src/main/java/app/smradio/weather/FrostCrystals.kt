@@ -2,145 +2,200 @@ package app.smradio.weather
 
 import java.util.Random
 import kotlin.math.PI
-import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.min
+import kotlin.math.pow
 import kotlin.math.sin
 
 /** The look of the frost (chosen in the hidden weather test; [AUTO] by default). */
 enum class FrostStyle { AUTO, FERN, STARS, MATTE }
 
 /**
- * Frost crystals the way ice grows on a window: "feathers" start at the edges and grow inward — a stem, twigs off it
- * at about 60°, smaller twigs off those; star crystals (six arms) frozen in near the edges; fine needles over a
- * fully frozen glass. Plain Kotlin, deterministic for a seed: the picture is drawn once per change (see the
- * overlay), not every frame. Units are the pixels of the picture ([w]×[h]).
+ * Frost crystals the way ice grows on a window: "feathers" start at the frame and grow inward — a nearly straight
+ * stem with short parallel barbs at about 60° (wide in the middle of the feather, short at its ends), tiny barbules
+ * on the barbs. Crystals compete for the glass: a crystal stops where another one has already grown (an occupancy
+ * grid), so a hard frost stays a set of distinct crystals with gaps, not a mess. At a hard frost "frost flowers"
+ * (3, 4 or 6 feathers from one point) start inside too.
  *
- * [FrostStyle.AUTO] (the user's choice from the sketches): feathers at a light frost; as the glass closes up
- * (frost > 0.6) star crystals join, and over a nearly frozen glass (> 0.8) fine needles fill the gaps.
+ * Units are dp (so the pattern has the same size on any screen); the drawing scales them to its pixels.
+ * Plain Kotlin, deterministic for a seed: the picture is drawn once per change (see the overlay), not every frame.
  */
 object FrostCrystals {
+    /** a feather's stem */
     const val FEATHER = 0
+    /** a barb off a stem */
     const val TWIG = 1
+    /** the stem of a feather of a frost flower (inside the glass) */
     const val STAR = 2
+    /** a tiny barbule on a barb */
     const val NEEDLE = 3
 
-    /** A line of the picture: from (x0, y0) to (x1, y1), how opaque, which kind (the drawing picks the width). */
+    /** Line width of each kind, in dp. */
+    fun width(kind: Int): Float = when (kind) {
+        FEATHER, STAR -> 0.8f
+        TWIG -> 0.4f
+        else -> 0.35f
+    }
+
+    /** A line of the picture: from (x0, y0) to (x1, y1) in dp, how opaque, which kind. */
     fun interface Emit {
         fun line(x0: Float, y0: Float, x1: Float, y1: Float, alpha: Float, kind: Int)
     }
+
+    private const val STEP = 1.2f
+    private const val CELL = 2f
 
     private fun smooth(a: Float, b: Float, x: Float): Float {
         val t = ((x - a) / (b - a)).coerceIn(0f, 1f)
         return t * t * (3 - 2 * t)
     }
 
-    private fun edge(x: Float, y: Float, w: Int, h: Int) = min(min(x, w - x), min(y, h - y))
-
-    private class Grow(val w: Int, val h: Int, val reach: Float, val rnd: Random, val out: Emit)
-
     private fun Random.uni(a: Double, b: Double) = (a + nextDouble() * (b - a)).toFloat()
 
-    private fun feather(g: Grow, sx: Float, sy: Float, startAng: Float, length: Float, depth: Int, a0: Float, spacing: Int, kind: Int, both: Boolean) {
-        val step = 2f
-        val n = (length / step).toInt()
-        var x = sx
-        var y = sy
-        var ang = startAng
-        var side = 1
-        for (i in 0 until n) {
-            val t = i / n.toFloat()
-            ang += (g.rnd.nextGaussian() * if (depth == 0) 0.06 else 0.03).toFloat()
-            val nx = x + cos(ang) * step
-            val ny = y + sin(ang) * step
-            if (nx < 0 || ny < 0 || nx >= g.w || ny >= g.h) return
-            // the frost thins out towards the middle of the glass and towards the tip of each crystal
-            val fade = (1 - smooth(g.reach * 0.55f, g.reach * 1.05f, edge(nx, ny, g.w, g.h))) * (1 - 0.75f * t)
-            val a = a0 * fade
-            if (a > 0.012f) g.out.line(x, y, nx, ny, a, if (depth < 2 && kind == FEATHER) FEATHER else if (kind == FEATHER) TWIG else kind)
-            if (depth < 3 && i % spacing == 0 && i > 2) {
-                val bl = length * (1 - t) * g.rnd.uni(0.25, 0.5) * (if (depth > 0) 0.6f else 1f)
-                if (bl > 3) {
-                    val da = Math.toRadians(60.0 + g.rnd.uni(-8.0, 8.0)).toFloat() * side
-                    feather(g, x, y, ang + da, bl, depth + 1, a0 * 0.85f, spacing, kind, false)
-                    if (both && depth == 0 && g.rnd.nextDouble() < 0.5) feather(g, x, y, ang - da, bl * 0.8f, depth + 1, a0 * 0.8f, spacing, kind, false)
+    private class Grow(val w: Float, val h: Float, frost: Float, val rnd: Random, val out: Emit) {
+        val reach = frost * min(w, h) * 0.62f
+        val gw = (w / CELL).toInt() + 1
+        val gh = (h / CELL).toInt() + 1
+        val occ = IntArray(gw * gh)
+
+        fun edge(x: Float, y: Float) = min(min(x, w - x), min(y, h - y))
+        /** the frost thins out softly towards the middle of the glass */
+        fun fade(x: Float, y: Float) = 1 - smooth(reach * 0.3f, reach * 1.15f, edge(x, y))
+        fun inside(x: Float, y: Float) = x > 0 && y > 0 && x < w && y < h
+
+        fun free(x: Float, y: Float, owner: Int): Boolean {
+            val i = (x / CELL).toInt(); val j = (y / CELL).toInt()
+            if (i !in 0 until gw || j !in 0 until gh) return false
+            val o = occ[j * gw + i]
+            return o == 0 || o == owner
+        }
+
+        fun mark(x: Float, y: Float, owner: Int) {
+            val i = (x / CELL).toInt(); val j = (y / CELL).toInt()
+            if (i in 0 until gw && j in 0 until gh && occ[j * gw + i] == 0) occ[j * gw + i] = owner
+        }
+
+        /** a straight line of ice until it meets another crystal; returns how many steps it made */
+        fun line(owner: Int, sx: Float, sy: Float, ang: Float, length: Float, a0: Float, kind: Int, points: FloatArray?): Int {
+            var x = sx; var y = sy
+            val n = (length / STEP).toInt()
+            val dx = cos(ang) * STEP; val dy = sin(ang) * STEP
+            var made = 0
+            for (k in 0 until n) {
+                val nx = x + dx; val ny = y + dy
+                if (!inside(nx, ny) || !free(nx, ny, owner)) break
+                val a = a0 * fade(nx, ny)
+                if (a < 0.01f) break
+                out.line(x, y, nx, ny, a, kind)
+                mark(nx, ny, owner)
+                x = nx; y = ny
+                if (points != null && made * 2 + 1 < points.size) { points[made * 2] = x; points[made * 2 + 1] = y }
+                made++
+            }
+            return made
+        }
+
+        fun feather(owner: Int, sx: Float, sy: Float, startAng: Float, length: Float, stemKind: Int, a0: Float = 0.9f) {
+            val curve = rnd.uni(-0.004, 0.004)
+            val n = (length / STEP).toInt()
+            if (n < 2) return
+            val barb = rnd.uni(0.10, 0.20) * length
+            val ang60 = Math.toRadians(rnd.uni(52.0, 64.0).toDouble()).toFloat()
+            val spacing = rnd.uni(1.6, 2.4)
+            val twoSided = rnd.nextDouble() < 0.75
+            val points = FloatArray(256)
+            var x = sx; var y = sy; var ang = startAng; var acc = 0f
+            for (k in 0 until n) {
+                ang += curve
+                val nx = x + cos(ang) * STEP; val ny = y + sin(ang) * STEP
+                if (!inside(nx, ny) || !free(nx, ny, owner)) return
+                val a = a0 * fade(nx, ny)
+                if (a < 0.01f) return
+                out.line(x, y, nx, ny, a, stemKind)
+                mark(nx, ny, owner)
+                x = nx; y = ny
+                acc += STEP
+                if (acc < spacing) continue
+                acc = 0f
+                // the feather's outline: wide in the middle, short at both ends
+                val t = k / n.toFloat()
+                val profile = sin(PI * min(1f, t * 1.15f + 0.08f)).toFloat().coerceAtLeast(0f).pow(0.8f)
+                for (side in if (twoSided) intArrayOf(1, -1) else intArrayOf(1)) {
+                    val len = barb * profile * rnd.uni(0.75, 1.15)
+                    if (len < 1.5f) continue
+                    val made = line(owner, x, y, ang + side * ang60, len, a0 * 0.62f, TWIG, points)
+                    // tiny barbules along the barb, pointing the way the stem grows
+                    for (m in 0 until min(made, points.size / 2)) {
+                        if (m % 3 == 2 && m < made - 1) {
+                            line(owner, points[m * 2], points[m * 2 + 1], ang, len * 0.18f * (1 - m / made.toFloat()), a0 * 0.55f, NEEDLE, null)
+                        }
+                    }
                 }
-                side = -side
             }
-            x = nx
-            y = ny
         }
     }
 
-    /** a point near an edge: [band] how far in; returns x, y */
-    private fun nearEdge(g: Grow, band: Float): Pair<Float, Float> {
-        val e = abs(g.rnd.nextGaussian().toFloat() * band)
-        return when (g.rnd.nextInt(4)) {
-            0 -> g.rnd.uni(0.0, g.w.toDouble()) to e
-            1 -> g.rnd.uni(0.0, g.w.toDouble()) to g.h - e
-            2 -> e to g.rnd.uni(0.0, g.h.toDouble())
-            else -> g.w - e to g.rnd.uni(0.0, g.h.toDouble())
-        }
-    }
+    private class Seed(val order: Double, val x: Float, val y: Float, val base: Float, val length: Float, val arms: Int, val onEdge: Boolean)
 
-    /** away from the nearest edge */
-    private fun inward(x: Float, y: Float, w: Int, h: Int): Float {
-        val options = listOf(y to (PI / 2).toFloat(), (h - y) to (-PI / 2).toFloat(), x to 0f, (w - x) to PI.toFloat())
-        return options.minBy { it.first }.second
-    }
-
-    fun generate(w: Int, h: Int, frost: Float, style: FrostStyle, seed: Int, out: Emit) {
+    /** Grows the frost on a [w]×[h] dp glass; [frost] 0..1. */
+    fun generate(w: Float, h: Float, frost: Float, style: FrostStyle, seed: Int, out: Emit) {
         if (frost <= 0.01f || w <= 0 || h <= 0) return
-        val g = Grow(w, h, frost * min(w, h) * 0.62f, Random(seed.toLong()), out)
-        val per = 2f * (w + h)
-        if (style == FrostStyle.MATTE) {
-            repeat((per / 70f * (0.4f + frost)).toInt()) {
-                val (x, y) = nearEdge(g, 2f)
-                feather(g, x, y, inward(x, y, w, h) + g.rnd.uni(-0.5, 0.5), g.reach * g.rnd.uni(0.4, 0.9), 0, 0.7f, 3, FEATHER, false)
+        val g = Grow(w, h, frost, Random(seed.toLong()), out)
+        val rnd = g.rnd
+        val per = 2 * (w + h)
+        val seeds = ArrayList<Seed>()
+        // nucleation on the frame of the window: fans of feathers growing inward
+        val edgeDensity = when (style) { FrostStyle.MATTE -> 70f; FrostStyle.STARS -> 55f; else -> 40f }
+        repeat((per / edgeDensity * (0.5f + frost)).toInt()) {
+            val side = rnd.nextInt(4)
+            val (x, y) = when (side) {
+                0 -> rnd.uni(0.0, w.toDouble()) to 0.5f
+                1 -> rnd.uni(0.0, w.toDouble()) to h - 0.5f
+                2 -> 0.5f to rnd.uni(0.0, h.toDouble())
+                else -> w - 0.5f to rnd.uni(0.0, h.toDouble())
             }
-        } else {
-            val spacing = if (style == FrostStyle.STARS) 4 else 5
-            repeat((per / (if (style == FrostStyle.STARS) 60f else 38f) * (0.4f + frost)).toInt()) {
-                val (x, y) = nearEdge(g, 3f)
-                feather(g, x, y, inward(x, y, w, h) + g.rnd.uni(-0.7, 0.7), g.reach * g.rnd.uni(0.5, 1.15), 0, 0.9f, spacing, FEATHER, style != FrostStyle.STARS)
-            }
+            val base = when (side) { 0 -> PI / 2; 1 -> -PI / 2; 2 -> 0.0; else -> PI }.toFloat()
+            seeds += Seed(rnd.nextDouble(), x, y, base, g.reach * rnd.uni(0.55, 1.1), 0, true)
         }
-        val stars = when (style) {
-            FrostStyle.STARS -> per / 45f * frost
-            FrostStyle.AUTO -> per / 45f * frost * smooth(0.6f, 1f, frost)
+        // inside: frost flowers start on dust and scratches
+        val k = when (style) {
+            FrostStyle.AUTO -> ((frost - 0.55f) / 0.45f).coerceAtLeast(0f)
+            FrostStyle.STARS -> 0.4f + 0.6f * frost
             else -> 0f
         }
-        repeat(stars.toInt()) {
-            val (x, y) = nearEdge(g, g.reach * 0.5f)
-            val r = g.rnd.uni(8.0, 26.0) * (0.6f + frost)
-            val base = g.rnd.uni(0.0, PI / 3)
-            for (k in 0 until 6) feather(g, x, y, base + k * (PI / 3).toFloat(), r, 1, 0.9f, 4, STAR, false)
+        repeat((w * h / 2600f * k).toInt()) {
+            val x = rnd.uni(0.0, w.toDouble()); val y = rnd.uni(0.0, h.toDouble())
+            val arms = if (style == FrostStyle.STARS) 6 else intArrayOf(3, 4, 6)[rnd.nextInt(3)]
+            val order = rnd.nextDouble() * 0.6 + 0.4
+            val len = rnd.uni(18.0, 45.0) * (0.6f + frost)
+            val base = rnd.uni(0.0, PI)
+            if (g.fade(x, y) >= 0.3f) seeds += Seed(order, x, y, base, len, arms, false)
         }
-        val needles = when (style) {
-            FrostStyle.MATTE -> per * 3f * frost
-            FrostStyle.AUTO -> per * 2f * frost * smooth(0.8f, 1f, frost)
-            else -> 0f
-        }
-        repeat(needles.toInt()) {
-            val (x, y) = nearEdge(g, g.reach * 0.45f)
-            val ang = g.rnd.uni(0.0, 2 * PI)
-            val len = g.rnd.uni(4.0, 18.0)
-            val fade = 1 - smooth(g.reach * 0.5f, g.reach * 1.05f, edge(x, y, w, h))
-            val a = 0.7f * fade * g.rnd.uni(0.4, 1.0)
-            if (a > 0.012f) out.line(x, y, x + cos(ang) * len, y + sin(ang) * len, a, NEEDLE)
+        seeds.sortBy { it.order }
+        var owner = 1
+        for (s in seeds) {
+            if (s.onEdge) {
+                repeat(1 + rnd.nextInt(3)) {
+                    g.feather(owner++, s.x, s.y, s.base + rnd.uni(-0.6, 0.6), s.length * rnd.uni(0.7, 1.0), FEATHER)
+                }
+            } else {
+                for (j in 0 until s.arms) {
+                    g.feather(owner++, s.x, s.y, s.base + j * 2 * PI.toFloat() / s.arms, s.length * rnd.uni(0.6, 1.0), STAR)
+                }
+            }
         }
     }
 
     /**
-     * The matte ice under the crystals at ([x], [y]): thick at the edges, fading smoothly to nothing (no cliff);
-     * [grain] 0..1 gives it a frosted, grainy look.
+     * The matte ice under the crystals at ([x], [y]) on a [w]×[h] dp glass: thick at the edge, fading softly over a
+     * wide band (1.5 × the reach of the crystals) — no sharp border; [grain] 0..1 gives it a frosted look.
      */
     fun haze(x: Float, y: Float, w: Float, h: Float, frost: Float, style: FrostStyle, grain: Float): Float {
         if (frost <= 0.01f) return 0f
         val reach = frost * min(w, h) * 0.62f
         val e = min(min(x, w - x), min(y, h - y))
-        val t = ((e - reach * 0.15f) / (reach * 0.8f)).coerceIn(0f, 1f)
-        val level = when (style) { FrostStyle.MATTE -> 0.38f; FrostStyle.STARS -> 0.2f; else -> 0.22f }
-        return (1 - t * t * (3 - 2 * t)) * level * (0.75f + 0.25f * grain) * (0.4f + 0.6f * frost)
+        val t = (e / (reach * 1.5f)).coerceIn(0f, 1f)
+        val level = if (style == FrostStyle.MATTE) 0.42f else 0.32f
+        return (1 - t).pow(1.6f) * level * (0.75f + 0.25f * grain) * (0.4f + 0.6f * frost)
     }
 }
