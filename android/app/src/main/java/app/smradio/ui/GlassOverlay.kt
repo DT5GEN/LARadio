@@ -187,10 +187,10 @@ fun GlassOverlay(glass: Glass, style: FrostStyle, wiping: Boolean = false, onWip
                 val md = IntSize((w.cols * w.cell * density).toInt(), (w.rows * w.cell * density).toInt())
                 drawImage(mask, dstSize = md, filterQuality = smooth, blendMode = BlendMode.DstOut)
             }
-            crumbTick.let { }
+            if (crumbTick < 0) return@Canvas   // reads the tick: falling bits redraw the glass
             for (c in crumbs) {
                 val s = c.size * density
-                drawRect(Color(ICE_COLOR).copy(alpha = (c.life * 0.9f).coerceIn(0f, 1f)), Offset(c.x * density, c.y * density), Size(s, s))
+                drawRect(Color(ICE).copy(alpha = (c.life * 0.9f).coerceIn(0f, 1f)), Offset(c.x * density, c.y * density), Size(s, s))
             }
         }
         if (wiping) {
