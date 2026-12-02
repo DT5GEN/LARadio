@@ -381,8 +381,11 @@
     <string name="weather_glass_on">ВКЛ</string>
     <string name="weather_glass_off">ВЫКЛ</string>
     <string name="weather_glass_hint">В мороз экран покрывается инеем от краёв (при −10 °C — весь), в туман и сырость запотевает. Нажмите на погоду в углу — стекло можно протереть пальцем, через несколько минут оно снова замёрзнет.</string>
-    <string name="weather_wipe_hint">Проведите пальцем — соскрести иней. Держите палец на месте — растопить (в сильный мороз дольше).</string>
+    <string name="weather_wipe_hint">Проведите пальцем — соскрести иней. Держите палец на месте — растопить (в сильный мороз дольше). «ПОДЫШАТЬ» — выдох на низ телефона запотевает стекло.</string>
     <string name="weather_wipe_done">ГОТОВО</string>
+    <string name="weather_breath_hint">Подышите на стекло: нажмите «ПОДЫШАТЬ» и сделайте выдох на низ телефона, где микрофон. Микрофон слушает 6 секунд, ничего не записывается.</string>
+    <string name="weather_breath">ПОДЫШАТЬ</string>
+    <string name="weather_breath_listening">СЛУШАЮ…</string>
     <string name="weather_hold_hint">Удерживайте — прогноз на неделю</string>
     <string name="weather_forecast_title">Прогноз</string>
     <string name="weather_night">НОЧЬ</string>

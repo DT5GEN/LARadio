@@ -72,6 +72,8 @@ fun CarScreen(
     rec: RecState,
     onRec: () -> Unit,
     onRecs: () -> Unit,
+    /** the weather (big): tap — wipe the glass, hold — forecast */
+    weather: (@Composable () -> Unit)? = null,
 ) {
     val view = LocalView.current
     DisposableEffect(view) {
@@ -135,6 +137,7 @@ fun CarScreen(
                         modifier = Modifier.weight(1f), sequence = lines, slot = 1,
                     )
                 }
+                weather?.invoke()
             }
         }
         return
@@ -144,6 +147,7 @@ fun CarScreen(
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             CarTextButton(stringResource(R.string.car_exit), onExit)
             Spacer(Modifier.weight(1f))
+            weather?.invoke()
             CarTextButton(recLabel, onRec, color = ErrorRed)
             CarTextButton(stringResource(R.string.car_recs), onRecs)
         }

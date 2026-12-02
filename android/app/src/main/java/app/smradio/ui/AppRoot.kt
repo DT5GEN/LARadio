@@ -184,6 +184,17 @@ fun AppRoot(
         back()
     }
 
+    // the weather in the corner (portrait panel, landscape status line, car screen): tap — wipe the glass, hold — forecast
+    val showWeather = (weather.enabled || weather.test != null) && weather.shown != null
+    val weatherCorner: (@Composable () -> Unit)? =
+        if (showWeather) ({ WeatherCorner(weather, onOpen = { open(Destination.Forecast) }, onWipe = weatherVm::toggleWiping) }) else null
+    val carWeather: (@Composable () -> Unit)? =
+        if (showWeather) ({ WeatherCorner(weather, onOpen = { open(Destination.Forecast) }, onWipe = weatherVm::toggleWiping, big = true) }) else null
+
+    if (nav.inCar && nav.top == Destination.Forecast) {
+        ForecastScreen(weather, onBack = back)
+        return
+    }
     if (nav.top == Destination.CarRecordings) {
         RecordingsScreen(
             recs = recordings, genres = catalog.genres, play = recPlay, landscape = landscape,
@@ -202,6 +213,7 @@ fun AppRoot(
             onExit = back,
             landscape = landscape,
             rec = rec, onRec = vm::toggleRecord, onRecs = { open(Destination.CarRecordings) },
+            weather = carWeather,
         )
         return
     }
@@ -477,6 +489,7 @@ fun AppRoot(
                 onLyrics = { open(Destination.Lyrics) },
                 lyricsReady = lyricsReady,
                 lyricsSynced = lyricsSynced,
+                weather = weatherCorner,
                 content = body,
             )
         }
@@ -508,7 +521,7 @@ fun AppRoot(
                     lyricsReady = lyricsReady,
                     lyricsSynced = lyricsSynced,
                     onLyrics = { open(Destination.Lyrics) },
-                    corner = if ((weather.enabled || weather.test != null) && weather.shown != null) ({ WeatherCorner(weather, onOpen = { open(Destination.Forecast) }, onWipe = weatherVm::toggleWiping) }) else null,
+                    corner = weatherCorner,
                 )
             },
         ) { padding ->

@@ -58,6 +58,9 @@ data class WeatherUi(
 
     /** is there anything on the glass to wipe off */
     val canWipe: Boolean get() = shownGlass.frost > 0.02f || shownGlass.fog > 0.02f
+
+    /** the glass layer is on: the "glass" mode (wipe it, breathe on it) can open, even on a clear glass */
+    val glassShown: Boolean get() = glassOn || test != null
 }
 
 /**
@@ -79,7 +82,7 @@ class WeatherViewModel(
 
     private fun WeatherUi.withGlass() = copy(glass = test?.let { Glass.of(it) } ?: weather?.now?.let { Glass.of(it) } ?: Glass.CLEAR).endWipeIfClear()
 
-    private fun WeatherUi.endWipeIfClear() = if (wiping && !canWipe) copy(wiping = false) else this
+    private fun WeatherUi.endWipeIfClear() = if (wiping && !glassShown) copy(wiping = false) else this
 
     /** [fetchNow] false: a new interval only changes the pace (tapping ±5 must not fire a request per tap) */
     private fun restart(fetchNow: Boolean = true) {
@@ -149,8 +152,8 @@ class WeatherViewModel(
         _state.update { it.copy(glassOn = on).endWipeIfClear() }
     }
 
-    /** A tap on the weather corner: start or stop wiping the glass (only when there is frost or fog on it). */
-    fun toggleWiping() = _state.update { if (it.wiping) it.copy(wiping = false) else it.copy(wiping = it.canWipe) }
+    /** A tap on the weather corner: open or close the "glass" mode — wipe the frost or fog, breathe on the glass. */
+    fun toggleWiping() = _state.update { if (it.wiping) it.copy(wiping = false) else it.copy(wiping = it.glassShown) }
 
     fun stopWiping() = _state.update { it.copy(wiping = false) }
 

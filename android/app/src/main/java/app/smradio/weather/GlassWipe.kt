@@ -8,7 +8,8 @@ import kotlin.math.pow
 /**
  * What has been wiped off the weather glass: a coarse grid over the screen in dp (each cell 0 = iced over, 1 = wiped
  * clean), drawn as a soft mask over the frost and fog. A swipe scrapes a path at once; a finger held still thaws a
- * round spot that grows from the middle (≈5 s at −5 °C, ≈10 s in a hard frost); everything grows back over a few
+ * round spot that shows at once and grows from the middle (the whole spot: ≈5 s at −5 °C, ≈10 s in a hard frost);
+ * everything grows back over a few
  * minutes. Plain Kotlin: the screen feeds it touches and time.
  */
 class GlassWipe(val w: Float, val h: Float, val cell: Float = CELL) {
@@ -56,9 +57,10 @@ class GlassWipe(val w: Float, val h: Float, val cell: Float = CELL) {
         var changed = false
         val step = dtMs / thawMs(frost)
         around(x, y, THAW_R) { k, d ->
-            // the middle thaws at full speed, the rim slower — the spot grows outward
-            val speed = (1f - d / 1.4f).coerceAtLeast(0f).pow(0.7f)
-            val v = min(1f, clear[k] + step * speed * 1.15f)
+            // the middle melts through in a quarter of the time, the edge of the spot at [thawMs]: a spot that
+            // shows at once and grows outward
+            val speed = if (d > 1.2f) 0f else 1f / (0.25f + 0.75f * d)
+            val v = min(1f, clear[k] + step * speed)
             if (v > clear[k]) { clear[k] = v; changed = true }
         }
         return changed

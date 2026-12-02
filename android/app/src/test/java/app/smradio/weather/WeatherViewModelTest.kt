@@ -134,8 +134,17 @@ class WeatherViewModelTest {
         vm.stop()
     }
 
-    @Test fun `there is nothing to wipe off a clear glass`() = runTest(dispatcher) {
+    @Test fun `a clear glass opens too, to breathe on it`() = runTest(dispatcher) {
         source.temp = 12.0
+        val vm = WeatherViewModel(source, prefs, io = dispatcher)
+        runCurrent()
+        vm.toggleWiping()
+        assertTrue(vm.state.value.wiping)
+        vm.stop()
+    }
+
+    @Test fun `with the glass switched off a tap opens nothing`() = runTest(dispatcher) {
+        prefs.glass = false
         val vm = WeatherViewModel(source, prefs, io = dispatcher)
         runCurrent()
         vm.toggleWiping()
@@ -143,14 +152,13 @@ class WeatherViewModelTest {
         vm.stop()
     }
 
-    @Test fun `wiping ends when the glass clears or is switched off`() = runTest(dispatcher) {
+    @Test fun `the glass mode stays when the frost melts and ends when the glass is switched off`() = runTest(dispatcher) {
         val vm = WeatherViewModel(source, prefs, io = dispatcher)
         runCurrent()
         vm.toggleWiping()
         vm.setTest(TestWeather(tempC = 15.0, humidity = 40, fog = false))
-        assertFalse(vm.state.value.wiping)
+        assertTrue(vm.state.value.wiping)
         vm.setTest(null)
-        vm.toggleWiping()
         vm.setGlass(false)
         assertFalse(vm.state.value.wiping)
         vm.stop()
