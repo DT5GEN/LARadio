@@ -22,6 +22,10 @@ sealed interface Destination {
     data object LyricsReader : Destination
     /** hidden: AI services (from the routing screen) */
     data object AiServices : Destination
+    /** the week ahead (hold the weather in the corner) */
+    data object Forecast : Destination
+    /** hidden: a hand-set weather for the glass */
+    data object WeatherTest : Destination
 }
 
 /**
@@ -48,7 +52,7 @@ data class BackStack(val entries: List<Destination> = emptyList()) {
         private val simple: Map<String, Destination> = listOf(
             Destination.Eq, Destination.Settings, Destination.Recordings, Destination.Schedule, Destination.Countries,
             Destination.Log, Destination.Proxy, Destination.CountryRules, Destination.Car, Destination.CarRecordings,
-            Destination.Lyrics, Destination.SavedLyrics, Destination.LyricsReader, Destination.AiServices,
+            Destination.Lyrics, Destination.SavedLyrics, Destination.LyricsReader, Destination.AiServices, Destination.Forecast, Destination.WeatherTest,
         ).associateBy { it.toString().lowercase() }
 
         private fun token(d: Destination): String = when (d) {

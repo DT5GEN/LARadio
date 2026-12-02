@@ -67,6 +67,7 @@ fun ProxyScreen(
     onRules: () -> Unit,
     aiCount: Int,
     onAi: () -> Unit,
+    onWeatherTest: () -> Unit = {},
     onBack: () -> Unit,
 ) {
     var name by remember { mutableStateOf("") }
@@ -212,8 +213,15 @@ fun ProxyScreen(
         )
         Text(
             stringResource(R.string.ai_open_hint),
-            color = Muted.copy(alpha = 0.8f), fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(top = 8.dp, bottom = 24.dp),
+            color = Muted.copy(alpha = 0.8f), fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(top = 8.dp, bottom = 18.dp),
         )
+
+        Text(stringResource(R.string.weather_test_section), color = Muted, fontFamily = FontFamily.Monospace, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 8.dp))
+        Text(
+            stringResource(R.string.weather_test_open), color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 14.sp,
+            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Panel2).clickable(onClick = onWeatherTest).padding(14.dp),
+        )
+        Spacer(Modifier.height(24.dp))
         }
     }
 }

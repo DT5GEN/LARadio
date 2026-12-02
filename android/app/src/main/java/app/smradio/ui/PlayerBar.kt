@@ -77,17 +77,17 @@ internal fun MiniPlayer(
     lyricsReady: Boolean = false,
     lyricsSynced: Boolean = false,
     onLyrics: () -> Unit = {},
+    /** the bottom right corner under "⏭": the weather */
+    corner: (@Composable () -> Unit)? = null,
 ) {
     val txt: (@Composable () -> Unit)? = if (lyricsReady) ({ TxtTag(lyricsSynced, onLyrics) }) else null
     // station, track and the info line scroll one after another
     val lines = rememberMarqueeSequence(if (recPlay.id != null) 2 else 3)
+    Box(Modifier.fillMaxWidth().background(Panel).border(BorderStroke(1.dp, Line)).navigationBarsPadding()) {
     Column(
         Modifier
             .fillMaxWidth()
-            .background(Panel)
-            .border(BorderStroke(1.dp, Line))
-            .navigationBarsPadding()
-            .padding(horizontal = 14.dp, vertical = 10.dp)
+            .padding(start = 14.dp, end = 14.dp, top = 10.dp, bottom = if (corner != null) 16.dp else 10.dp)
     ) {
         if (ui.stationId == null) {
             Text(T.PICK_STATION, color = Muted, fontFamily = FontFamily.Monospace, fontSize = 13.sp, modifier = Modifier.padding(vertical = 12.dp))
@@ -143,6 +143,9 @@ internal fun MiniPlayer(
             )
         }
     }
+    // drawn last: on top of the free bottom padding under "⏭"
+    corner?.let { Box(Modifier.align(Alignment.BottomEnd).padding(end = 10.dp, bottom = 2.dp)) { it() } }
+}
 }
 
 /** Replaces the radio info line while a saved song plays: position, seek bar, and a way back to the radio. */

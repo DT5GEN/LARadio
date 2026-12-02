@@ -87,4 +87,20 @@
     <string name="ai_route_direct">ПУТЬ: НАПРЯМУЮ</string>
     <string name="ai_route_hint">«Авто»: напрямую, а если сервис не пускает из страны (403) или не открывается — через VPN-профили по очереди. «Только VPN»: сразу через профили, без попытки напрямую. Профили VPN — те же, что для станций. Путь можно поменять и у отдельного сервиса кнопкой «ПУТЬ» на его карточке. Если модель перегружена (429), пробуется следующая: в поле модели можно перечислить несколько через запятую.</string>
     <string name="ai_test_ok">✓ ответил за %1$s с · %2$s</string>
+    <!-- weather test (hidden) -->
+    <string name="weather_test_section">ТЕСТ ПОГОДЫ</string>
+    <string name="weather_test_open">Тест «стекла по погоде» →</string>
+    <string name="weather_test_title">Тест погоды</string>
+    <string name="weather_test_intro">Погода, заданная вручную, вместо настоящей: стекло сразу покажет иней или запотевание. Выключите — снова настоящая погода.</string>
+    <string name="weather_test_on">ВКЛ</string>
+    <string name="weather_test_off">ВЫКЛ</string>
+    <string name="weather_test_temp">ТЕМПЕРАТУРА</string>
+    <string name="weather_test_humidity">ВЛАЖНОСТЬ</string>
+    <string name="weather_test_fog">ТУМАН</string>
+    <string name="weather_test_style">УЗОР ИНЕЯ</string>
+    <string name="weather_style_auto">АВТО</string>
+    <string name="weather_style_fern">ПЕРЬЯ</string>
+    <string name="weather_style_stars">ЗВЁЗДЫ</string>
+    <string name="weather_style_matte">МАТОВЫЙ</string>
+    <string name="weather_test_glass">Стекло: иней %1$d %%, запотевание %2$d %%</string>
 </resources>
