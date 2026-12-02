@@ -371,7 +371,7 @@
     <string name="settings_section_weather">ПОГОДА</string>
     <string name="weather_on">ПОКАЗЫВАТЬ</string>
     <string name="weather_off">ВЫКЛ</string>
-    <string name="weather_hint">Погода в правом нижнем углу, под «⏭»: картинка и температура. Удерживайте её 1,5 с — прогноз на неделю. Данные: Open-Meteo, без ключа и без геолокации.</string>
+    <string name="weather_hint">Погода в правом нижнем углу, под «⏭»: картинка и температура. Нажмите — протереть стекло, удерживайте 1,5 с — прогноз на неделю. Данные: Open-Meteo, без ключа и без геолокации.</string>
     <string name="weather_city">Город: %1$s</string>
     <string name="weather_now">Сейчас: %1$s, влажность %2$d %%</string>
     <string name="weather_search">Другой город (поиск)</string>
@@ -380,7 +380,9 @@
     <string name="weather_glass">СТЕКЛО ПО ПОГОДЕ</string>
     <string name="weather_glass_on">ВКЛ</string>
     <string name="weather_glass_off">ВЫКЛ</string>
-    <string name="weather_glass_hint">В мороз экран покрывается инеем от краёв (при −10 °C — весь), в туман и сырость запотевает. Скоро: стереть пальцем.</string>
+    <string name="weather_glass_hint">В мороз экран покрывается инеем от краёв (при −10 °C — весь), в туман и сырость запотевает. Нажмите на погоду в углу — стекло можно протереть пальцем, через несколько минут оно снова замёрзнет.</string>
+    <string name="weather_wipe_hint">Проведите пальцем — соскрести иней. Держите палец на месте — растопить (в сильный мороз дольше).</string>
+    <string name="weather_wipe_done">ГОТОВО</string>
     <string name="weather_hold_hint">Удерживайте — прогноз на неделю</string>
     <string name="weather_forecast_title">Прогноз</string>
     <string name="weather_night">НОЧЬ</string>

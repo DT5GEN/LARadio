@@ -34,7 +34,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
@@ -128,7 +127,7 @@ private fun temp(t: Double): String {
 
 /** The corner under "⏭": picture and temperature; hold for 1.5 s — the week ahead. A tap says so. */
 @Composable
-fun WeatherCorner(state: WeatherUi, onOpen: () -> Unit) {
+fun WeatherCorner(state: WeatherUi, onOpen: () -> Unit, onWipe: () -> Unit) {
     val now = state.shown ?: return
     val context = LocalContext.current
     val hint = stringResource(R.string.weather_hold_hint)
@@ -139,7 +138,8 @@ fun WeatherCorner(state: WeatherUi, onOpen: () -> Unit) {
                     val released = withTimeoutOrNull(WEATHER_HOLD_MS) { tryAwaitRelease() }
                     if (released == null) onOpen()
                 },
-                onTap = { Toast.makeText(context, hint, Toast.LENGTH_SHORT).show() },
+                // a tap: wipe the glass when there is frost or fog on it, else just the hint
+                onTap = { if (state.canWipe) onWipe() else Toast.makeText(context, hint, Toast.LENGTH_SHORT).show() },
             )
         }.padding(horizontal = 4.dp, vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -321,7 +321,7 @@ fun WeatherTestScreen(state: WeatherUi, onSet: (TestWeather?) -> Unit, onStyle: 
 class GlassPicture(val haze: androidx.compose.ui.graphics.ImageBitmap, val lines: androidx.compose.ui.graphics.ImageBitmap, val glow: androidx.compose.ui.graphics.ImageBitmap)
 
 /** the colour of the ice: white with a breath of the phosphor green */
-private const val ICE = 0xFFE1FFEB.toInt()
+internal const val ICE = 0xFFE1FFEB.toInt()
 
 /**
  * Draws the glass once: a coarse grid of matte ice (thick at the edges, fading smoothly) and fog, then the crystals
@@ -361,38 +361,4 @@ fun renderGlass(w: Int, h: Int, frost: Float, fog: Float, style: app.smradio.wea
     }
     val glow = android.graphics.Bitmap.createScaledBitmap(lines, (w / 6).coerceAtLeast(1), (h / 6).coerceAtLeast(1), true)
     return GlassPicture(haze.asImageBitmap(), lines.asImageBitmap(), glow.asImageBitmap())
-}
-
-/**
- * The weather glass over the whole app: frost growing from the edges and fog. Drawn once per change (not every
- * frame: the equalizer under it moves all the time), at half the screen resolution and scaled up smoothly. Grows
- * and melts slowly (5 s, redrawn in 5 % steps); takes no touches.
- */
-@Composable
-fun GlassOverlay(glass: app.smradio.weather.Glass, style: app.smradio.weather.FrostStyle) {
-    val frost by androidx.compose.animation.core.animateFloatAsState(glass.frost, androidx.compose.animation.core.tween(5000), label = "frost")
-    val fog by androidx.compose.animation.core.animateFloatAsState(glass.fog, androidx.compose.animation.core.tween(5000), label = "fog")
-    if (frost < 0.01f && fog < 0.01f) return
-    var size by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
-    val qFrost = (frost * 20).roundToInt() / 20f
-    val qFog = (fog * 20).roundToInt() / 20f
-    val density = androidx.compose.ui.platform.LocalDensity.current.density
-    var picture by remember { mutableStateOf<GlassPicture?>(null) }
-    androidx.compose.runtime.LaunchedEffect(size, qFrost, qFog, style, density) {
-        if (size.width < 2 || size.height < 2) return@LaunchedEffect
-        picture = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
-            renderGlass(size.width / 2, size.height / 2, qFrost, qFog, style, density / 2)
-        }
-    }
-    Canvas(Modifier.fillMaxSize().onSizeChanged { size = it }) {
-        val p = picture ?: return@Canvas
-        val dst = androidx.compose.ui.unit.IntSize(this.size.width.toInt(), this.size.height.toInt())
-        val smooth = androidx.compose.ui.graphics.FilterQuality.Medium
-        drawImage(p.haze, dstSize = dst, filterQuality = smooth)
-        drawImage(
-            p.glow, dstSize = dst, filterQuality = smooth, alpha = 0.55f,
-            colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(Lit, androidx.compose.ui.graphics.BlendMode.SrcIn),
-        )
-        drawImage(p.lines, dstSize = dst, filterQuality = smooth)
-    }
 }

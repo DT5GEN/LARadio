@@ -508,7 +508,7 @@ fun AppRoot(
                     lyricsReady = lyricsReady,
                     lyricsSynced = lyricsSynced,
                     onLyrics = { open(Destination.Lyrics) },
-                    corner = if ((weather.enabled || weather.test != null) && weather.shown != null) ({ WeatherCorner(weather) { open(Destination.Forecast) } }) else null,
+                    corner = if ((weather.enabled || weather.test != null) && weather.shown != null) ({ WeatherCorner(weather, onOpen = { open(Destination.Forecast) }, onWipe = weatherVm::toggleWiping) }) else null,
                 )
             },
         ) { padding ->

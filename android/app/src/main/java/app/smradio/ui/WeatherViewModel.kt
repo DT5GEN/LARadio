@@ -45,6 +45,8 @@ data class WeatherUi(
     val searching: Boolean = false,
     val glassOn: Boolean = true,
     val frostStyle: app.smradio.weather.FrostStyle = app.smradio.weather.FrostStyle.AUTO,
+    /** the "wipe the glass" mode: touches go to the glass, not to the app */
+    val wiping: Boolean = false,
 ) {
     /** what the corner shows: the test weather while it is on, else the real one */
     val shown: app.smradio.weather.WeatherNow?
@@ -53,6 +55,9 @@ data class WeatherUi(
 
     /** what the glass layer draws: nothing when switched off (a test always shows) */
     val shownGlass: Glass get() = if (glassOn || test != null) glass else Glass.CLEAR
+
+    /** is there anything on the glass to wipe off */
+    val canWipe: Boolean get() = shownGlass.frost > 0.02f || shownGlass.fog > 0.02f
 }
 
 /**
@@ -72,7 +77,9 @@ class WeatherViewModel(
 
     init { restart() }
 
-    private fun WeatherUi.withGlass() = copy(glass = test?.let { Glass.of(it) } ?: weather?.now?.let { Glass.of(it) } ?: Glass.CLEAR)
+    private fun WeatherUi.withGlass() = copy(glass = test?.let { Glass.of(it) } ?: weather?.now?.let { Glass.of(it) } ?: Glass.CLEAR).endWipeIfClear()
+
+    private fun WeatherUi.endWipeIfClear() = if (wiping && !canWipe) copy(wiping = false) else this
 
     /** [fetchNow] false: a new interval only changes the pace (tapping ±5 must not fire a request per tap) */
     private fun restart(fetchNow: Boolean = true) {
@@ -139,8 +146,13 @@ class WeatherViewModel(
 
     fun setGlass(on: Boolean) {
         prefs.glass = on
-        _state.update { it.copy(glassOn = on) }
+        _state.update { it.copy(glassOn = on).endWipeIfClear() }
     }
+
+    /** A tap on the weather corner: start or stop wiping the glass (only when there is frost or fog on it). */
+    fun toggleWiping() = _state.update { if (it.wiping) it.copy(wiping = false) else it.copy(wiping = it.canWipe) }
+
+    fun stopWiping() = _state.update { it.copy(wiping = false) }
 
     /** The hidden test: a hand-set weather for the glass; null = the real weather again. */
     fun setTest(t: TestWeather?) {
