@@ -234,11 +234,14 @@ internal fun StationRow(
             .padding(start = 14.dp, top = 10.dp, bottom = 10.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            station.frequency.replace(" FM", "").replace(" AM", " AM"),
-            color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 17.sp,
-            modifier = Modifier.width(78.dp), maxLines = 1,
-        )
+        val freq = station.frequency.replace(" FM", "").replace(" AM", " AM")
+        SegmentNumber(freq, 16.sp, Modifier.width(78.dp)) {
+            Text(
+                freq,
+                color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 17.sp,
+                modifier = Modifier.width(78.dp), maxLines = 1,
+            )
+        }
         Column(Modifier.weight(1f)) {
             Text(station.name, color = TextMain, fontWeight = FontWeight.Bold, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(

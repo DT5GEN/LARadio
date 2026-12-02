@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -68,6 +69,8 @@ fun ProxyScreen(
     aiCount: Int,
     onAi: () -> Unit,
     onWeatherTest: () -> Unit = {},
+    segments: SegmentStyle = SegmentStyle.OFF,
+    onSegments: (SegmentStyle) -> Unit = {},
     onBack: () -> Unit,
 ) {
     var name by remember { mutableStateOf("") }
@@ -220,6 +223,21 @@ fun ProxyScreen(
         Text(
             stringResource(R.string.weather_test_open), color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 14.sp,
             modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Panel2).clickable(onClick = onWeatherTest).padding(14.dp),
+        )
+
+        Text(stringResource(R.string.segments_section), color = Muted, fontFamily = FontFamily.Monospace, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 18.dp, bottom = 8.dp))
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            val names = listOf(
+                SegmentStyle.OFF to R.string.segments_off, SegmentStyle.GREEN to R.string.segments_green, SegmentStyle.AMBER to R.string.segments_amber,
+                SegmentStyle.BLUE to R.string.segments_blue, SegmentStyle.RED to R.string.segments_red,
+            )
+            for ((s, label) in names) {
+                FilterChip(stringResource(label), segments == s, if (s == SegmentStyle.OFF) Lit else androidx.compose.ui.graphics.Color(s.argb)) { onSegments(s) }
+            }
+        }
+        Text(
+            stringResource(R.string.segments_hint),
+            color = Muted.copy(alpha = 0.8f), fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(top = 8.dp),
         )
         Spacer(Modifier.height(24.dp))
         }

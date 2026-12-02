@@ -64,6 +64,9 @@ fun AppRoot(
     weatherVm: WeatherViewModel,
     /** is the app on screen (lookups ahead stop in the background, [BackgroundPolicy]) */
     isVisible: () -> Boolean = { true },
+    /** the segment display style (hidden menu, experimental) */
+    segments: SegmentStyle = SegmentStyle.OFF,
+    onSegments: (SegmentStyle) -> Unit = {},
 ) {
     val catalog by vm.catalog.collectAsState()
     val favorites by vm.favorites.collectAsState(initial = emptySet())
@@ -363,6 +366,8 @@ fun AppRoot(
                     aiCount = aiConfig.profiles.size,
                     onAi = { open(Destination.AiServices) },
                     onWeatherTest = { open(Destination.WeatherTest) },
+                    segments = segments,
+                    onSegments = onSegments,
                     onBack = back,
                 )
             }
