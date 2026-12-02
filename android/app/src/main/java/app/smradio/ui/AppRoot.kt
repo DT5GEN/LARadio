@@ -95,7 +95,7 @@ fun AppRoot(
     // the buttons "the meaning" / "the analysis" exist only with at least one AI service connected
     val notes = noteState.takeIf { aiConfig.profiles.isNotEmpty() }
     val explain: (app.smradio.ai.SongPrompts.Kind, Song?, app.smradio.lyrics.Lyrics?) -> Unit = { kind, song, l ->
-        if (song != null) notesVm.show(kind, song, l?.let { x -> x.lines.joinToString("\n") { it.text }.ifBlank { x.plain.orEmpty() } }, translation.language)
+        if (song != null) notesVm.request(kind, song, l?.let { x -> x.lines.joinToString("\n") { it.text }.ifBlank { x.plain.orEmpty() } }, translation.language)
     }
     val lyricsOffset by lyricsVm.offsetMs.collectAsState()
     val songNow: () -> Song? = {
@@ -304,6 +304,7 @@ fun AppRoot(
                         onNote = { k -> explain(k, o.song, o.lyrics) },
                         onNoteAgain = notesVm::again,
                         onNoteClose = notesVm::close,
+                        onNotesSeen = { notesVm.check(o.song, translation.language) },
                         saved = savedLyricsVm.isSaved(o.song, savedLyrics),
                         onToggleSave = { savedLyricsVm.toggleSave(o.song, o.lyrics) },
                         translation = translation,
@@ -311,6 +312,9 @@ fun AppRoot(
                         onToggleParagraph = translationVm::toggle,
                         onTranslateAll = translationVm::toggleAll,
                         onLanguage = translationVm::setLanguage,
+                        aiTranslate = aiConfig.profiles.isNotEmpty(),
+                        onEngine = translationVm::setEngine,
+                        onHintShown = translationVm::hintShown,
                     )
                 }
             }
@@ -320,7 +324,7 @@ fun AppRoot(
             Destination.AiServices -> {
                 AiServicesScreen(
                     config = aiConfig, tests = aiTests,
-                    onAdd = aiVm::add, onRemove = aiVm::remove, onMove = aiVm::move, onTest = aiVm::test,
+                    onAdd = aiVm::add, onRemove = aiVm::remove, onMove = aiVm::move, onTest = aiVm::test, onRoute = aiVm::cycleRoute, onRouteAll = aiVm::setRouteAll, onAutoOpen = aiVm::setAutoOpen,
                     onBack = back,
                 )
             }
@@ -399,32 +403,27 @@ fun AppRoot(
                 )
             }
         }
-        // portrait: a tab over the bottom of the screen says the song has lyrics (landscape: a tag in the status row)
-        if (!landscape) {
-            LyricsTeaser(
-                visible = lyricsReady && nav.top != Destination.Lyrics,
-                synced = lyricsSynced,
-                songKey = lyricsState.song,
-                pulse = { songPosition() != null },
-                onOpen = { open(Destination.Lyrics) },
-                modifier = Modifier.align(Alignment.BottomStart),
-            )
-        }
         AnimatedVisibility(
             visible = nav.top == Destination.Lyrics,
             enter = slideInVertically { it } + fadeIn(),
             exit = slideOutVertically { it } + fadeOut(),
         ) {
+            // a saved recording plays: the same page as from "saved lyrics" — "▶ СЛУШАТЬ" plays its paragraphs, and the
+            // offset is the recording's own (kept), not the radio song's
+            val playingNow = playingRec
             LyricsScreen(
                 state = lyricsState,
-                offsetMs = lyricsOffset,
+                offsetMs = playingNow?.let { listenOffsets[it.id] ?: 0L } ?: lyricsOffset,
                 position = songPosition,
                 playing = songPlaying,
                 landscape = landscape,
-                onShift = lyricsVm::shift,
-                onSetOffset = lyricsVm::setOffset,
+                onShift = { d -> if (playingNow != null) listenVm.shift(playingNow.id, d) else lyricsVm.shift(d) },
+                onSetOffset = { v -> if (playingNow != null) listenVm.set(playingNow.id, v) else lyricsVm.setOffset(v) },
                 onRetry = { lyricsVm.load(songNow()) },
                 onBack = back,
+                listenFrom = playingNow?.let { recordingLabel(it) },
+                listenDurationMs = playingNow?.durationSec?.takeIf { it > 0 }?.let { it * 1000L },
+                onPlayClip = { range -> playingNow?.let { vm.playClip(it.id, range.startMs, range.endMs) } },
                 saved = lyricsState.song?.takeIf { lyricsReady }?.let { savedLyricsVm.isSaved(it, savedLyrics) },
                 onToggleSave = {
                     val s = lyricsState.song
@@ -436,10 +435,14 @@ fun AppRoot(
                 onToggleParagraph = translationVm::toggle,
                 onTranslateAll = translationVm::toggleAll,
                 onLanguage = translationVm::setLanguage,
+                aiTranslate = aiConfig.profiles.isNotEmpty(),
+                onEngine = translationVm::setEngine,
+                onHintShown = translationVm::hintShown,
                 notes = notes,
                 onNote = { k -> explain(k, lyricsState.song, lyricsState.lyrics) },
                 onNoteAgain = notesVm::again,
                 onNoteClose = notesVm::close,
+                onNotesSeen = { lyricsState.song?.let { notesVm.check(it, translation.language) } },
             )
         }
     } }
@@ -493,6 +496,10 @@ fun AppRoot(
                     onLog = { open(Destination.Log) },
                     onCancelArm = vm::cancelArm,
                     onStopBackground = vm::stopBackground,
+                    // "TXT" in the info row instead of a tab over the screen (it covered the lyrics and other screens)
+                    lyricsReady = lyricsReady,
+                    lyricsSynced = lyricsSynced,
+                    onLyrics = { open(Destination.Lyrics) },
                 )
             },
         ) { padding ->

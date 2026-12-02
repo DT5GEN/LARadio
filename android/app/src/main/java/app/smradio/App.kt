@@ -60,11 +60,19 @@ class AppContainer(context: Context) {
         app.smradio.ai.FileAiConfigStore(java.io.File(context.applicationContext.filesDir, "ai.json"))
     /** answers take tens of seconds and must not go through the station proxy fallback with its short timeouts */
     val aiAsk: app.smradio.ai.AiAsk by lazy {
+        val direct = http.newBuilder().apply { interceptors().clear() }
+            .readTimeout(150, TimeUnit.SECONDS).callTimeout(180, TimeUnit.SECONDS).build()
         app.smradio.ai.HttpAiAsk(
-            http.newBuilder().apply { interceptors().clear() }
-                .readTimeout(150, TimeUnit.SECONDS).callTimeout(180, TimeUnit.SECONDS).build(),
+            client = { way ->
+                if (way < 0) direct
+                // a service that refuses the country is asked again through the user's VPN profiles
+                else proxy.clientThrough(way).newBuilder().readTimeout(150, TimeUnit.SECONDS).callTimeout(180, TimeUnit.SECONDS).build()
+            },
+            vpnCount = { proxy.profileCount },
         )
     }
+    /** lyrics translated by meaning by the same services (the choice "✦ ИИ" on the lyrics page) */
+    val aiTranslator: app.smradio.lyrics.Translator by lazy { app.smradio.ai.AiTranslator({ aiConfig.config.value.profiles }, aiAsk) }
     val songExplainer: app.smradio.ai.SongExplainer by lazy { app.smradio.ai.AiSongExplainer({ aiConfig.config.value.profiles }, aiAsk) }
     val songNotes: app.smradio.ai.SongNotesStore by lazy {
         app.smradio.ai.FileSongNotes(java.io.File(context.applicationContext.filesDir, "song-notes.json"))

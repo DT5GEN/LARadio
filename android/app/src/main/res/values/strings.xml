@@ -311,7 +311,7 @@
     <string name="lyrics_shift_label">СДВИГ</string>
     <string name="lyrics_shift" formatted="true">%1$s с</string>
     <string name="lyrics_tap_hint">Нажмите на строку, которая звучит сейчас, — текст подстроится.</string>
-    <string name="lyrics_source">Тексты: LRCLIB (lrclib.net). Хранятся только в памяти телефона.</string>
+    <string name="lyrics_source">Тексты: LRCLIB (lrclib.net) · хранятся только в телефоне</string>
 
     <!-- Saved lyrics -->
     <string name="recs_lyrics">♪ ТЕКСТЫ</string>
@@ -332,6 +332,15 @@
     <string name="lyrics_translate_error">Перевод не удался: %1$s</string>
     <string name="translate_unsupported">Этот язык перевод не поддерживает</string>
     <string name="lyrics_listen">▶ СЛУШАТЬ</string>
+    <string name="lyrics_copy_short">⧉ КОПИЯ</string>
+    <string name="lyrics_copy_sign">⧉</string>
+    <string name="lyrics_translate_sign">Аа</string>
+    <string name="lyrics_listen_sign">▶</string>
+    <string name="lyrics_all_short">⇄ ВСЁ</string>
+    <string name="lyrics_engine_ai_short">✦ ИИ</string>
+    <string name="lyrics_translate_hint_ai">Нажмите на абзац — появится перевод по смыслу, нажмите ещё раз — оригинал. «Вся песня» переводит текст одним запросом.</string>
+    <string name="lyrics_engine_device">ПЕРЕВОДЧИК: ОФЛАЙН</string>
+    <string name="lyrics_engine_ai">ПЕРЕВОДЧИК: ✦ ИИ</string>
     <string name="lyrics_listen_hint">Нажмите на абзац — он прозвучит из вашей записи (%1$s). Если подсветка спешит или отстаёт, удерживайте строку, которая звучит сейчас, или сдвигайте кнопками: сдвиг запомнится для этой записи.</string>
     <string name="lyrics_copied">Текст скопирован</string>
     <!-- the meaning of the song (AI) -->
@@ -351,6 +360,8 @@
     <string name="ai_no_key">Не указан ключ</string>
     <string name="ai_no_model_name">Не указана модель</string>
     <string name="ai_bad_key">Ключ не подошёл (%1$d): %2$s</string>
+    <string name="ai_refused">Сервис не пускает из этой сети или страны (%1$d): %2$s</string>
+    <string name="ai_no_vpn">Для сервиса выбран путь, которого нет</string>
     <string name="ai_no_credits">Закончились средства на счёте сервиса (%1$d): %2$s</string>
     <string name="ai_no_model">Такой модели нет (%1$d): %2$s</string>
     <string name="ai_limit">Слишком много запросов, лимит сервиса (%1$d): %2$s</string>

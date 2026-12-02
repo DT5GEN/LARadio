@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.sp
 import app.smradio.R
 import app.smradio.ai.AiConfig
 import app.smradio.ai.AiKinds
+import app.smradio.ai.AiRoutes
 import app.smradio.text.UiText
 import app.smradio.text.asString
 
@@ -62,6 +63,9 @@ fun AiServicesScreen(
     onRemove: (String) -> Unit,
     onMove: (String, Int) -> Unit,
     onTest: (String) -> Unit,
+    onRoute: (String) -> Unit,
+    onRouteAll: (String) -> Unit,
+    onAutoOpen: (Boolean) -> Unit,
     onBack: () -> Unit,
 ) {
     var kind by remember { mutableStateOf(AiKinds.OPENROUTER) }
@@ -83,6 +87,23 @@ fun AiServicesScreen(
             Text(stringResource(R.string.ai_title), color = TextMain, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
             Text(stringResource(R.string.ai_intro), color = Muted, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 8.dp, bottom = 14.dp))
 
+            // one route for all services, like the mode of the station routing; each card can still differ
+            Text(stringResource(R.string.ai_section_route), color = Muted, fontFamily = FontFamily.Monospace, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 8.dp))
+            val common = config.profiles.map { it.route }.distinct().singleOrNull() ?: if (config.profiles.isEmpty()) config.route else null
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(stringResource(R.string.ai_route_all_auto), common == AiRoutes.AUTO, Lit) { onRouteAll(AiRoutes.AUTO) }
+                FilterChip(stringResource(R.string.ai_route_all_vpn), common == AiRoutes.VPN, Lit) { onRouteAll(AiRoutes.VPN) }
+                FilterChip(stringResource(R.string.ai_route_all_direct), common == AiRoutes.DIRECT_ONLY, Lit) { onRouteAll(AiRoutes.DIRECT_ONLY) }
+            }
+            Text(stringResource(R.string.ai_route_hint), color = Muted, fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(top = 8.dp, bottom = 16.dp))
+
+            Text(stringResource(R.string.ai_section_open), color = Muted, fontFamily = FontFamily.Monospace, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(stringResource(R.string.ai_open_tap), !config.autoOpen, Lit) { onAutoOpen(false) }
+                FilterChip(stringResource(R.string.ai_open_auto), config.autoOpen, Lit) { onAutoOpen(true) }
+            }
+            Text(stringResource(R.string.ai_open_mode_hint), color = Muted, fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(top = 8.dp, bottom = 16.dp))
+
             Text(stringResource(R.string.ai_section_list), color = Muted, fontFamily = FontFamily.Monospace, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 8.dp))
             if (config.profiles.isEmpty()) Text(stringResource(R.string.ai_none_yet), color = Muted, fontSize = 13.sp, modifier = Modifier.padding(bottom = 8.dp))
             config.profiles.forEachIndexed { i, p ->
@@ -95,6 +116,16 @@ fun AiServicesScreen(
                     }
                     Row(Modifier.padding(top = 8.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         FilterChip(stringResource(R.string.proxy_test), false, Lit) { onTest(p.id) }
+                        FilterChip(
+                            stringResource(
+                                when (p.route) {
+                                    AiRoutes.VPN -> R.string.ai_route_vpn
+                                    AiRoutes.DIRECT_ONLY -> R.string.ai_route_direct
+                                    else -> R.string.ai_route_auto
+                                },
+                            ),
+                            p.route != AiRoutes.AUTO, Sand,
+                        ) { onRoute(p.id) }
                         if (i > 0) FilterChip("↑", false, Sand) { onMove(p.id, -1) }
                         if (i < config.profiles.size - 1) FilterChip("↓", false, Sand) { onMove(p.id, 1) }
                         FilterChip(stringResource(R.string.proxy_remove), false, ErrorRed) { toRemove = p.id }

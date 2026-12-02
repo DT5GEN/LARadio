@@ -316,6 +316,12 @@ class ProxyRouter(context: Context) : RoutingControl {
         return c
     }
 
+    /** how many VPN profiles there are (AI services may go through them) */
+    val profileCount: Int get() = _config.value.profiles.size
+
+    /** The client that goes out through profile [i] (starts the core for share links). Blocking. */
+    fun clientThrough(i: Int): OkHttpClient = clientFor(i)
+
     private fun clientFor(i: Int): OkHttpClient {
         if (i == DIRECT) return directClient()
         val p = _config.value.profiles.getOrNull(i) ?: throw IOException("нет такого профиля")

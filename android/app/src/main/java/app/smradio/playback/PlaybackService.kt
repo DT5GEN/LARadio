@@ -9,7 +9,6 @@ import android.os.Looper
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
-import app.smradio.debug.DebugLog
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.audio.AudioProcessor
@@ -24,6 +23,7 @@ import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
+import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.media3.session.LibraryResult
 import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaLibraryService.LibraryParams
@@ -38,6 +38,7 @@ import app.smradio.data.QualitySetting
 import app.smradio.data.Settings
 import app.smradio.data.Station
 import app.smradio.data.Stream
+import app.smradio.debug.DebugLog
 import app.smradio.playback.dsp.EqAudioProcessor
 import app.smradio.playback.dsp.FftTapProcessor
 import app.smradio.playback.dsp.SpectrumBus
@@ -350,8 +351,11 @@ class PlaybackService : MediaLibraryService() {
             .setTargetBufferBytes(profile.maxBytes)
             .setPrioritizeTimeOverSizeThresholds(true)
             .build()
-        val mediaSourceFactory = DefaultMediaSourceFactory(this)
-            .setDataSourceFactory(dataSourceFactory)
+        // seeking in a saved raw AAC (.aac, ADTS) file needs the constant bitrate assumption: without it the file is
+        // "unseekable" and a seek is silently ignored (a paragraph of the lyrics then played from wherever the song
+        // was). Live streams have no known length, so for them nothing changes.
+        val extractors = DefaultExtractorsFactory().setConstantBitrateSeekingEnabled(true)
+        val mediaSourceFactory = DefaultMediaSourceFactory(dataSourceFactory, extractors)
             .setLoadErrorHandlingPolicy(DefaultLoadErrorHandlingPolicy(profile.retries))
         return ExoPlayer.Builder(this, renderersFactory)
             .setMediaSourceFactory(mediaSourceFactory)

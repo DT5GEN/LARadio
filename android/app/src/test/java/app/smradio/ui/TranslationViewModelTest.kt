@@ -28,8 +28,14 @@ class TranslationViewModelTest {
     }
 
     private class FakeLanguage(var code: String = "ru") : TranslationViewModel.LanguagePref {
+        var engineSaved = TranslationViewModel.ENGINE_DEVICE
+        var hints = 0
         override fun get() = code
         override fun set(code: String) { this.code = code }
+        override fun engine() = engineSaved
+        override fun setEngine(engine: String) { engineSaved = engine }
+        override fun hintsShown() = hints
+        override fun setHintsShown(n: Int) { hints = n }
     }
 
     private val dispatcher = UnconfinedTestDispatcher()
@@ -106,5 +112,27 @@ class TranslationViewModelTest {
         assertNotNull(vm.state.value.error)
         assertFalse(0 in vm.state.value.shown)
         assertTrue(vm.state.value.busy.isEmpty())
+    }
+
+    @Test fun `another engine starts from the originals, keeps its own translations and is remembered`() {
+        vm.toggle(0)
+        vm.setEngine(TranslationViewModel.ENGINE_AI)
+        assertEquals(TranslationViewModel.ENGINE_AI, language.engineSaved)
+        assertEquals(TranslationViewModel.ENGINE_AI, vm.state.value.engine)
+        assertTrue(vm.state.value.translated.isEmpty())
+        vm.setEngine(TranslationViewModel.ENGINE_DEVICE)
+        assertEquals(setOf(0), vm.state.value.translated.keys)
+    }
+
+    @Test fun `the hint is shown twice at most and never after a translation worked`() {
+        assertTrue(vm.state.value.hint)
+        vm.hintShown()
+        vm.hintShown()
+        assertFalse(vm.state.value.hint)
+        language.hints = 0
+        val fresh = TranslationViewModel(translator, language, io = dispatcher)
+        fresh.bind("rihanna|umbrella", paragraphs)
+        fresh.toggle(0)
+        assertFalse(fresh.state.value.hint)
     }
 }

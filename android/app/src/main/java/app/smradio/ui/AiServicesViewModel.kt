@@ -51,13 +51,29 @@ class AiServicesViewModel(
             val same = list.count { it.kind == k.id }
             if (same == 0) k.label else "${k.label} ${same + 1}"
         }
-        store.save(AiConfig(list + AiProfile(newId(), title, k.id, base, key.trim(), m, deepModel.trim().ifBlank { k.deepModel.takeIf { it != m }.orEmpty() })))
+        val c = store.config.value
+        store.save(c.copy(profiles = list + AiProfile(newId(), title, k.id, base, key.trim(), m, deepModel.trim().ifBlank { k.deepModel.takeIf { it != m }.orEmpty() }, c.route)))
         DebugLog.i("AI", "добавлен сервис $title (${k.id}, $m)")
         return null
     }
 
     fun remove(id: String) {
-        store.save(AiConfig(store.config.value.profiles.filter { it.id != id }))
+        store.save(store.config.value.let { c -> c.copy(profiles = c.profiles.filter { it.id != id }) })
+        _tests.update { it - id }
+    }
+
+    /** The same route for every service (and for the ones added later). */
+    fun setRouteAll(route: String) {
+        store.save(store.config.value.let { c -> AiConfig(c.profiles.map { it.copy(route = route) }, route) })
+        _tests.value = emptyMap()
+    }
+
+    /** Open an answer by itself when it is ready, or by a tap on its glowing button. */
+    fun setAutoOpen(on: Boolean) = store.save(store.config.value.copy(autoOpen = on))
+
+    /** Auto → only VPN → direct → auto. */
+    fun cycleRoute(id: String) {
+        store.save(store.config.value.let { c -> c.copy(profiles = c.profiles.map { if (it.id == id) it.copy(route = app.smradio.ai.AiRoutes.cycle(it.route)) else it }) })
         _tests.update { it - id }
     }
 
@@ -68,7 +84,7 @@ class AiServicesViewModel(
         val j = i + delta
         if (i < 0 || j !in list.indices) return
         list.add(j, list.removeAt(i))
-        store.save(AiConfig(list))
+        store.save(store.config.value.copy(profiles = list))
     }
 
     /** A tiny question to the service: is the key right, is the model there, how long it takes. */

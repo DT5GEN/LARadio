@@ -73,7 +73,12 @@ internal fun MiniPlayer(
     onLog: () -> Unit,
     onCancelArm: () -> Unit = {},
     onStopBackground: () -> Unit = {},
+    /** the song has lyrics: a small "TXT" in the info row opens them */
+    lyricsReady: Boolean = false,
+    lyricsSynced: Boolean = false,
+    onLyrics: () -> Unit = {},
 ) {
+    val txt: (@Composable () -> Unit)? = if (lyricsReady) ({ TxtTag(lyricsSynced, onLyrics) }) else null
     // station, track and the info line scroll one after another
     val lines = rememberMarqueeSequence(if (recPlay.id != null) 2 else 3)
     Column(
@@ -89,9 +94,9 @@ internal fun MiniPlayer(
             return@Column
         }
         if (recPlay.id != null) {
-            RecProgress(recPlay, onRecSeek, onRecStop)
+            RecProgress(recPlay, onRecSeek, onRecStop, txt)
         } else {
-            InfoLine(ui.info.asString(), bufferedSec, sleepEnd, rec, onRec, eqOn, onEq, onCancelArm, lines, onStopBackground)
+            InfoLine(ui.info.asString(), bufferedSec, sleepEnd, rec, onRec, eqOn, onEq, onCancelArm, lines, onStopBackground, txt)
         }
         if (debug) {
             LogConsole(Modifier.fillMaxWidth().height(100.dp).padding(bottom = 8.dp), onLog)
@@ -142,7 +147,7 @@ internal fun MiniPlayer(
 
 /** Replaces the radio info line while a saved song plays: position, seek bar, and a way back to the radio. */
 @Composable
-internal fun RecProgress(play: RecPlayState, onSeek: (Float) -> Unit, onStop: () -> Unit) {
+internal fun RecProgress(play: RecPlayState, onSeek: (Float) -> Unit, onStop: () -> Unit, txt: (@Composable () -> Unit)? = null) {
     Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(clock(play.posMs / 1000), color = Lit, fontFamily = FontFamily.Monospace, fontSize = 11.sp)
         ProgressBar(
@@ -150,6 +155,7 @@ internal fun RecProgress(play: RecPlayState, onSeek: (Float) -> Unit, onStop: ()
             Modifier.weight(1f).padding(horizontal = 10.dp),
         )
         Text(clock(play.durMs / 1000), color = Muted, fontFamily = FontFamily.Monospace, fontSize = 11.sp)
+        txt?.invoke()
         InfoChip(T.BACK_TO_RADIO, false, Muted, onStop)
     }
 }
@@ -167,6 +173,7 @@ internal fun InfoLine(
     onCancelArm: () -> Unit = {},
     lines: MarqueeSequence? = null,
     onStopBackground: () -> Unit = {},
+    txt: (@Composable () -> Unit)? = null,
 ) {
     val buffered by bufferedSec.collectAsState()
     val end by sleepEnd.collectAsState()
@@ -192,6 +199,7 @@ internal fun InfoLine(
             fontFamily = FontFamily.Monospace, fontSize = 11.sp,
             modifier = Modifier.weight(1f).padding(end = 2.dp), sequence = lines, slot = 2,
         )
+        txt?.invoke()
         if (buffered > 0) StatChip(T.BUFFER, T.bufferValue(buffered))
         if (sleepLeft != null) StatChip(T.SLEEP, T.sleepValue((sleepLeft / 60).toInt(), (sleepLeft % 60).toInt()))
         if (rec.armed) InfoChip("✕", false, Muted, onCancelArm)
@@ -290,6 +298,15 @@ internal fun LiveTag(ui: PlayerUi) {
 }
 
 /** Landscape: "♪ ТЕКСТ" in the status row once the lyrics of the song are found (dim: text without timing). */
+@Composable
+internal fun TxtTag(synced: Boolean, onClick: () -> Unit) {
+    // the size and font of the song time; amber when the lines will be lit, dim for a text without timing
+    Text(
+        "TXT", color = if (synced) Sand else Muted, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 11.sp,
+        modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable(onClick = onClick).padding(horizontal = 8.dp, vertical = 10.dp),
+    )
+}
+
 @Composable
 internal fun LyricsTag(available: Boolean, synced: Boolean, onClick: () -> Unit) {
     if (!available) return
