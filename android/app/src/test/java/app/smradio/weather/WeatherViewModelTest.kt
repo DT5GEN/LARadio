@@ -11,6 +11,8 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
@@ -119,6 +121,38 @@ class WeatherViewModelTest {
         vm.setFrostStyle(FrostStyle.MATTE)
         assertEquals(FrostStyle.MATTE, prefs.frostStyle)
         assertEquals(FrostStyle.MATTE, vm.state.value.frostStyle)
+        vm.stop()
+    }
+
+    @Test fun `a tap on the corner starts wiping a frosted glass, a second tap stops it`() = runTest(dispatcher) {
+        val vm = WeatherViewModel(source, prefs, io = dispatcher)
+        runCurrent()                                  // −3 °C: frost on the glass
+        vm.toggleWiping()
+        assertTrue(vm.state.value.wiping)
+        vm.toggleWiping()
+        assertFalse(vm.state.value.wiping)
+        vm.stop()
+    }
+
+    @Test fun `there is nothing to wipe off a clear glass`() = runTest(dispatcher) {
+        source.temp = 12.0
+        val vm = WeatherViewModel(source, prefs, io = dispatcher)
+        runCurrent()
+        vm.toggleWiping()
+        assertFalse(vm.state.value.wiping)
+        vm.stop()
+    }
+
+    @Test fun `wiping ends when the glass clears or is switched off`() = runTest(dispatcher) {
+        val vm = WeatherViewModel(source, prefs, io = dispatcher)
+        runCurrent()
+        vm.toggleWiping()
+        vm.setTest(TestWeather(tempC = 15.0, humidity = 40, fog = false))
+        assertFalse(vm.state.value.wiping)
+        vm.setTest(null)
+        vm.toggleWiping()
+        vm.setGlass(false)
+        assertFalse(vm.state.value.wiping)
         vm.stop()
     }
 }
