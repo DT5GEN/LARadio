@@ -49,6 +49,9 @@ class MainActivity : ComponentActivity() {
     private val aiServicesViewModel: AiServicesViewModel by viewModels { AiServicesViewModel.factory((application as App).container) }
     private val weatherViewModel: WeatherViewModel by viewModels { WeatherViewModel.factory((application as App).container, application) }
 
+    /** the microphone for "breathe on the glass" (only while listening, a few seconds) */
+    private val breathMic by lazy { app.smradio.weather.BreathMic(applicationContext) }
+
     private val notificationPermission =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { /* playback works without it */ }
 
@@ -59,10 +62,11 @@ class MainActivity : ComponentActivity() {
         setContent {
             RetroTheme {
                 Box(Modifier.fillMaxSize()) {
-                    AppRoot(viewModel, settingsViewModel, routingViewModel, recordingsViewModel, countriesViewModel, lyricsViewModel, savedLyricsViewModel, translationViewModel, listenViewModel, songNotesViewModel, aiServicesViewModel, weatherViewModel)
+                    AppRoot(viewModel, settingsViewModel, routingViewModel, recordingsViewModel, countriesViewModel, lyricsViewModel, savedLyricsViewModel, translationViewModel, listenViewModel, songNotesViewModel, aiServicesViewModel, weatherViewModel,
+                        isVisible = { (application as App).container.visibility.visible.value })
                     // the weather glass lies over every screen, the settings and the weather test included
                     val weather by weatherViewModel.state.collectAsState()
-                    GlassOverlay(weather.shownGlass, weather.frostStyle, weather.wiping, weatherViewModel::stopWiping)
+                    GlassOverlay(weather.shownGlass, weather.frostStyle, weather.wiping, weatherViewModel::stopWiping, breathMic)
                 }
             }
         }
@@ -86,12 +90,12 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         SpectrumBus.appForeground = true
-        AppVisibility.set(true)
+        (application as App).container.visibility.set(true)
     }
 
     override fun onStop() {
         SpectrumBus.appForeground = false
-        AppVisibility.set(false)
+        (application as App).container.visibility.set(false)
         super.onStop()
     }
 

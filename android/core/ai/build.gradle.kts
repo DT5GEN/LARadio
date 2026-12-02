@@ -1,0 +1,26 @@
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+
+/*
+ * AI services: profiles and their stores, request bodies and answers of the APIs, ways and spare models, fallback across services, song notes and translation prompts. The HTTP client is in the app (HttpAiAsk).
+ * Plain Kotlin (docs/PROGRESS.md D-114): the build refuses android.*, the tests run on the plain JVM.
+ */
+plugins {
+    alias(libs.plugins.kotlin.jvm)
+    alias(libs.plugins.kotlin.serialization)
+}
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_17
+    targetCompatibility = JavaVersion.VERSION_17
+}
+
+kotlin {
+    compilerOptions { jvmTarget.set(JvmTarget.JVM_17) }
+}
+
+dependencies {
+    api(project(":core:lyrics"))
+    implementation(libs.kotlinx.serialization.json)
+    implementation(libs.kotlinx.coroutines.core)
+    testImplementation(libs.junit)
+}

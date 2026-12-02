@@ -24,7 +24,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -53,18 +52,15 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.smradio.R
-import app.smradio.weather.BreathFog
-import app.smradio.weather.BreathMic
+import app.smradio.weather.BreathListener
 import app.smradio.weather.FrostStyle
 import app.smradio.weather.Glass
+import app.smradio.weather.GlassSession
 import app.smradio.weather.GlassWipe
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
-
-/** A bit of scraped-off ice falling down the glass (dp, dp per second). */
-private class Crumb(var x: Float, var y: Float, var vx: Float, var vy: Float, var life: Float, val size: Float)
 
 /** The wiped places as a soft mask: one pixel per cell, scaled up smoothly. */
 private fun maskOf(w: GlassWipe): ImageBitmap {
@@ -77,15 +73,19 @@ private fun maskOf(w: GlassWipe): ImageBitmap {
  * frame: the equalizer under it moves all the time), at half the screen resolution and scaled up smoothly. Grows
  * and melts slowly (5 s, redrawn in 5 % steps).
  *
- * [wiping] (a tap on the weather corner): touches go to the glass — a swipe scrapes the ice off (bits of it fall in a
- * hard frost), a finger held still thaws a spot; the ice grows back over a few minutes ([GlassWipe]). The mode ends
- * with "done" or after [WIPE_IDLE_MS] without a touch. Otherwise the glass takes no touches.
- * In the same mode "breathe" listens to the microphone for a few seconds (asks for it the first time): a breath fogs
- * the bottom of the glass, where the microphone is, and the fog dries up in a few seconds ([BreathFog]) — on any
- * glass, a clear one too.
+ * [wiping] (a tap on the weather corner) opens the "glass" mode: touches go to the glass, "breathe" listens to
+ * [breathListener] for a few seconds (asks for the microphone the first time). What happens is decided by
+ * [GlassSession] (plain Kotlin, tested); this function only passes it touches, time and the microphone, and draws.
+ * The mode ends with "done" or after [GlassSession.IDLE_MS] without a touch. Otherwise the glass takes no touches.
  */
 @Composable
-fun GlassOverlay(glass: Glass, style: FrostStyle, wiping: Boolean = false, onWipeDone: () -> Unit = {}) {
+fun GlassOverlay(
+    glass: Glass,
+    style: FrostStyle,
+    wiping: Boolean = false,
+    onWipeDone: () -> Unit = {},
+    breathListener: BreathListener? = null,
+) {
     val frost by animateFloatAsState(glass.frost, tween(5000), label = "frost")
     val fog by animateFloatAsState(glass.fog, tween(5000), label = "fog")
     var size by remember { mutableStateOf(IntSize.Zero) }
@@ -101,115 +101,66 @@ fun GlassOverlay(glass: Glass, style: FrostStyle, wiping: Boolean = false, onWip
         }
     }
 
-    // what has been wiped off; kept while the glass stays the same size
-    val wipe = remember(size, density) { if (size.width < 2) null else GlassWipe(size.width / density, size.height / density) }
+    // the glass mode; kept while the glass stays the same size
+    val session = remember(size, density) { if (size.width < 2) null else GlassSession(size.width / density, size.height / density) }
     var wipeTick by remember { mutableIntStateOf(0) }
-    val mask = remember(wipe, wipeTick) { wipe?.takeIf { !it.isUntouched() }?.let(::maskOf) }
-    val crumbs = remember { ArrayList<Crumb>() }
-    var crumbTick by remember { mutableIntStateOf(0) }
-    var holdAt by remember { mutableStateOf<Offset?>(null) }   // dp, while a finger is down
-    var movedAt by remember { mutableLongStateOf(0L) }
-    var touchedAt by remember { mutableLongStateOf(0L) }
+    var moveTick by remember { mutableIntStateOf(0) }
+    val mask = remember(session, wipeTick) { session?.wipe?.takeIf { !it.isUntouched() }?.let(::maskOf) }
+    var listening by remember { mutableStateOf(false) }
     val frostNow by rememberUpdatedState(frost)
     val done by rememberUpdatedState(onWipeDone)
-
-    // breathing on the glass
     val context = LocalContext.current
-    val breath = remember { BreathFog() }
-    var breathTick by remember { mutableIntStateOf(0) }
-    var listening by remember { mutableStateOf(false) }
-    val breathUntil = remember { java.util.concurrent.atomic.AtomicLong(0L) }
     val mic = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> if (ok) listening = true }
-    LaunchedEffect(listening) {
+
+    LaunchedEffect(listening, session) {
+        val s = session ?: return@LaunchedEffect
+        val ear = breathListener ?: run { listening = false; return@LaunchedEffect }
         if (!listening) return@LaunchedEffect
-        touchedAt = SystemClock.uptimeMillis()
-        BreathMic.listen(context, LISTEN_MS) { breathing -> if (breathing) breathUntil.set(SystemClock.uptimeMillis() + 150) }
+        s.touched(SystemClock.uptimeMillis())
+        ear.listen(LISTEN_MS) { breathing -> s.heard(SystemClock.uptimeMillis(), breathing) }
         listening = false
-        touchedAt = SystemClock.uptimeMillis()
+        s.touched(SystemClock.uptimeMillis())
     }
-    val breathActive = listening || breath.visible
-    LaunchedEffect(breathActive) {
-        if (!breathActive) return@LaunchedEffect
+    // the frame loop: while the mode is open, a breath is heard or drying, or crumbs are falling
+    val busy = session != null && (wiping || listening || session.breath.visible || session.crumbs.isNotEmpty())
+    LaunchedEffect(busy, wiping, session) {
+        val s = session ?: return@LaunchedEffect
+        if (!busy) return@LaunchedEffect
+        if (wiping) s.touched(SystemClock.uptimeMillis()) else s.clearCrumbs()
         var last = withFrameMillis { it }
-        while (listening || breath.visible) {
+        while (true) {
             val now = withFrameMillis { it }
-            breath.step((now - last).coerceIn(0, 100), SystemClock.uptimeMillis() < breathUntil.get())
+            val step = s.frame(now - last, SystemClock.uptimeMillis(), frostNow, wiping)
             last = now
-            breathTick++
+            if (step.wipe) wipeTick++
+            if (step.crumbs || step.breath) moveTick++
+            if (wiping && s.idle(SystemClock.uptimeMillis())) { done(); break }
+            if (!wiping && !listening && !s.breath.visible && s.crumbs.isEmpty()) break
         }
     }
-    if (picture == null && !wiping && !breath.visible) return
-
     // the ice grows back
-    LaunchedEffect(wipe) {
-        val w = wipe ?: return@LaunchedEffect
+    LaunchedEffect(session) {
+        val s = session ?: return@LaunchedEffect
         while (true) {
             delay(1000)
-            if (holdAt == null && w.regrow(1000)) wipeTick++
+            if (s.regrow(1000)) wipeTick++
         }
     }
-    // while wiping: a still finger thaws its spot, scraped bits fall
-    LaunchedEffect(wiping, wipe) {
-        val w = wipe ?: return@LaunchedEffect
-        if (!wiping) { crumbs.clear(); return@LaunchedEffect }
-        var last = withFrameMillis { it }
-        while (true) {
-            val now = withFrameMillis { it }
-            val dt = (now - last).coerceIn(0, 100)
-            last = now
-            val at = holdAt
-            if (at != null && SystemClock.uptimeMillis() - movedAt > STILL_MS && w.thaw(at.x, at.y, dt, frostNow)) wipeTick++
-            if (crumbs.isNotEmpty()) {
-                val s = dt / 1000f
-                crumbs.forEach { it.vy += 900f * s; it.x += it.vx * s; it.y += it.vy * s; it.life -= s * 1.3f }
-                crumbs.removeAll { it.life <= 0f || it.y > w.h }
-                crumbTick++
-            }
-        }
-    }
-    LaunchedEffect(wiping, touchedAt) {
-        if (!wiping) return@LaunchedEffect
-        delay(WIPE_IDLE_MS)
-        done()
-    }
+    if (picture == null && !wiping && session?.breath?.visible != true) return
 
-    val touch = if (wiping && wipe != null) Modifier.pointerInput(wipe) {
+    val touch = if (wiping && session != null) Modifier.pointerInput(session) {
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false)
             down.consume()
-            touchedAt = SystemClock.uptimeMillis()
-            movedAt = touchedAt
-            var anchor = down.position
-            holdAt = anchor / density
-            val slop = 6.dp.toPx()
+            session.down(down.position.x / density, down.position.y / density, SystemClock.uptimeMillis())
             while (true) {
                 val ev = awaitPointerEvent()
                 val c = ev.changes.firstOrNull { it.id == down.id } ?: break
                 if (!c.pressed) break
                 c.consume()
-                val p = c.position
-                if ((p - anchor).getDistance() > slop) {
-                    val a = anchor / density
-                    val b = p / density
-                    if (wipe.scrape(a.x, a.y, b.x, b.y)) {
-                        wipeTick++
-                        // scraped ice falls off in bits (more of them in a harder frost)
-                        if (frostNow > 0.4f && crumbs.size < 200) repeat(if (frostNow > 0.75f) 7 else 5) {
-                            crumbs += Crumb(
-                                b.x + (Math.random().toFloat() - 0.5f) * 12f, b.y + (Math.random().toFloat() - 0.5f) * 6f,
-                                (Math.random().toFloat() - 0.5f) * 160f, Math.random().toFloat() * 80f - 60f,
-                                0.7f + Math.random().toFloat() * 0.5f, 0.8f + Math.random().toFloat() * 2.4f,
-                            )
-                        }
-                    }
-                    anchor = p
-                    holdAt = b
-                    movedAt = SystemClock.uptimeMillis()
-                    touchedAt = movedAt
-                }
+                if (session.move(c.position.x / density, c.position.y / density, SystemClock.uptimeMillis(), frostNow)) wipeTick++
             }
-            holdAt = null
-            touchedAt = SystemClock.uptimeMillis()
+            session.up(SystemClock.uptimeMillis())
         }
     } else Modifier
 
@@ -221,6 +172,7 @@ fun GlassOverlay(glass: Glass, style: FrostStyle, wiping: Boolean = false, onWip
                 .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
                 .then(touch),
         ) {
+            if (moveTick < 0) return@Canvas   // reads the tick: falling bits and the breath redraw the glass
             val dst = IntSize(this.size.width.toInt(), this.size.height.toInt())
             val smooth = FilterQuality.Medium
             picture?.let { p ->
@@ -228,28 +180,27 @@ fun GlassOverlay(glass: Glass, style: FrostStyle, wiping: Boolean = false, onWip
                 drawImage(p.glow, dstSize = dst, filterQuality = smooth, alpha = 0.55f, colorFilter = ColorFilter.tint(Lit, BlendMode.SrcIn))
                 drawImage(p.lines, dstSize = dst, filterQuality = smooth)
             }
-            if (breathTick >= 0 && breath.visible) {
+            val s = session ?: return@Canvas
+            if (s.breath.visible) {
                 // a few soft overlapping blobs at the bottom edge: an uneven, natural fog of a breath
-                val r0 = breath.radius * this.size.width
+                val r0 = s.breath.radius * this.size.width
                 for (k in 0 until 7) {
                     val cx = this.size.width / 2 + kotlin.math.cos(k * 2.3f) * r0 * 0.35f
                     val cy = this.size.height + kotlin.math.sin(k * 1.7f) * r0 * 0.12f - r0 * 0.15f
                     val rr = (r0 * (0.7f + 0.3f * ((k * 37) % 10) / 10f)).coerceAtLeast(1f)
                     drawCircle(
-                        Brush.radialGradient(listOf(Color(ICE).copy(alpha = 0.22f * breath.level), Color.Transparent), Offset(cx, cy), rr),
+                        Brush.radialGradient(listOf(Color(ICE).copy(alpha = 0.22f * s.breath.level), Color.Transparent), Offset(cx, cy), rr),
                         radius = rr, center = Offset(cx, cy),
                     )
                 }
             }
-            val w = wipe
-            if (mask != null && w != null) {
-                val md = IntSize((w.cols * w.cell * density).toInt(), (w.rows * w.cell * density).toInt())
+            if (mask != null) {
+                val md = IntSize((s.wipe.cols * s.wipe.cell * density).toInt(), (s.wipe.rows * s.wipe.cell * density).toInt())
                 drawImage(mask, dstSize = md, filterQuality = smooth, blendMode = BlendMode.DstOut)
             }
-            if (crumbTick < 0) return@Canvas   // reads the tick: falling bits redraw the glass
-            for (c in crumbs) {
-                val s = c.size * density
-                drawRect(Color(ICE).copy(alpha = (c.life * 0.9f).coerceIn(0f, 1f)), Offset(c.x * density, c.y * density), Size(s, s))
+            for (c in s.crumbs) {
+                val px = c.size * density
+                drawRect(Color(ICE).copy(alpha = (c.life * 0.9f).coerceIn(0f, 1f)), Offset(c.x * density, c.y * density), Size(px, px))
             }
         }
         if (wiping) {
@@ -264,10 +215,12 @@ fun GlassOverlay(glass: Glass, style: FrostStyle, wiping: Boolean = false, onWip
                     textAlign = TextAlign.Center,
                 )
                 Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(stringResource(if (listening) R.string.weather_breath_listening else R.string.weather_breath), listening, Lit) {
-                        if (listening) return@FilterChip
-                        val granted = androidx.core.content.ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
-                        if (granted) listening = true else mic.launch(Manifest.permission.RECORD_AUDIO)
+                    if (breathListener != null) {
+                        FilterChip(stringResource(if (listening) R.string.weather_breath_listening else R.string.weather_breath), listening, Lit) {
+                            if (listening) return@FilterChip
+                            val granted = androidx.core.content.ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+                            if (granted) listening = true else mic.launch(Manifest.permission.RECORD_AUDIO)
+                        }
                     }
                     FilterChip(stringResource(R.string.weather_wipe_done), true, Lit) { done() }
                 }
@@ -276,6 +229,4 @@ fun GlassOverlay(glass: Glass, style: FrostStyle, wiping: Boolean = false, onWip
     }
 }
 
-private const val STILL_MS = 150L
-private const val WIPE_IDLE_MS = 20_000L
 private const val LISTEN_MS = 6_000L

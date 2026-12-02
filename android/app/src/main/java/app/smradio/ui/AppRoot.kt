@@ -46,7 +46,6 @@ import app.smradio.text.asString
 import app.smradio.ui.nav.BackStack
 import app.smradio.ui.nav.Destination
 import kotlinx.coroutines.delay
-import app.smradio.AppVisibility
 import app.smradio.BackgroundPolicy
 
 @Composable
@@ -63,6 +62,8 @@ fun AppRoot(
     notesVm: SongNotesViewModel,
     aiVm: AiServicesViewModel,
     weatherVm: WeatherViewModel,
+    /** is the app on screen (lookups ahead stop in the background, [BackgroundPolicy]) */
+    isVisible: () -> Boolean = { true },
 ) {
     val catalog by vm.catalog.collectAsState()
     val favorites by vm.favorites.collectAsState(initial = emptySet())
@@ -114,7 +115,7 @@ fun AppRoot(
     LaunchedEffect(playingRec?.id, nav.inCar) {
         if (nav.inCar) return@LaunchedEffect
         while (true) {
-            if (BackgroundPolicy.lyricsAhead(AppVisibility.visible.value, nav.inCar)) lyricsVm.load(songNow())
+            if (BackgroundPolicy.lyricsAhead(isVisible(), nav.inCar)) lyricsVm.load(songNow())
             delay(1_000)
         }
     }

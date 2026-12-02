@@ -4,8 +4,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-/** Is the app on screen (an activity started): set by [MainActivity], read by background work. */
-object AppVisibility {
+/** Is the app on screen (an activity started)? One per process, in [AppContainer]; set by [MainActivity]. */
+class AppVisibility {
     private val _visible = MutableStateFlow(false)
     val visible: StateFlow<Boolean> = _visible.asStateFlow()
 

@@ -114,3 +114,8 @@ class BreathFog {
         const val DRY_MS = 8_000L
     }
 }
+
+/** Listens for a breath for [ms]: each frame says whether it is one (the microphone in the app, a fake in tests). */
+fun interface BreathListener {
+    suspend fun listen(ms: Long, onFrame: (Boolean) -> Unit)
+}

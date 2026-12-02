@@ -39,7 +39,7 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          ./gradlew --no-daemon --stacktrace testDebugUnitTest lintDebug assembleDebug 2>&1 | tee build.log
+          ./gradlew --no-daemon --stacktrace testDebugUnitTest :core:weather:test :core:lyrics:test :core:ai:test lintDebug assembleDebug 2>&1 | tee build.log
 
       # Compiler errors and failed tests become annotations on the run page, readable without opening the raw log.
       - name: Summarize failures
@@ -64,6 +64,8 @@ jobs:
           path: |
             android/app/build/reports/
             android/app/build/test-results/
+            android/core/*/build/reports/
+            android/core/*/build/test-results/
           if-no-files-found: ignore
 
       - name: Debug APK
