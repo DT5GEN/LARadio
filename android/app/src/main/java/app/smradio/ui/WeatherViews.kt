@@ -125,29 +125,36 @@ private fun temp(t: Double): String {
     return (if (r > 0) "+" else if (r < 0) "−" else "") + kotlin.math.abs(r) + "°"
 }
 
-/** The corner under "⏭": picture and temperature; hold for 1.5 s — the week ahead. A tap says so. */
+/**
+ * The corner under "⏭": picture and temperature; hold for 1.5 s — the week ahead; a tap — wipe the glass (or a
+ * hint when there is nothing on it). [big]: the car screen.
+ */
 @Composable
-fun WeatherCorner(state: WeatherUi, onOpen: () -> Unit, onWipe: () -> Unit) {
+fun WeatherCorner(state: WeatherUi, onOpen: () -> Unit, onWipe: () -> Unit, big: Boolean = false) {
     val now = state.shown ?: return
     val context = LocalContext.current
     val hint = stringResource(R.string.weather_hold_hint)
+    // the gesture handler lives across recompositions: read the latest weather, not the first one
+    val canWipe by androidx.compose.runtime.rememberUpdatedState(state.canWipe)
+    val open by androidx.compose.runtime.rememberUpdatedState(onOpen)
+    val wipe by androidx.compose.runtime.rememberUpdatedState(onWipe)
     Row(
         Modifier.pointerInput(Unit) {
             detectTapGestures(
                 onPress = {
                     val released = withTimeoutOrNull(WEATHER_HOLD_MS) { tryAwaitRelease() }
-                    if (released == null) onOpen()
+                    if (released == null) open()
                 },
                 // a tap: wipe the glass when there is frost or fog on it, else just the hint
-                onTap = { if (state.canWipe) onWipe() else Toast.makeText(context, hint, Toast.LENGTH_SHORT).show() },
+                onTap = { if (canWipe) wipe() else Toast.makeText(context, hint, Toast.LENGTH_SHORT).show() },
             )
         }.padding(horizontal = 4.dp, vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // the test weather shows in amber, so it is not taken for the real one
         val color = if (state.test != null) Sand else Lit
-        WeatherIcon(now.sky, now.isDay, pixel = 1.1.dp, color = color)
-        Text(" " + temp(now.tempC), color = color, fontFamily = FontFamily.Monospace, fontSize = 11.sp)
+        WeatherIcon(now.sky, now.isDay, pixel = if (big) 1.8.dp else 1.1.dp, color = color)
+        Text(" " + temp(now.tempC), color = color, fontFamily = FontFamily.Monospace, fontSize = if (big) 17.sp else 11.sp)
     }
 }
 

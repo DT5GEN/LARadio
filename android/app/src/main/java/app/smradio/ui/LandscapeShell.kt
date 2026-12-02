@@ -53,6 +53,8 @@ internal fun LandscapeShell(
     onLyrics: () -> Unit = {},
     lyricsReady: Boolean = false,
     lyricsSynced: Boolean = false,
+    /** the weather at the end of the status line */
+    weather: (@Composable () -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
     Column(Modifier.fillMaxSize().background(Bg).displayCutoutPadding().navigationBarsPadding()) {
@@ -104,6 +106,10 @@ internal fun LandscapeShell(
                     Text(T.OFFICIAL, color = Sand, fontWeight = FontWeight.Bold, fontSize = 12.sp, modifier = Modifier.clickable(onClick = onOfficial).padding(start = 8.dp))
                 } else {
                     Text(ui.info.asString(), color = Muted, fontFamily = FontFamily.Monospace, fontSize = 11.sp, maxLines = 1)
+                }
+                if (weather != null) {
+                    Spacer(Modifier.width(8.dp))
+                    weather()
                 }
             }
         }
