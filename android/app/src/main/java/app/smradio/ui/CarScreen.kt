@@ -245,7 +245,10 @@ private fun CarRow(freq: String, title: String, accent: Color, active: Boolean, 
     ) {
         Box(Modifier.width(8.dp).fillMaxSize().background(accent))
         if (freq.isNotEmpty()) {
-            Text(freq, color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = if (compact) 16.sp else 20.sp, modifier = Modifier.width(if (compact) 68.dp else 88.dp).padding(start = 12.dp), maxLines = 1)
+            val freqMod = Modifier.width(if (compact) 68.dp else 88.dp).padding(start = 12.dp)
+            SegmentNumber(freq, if (compact) 15.sp else 19.sp, freqMod) {
+                Text(freq, color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = if (compact) 16.sp else 20.sp, modifier = freqMod, maxLines = 1)
+            }
         } else {
             Box(Modifier.width(12.dp))
         }

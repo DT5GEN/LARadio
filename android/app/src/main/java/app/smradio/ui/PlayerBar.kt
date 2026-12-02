@@ -204,8 +204,8 @@ internal fun InfoLine(
             modifier = Modifier.weight(1f).padding(end = 2.dp), sequence = lines, slot = 2,
         )
         txt?.invoke()
-        if (buffered > 0) StatChip(T.BUFFER, T.bufferValue(buffered))
-        if (sleepLeft != null) StatChip(T.SLEEP, T.sleepValue((sleepLeft / 60).toInt(), (sleepLeft % 60).toInt()))
+        if (buffered > 0) StatChip(T.BUFFER, T.bufferValue(buffered), number = "$buffered")
+        if (sleepLeft != null) StatChip(T.SLEEP, T.sleepValue((sleepLeft / 60).toInt(), (sleepLeft % 60).toInt()), number = clock(sleepLeft.toInt()))
         if (rec.armed) InfoChip("✕", false, Muted, onCancelArm)
         else if (rec.background != null && !rec.backgroundHere) InfoChip("■", false, Muted, onStopBackground)
         val recBusy = rec.recording || rec.armed || rec.backgroundHere
@@ -238,7 +238,7 @@ private val CHIP_HEIGHT = 36.dp
 
 /** A read-only value in a chip of the same height as the buttons: a small label over the value ("БУФЕР" / "20с"). */
 @Composable
-private fun StatChip(label: String, value: String) {
+private fun StatChip(label: String, value: String, number: String? = null) {
     Column(
         Modifier
             .padding(start = 6.dp)
@@ -249,7 +249,10 @@ private fun StatChip(label: String, value: String) {
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(label, color = Muted, fontFamily = FontFamily.Monospace, fontSize = 9.sp, lineHeight = 10.sp, maxLines = 1)
-        Text(value, color = Lit, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 11.sp, lineHeight = 13.sp, maxLines = 1)
+        val plain: @Composable () -> Unit = {
+            Text(value, color = Lit, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 11.sp, lineHeight = 13.sp, maxLines = 1)
+        }
+        if (number != null) SegmentNumber(number, 11.sp, fallback = plain) else plain()
     }
 }
 

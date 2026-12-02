@@ -89,6 +89,13 @@
     <string name="ai_test_ok">✓ ответил за %1$s с · %2$s</string>
     <!-- weather test (hidden) -->
     <string name="weather_test_section">ТЕСТ ПОГОДЫ</string>
+    <string name="segments_section">ТАБЛО (ЭКСПЕРИМЕНТ)</string>
+    <string name="segments_off">ВЫКЛ</string>
+    <string name="segments_green">ЗЕЛЁНЫЙ</string>
+    <string name="segments_amber">ЯНТАРНЫЙ</string>
+    <string name="segments_blue">СИНИЙ</string>
+    <string name="segments_red">КРАСНЫЙ</string>
+    <string name="segments_hint">Цифры — частоты станций, часы, буфер и таймер сна — шрифтом сегментного табло (DSEG): свечение и чуть видные погасшие сегменты. Пока только здесь; понравившийся цвет потом перенесём в обычные настройки.</string>
     <string name="weather_test_open">Тест «стекла по погоде» →</string>
     <string name="weather_test_title">Тест погоды</string>
     <string name="weather_test_intro">Погода, заданная вручную, вместо настоящей: стекло сразу покажет иней или запотевание. Выключите — снова настоящая погода.</string>

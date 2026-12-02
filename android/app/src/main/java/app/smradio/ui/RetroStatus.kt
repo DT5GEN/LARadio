@@ -1,6 +1,7 @@
 package app.smradio.ui
 
 import android.os.BatteryManager
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.statusBars
@@ -14,6 +15,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -50,12 +52,13 @@ fun RetroStatus(modifier: Modifier = Modifier) {
     }
     val time = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(now))
     val bat = if (battery in 0..100) "   BAT $battery%" else ""
-    Text(
-        time + bat,
-        color = if (battery in 0..14) ErrorRed else Sand,
-        fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 13.sp,
-        modifier = modifier,
-    )
+    val color = if (battery in 0..14) ErrorRed else Sand
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        SegmentNumber(time, 12.sp) {
+            Text(time, color = color, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+        }
+        Text(bat, color = color, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+    }
 }
 
 /** Height of the band at the very top that the camera cut-out (or the status bar) takes. */

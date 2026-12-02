@@ -11,8 +11,12 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
@@ -23,6 +27,8 @@ import app.smradio.ui.AiServicesViewModel
 import app.smradio.ui.AppRoot
 import app.smradio.ui.CountriesViewModel
 import app.smradio.ui.GlassOverlay
+import app.smradio.ui.LocalSegments
+import app.smradio.ui.SegmentStyle
 import app.smradio.ui.ListenViewModel
 import app.smradio.ui.LyricsViewModel
 import app.smradio.ui.PlayerViewModel
@@ -61,12 +67,19 @@ class MainActivity : ComponentActivity() {
         requestNotificationPermissionIfNeeded()
         setContent {
             RetroTheme {
-                Box(Modifier.fillMaxSize()) {
-                    AppRoot(viewModel, settingsViewModel, routingViewModel, recordingsViewModel, countriesViewModel, lyricsViewModel, savedLyricsViewModel, translationViewModel, listenViewModel, songNotesViewModel, aiServicesViewModel, weatherViewModel,
-                        isVisible = { (application as App).container.visibility.visible.value })
-                    // the weather glass lies over every screen, the settings and the weather test included
-                    val weather by weatherViewModel.state.collectAsState()
-                    GlassOverlay(weather.shownGlass, weather.frostStyle, weather.wiping, weatherViewModel::stopWiping, breathMic)
+                // the segment display style (experimental, hidden menu): numbers in the DSEG font
+                val display = remember { getSharedPreferences("display", MODE_PRIVATE) }
+                var segments by remember { mutableStateOf(SegmentStyle.of(display.getString("segments", null))) }
+                CompositionLocalProvider(LocalSegments provides segments) {
+                    Box(Modifier.fillMaxSize()) {
+                        AppRoot(viewModel, settingsViewModel, routingViewModel, recordingsViewModel, countriesViewModel, lyricsViewModel, savedLyricsViewModel, translationViewModel, listenViewModel, songNotesViewModel, aiServicesViewModel, weatherViewModel,
+                            isVisible = { (application as App).container.visibility.visible.value },
+                            segments = segments,
+                            onSegments = { segments = it; display.edit().putString("segments", it.name).apply() })
+                        // the weather glass lies over every screen, the settings and the weather test included
+                        val weather by weatherViewModel.state.collectAsState()
+                        GlassOverlay(weather.shownGlass, weather.frostStyle, weather.wiping, weatherViewModel::stopWiping, breathMic)
+                    }
                 }
             }
         }
