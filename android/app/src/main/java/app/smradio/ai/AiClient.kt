@@ -23,11 +23,15 @@ interface AiAsk {
  * and no station proxy fallback. [vpnCount] is the number of VPN profiles the user has.
  */
 class HttpAiAsk(private val client: (Int) -> OkHttpClient, private val vpnCount: () -> Int) : AiAsk {
+    /** per service: the way that answered last; per way: when it last failed by the network (dead VPN profiles) */
+    private val lastGood = java.util.concurrent.ConcurrentHashMap<String, Int>()
+    private val failedAt = java.util.concurrent.ConcurrentHashMap<Int, Long>()
+
     override suspend fun ask(profile: AiProfile, system: String, user: String, deep: Boolean): AiAnswer = withContext(Dispatchers.IO) {
         val base = profile.baseUrl.trim().trimEnd('/')
         if (base.isEmpty()) throw UserError(UiText.res(R.string.ai_no_address), "no base url")
         if (profile.apiKey.isBlank()) throw UserError(UiText.res(R.string.ai_no_key), "no key")
-        val ways = AiRoutes.plan(profile.route, vpnCount())
+        val ways = AiRoutes.order(AiRoutes.plan(profile.route, vpnCount()), lastGood[profile.id], failedAt, System.currentTimeMillis())
         if (ways.isEmpty()) throw UserError(UiText.res(R.string.ai_no_vpn), "no VPN profiles")
         val models = AiRoutes.models(profile, deep)
         if (models.isEmpty()) throw UserError(UiText.res(R.string.ai_no_model_name), "no model")
@@ -42,7 +46,15 @@ class HttpAiAsk(private val client: (Int) -> OkHttpClient, private val vpnCount:
             busy = false
             for ((n, model) in models.withIndex()) {
                 try {
-                    return@withContext once(http, profile, base, model, system, user, deep)
+                    val answer = try {
+                        once(http, profile, base, model, system, user, deep)
+                    } catch (e: Refused) {
+                        // a free router picks some model each time: an empty answer is worth one more try
+                        if (e.why == "empty") once(http, profile, base, model, system, user, deep) else throw e
+                    }
+                    lastGood[profile.id] = way
+                    failedAt.remove(way)
+                    return@withContext answer
                 } catch (e: Refused) {
                     DebugLog.w("AI", "${profile.name} · $model · $where: HTTP ${e.code}: ${e.why}")
                     last = e.error
@@ -55,6 +67,7 @@ class HttpAiAsk(private val client: (Int) -> OkHttpClient, private val vpnCount:
                     // the network or this way out failed: the next way may work
                     DebugLog.w("AI", "${profile.name} · $model · $where: ${e.message}")
                     last = e
+                    failedAt[way] = System.currentTimeMillis()
                     continue@ways
                 }
             }

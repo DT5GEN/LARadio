@@ -408,16 +408,22 @@ fun AppRoot(
             enter = slideInVertically { it } + fadeIn(),
             exit = slideOutVertically { it } + fadeOut(),
         ) {
+            // a saved recording plays: the same page as from "saved lyrics" — "▶ СЛУШАТЬ" plays its paragraphs, and the
+            // offset is the recording's own (kept), not the radio song's
+            val playingNow = playingRec
             LyricsScreen(
                 state = lyricsState,
-                offsetMs = lyricsOffset,
+                offsetMs = playingNow?.let { listenOffsets[it.id] ?: 0L } ?: lyricsOffset,
                 position = songPosition,
                 playing = songPlaying,
                 landscape = landscape,
-                onShift = lyricsVm::shift,
-                onSetOffset = lyricsVm::setOffset,
+                onShift = { d -> if (playingNow != null) listenVm.shift(playingNow.id, d) else lyricsVm.shift(d) },
+                onSetOffset = { v -> if (playingNow != null) listenVm.set(playingNow.id, v) else lyricsVm.setOffset(v) },
                 onRetry = { lyricsVm.load(songNow()) },
                 onBack = back,
+                listenFrom = playingNow?.let { recordingLabel(it) },
+                listenDurationMs = playingNow?.durationSec?.takeIf { it > 0 }?.let { it * 1000L },
+                onPlayClip = { range -> playingNow?.let { vm.playClip(it.id, range.startMs, range.endMs) } },
                 saved = lyricsState.song?.takeIf { lyricsReady }?.let { savedLyricsVm.isSaved(it, savedLyrics) },
                 onToggleSave = {
                     val s = lyricsState.song

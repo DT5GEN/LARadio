@@ -27,6 +27,15 @@ object AiRoutes {
         return (own + AiKinds.of(p.kind).spare).distinct()
     }
 
+    /** a way that failed by the network is tried last for this long */
+    const val COOL_MS = 10 * 60_000L
+
+    /** The way that answered last first, then the others in their order, the ones that failed lately last. */
+    fun order(ways: List<Int>, lastGood: Int?, failedAt: Map<Int, Long>, now: Long): List<Int> {
+        fun bad(w: Int) = failedAt[w]?.let { now - it < COOL_MS } == true
+        return ways.sortedWith(compareBy<Int> { if (it == lastGood) 0 else if (bad(it)) 2 else 1 })
+    }
+
     fun nextModel(code: Int) = code == 429 || code == 404 || code in 500..599
     fun nextRoute(code: Int) = code == 403 || code == 451
 

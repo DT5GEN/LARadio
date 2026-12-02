@@ -2,6 +2,7 @@ package app.smradio.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
@@ -11,6 +12,7 @@ import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -54,11 +56,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
@@ -144,7 +149,8 @@ fun LyricsScreen(
     var translateMode by rememberSaveable(reader) { mutableStateOf(reader) }
     // the reader with a recording: taps play paragraphs from it, a hold on the sung line sets the offset
     var listenMode by rememberSaveable { mutableStateOf(false) }
-    val canListen = reader && listenFrom != null && state.lyrics?.lines?.isNotEmpty() == true
+    // the reader with a recording of the song, or the page of a saved recording that plays now
+    val canListen = listenFrom != null && state.lyrics?.lines?.isNotEmpty() == true
     val listening = canListen && listenMode
     val noteOpen = notes?.kind != null
     // back closes the answer first, then the lyrics
@@ -503,11 +509,15 @@ private fun SyncedLines(
     LazyColumn(modifier.fillMaxWidth(), state = listState, contentPadding = PaddingValues(top = 8.dp, bottom = 8.dp + bottomPad)) {
         itemsIndexed(lines) { i, line ->
             val near = current >= 0 && kotlin.math.abs(i - current) <= 2
+            val translating = i in busy
             val translatedLine = overrides[i]
             // a translated paragraph spread over fewer lines leaves the rest empty
             if (translatedLine != null && translatedLine.isEmpty()) return@itemsIndexed
+            Box(Modifier.fillMaxWidth()) {
+            // a line being translated: a slow oscilloscope wave deep under it
+            if (translating) TranslatingWave(Modifier.matchParentSize())
             Text(
-                (translatedLine ?: line.text.ifEmpty { if (plain) "" else "♪" }) + if (i in busy) "  …" else "",
+                translatedLine ?: line.text.ifEmpty { if (plain) "" else "♪" },
                 color = when {
                     translatedLine != null -> if (i == current) Star else Sand
                     i == current -> Lit
@@ -521,6 +531,35 @@ private fun SyncedLines(
                 modifier = Modifier.fillMaxWidth()
                     .combinedClickable(onLongClick = onLineHold?.let { hold -> { hold(i) } }) { onLineTap(i) }.padding(vertical = if (plain && line.text.isEmpty()) 2.dp else 5.dp),
             )
+            }
+        }
+    }
+}
+
+/**
+ * Three thin green sine waves, like a sound wave slowed down on an oscilloscope, drifting slowly under a line while
+ * it is translated; soft (blurred where the system can) and faint, so the text stays readable on top.
+ */
+@Composable
+private fun TranslatingWave(modifier: Modifier) {
+    val t = rememberInfiniteTransition(label = "wave")
+    val phase by t.animateFloat(0f, (2 * Math.PI).toFloat(), infiniteRepeatable(tween(2600, easing = LinearEasing)), label = "wave-phase")
+    val breath by t.animateFloat(0.55f, 1f, infiniteRepeatable(tween(1300), RepeatMode.Reverse), label = "wave-breath")
+    Canvas(modifier.blur(1.5.dp)) {
+        val mid = size.height / 2
+        val stroke = Stroke(width = 1.4.dp.toPx())
+        val waves = listOf(Triple(0.22f, 1.0f, 0f), Triple(0.15f, 1.7f, 1.3f), Triple(0.10f, 2.6f, 2.4f))
+        for ((k, w) in waves.withIndex()) {
+            val (amp, cycles, shift) = w
+            val path = Path()
+            var x = 0f
+            while (x <= size.width) {
+                val a = (x / size.width) * cycles * 2 * Math.PI.toFloat() + phase * (1 + k * 0.35f) + shift
+                val y = mid + kotlin.math.sin(a) * size.height * amp * breath
+                if (x == 0f) path.moveTo(x, y) else path.lineTo(x, y)
+                x += 6f
+            }
+            drawPath(path, Lit.copy(alpha = 0.26f - k * 0.06f), style = stroke)
         }
     }
 }
