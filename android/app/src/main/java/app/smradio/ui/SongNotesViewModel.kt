@@ -77,6 +77,8 @@ class SongNotesViewModel(
 
     /** The button: open the answer if it is there (or why it failed), start the request otherwise. */
     fun request(kind: SongPrompts.Kind, song: Song, lyrics: String?, language: String) {
+        // the button is on the page of this song
+        onPage = song to language
         val a = Ask(kind, song, lyrics, language)
         val key = a.key
         val s = _state.value
