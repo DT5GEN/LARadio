@@ -81,7 +81,7 @@ class AppContainer(context: Context) {
     /** lives as long as the process: background work that must not depend on a screen */
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     val settingsRepository: SettingsRepository = PersistentSettings(settings, prefs::saveSettings, appScope)
-    val health = HealthScanner(catalogRepo, catalogRepo.checker, { net.isOnline }, appScope, { proxy.isLocked(it) })
+    val health = HealthScanner(catalogRepo, catalogRepo.checker, { net.isOnline }, appScope, { proxy.isLocked(it) }, AppVisibility.visible)
 
     init {
         // saved settings and equalizer are read off the main thread; nothing waits for them
@@ -209,8 +209,12 @@ class App : Application() {
             cm.registerDefaultNetworkCallback(object : android.net.ConnectivityManager.NetworkCallback() {
                 override fun onAvailable(network: android.net.Network) = DebugLog.i("Net", "сеть доступна: ${container.net.describe()}")
                 override fun onLost(network: android.net.Network) = DebugLog.w("Net", "сеть потеряна")
-                override fun onCapabilitiesChanged(network: android.net.Network, caps: android.net.NetworkCapabilities) =
-                    DebugLog.i("Net", "параметры сети: ${container.net.describe()}")
+                // the system calls back every few seconds as its speed guess moves: log only real changes
+                private val filter = app.smradio.playback.NetLogFilter()
+                override fun onCapabilitiesChanged(network: android.net.Network, caps: android.net.NetworkCapabilities) {
+                    val d = container.net.describe()
+                    if (filter.shouldLog(d)) DebugLog.i("Net", "параметры сети: $d")
+                }
             })
         } catch (t: Throwable) {
             DebugLog.e("Net", "не удалось следить за сетью", t)
