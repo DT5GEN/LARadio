@@ -1,0 +1,85 @@
+package app.smradio.weather
+
+import app.smradio.ui.WeatherViewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Before
+import org.junit.Test
+
+/** The weather shown in the corner and used by the glass: fetched every few minutes, or set by hand for a test. */
+@OptIn(ExperimentalCoroutinesApi::class)
+class WeatherViewModelTest {
+    private class FakeSource : WeatherSource {
+        var fetches = 0
+        var temp = -3.0
+        override suspend fun fetch(city: City): Weather {
+            fetches++
+            return Weather(WeatherNow(temp, 70, 3, true, false), emptyList(), fetches.toLong())
+        }
+        override suspend fun search(name: String) = listOf(City(name, "", 1.0, 2.0))
+    }
+
+    private class MemoryPrefs : WeatherPrefs {
+        override var enabled = true
+        override var city: City = WeatherPrefs.DEFAULT_CITY
+        override var intervalMin = WeatherInterval.DEFAULT_MIN
+        override var test: TestWeather? = null
+    }
+
+    private val dispatcher = StandardTestDispatcher()
+    private val source = FakeSource()
+    private val prefs = MemoryPrefs()
+
+    @Before fun setUp() = Dispatchers.setMain(dispatcher)
+    @After fun tearDown() = Dispatchers.resetMain()
+
+    @Test fun `the weather is fetched at once and again after the interval`() = runTest(dispatcher) {
+        val vm = WeatherViewModel(source, prefs, io = dispatcher)
+        runCurrent()
+        assertEquals(1, source.fetches)
+        advanceTimeBy(15 * 60_000L + 1)
+        assertEquals(2, source.fetches)
+        vm.stop()
+    }
+
+    @Test fun `switched off it fetches nothing and shows nothing`() = runTest(dispatcher) {
+        prefs.enabled = false
+        val vm = WeatherViewModel(source, prefs, io = dispatcher)
+        advanceTimeBy(60 * 60_000L)
+        assertEquals(0, source.fetches)
+        assertNull(vm.state.value.weather)
+        vm.stop()
+    }
+
+    @Test fun `another city or interval is saved and fetched again`() = runTest(dispatcher) {
+        val vm = WeatherViewModel(source, prefs, io = dispatcher)
+        runCurrent()
+        vm.pickCity(City("Oslo", "Norway", 59.9, 10.7))
+        runCurrent()
+        assertEquals("Oslo", prefs.city.name)
+        assertEquals(2, source.fetches)
+        vm.stepInterval(+5)
+        assertEquals(20, prefs.intervalMin)
+        vm.stop()
+    }
+
+    @Test fun `a test weather drives the glass instead of the real one`() = runTest(dispatcher) {
+        val vm = WeatherViewModel(source, prefs, io = dispatcher)
+        runCurrent()
+        assertEquals(0.4f, vm.state.value.glass.frost, 0.05f)
+        vm.setTest(TestWeather(tempC = -15.0, humidity = 90, fog = false))
+        assertEquals(1f, vm.state.value.glass.frost)
+        vm.setTest(null)
+        assertEquals(0.4f, vm.state.value.glass.frost, 0.05f)
+        vm.stop()
+    }
+}
