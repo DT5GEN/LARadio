@@ -61,6 +61,12 @@ class AiServicesViewModel(
         _tests.update { it - id }
     }
 
+    /** Auto → only VPN → direct → auto. */
+    fun cycleRoute(id: String) {
+        store.save(AiConfig(store.config.value.profiles.map { if (it.id == id) it.copy(route = app.smradio.ai.AiRoutes.cycle(it.route)) else it }))
+        _tests.update { it - id }
+    }
+
     /** Up (-1) or down (+1) in the order of tries. */
     fun move(id: String, delta: Int) {
         val list = store.config.value.profiles.toMutableList()

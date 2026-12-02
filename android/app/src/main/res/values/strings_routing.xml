@@ -74,5 +74,9 @@
     <string name="ai_add">＋ ДОБАВИТЬ СЕРВИС</string>
     <string name="ai_privacy">Ключи хранятся только на телефоне и не попадают в резервную копию Google. В запросе сервису уходят название песни, исполнитель и текст.</string>
     <string name="ai_testing">… спрашиваю</string>
+    <string name="ai_route_auto">ПУТЬ: АВТО</string>
+    <string name="ai_route_vpn">ПУТЬ: ТОЛЬКО VPN</string>
+    <string name="ai_route_direct">ПУТЬ: НАПРЯМУЮ</string>
+    <string name="ai_route_hint">«Авто»: напрямую, а если сервис не пускает из страны (403) или не открывается — через VPN-профили по очереди. «Только VPN»: сразу через профили, без попытки напрямую. Если модель перегружена (429), пробуется следующая: в поле модели можно перечислить несколько через запятую.</string>
     <string name="ai_test_ok">✓ ответил за %1$s с · %2$s</string>
 </resources>

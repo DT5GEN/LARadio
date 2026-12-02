@@ -19,4 +19,6 @@ interface LyricsSearch {
 /** Translates a piece of lyrics into the language [to] (BCP-47 code), detecting the source language itself. */
 interface Translator {
     suspend fun translate(text: String, to: String): String
+    /** Several paragraphs at once (an AI service does them in one request); by default one by one. */
+    suspend fun translateMany(texts: List<String>, to: String): List<String> = texts.map { translate(it, to) }
 }

@@ -16,6 +16,8 @@ data class AiProfile(
     val apiKey: String,
     val model: String,
     val deepModel: String = "",
+    /** [AiRoutes.AUTO] (direct, then through the VPN profiles), [AiRoutes.VPN] or [AiRoutes.DIRECT_ONLY] */
+    val route: String = AiRoutes.AUTO,
 ) {
     val deep: String get() = deepModel.ifBlank { model }
 }
@@ -31,12 +33,13 @@ object AiKinds {
     const val CLAUDE = "claude"
     const val OPENAI = "openai"
 
-    data class Kind(val id: String, val label: String, val baseUrl: String, val model: String, val deepModel: String)
+    /** [spare]: models tried when the chosen one is busy or gone (free models are often overloaded) */
+    data class Kind(val id: String, val label: String, val baseUrl: String, val model: String, val deepModel: String, val spare: List<String> = emptyList())
 
     val ALL = listOf(
         // "openrouter/free" picks a free model that is up right now (free models come and go)
         Kind(OPENROUTER, "OpenRouter", "https://openrouter.ai/api/v1", "openrouter/free", "openrouter/free"),
-        Kind(ZAI, "Z.ai", "https://api.z.ai/api/paas/v4", "glm-4.7-flash", "glm-4.7-flash"),
+        Kind(ZAI, "Z.ai", "https://api.z.ai/api/paas/v4", "glm-4.7-flash", "glm-4.7-flash", spare = listOf("glm-4.5-flash")),
         Kind(CLAUDE, "Claude", "https://api.anthropic.com/v1", "claude-haiku-5-5", "claude-sonnet-5-5"),
         Kind(OPENAI, "OpenAI-совместимый", "", "", ""),
     )

@@ -11,6 +11,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -111,6 +112,10 @@ fun LyricsScreen(
     onToggleParagraph: (Int) -> Unit = {},
     onTranslateAll: () -> Unit = {},
     onLanguage: (String) -> Unit = {},
+    /** "✦ ИИ" translation is offered (an AI service is connected) */
+    aiTranslate: Boolean = false,
+    onEngine: (String) -> Unit = {},
+    onHintShown: () -> Unit = {},
 ) {
     val currentPosition by rememberUpdatedState(position)
     val isPlaying by rememberUpdatedState(playing)
@@ -154,11 +159,10 @@ fun LyricsScreen(
             .topInset()
             .padding(horizontal = 16.dp),
     ) {
-        // the top strip: drag down to close
-        Box(
+        // the title row: drag down to close; the star belongs to the title, the controls are at the bottom
+        Row(
             Modifier
                 .fillMaxWidth()
-                .height(40.dp)
                 .pointerInput(Unit) {
                     detectVerticalDragGestures(
                         onDragStart = { dragging = true },
@@ -166,63 +170,30 @@ fun LyricsScreen(
                         onDragEnd = { dragging = false; if (drag > closeAt) onBack() else drag = 0f },
                         onDragCancel = { dragging = false; drag = 0f },
                     )
-                },
+                }
+                .padding(top = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(Modifier.align(Alignment.Center).size(width = 40.dp, height = 4.dp).clip(RoundedCornerShape(2.dp)).background(Muted.copy(alpha = 0.6f)))
+            if (saved != null) {
+                Text(
+                    if (saved) "★" else "☆", color = Star, fontSize = 26.sp,
+                    modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onToggleSave).padding(end = 8.dp),
+                )
+            }
+            Text(
+                stringResource(R.string.lyrics_title), color = TextMain, fontSize = if (landscape) 22.sp else 28.sp, fontWeight = FontWeight.ExtraBold,
+                maxLines = 1, modifier = Modifier.weight(1f),
+            )
             Text(
                 stringResource(R.string.lyrics_close), color = Sand, fontWeight = FontWeight.Bold, fontSize = 20.sp,
-                modifier = Modifier.align(Alignment.CenterEnd).clip(RoundedCornerShape(8.dp)).clickable(onClick = onBack).padding(horizontal = 12.dp, vertical = 4.dp),
+                modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onBack).padding(horizontal = 12.dp, vertical = 4.dp),
             )
-            // star (save to "saved lyrics") and copy the whole text
-            Row(Modifier.align(Alignment.CenterStart), verticalAlignment = Alignment.CenterVertically) {
-                if (saved != null) {
-                    Text(
-                        if (saved) "★" else "☆", color = Star, fontSize = 24.sp,
-                        modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onToggleSave).padding(horizontal = 8.dp, vertical = 2.dp),
-                    )
-                }
-                state.lyrics?.let { l ->
-                    if (l.lines.isNotEmpty() || !l.plain.isNullOrBlank()) {
-                        val clipboard = LocalClipboardManager.current
-                        val context = LocalContext.current
-                        val copied = stringResource(R.string.lyrics_copied)
-                        Text(
-                            // with four buttons in the strip the copy button is only its sign
-                            if (canListen) "⧉" else stringResource(R.string.lyrics_copy), color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 12.sp,
-                            modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable {
-                                clipboard.setText(AnnotatedString(lyricsText(state.song, l)))
-                                android.widget.Toast.makeText(context, copied, android.widget.Toast.LENGTH_SHORT).show()
-                            }.padding(horizontal = 8.dp, vertical = 6.dp),
-                        )
-                        if (translation != null) {
-                            Text(
-                                stringResource(R.string.lyrics_translate), color = if (translateMode) Bg else Sand,
-                                fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 12.sp,
-                                modifier = Modifier.padding(start = 4.dp).clip(RoundedCornerShape(8.dp))
-                                    .background(if (translateMode) Sand else Bg)
-                                    .clickable { translateMode = !translateMode; if (translateMode) listenMode = false }
-                                    .padding(horizontal = 8.dp, vertical = 6.dp),
-                            )
-                        }
-                        if (canListen) {
-                            Text(
-                                stringResource(R.string.lyrics_listen), color = if (listening) Bg else Sand,
-                                fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 12.sp,
-                                modifier = Modifier.padding(start = 4.dp).clip(RoundedCornerShape(8.dp))
-                                    .background(if (listening) Sand else Bg)
-                                    .clickable { listenMode = !listenMode; if (listenMode) translateMode = false }
-                                    .padding(horizontal = 8.dp, vertical = 6.dp),
-                            )
-                        }
-                    }
-                }
-            }
         }
-        Text(stringResource(R.string.lyrics_title), color = TextMain, fontSize = if (landscape) 22.sp else 28.sp, fontWeight = FontWeight.ExtraBold)
         state.song?.let {
-            Text(
-                "${it.artist} — ${it.title}", color = Sand, fontFamily = FontFamily.Monospace, fontSize = 13.sp,
-                maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp),
+            // one line that scrolls like the station line in the player
+            MarqueeText(
+                "${it.artist} — ${it.title}", Sand, 13.sp,
+                modifier = Modifier.fillMaxWidth().padding(top = 2.dp), fontFamily = FontFamily.Monospace,
             )
         }
         if (notes != null && state.song != null && !noteOpen) {
@@ -250,8 +221,21 @@ fun LyricsScreen(
             out
         }
         val busyLines = remember(translation, paragraphs) { translation?.busy?.flatMap { paragraphs.getOrNull(it).orEmpty() }?.toSet().orEmpty() }
+        // the AI services were removed while "✦ ИИ" was chosen: back to the translation on the phone
+        LaunchedEffect(aiTranslate, translation?.engine) {
+            if (!aiTranslate && translation?.engine == TranslationViewModel.ENGINE_AI) onEngine(TranslationViewModel.ENGINE_DEVICE)
+        }
+        // how translation works: the first times only, until a translation has worked
+        val hintNow = remember(translateMode) { translateMode && translation?.hint == true }
+        LaunchedEffect(hintNow) { if (hintNow) onHintShown() }
         if (translation != null && translateMode && textLines.isNotEmpty() && !noteOpen) {
-            TranslationBar(translation, onTranslateAll, onLanguage)
+            val err = translation.error
+            when {
+                err != null -> Note(err.asString())
+                hintNow && translation.translated.isEmpty() -> Note(stringResource(
+                    if (translation.engine == TranslationViewModel.ENGINE_AI) R.string.lyrics_translate_hint_ai else R.string.lyrics_translate_hint,
+                ))
+            }
         }
         Column(Modifier.weight(1f).fillMaxWidth().padding(top = 10.dp)) {
             if (notes != null && noteOpen) SongNotePanel(notes, onNoteAgain, onNoteClose, Modifier.weight(1f)) else when {
@@ -312,10 +296,69 @@ fun LyricsScreen(
                 ShiftButton(stringResource(R.string.lyrics_plus_big)) { onShift(BIG_STEP_MS) }
             }
         }
-        Text(
-            stringResource(R.string.lyrics_source), color = Muted.copy(alpha = 0.6f), fontFamily = FontFamily.Monospace, fontSize = 10.sp,
-            modifier = Modifier.padding(bottom = 6.dp),
-        )
+        // the controls, under the thumb
+        val l = state.lyrics
+        if (l != null && !noteOpen && (l.lines.isNotEmpty() || !l.plain.isNullOrBlank())) {
+            val clipboard = LocalClipboardManager.current
+            val context = LocalContext.current
+            val copied = stringResource(R.string.lyrics_copied)
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = 2.dp, bottom = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically,
+            ) {
+                ControlChip(stringResource(R.string.lyrics_copy)) {
+                    clipboard.setText(AnnotatedString(lyricsText(state.song, l)))
+                    android.widget.Toast.makeText(context, copied, android.widget.Toast.LENGTH_SHORT).show()
+                }
+                if (translation != null) {
+                    ControlChip(stringResource(R.string.lyrics_translate), translateMode) { translateMode = !translateMode; if (translateMode) listenMode = false }
+                }
+                if (canListen) {
+                    ControlChip(stringResource(R.string.lyrics_listen), listening) { listenMode = !listenMode; if (listenMode) translateMode = false }
+                }
+                if (translation != null && translateMode) {
+                    LanguageChip(translation.language, onLanguage)
+                    ControlChip(stringResource(R.string.lyrics_translate_all), onClick = onTranslateAll)
+                    if (aiTranslate) {
+                        val ai = translation.engine == TranslationViewModel.ENGINE_AI
+                        ControlChip(stringResource(if (ai) R.string.lyrics_engine_ai else R.string.lyrics_engine_device), ai) {
+                            onEngine(if (ai) TranslationViewModel.ENGINE_DEVICE else TranslationViewModel.ENGINE_AI)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** A control under the text: all the same low height (caps text plus a few pixels), lit when on. */
+@Composable
+private fun ControlChip(text: String, on: Boolean = false, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(8.dp)
+    Text(
+        text, color = if (on) Bg else Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1,
+        modifier = Modifier
+            .clip(shape)
+            .background(if (on) Sand else Bg)
+            .border(BorderStroke(1.dp, Sand.copy(alpha = if (on) 1f else 0.5f)), shape)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 4.dp),
+    )
+}
+
+@Composable
+private fun LanguageChip(language: String, onLanguage: (String) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        ControlChip((LANGUAGES.firstOrNull { it.first == language }?.second ?: language) + " ▾") { open = true }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }, containerColor = Panel) {
+            for ((code, name) in LANGUAGES) {
+                DropdownMenuItem(
+                    text = { Text(name, color = if (code == language) Sand else TextMain) },
+                    onClick = { open = false; if (code != language) onLanguage(code) },
+                )
+            }
+        }
     }
 }
 
@@ -377,30 +420,6 @@ private val LANGUAGES = listOf(
     "ru" to "Русский", "en" to "English", "uk" to "Українська", "es" to "Español", "de" to "Deutsch", "fr" to "Français",
     "it" to "Italiano", "pt" to "Português", "pl" to "Polski", "tr" to "Türkçe", "zh" to "中文", "ja" to "日本語", "ko" to "한국어",
 )
-
-/** Under the title while translating: the language, "the whole song", the hint and an error if any. */
-@Composable
-private fun TranslationBar(t: TranslationState, onAll: () -> Unit, onLanguage: (String) -> Unit) {
-    var open by remember { mutableStateOf(false) }
-    Column(Modifier.fillMaxWidth().padding(top = 8.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box {
-                ShiftButton((LANGUAGES.firstOrNull { it.first == t.language }?.second ?: t.language) + " ▾") { open = true }
-                DropdownMenu(expanded = open, onDismissRequest = { open = false }, containerColor = Panel) {
-                    for ((code, name) in LANGUAGES) {
-                        DropdownMenuItem(
-                            text = { Text(name, color = if (code == t.language) Sand else TextMain) },
-                            onClick = { open = false; if (code != t.language) onLanguage(code) },
-                        )
-                    }
-                }
-            }
-            Spacer(Modifier.width(8.dp))
-            ShiftButton(stringResource(R.string.lyrics_translate_all), onAll)
-        }
-        Note(t.error?.asString() ?: stringResource(R.string.lyrics_translate_hint))
-    }
-}
 
 /** The whole text for the clipboard: "Artist — Title", then the lines (or the plain text). */
 private fun lyricsText(song: app.smradio.lyrics.Song?, l: app.smradio.lyrics.Lyrics): String {

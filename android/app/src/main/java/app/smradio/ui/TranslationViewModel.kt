@@ -29,6 +29,10 @@ data class TranslationState(
     val shown: Set<Int> = emptySet(),
     val busy: Set<Int> = emptySet(),
     val error: UiText? = null,
+    /** [TranslationViewModel.ENGINE_DEVICE] (ML Kit on the phone) or [TranslationViewModel.ENGINE_AI] */
+    val engine: String = TranslationViewModel.ENGINE_DEVICE,
+    /** show how translation works (the first times only) */
+    val hint: Boolean = false,
 )
 
 /**
@@ -45,17 +49,22 @@ class TranslationViewModel(
     interface LanguagePref {
         fun get(): String
         fun set(code: String)
+        fun engine(): String = ENGINE_DEVICE
+        fun setEngine(engine: String) {}
+        fun hintsShown(): Int = MAX_HINTS
+        fun setHintsShown(n: Int) {}
     }
-
-    private val _state = MutableStateFlow(TranslationState(language.get()))
-    val state: StateFlow<TranslationState> = _state.asStateFlow()
 
     private var songKey: String? = null
     private var paragraphs: List<String> = emptyList()
     private val jobs = ArrayList<Job>()
 
-    /** translations already made in this session, per song and language: coming back to a song costs nothing */
+    /** translations already made in this session, per song, language and engine: coming back to a song costs nothing */
     private val done = HashMap<String, Map<Int, String>>()
+
+    private val _state = MutableStateFlow(fresh(language.get()))
+    val state: StateFlow<TranslationState> = _state.asStateFlow()
+
 
     /** The song on screen and its paragraphs; a different song starts with its originals. */
     fun bind(songKey: String, paragraphs: List<String>) {
@@ -95,24 +104,53 @@ class TranslationViewModel(
     private fun reset(code: String) {
         jobs.forEach { it.cancel() }
         jobs.clear()
-        _state.value = TranslationState(code, translated = done["$songKey|$code"].orEmpty())
+        _state.value = fresh(code)
+    }
+
+    private fun fresh(code: String): TranslationState {
+        val engine = language.engine()
+        return TranslationState(code, translated = done["$songKey|$code|$engine"].orEmpty(), engine = engine, hint = language.hintsShown() < MAX_HINTS)
+    }
+
+    /** On the phone or by an AI service; each keeps its own translations. */
+    fun setEngine(engine: String) {
+        if (engine == language.engine()) return
+        language.setEngine(engine)
+        reset(_state.value.language)
+    }
+
+    /** The screen showed the hint once more. */
+    fun hintShown() {
+        val n = language.hintsShown() + 1
+        language.setHintsShown(n)
+        if (n >= MAX_HINTS) _state.value = _state.value.copy(hint = false)
+    }
+
+    private fun worked() {
+        if (language.hintsShown() < MAX_HINTS) language.setHintsShown(MAX_HINTS)
     }
 
     private fun translate(indices: List<Int>) {
         val key = songKey
         val lang = _state.value.language
+        val engine = _state.value.engine
         _state.value = _state.value.let { it.copy(busy = it.busy + indices, error = null) }
+        // an AI service gets the paragraphs in a few requests (limits are per request); ML Kit one by one, so the
+        // first paragraphs appear while the rest is still being translated
+        val groups = if (engine == ENGINE_AI) indices.chunked(AI_GROUP) else indices.map { listOf(it) }
         jobs += viewModelScope.launch {
-            for (i in indices) {
+            for (group in groups) {
                 try {
-                    val text = withContext(io) { translator.translate(paragraphs[i], lang) }
-                    if (key != songKey || lang != _state.value.language) return@launch
-                    _state.value = _state.value.let { it.copy(translated = it.translated + (i to text), shown = it.shown + i, busy = it.busy - i) }
-                    done["$key|$lang"] = _state.value.translated
+                    val texts = withContext(io) { translator.translateMany(group.map { paragraphs[it] }, lang) }
+                    if (key != songKey || lang != _state.value.language || engine != _state.value.engine) return@launch
+                    val got = group.zip(texts).toMap()
+                    _state.value = _state.value.let { it.copy(translated = it.translated + got, shown = it.shown + group, busy = it.busy - group.toSet(), hint = false) }
+                    done["$key|$lang|$engine"] = _state.value.translated
+                    worked()
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    DebugLog.w("Lyrics", "перевод абзаца ${i + 1} на $lang: ${e.message}")
+                    DebugLog.w("Lyrics", "перевод абзацев ${group.map { it + 1 }} на $lang ($engine): ${e.message}")
                     _state.value = _state.value.let {
                         it.copy(busy = it.busy - indices.toSet(), error = UiText.res(R.string.lyrics_translate_error, e.userText(UiText.res(R.string.error_generic))))
                     }
@@ -123,8 +161,17 @@ class TranslationViewModel(
     }
 
     companion object {
+        const val ENGINE_DEVICE = "device"
+        const val ENGINE_AI = "ai"
+        const val MAX_HINTS = 2
+        /** paragraphs per request to an AI service */
+        const val AI_GROUP = 12
+
         fun factory(container: AppContainer, context: Context): ViewModelProvider.Factory = viewModelFactory {
-            initializer { TranslationViewModel(container.translator, PrefsLanguage(context)) }
+            initializer {
+                val prefs = PrefsLanguage(context)
+                TranslationViewModel(app.smradio.ai.SwitchingTranslator(container.translator, container.aiTranslator) { prefs.engine() == ENGINE_AI }, prefs)
+            }
         }
     }
 }
@@ -134,4 +181,8 @@ private class PrefsLanguage(context: Context) : TranslationViewModel.LanguagePre
     private val prefs = context.applicationContext.getSharedPreferences("translation", Context.MODE_PRIVATE)
     override fun get(): String = prefs.getString("language", null) ?: "ru"
     override fun set(code: String) { prefs.edit().putString("language", code).apply() }
+    override fun engine(): String = prefs.getString("engine", null) ?: TranslationViewModel.ENGINE_DEVICE
+    override fun setEngine(engine: String) { prefs.edit().putString("engine", engine).apply() }
+    override fun hintsShown(): Int = prefs.getInt("hints", 0)
+    override fun setHintsShown(n: Int) { prefs.edit().putInt("hints", n).apply() }
 }

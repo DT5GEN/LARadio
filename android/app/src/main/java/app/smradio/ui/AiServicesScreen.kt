@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.sp
 import app.smradio.R
 import app.smradio.ai.AiConfig
 import app.smradio.ai.AiKinds
+import app.smradio.ai.AiRoutes
 import app.smradio.text.UiText
 import app.smradio.text.asString
 
@@ -62,6 +63,7 @@ fun AiServicesScreen(
     onRemove: (String) -> Unit,
     onMove: (String, Int) -> Unit,
     onTest: (String) -> Unit,
+    onRoute: (String) -> Unit,
     onBack: () -> Unit,
 ) {
     var kind by remember { mutableStateOf(AiKinds.OPENROUTER) }
@@ -95,11 +97,24 @@ fun AiServicesScreen(
                     }
                     Row(Modifier.padding(top = 8.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         FilterChip(stringResource(R.string.proxy_test), false, Lit) { onTest(p.id) }
+                        FilterChip(
+                            stringResource(
+                                when (p.route) {
+                                    AiRoutes.VPN -> R.string.ai_route_vpn
+                                    AiRoutes.DIRECT_ONLY -> R.string.ai_route_direct
+                                    else -> R.string.ai_route_auto
+                                },
+                            ),
+                            p.route != AiRoutes.AUTO, Sand,
+                        ) { onRoute(p.id) }
                         if (i > 0) FilterChip("↑", false, Sand) { onMove(p.id, -1) }
                         if (i < config.profiles.size - 1) FilterChip("↓", false, Sand) { onMove(p.id, 1) }
                         FilterChip(stringResource(R.string.proxy_remove), false, ErrorRed) { toRemove = p.id }
                     }
                 }
+            }
+            if (config.profiles.isNotEmpty()) {
+                Text(stringResource(R.string.ai_route_hint), color = Muted.copy(alpha = 0.8f), fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(bottom = 8.dp))
             }
             config.profiles.firstOrNull { it.id == toRemove }?.let { p ->
                 AlertDialog(

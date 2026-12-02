@@ -311,6 +311,9 @@ fun AppRoot(
                         onToggleParagraph = translationVm::toggle,
                         onTranslateAll = translationVm::toggleAll,
                         onLanguage = translationVm::setLanguage,
+                        aiTranslate = aiConfig.profiles.isNotEmpty(),
+                        onEngine = translationVm::setEngine,
+                        onHintShown = translationVm::hintShown,
                     )
                 }
             }
@@ -320,7 +323,7 @@ fun AppRoot(
             Destination.AiServices -> {
                 AiServicesScreen(
                     config = aiConfig, tests = aiTests,
-                    onAdd = aiVm::add, onRemove = aiVm::remove, onMove = aiVm::move, onTest = aiVm::test,
+                    onAdd = aiVm::add, onRemove = aiVm::remove, onMove = aiVm::move, onTest = aiVm::test, onRoute = aiVm::cycleRoute,
                     onBack = back,
                 )
             }
@@ -436,6 +439,9 @@ fun AppRoot(
                 onToggleParagraph = translationVm::toggle,
                 onTranslateAll = translationVm::toggleAll,
                 onLanguage = translationVm::setLanguage,
+                aiTranslate = aiConfig.profiles.isNotEmpty(),
+                onEngine = translationVm::setEngine,
+                onHintShown = translationVm::hintShown,
                 notes = notes,
                 onNote = { k -> explain(k, lyricsState.song, lyricsState.lyrics) },
                 onNoteAgain = notesVm::again,
