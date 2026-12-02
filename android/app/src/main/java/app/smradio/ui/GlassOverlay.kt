@@ -1,6 +1,10 @@
 package app.smradio.ui
 
+import android.Manifest
+import android.content.pm.PackageManager
 import android.os.SystemClock
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -9,6 +13,8 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
@@ -29,6 +35,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.CompositingStrategy
@@ -38,6 +45,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -45,6 +53,8 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.smradio.R
+import app.smradio.weather.BreathFog
+import app.smradio.weather.BreathMic
 import app.smradio.weather.FrostStyle
 import app.smradio.weather.Glass
 import app.smradio.weather.GlassWipe
@@ -70,12 +80,14 @@ private fun maskOf(w: GlassWipe): ImageBitmap {
  * [wiping] (a tap on the weather corner): touches go to the glass — a swipe scrapes the ice off (bits of it fall in a
  * hard frost), a finger held still thaws a spot; the ice grows back over a few minutes ([GlassWipe]). The mode ends
  * with "done" or after [WIPE_IDLE_MS] without a touch. Otherwise the glass takes no touches.
+ * In the same mode "breathe" listens to the microphone for a few seconds (asks for it the first time): a breath fogs
+ * the bottom of the glass, where the microphone is, and the fog dries up in a few seconds ([BreathFog]) — on any
+ * glass, a clear one too.
  */
 @Composable
 fun GlassOverlay(glass: Glass, style: FrostStyle, wiping: Boolean = false, onWipeDone: () -> Unit = {}) {
     val frost by animateFloatAsState(glass.frost, tween(5000), label = "frost")
     val fog by animateFloatAsState(glass.fog, tween(5000), label = "fog")
-    if (frost < 0.01f && fog < 0.01f) return
     var size by remember { mutableStateOf(IntSize.Zero) }
     val qFrost = (frost * 20).roundToInt() / 20f
     val qFog = (fog * 20).roundToInt() / 20f
@@ -83,6 +95,7 @@ fun GlassOverlay(glass: Glass, style: FrostStyle, wiping: Boolean = false, onWip
     var picture by remember { mutableStateOf<GlassPicture?>(null) }
     LaunchedEffect(size, qFrost, qFog, style, density) {
         if (size.width < 2 || size.height < 2) return@LaunchedEffect
+        if (qFrost < 0.01f && qFog < 0.01f) { picture = null; return@LaunchedEffect }
         picture = withContext(Dispatchers.Default) {
             renderGlass(size.width / 2, size.height / 2, qFrost, qFog, style, density / 2)
         }
@@ -99,6 +112,33 @@ fun GlassOverlay(glass: Glass, style: FrostStyle, wiping: Boolean = false, onWip
     var touchedAt by remember { mutableLongStateOf(0L) }
     val frostNow by rememberUpdatedState(frost)
     val done by rememberUpdatedState(onWipeDone)
+
+    // breathing on the glass
+    val context = LocalContext.current
+    val breath = remember { BreathFog() }
+    var breathTick by remember { mutableIntStateOf(0) }
+    var listening by remember { mutableStateOf(false) }
+    val breathUntil = remember { java.util.concurrent.atomic.AtomicLong(0L) }
+    val mic = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> if (ok) listening = true }
+    LaunchedEffect(listening) {
+        if (!listening) return@LaunchedEffect
+        touchedAt = SystemClock.uptimeMillis()
+        BreathMic.listen(context, LISTEN_MS) { breathing -> if (breathing) breathUntil.set(SystemClock.uptimeMillis() + 150) }
+        listening = false
+        touchedAt = SystemClock.uptimeMillis()
+    }
+    val breathActive = listening || breath.visible
+    LaunchedEffect(breathActive) {
+        if (!breathActive) return@LaunchedEffect
+        var last = withFrameMillis { it }
+        while (listening || breath.visible) {
+            val now = withFrameMillis { it }
+            breath.step((now - last).coerceIn(0, 100), SystemClock.uptimeMillis() < breathUntil.get())
+            last = now
+            breathTick++
+        }
+    }
+    if (picture == null && !wiping && !breath.visible) return
 
     // the ice grows back
     LaunchedEffect(wipe) {
@@ -176,12 +216,26 @@ fun GlassOverlay(glass: Glass, style: FrostStyle, wiping: Boolean = false, onWip
                 .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
                 .then(touch),
         ) {
-            val p = picture ?: return@Canvas
             val dst = IntSize(this.size.width.toInt(), this.size.height.toInt())
             val smooth = FilterQuality.Medium
-            drawImage(p.haze, dstSize = dst, filterQuality = smooth)
-            drawImage(p.glow, dstSize = dst, filterQuality = smooth, alpha = 0.55f, colorFilter = ColorFilter.tint(Lit, BlendMode.SrcIn))
-            drawImage(p.lines, dstSize = dst, filterQuality = smooth)
+            picture?.let { p ->
+                drawImage(p.haze, dstSize = dst, filterQuality = smooth)
+                drawImage(p.glow, dstSize = dst, filterQuality = smooth, alpha = 0.55f, colorFilter = ColorFilter.tint(Lit, BlendMode.SrcIn))
+                drawImage(p.lines, dstSize = dst, filterQuality = smooth)
+            }
+            if (breathTick >= 0 && breath.visible) {
+                // a few soft overlapping blobs at the bottom edge: an uneven, natural fog of a breath
+                val r0 = breath.radius * this.size.width
+                for (k in 0 until 7) {
+                    val cx = this.size.width / 2 + kotlin.math.cos(k * 2.3f) * r0 * 0.35f
+                    val cy = this.size.height + kotlin.math.sin(k * 1.7f) * r0 * 0.12f - r0 * 0.15f
+                    val rr = (r0 * (0.7f + 0.3f * ((k * 37) % 10) / 10f)).coerceAtLeast(1f)
+                    drawCircle(
+                        Brush.radialGradient(listOf(Color(ICE).copy(alpha = 0.22f * breath.level), Color.Transparent), Offset(cx, cy), rr),
+                        radius = rr, center = Offset(cx, cy),
+                    )
+                }
+            }
             val w = wipe
             if (mask != null && w != null) {
                 val md = IntSize((w.cols * w.cell * density).toInt(), (w.rows * w.cell * density).toInt())
@@ -199,11 +253,17 @@ fun GlassOverlay(glass: Glass, style: FrostStyle, wiping: Boolean = false, onWip
                     .background(Color(0xCC07120B), RoundedCornerShape(10.dp)).padding(horizontal = 14.dp, vertical = 10.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
+                val frosted = glass.frost > 0.02f || glass.fog > 0.02f
                 Text(
-                    stringResource(R.string.weather_wipe_hint), color = TextMain, fontSize = 12.sp, lineHeight = 16.sp,
+                    stringResource(if (frosted) R.string.weather_wipe_hint else R.string.weather_breath_hint), color = TextMain, fontSize = 12.sp, lineHeight = 16.sp,
                     textAlign = TextAlign.Center,
                 )
-                Box(Modifier.padding(top = 6.dp)) {
+                Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(stringResource(if (listening) R.string.weather_breath_listening else R.string.weather_breath), listening, Lit) {
+                        if (listening) return@FilterChip
+                        val granted = androidx.core.content.ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+                        if (granted) listening = true else mic.launch(Manifest.permission.RECORD_AUDIO)
+                    }
                     FilterChip(stringResource(R.string.weather_wipe_done), true, Lit) { done() }
                 }
             }
@@ -213,3 +273,4 @@ fun GlassOverlay(glass: Glass, style: FrostStyle, wiping: Boolean = false, onWip
 
 private const val STILL_MS = 150L
 private const val WIPE_IDLE_MS = 20_000L
+private const val LISTEN_MS = 6_000L

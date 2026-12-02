@@ -135,7 +135,7 @@ fun WeatherCorner(state: WeatherUi, onOpen: () -> Unit, onWipe: () -> Unit, big:
     val context = LocalContext.current
     val hint = stringResource(R.string.weather_hold_hint)
     // the gesture handler lives across recompositions: read the latest weather, not the first one
-    val canWipe by androidx.compose.runtime.rememberUpdatedState(state.canWipe)
+    val canWipe by androidx.compose.runtime.rememberUpdatedState(state.glassShown)
     val open by androidx.compose.runtime.rememberUpdatedState(onOpen)
     val wipe by androidx.compose.runtime.rememberUpdatedState(onWipe)
     Row(
@@ -145,7 +145,7 @@ fun WeatherCorner(state: WeatherUi, onOpen: () -> Unit, onWipe: () -> Unit, big:
                     val released = withTimeoutOrNull(WEATHER_HOLD_MS) { tryAwaitRelease() }
                     if (released == null) open()
                 },
-                // a tap: wipe the glass when there is frost or fog on it, else just the hint
+                // a tap: the glass mode (wipe, breathe) when the glass layer is on, else just the hint
                 onTap = { if (canWipe) wipe() else Toast.makeText(context, hint, Toast.LENGTH_SHORT).show() },
             )
         }.padding(horizontal = 4.dp, vertical = 2.dp),
