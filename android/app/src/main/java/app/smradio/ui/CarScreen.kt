@@ -97,6 +97,7 @@ fun CarScreen(
         ui.reconnecting -> stringResource(R.string.car_reconnecting)
         ui.buffering -> stringResource(R.string.car_connecting)
         behind && ui.isPlaying -> stringResource(R.string.car_from_buffer, LiveDelay.label(ui.behindSec)) + (ui.track?.let { " · $it" }.orEmpty())
+        behind && LiveDelay.isMissing(ui.missedSec) -> stringResource(R.string.car_paused_missed, LiveDelay.label(ui.behindSec), LiveDelay.missedMin(ui.missedSec))
         behind -> stringResource(R.string.car_paused_behind, LiveDelay.label(ui.behindSec))
         ui.track != null -> ui.track
         ui.isPlaying -> stringResource(R.string.car_on_air)

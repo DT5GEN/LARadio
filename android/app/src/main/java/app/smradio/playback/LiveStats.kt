@@ -9,4 +9,7 @@ object LiveStats {
 
     /** Seconds the listener is behind the live broadcast (see [LiveDelay]); 0 = on air. */
     val behindSec = MutableStateFlow(0)
+
+    /** While paused: seconds of the broadcast the full buffer could not keep (see [LiveDelay.missedMs]). */
+    val missedSec = MutableStateFlow(0)
 }
