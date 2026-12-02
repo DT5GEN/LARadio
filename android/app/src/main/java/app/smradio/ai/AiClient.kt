@@ -32,17 +32,22 @@ class HttpAiAsk(private val client: (Int) -> OkHttpClient, private val vpnCount:
         val models = AiRoutes.models(profile, deep)
         if (models.isEmpty()) throw UserError(UiText.res(R.string.ai_no_model_name), "no model")
         var last: Exception? = null
+        var busy = false
         ways@ for (way in ways) {
+            // every model of the last way was busy: the service is overloaded, another way out will not help —
+            // better let the next service answer (AiFallback) than wait through all the VPN profiles
+            if (busy) break
             val http = try { client(way) } catch (e: IOException) { last = e; continue }
             val where = if (way == AiRoutes.DIRECT) "напрямую" else "через VPN ${way + 1}"
-            for (model in models) {
+            busy = false
+            for ((n, model) in models.withIndex()) {
                 try {
                     return@withContext once(http, profile, base, model, system, user, deep)
                 } catch (e: Refused) {
                     DebugLog.w("AI", "${profile.name} · $model · $where: HTTP ${e.code}: ${e.why}")
                     last = e.error
                     when {
-                        AiRoutes.nextModel(e.code) -> continue
+                        AiRoutes.nextModel(e.code) -> { if (n == models.lastIndex) busy = true; continue }
                         AiRoutes.nextRoute(e.code) -> continue@ways
                         else -> throw e.error
                     }

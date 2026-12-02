@@ -1,9 +1,15 @@
 package app.smradio.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -39,6 +45,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -48,12 +55,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -103,6 +117,8 @@ fun LyricsScreen(
     onNote: (SongPrompts.Kind) -> Unit = {},
     onNoteAgain: () -> Unit = {},
     onNoteClose: () -> Unit = {},
+    /** the page shows this song: light the buttons of its kept answers */
+    onNotesSeen: () -> Unit = {},
     /** star state; null hides the star (nothing to save yet) */
     saved: Boolean? = null,
     onToggleSave: () -> Unit = {},
@@ -196,10 +212,23 @@ fun LyricsScreen(
                 modifier = Modifier.fillMaxWidth().padding(top = 2.dp), fontFamily = FontFamily.Monospace,
             )
         }
-        if (notes != null && state.song != null && !noteOpen) {
+        val noteLang = translation?.language ?: "ru"
+        if (notes != null) LaunchedEffect(state.song, noteLang) { if (state.song != null) onNotesSeen() }
+        val songNow = state.song
+        if (notes != null && songNow != null && !noteOpen) {
+            val song = songNow
+            fun gem(kind: SongPrompts.Kind): Gem {
+                val key = SongNotesViewModel.keyOf(kind, song, noteLang)
+                return when {
+                    key in notes.pending -> Gem.BUSY
+                    key in notes.failed -> Gem.FAILED
+                    key in notes.ready -> Gem.READY
+                    else -> Gem.IDLE
+                }
+            }
             Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(stringResource(R.string.ai_gist_button), false, Hot) { onNote(SongPrompts.Kind.GIST) }
-                FilterChip(stringResource(R.string.ai_deep_button), false, Hot) { onNote(SongPrompts.Kind.DEEP) }
+                NoteButton(stringResource(R.string.ai_gist), gem(SongPrompts.Kind.GIST), Ruby) { onNote(SongPrompts.Kind.GIST) }
+                NoteButton(stringResource(R.string.ai_deep), gem(SongPrompts.Kind.DEEP), Lit) { onNote(SongPrompts.Kind.DEEP) }
             }
         }
         val lyrics = state.lyrics
@@ -237,104 +266,158 @@ fun LyricsScreen(
                 ))
             }
         }
-        Column(Modifier.weight(1f).fillMaxWidth().padding(top = 10.dp)) {
-            if (notes != null && noteOpen) SongNotePanel(notes, onNoteAgain, onNoteClose, Modifier.weight(1f)) else when {
-                state.song == null -> Note(stringResource(R.string.lyrics_no_song))
-                state.loading -> Note(stringResource(R.string.lyrics_loading))
-                state.error != null -> {
-                    Note(stringResource(R.string.lyrics_error, state.error.asString()))
-                    FilterChip(stringResource(R.string.lyrics_retry), false, Sand, onRetry)
-                }
-                state.notFound -> Note(stringResource(R.string.lyrics_not_found))
-                lyrics == null -> Unit
-                lyrics?.instrumental == true -> Note(stringResource(R.string.lyrics_instrumental))
-                lines.isEmpty() -> {
-                    if (!reader) Note(stringResource(R.string.lyrics_plain_only))
-                    SyncedLines(textLines, null, now, Modifier.weight(1f), overrides, busyLines, plain = true) { i ->
-                        if (translateMode) paragraphOf[i]?.let(onToggleParagraph)
+        // the text runs under the controls: they lie on dark glass, 60 % dark at the top edge to solid at the bottom,
+        // so the next lines show through a little (the same idea as the glass header of the countries screen)
+        var footerH by remember { mutableIntStateOf(0) }
+        val footerDp = with(LocalDensity.current) { footerH.toDp() }
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            Column(Modifier.fillMaxSize().padding(top = 10.dp)) {
+                if (notes != null && noteOpen) SongNotePanel(notes, onNoteAgain, onNoteClose, Modifier.weight(1f)) else when {
+                    state.song == null -> Note(stringResource(R.string.lyrics_no_song))
+                    state.loading -> Note(stringResource(R.string.lyrics_loading))
+                    state.error != null -> {
+                        Note(stringResource(R.string.lyrics_error, state.error.asString()))
+                        FilterChip(stringResource(R.string.lyrics_retry), false, Sand, onRetry)
                     }
-                }
-                else -> {
-                    val heard = pos
-                    val tapped = manual
-                    val shown = when {
-                        heard != null -> heard + offsetMs
-                        tapped != null -> tapped.first + (now - tapped.second)
-                        else -> null
+                    state.notFound -> Note(stringResource(R.string.lyrics_not_found))
+                    lyrics == null -> Unit
+                    lyrics?.instrumental == true -> Note(stringResource(R.string.lyrics_instrumental))
+                    lines.isEmpty() -> {
+                        if (!reader) Note(stringResource(R.string.lyrics_plain_only))
+                        SyncedLines(textLines, null, now, Modifier.weight(1f), overrides, busyLines, plain = true, bottomPad = footerDp) { i ->
+                            if (translateMode) paragraphOf[i]?.let(onToggleParagraph)
+                        }
                     }
-                    if (listening) Note(stringResource(R.string.lyrics_listen_hint, listenFrom.orEmpty()))
-                    else if (!reader && !translateMode) Note(stringResource(if (heard == null && tapped == null) R.string.lyrics_no_position else R.string.lyrics_tap_hint))
-                    val holdSung: (Int) -> Unit = { i -> heard?.let { onSetOffset(lines[i].timeMs - it) } }
-                    val onHold = if (listening) holdSung else null
-                    SyncedLines(lines, if (reader && !listening) null else shown, now, Modifier.weight(1f), overrides, busyLines, plain = false, onLineHold = onHold) { i ->
-                        val lineAt = lines[i].timeMs
-                        when {
-                            translateMode -> paragraphOf[i]?.let(onToggleParagraph)
-                            listening -> paragraphOf[i]?.let { p ->
-                                ParagraphClip.of(lines, paragraphs[p], offsetMs, listenDurationMs)?.let(onPlayClip)
+                    else -> {
+                        val heard = pos
+                        val tapped = manual
+                        val shown = when {
+                            heard != null -> heard + offsetMs
+                            tapped != null -> tapped.first + (now - tapped.second)
+                            else -> null
+                        }
+                        if (listening) Note(stringResource(R.string.lyrics_listen_hint, listenFrom.orEmpty()))
+                        else if (!reader && !translateMode) Note(stringResource(if (heard == null && tapped == null) R.string.lyrics_no_position else R.string.lyrics_tap_hint))
+                        val holdSung: (Int) -> Unit = { i -> heard?.let { onSetOffset(lines[i].timeMs - it) } }
+                        val onHold = if (listening) holdSung else null
+                        SyncedLines(lines, if (reader && !listening) null else shown, now, Modifier.weight(1f), overrides, busyLines, plain = false, onLineHold = onHold, bottomPad = footerDp) { i ->
+                            val lineAt = lines[i].timeMs
+                            when {
+                                translateMode -> paragraphOf[i]?.let(onToggleParagraph)
+                                listening -> paragraphOf[i]?.let { p ->
+                                    ParagraphClip.of(lines, paragraphs[p], offsetMs, listenDurationMs)?.let(onPlayClip)
+                                }
+                                reader -> Unit
+                                heard != null -> onSetOffset(lineAt - heard)
+                                else -> manual = lineAt to System.currentTimeMillis()
                             }
-                            reader -> Unit
-                            heard != null -> onSetOffset(lineAt - heard)
-                            else -> manual = lineAt to System.currentTimeMillis()
                         }
                     }
                 }
             }
-        }
-        if (lines.isNotEmpty() && (!reader || listening) && !noteOpen) {
-            Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                ShiftButton(stringResource(R.string.lyrics_minus_big)) { onShift(-BIG_STEP_MS) }
-                ShiftButton(stringResource(R.string.lyrics_minus_small)) { onShift(-SMALL_STEP_MS) }
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(stringResource(R.string.lyrics_shift_label), color = Muted, fontFamily = FontFamily.Monospace, fontSize = 10.sp)
-                    Text(
-                        stringResource(R.string.lyrics_shift, String.format(Locale.US, "%+.1f", offsetMs / 1000.0)),
-                        color = TextMain, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 13.sp,
-                    )
-                }
-                ShiftButton(stringResource(R.string.lyrics_plus_small)) { onShift(SMALL_STEP_MS) }
-                ShiftButton(stringResource(R.string.lyrics_plus_big)) { onShift(BIG_STEP_MS) }
-            }
-        }
-        // the controls, under the thumb
-        val l = state.lyrics
-        if (l != null && !noteOpen && (l.lines.isNotEmpty() || !l.plain.isNullOrBlank())) {
-            val clipboard = LocalClipboardManager.current
-            val context = LocalContext.current
-            val copied = stringResource(R.string.lyrics_copied)
-            // all buttons equally wide in one row; with the translation on they shrink to signs to make room
-            val compact = translation != null && translateMode
-            Row(
-                Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically,
+            // the top edge of the text fades into the header
+            Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(22.dp).background(Brush.verticalGradient(listOf(Bg.copy(alpha = 0.7f), Color.Transparent))))
+            Column(
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .onSizeChanged { footerH = it.height }
+                    .background(Brush.verticalGradient(listOf(Bg.copy(alpha = 0.6f), Bg))),
             ) {
-                val cell = Modifier.weight(1f)
-                ControlChip(stringResource(if (compact) R.string.lyrics_copy_sign else R.string.lyrics_copy_short), modifier = cell) {
-                    clipboard.setText(AnnotatedString(lyricsText(state.song, l)))
-                    android.widget.Toast.makeText(context, copied, android.widget.Toast.LENGTH_SHORT).show()
-                }
-                if (translation != null) {
-                    ControlChip(stringResource(if (compact) R.string.lyrics_translate_sign else R.string.lyrics_translate), translateMode, cell) {
-                        translateMode = !translateMode; if (translateMode) listenMode = false
+                if (lines.isNotEmpty() && (!reader || listening) && !noteOpen) {
+                    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                        ShiftButton(stringResource(R.string.lyrics_minus_big)) { onShift(-BIG_STEP_MS) }
+                        ShiftButton(stringResource(R.string.lyrics_minus_small)) { onShift(-SMALL_STEP_MS) }
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(stringResource(R.string.lyrics_shift_label), color = Muted, fontFamily = FontFamily.Monospace, fontSize = 10.sp)
+                            Text(
+                                stringResource(R.string.lyrics_shift, String.format(Locale.US, "%+.1f", offsetMs / 1000.0)),
+                                color = TextMain, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 13.sp,
+                            )
+                        }
+                        ShiftButton(stringResource(R.string.lyrics_plus_small)) { onShift(SMALL_STEP_MS) }
+                        ShiftButton(stringResource(R.string.lyrics_plus_big)) { onShift(BIG_STEP_MS) }
                     }
                 }
-                if (canListen) {
-                    ControlChip(stringResource(if (compact) R.string.lyrics_listen_sign else R.string.lyrics_listen), listening, cell) {
-                        listenMode = !listenMode; if (listenMode) translateMode = false
-                    }
-                }
-                if (translation != null && translateMode) {
-                    LanguageChip(translation.language, onLanguage, cell)
-                    ControlChip(stringResource(R.string.lyrics_all_short), modifier = cell, onClick = onTranslateAll)
-                    if (aiTranslate) {
-                        val ai = translation.engine == TranslationViewModel.ENGINE_AI
-                        ControlChip(stringResource(R.string.lyrics_engine_ai_short), ai, cell) {
-                            onEngine(if (ai) TranslationViewModel.ENGINE_DEVICE else TranslationViewModel.ENGINE_AI)
+                // the controls, under the thumb
+                val l = state.lyrics
+                if (l != null && !noteOpen && (l.lines.isNotEmpty() || !l.plain.isNullOrBlank())) {
+                    val clipboard = LocalClipboardManager.current
+                    val context = LocalContext.current
+                    val copied = stringResource(R.string.lyrics_copied)
+                    // all buttons equally wide in one row; with the translation on they shrink to signs to make room
+                    val compact = translation != null && translateMode
+                    Row(
+                        Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        val cell = Modifier.weight(1f)
+                        ControlChip(stringResource(if (compact) R.string.lyrics_copy_sign else R.string.lyrics_copy_short), modifier = cell) {
+                            clipboard.setText(AnnotatedString(lyricsText(state.song, l)))
+                            android.widget.Toast.makeText(context, copied, android.widget.Toast.LENGTH_SHORT).show()
+                        }
+                        if (translation != null) {
+                            ControlChip(stringResource(if (compact) R.string.lyrics_translate_sign else R.string.lyrics_translate), translateMode, cell) {
+                                translateMode = !translateMode; if (translateMode) listenMode = false
+                            }
+                        }
+                        if (canListen) {
+                            ControlChip(stringResource(if (compact) R.string.lyrics_listen_sign else R.string.lyrics_listen), listening, cell) {
+                                listenMode = !listenMode; if (listenMode) translateMode = false
+                            }
+                        }
+                        if (translation != null && translateMode) {
+                            LanguageChip(translation.language, onLanguage, cell)
+                            ControlChip(stringResource(R.string.lyrics_all_short), modifier = cell, onClick = onTranslateAll)
+                            if (aiTranslate) {
+                                val ai = translation.engine == TranslationViewModel.ENGINE_AI
+                                ControlChip(stringResource(R.string.lyrics_engine_ai_short), ai, cell) {
+                                    onEngine(if (ai) TranslationViewModel.ENGINE_DEVICE else TranslationViewModel.ENGINE_AI)
+                                }
+                            }
                         }
                     }
                 }
             }
         }
+    }
+}
+
+private enum class Gem { IDLE, BUSY, READY, FAILED }
+
+/** the glow of a ready "meaning of the song" */
+private val Ruby = Color(0xFFFF4F7B)
+
+/**
+ * "The meaning" / "the analysis": the gem in front tells the state — it turns and bounces while the request runs in
+ * the background, glows (ruby / green) when the answer is ready, is red when it failed, plain amber otherwise.
+ */
+@Composable
+private fun NoteButton(text: String, gem: Gem, glow: Color, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(16.dp)
+    var turn = 0f
+    var scale = 1f
+    if (gem == Gem.BUSY) {
+        val t = rememberInfiniteTransition(label = "gem")
+        turn = t.animateFloat(0f, 360f, infiniteRepeatable(tween(1500, easing = FastOutSlowInEasing)), label = "gem-turn").value
+        scale = t.animateFloat(1f, 1.3f, infiniteRepeatable(tween(750), RepeatMode.Reverse), label = "gem-bounce").value
+    }
+    val color = when (gem) {
+        Gem.READY -> glow
+        Gem.FAILED -> ErrorRed
+        else -> Hot
+    }
+    Row(
+        Modifier.clip(shape).border(BorderStroke(1.dp, color.copy(alpha = if (gem == Gem.READY) 0.9f else 0.5f)), shape)
+            .clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            "✦", color = color, fontSize = 15.sp,
+            style = if (gem == Gem.READY) TextStyle(shadow = Shadow(glow, Offset.Zero, 18f)) else TextStyle.Default,
+            modifier = Modifier.graphicsLayer { rotationZ = turn; scaleX = scale; scaleY = scale },
+        )
+        Text(" $text", color = Hot, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1)
     }
 }
 
@@ -387,6 +470,8 @@ private fun SyncedLines(
     plain: Boolean,
     /** a long press on a line; null: none */
     onLineHold: ((Int) -> Unit)? = null,
+    /** room under the last line for the controls lying over the text */
+    bottomPad: androidx.compose.ui.unit.Dp = 0.dp,
     onLineTap: (Int) -> Unit,
 ) {
     val current = positionMs?.let { LyricsSync.indexAt(lines, it) } ?: -1
@@ -399,7 +484,7 @@ private fun SyncedLines(
         // keep two lines of context above the current one
         if (following && current >= 0) listState.animateScrollToItem((current - 2).coerceAtLeast(0))
     }
-    LazyColumn(modifier.fillMaxWidth(), state = listState, contentPadding = PaddingValues(vertical = 8.dp)) {
+    LazyColumn(modifier.fillMaxWidth(), state = listState, contentPadding = PaddingValues(top = 8.dp, bottom = 8.dp + bottomPad)) {
         itemsIndexed(lines) { i, line ->
             val near = current >= 0 && kotlin.math.abs(i - current) <= 2
             val translatedLine = overrides[i]

@@ -74,6 +74,10 @@
     <string name="ai_add">＋ ДОБАВИТЬ СЕРВИС</string>
     <string name="ai_privacy">Ключи хранятся только на телефоне и не попадают в резервную копию Google. В запросе сервису уходят название песни, исполнитель и текст.</string>
     <string name="ai_testing">… спрашиваю</string>
+    <string name="ai_section_open">ГОТОВЫЙ ОТВЕТ</string>
+    <string name="ai_open_tap">ПО НАЖАТИЮ</string>
+    <string name="ai_open_auto">ОТКРЫВАТЬ САМ</string>
+    <string name="ai_open_mode_hint">Запрос идёт в фоне, пока вы читаете текст или слушаете дальше: кристалл на кнопке вращается. «По нажатию»: готовый ответ подсвечивает кристалл, нажатие открывает его. «Открывать сам»: ответ открывается, как только готов, если вы на странице этой песни.</string>
     <string name="ai_section_route">ПУТЬ ЗАПРОСОВ</string>
     <string name="ai_route_all_auto">АВТО</string>
     <string name="ai_route_all_vpn">ТОЛЬКО VPN</string>

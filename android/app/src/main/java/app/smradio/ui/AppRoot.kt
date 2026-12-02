@@ -95,7 +95,7 @@ fun AppRoot(
     // the buttons "the meaning" / "the analysis" exist only with at least one AI service connected
     val notes = noteState.takeIf { aiConfig.profiles.isNotEmpty() }
     val explain: (app.smradio.ai.SongPrompts.Kind, Song?, app.smradio.lyrics.Lyrics?) -> Unit = { kind, song, l ->
-        if (song != null) notesVm.show(kind, song, l?.let { x -> x.lines.joinToString("\n") { it.text }.ifBlank { x.plain.orEmpty() } }, translation.language)
+        if (song != null) notesVm.request(kind, song, l?.let { x -> x.lines.joinToString("\n") { it.text }.ifBlank { x.plain.orEmpty() } }, translation.language)
     }
     val lyricsOffset by lyricsVm.offsetMs.collectAsState()
     val songNow: () -> Song? = {
@@ -304,6 +304,7 @@ fun AppRoot(
                         onNote = { k -> explain(k, o.song, o.lyrics) },
                         onNoteAgain = notesVm::again,
                         onNoteClose = notesVm::close,
+                        onNotesSeen = { notesVm.check(o.song, translation.language) },
                         saved = savedLyricsVm.isSaved(o.song, savedLyrics),
                         onToggleSave = { savedLyricsVm.toggleSave(o.song, o.lyrics) },
                         translation = translation,
@@ -323,7 +324,7 @@ fun AppRoot(
             Destination.AiServices -> {
                 AiServicesScreen(
                     config = aiConfig, tests = aiTests,
-                    onAdd = aiVm::add, onRemove = aiVm::remove, onMove = aiVm::move, onTest = aiVm::test, onRoute = aiVm::cycleRoute, onRouteAll = aiVm::setRouteAll,
+                    onAdd = aiVm::add, onRemove = aiVm::remove, onMove = aiVm::move, onTest = aiVm::test, onRoute = aiVm::cycleRoute, onRouteAll = aiVm::setRouteAll, onAutoOpen = aiVm::setAutoOpen,
                     onBack = back,
                 )
             }
@@ -435,6 +436,7 @@ fun AppRoot(
                 onNote = { k -> explain(k, lyricsState.song, lyricsState.lyrics) },
                 onNoteAgain = notesVm::again,
                 onNoteClose = notesVm::close,
+                onNotesSeen = { lyricsState.song?.let { notesVm.check(it, translation.language) } },
             )
         }
     } }

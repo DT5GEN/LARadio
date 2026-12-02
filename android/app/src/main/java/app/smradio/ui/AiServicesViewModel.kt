@@ -68,6 +68,9 @@ class AiServicesViewModel(
         _tests.value = emptyMap()
     }
 
+    /** Open an answer by itself when it is ready, or by a tap on its glowing button. */
+    fun setAutoOpen(on: Boolean) = store.save(store.config.value.copy(autoOpen = on))
+
     /** Auto → only VPN → direct → auto. */
     fun cycleRoute(id: String) {
         store.save(store.config.value.let { c -> c.copy(profiles = c.profiles.map { if (it.id == id) it.copy(route = app.smradio.ai.AiRoutes.cycle(it.route)) else it }) })

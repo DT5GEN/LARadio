@@ -28,6 +28,8 @@ data class AiConfig(
     val profiles: List<AiProfile> = emptyList(),
     /** the route new services get ("one route for all" on the screen) */
     val route: String = AiRoutes.AUTO,
+    /** an answer opens by itself when ready (otherwise its button glows and a tap opens it) */
+    val autoOpen: Boolean = false,
 )
 
 /** What the app knows about each kind of service: where it lives, how to talk to it and sensible models. */

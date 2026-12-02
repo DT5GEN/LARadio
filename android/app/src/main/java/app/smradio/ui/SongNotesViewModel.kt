@@ -19,26 +19,39 @@ import app.smradio.lyrics.Song
 import app.smradio.text.UiText
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** The answer shown over the lyrics: which one, for which song, the text or the error. [kind] null = closed. */
+/**
+ * [kind] null = no answer open. The buttons read [pending] (the request runs: the gem turns), [ready] (the answer is
+ * kept: the gem glows) and [failed] (why it did not come). Keys are [SongNotesViewModel.keyOf].
+ */
 data class NoteState(
     val kind: SongPrompts.Kind? = null,
     val busy: Boolean = false,
     val note: SongNote? = null,
     val error: UiText? = null,
+    val pending: Set<String> = emptySet(),
+    val ready: Set<String> = emptySet(),
+    val failed: Map<String, UiText> = emptyMap(),
 )
 
-/** "The meaning of the song" and "the detailed analysis" on the lyrics page; answers are kept per song and language. */
+/**
+ * "The meaning of the song" and "the detailed analysis" on the lyrics page. A tap starts the request in the
+ * background and the page stays as it is: an answer may take a minute or two (free models are often busy), and
+ * closing the answer or the page does not stop it. When ready, the button glows and the next tap opens the
+ * answer — or it opens by itself if the user chose so ([autoOpen]) and nothing else is open. Answers are kept per
+ * song, kind and language.
+ */
 class SongNotesViewModel(
     private val explainer: SongExplainer,
     private val store: SongNotesStore,
     private val io: CoroutineDispatcher = Dispatchers.IO,
+    private val autoOpen: () -> Boolean = { false },
 ) : ViewModel() {
     private val _state = MutableStateFlow(NoteState())
     val state: StateFlow<NoteState> = _state.asStateFlow()
@@ -46,43 +59,71 @@ class SongNotesViewModel(
     /** at least one service is connected (otherwise the buttons are not shown) */
     val ready: Boolean get() = explainer.ready
 
-    private var asked: Ask? = null
-    private var job: Job? = null
-
     private data class Ask(val kind: SongPrompts.Kind, val song: Song, val lyrics: String?, val language: String) {
-        val key get() = "${SavedLyrics.keyOf(song.artist, song.title)}|${kind.id}|$language"
+        val key get() = keyOf(kind, song, language)
     }
 
-    fun show(kind: SongPrompts.Kind, song: Song, lyrics: String?, language: String) {
+    /** the answer open now, to ask it again */
+    private var opened: Ask? = null
+    /** the song on the page, for opening an answer by itself */
+    private var onPage: Pair<Song, String>? = null
+
+    /** The page shows [song]: light the buttons of the answers kept for it. */
+    fun check(song: Song, language: String) {
+        onPage = song to language
+        val kept = SongPrompts.Kind.entries.map { keyOf(it, song, language) }.filter { store.get(it) != null }
+        if (kept.isNotEmpty()) _state.update { it.copy(ready = it.ready + kept) }
+    }
+
+    /** The button: open the answer if it is there (or why it failed), start the request otherwise. */
+    fun request(kind: SongPrompts.Kind, song: Song, lyrics: String?, language: String) {
         val a = Ask(kind, song, lyrics, language)
-        asked = a
-        job?.cancel()
-        val kept = store.get(a.key)
-        if (kept != null) _state.value = NoteState(kind, note = kept) else ask(a)
+        val key = a.key
+        val s = _state.value
+        when {
+            key in s.pending -> Unit
+            s.failed[key] != null -> { opened = a; _state.update { it.copy(kind = kind, note = null, error = s.failed[key], busy = false) } }
+            else -> {
+                val kept = store.get(key)
+                if (kept != null) {
+                    opened = a
+                    _state.update { it.copy(kind = kind, note = kept, error = null, busy = false, ready = it.ready + key) }
+                } else ask(a)
+            }
+        }
     }
 
-    /** Ask again (a better answer, or after an error); the new answer replaces the kept one. */
+    /** Ask again (a better answer, or after an error); the answer closes, the button shows the new request. */
     fun again() {
-        asked?.let { job?.cancel(); ask(it) }
+        val a = opened ?: return
+        close()
+        ask(a)
     }
 
+    /** Closes the answer; a request still running goes on. */
     fun close() {
-        job?.cancel()
-        _state.value = NoteState()
+        _state.update { it.copy(kind = null, note = null, error = null, busy = false) }
     }
 
     private fun ask(a: Ask) {
-        _state.value = NoteState(a.kind, busy = true)
-        job = viewModelScope.launch {
+        val key = a.key
+        _state.update { it.copy(pending = it.pending + key, failed = it.failed - key) }
+        viewModelScope.launch {
             try {
-                val note = withContext(io) { explainer.explain(a.kind, a.song, a.lyrics, a.language).also { store.put(a.key, it) } }
+                val note = withContext(io) { explainer.explain(a.kind, a.song, a.lyrics, a.language).also { store.put(key, it) } }
                 DebugLog.i("AI", "${a.kind.id}: ${a.song.artist} — ${a.song.title} · ответил ${note.service} (${note.model}), источников ${note.sources.size}")
-                if (asked == a) _state.value = NoteState(a.kind, note = note)
+                _state.update { it.copy(pending = it.pending - key, ready = it.ready + key) }
+                val here = onPage?.let { (song, lang) -> keyOf(a.kind, song, lang) == key } ?: false
+                if (autoOpen() && here && _state.value.kind == null) {
+                    opened = a
+                    _state.update { it.copy(kind = a.kind, note = note, error = null) }
+                }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
                 DebugLog.w("AI", "${a.kind.id}: ${a.song.artist} — ${a.song.title}: ${e.message}")
-                if (asked == a) _state.value = NoteState(a.kind, error = errorText(e))
+                val why = errorText(e)
+                _state.update { it.copy(pending = it.pending - key, failed = it.failed + (key to why)) }
             }
         }
     }
@@ -97,8 +138,10 @@ class SongNotesViewModel(
     }
 
     companion object {
+        fun keyOf(kind: SongPrompts.Kind, song: Song, language: String) = "${SavedLyrics.keyOf(song.artist, song.title)}|${kind.id}|$language"
+
         fun factory(container: AppContainer): ViewModelProvider.Factory = viewModelFactory {
-            initializer { SongNotesViewModel(container.songExplainer, container.songNotes) }
+            initializer { SongNotesViewModel(container.songExplainer, container.songNotes, autoOpen = { container.aiConfig.config.value.autoOpen }) }
         }
     }
 }

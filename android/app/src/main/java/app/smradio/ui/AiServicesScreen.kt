@@ -65,6 +65,7 @@ fun AiServicesScreen(
     onTest: (String) -> Unit,
     onRoute: (String) -> Unit,
     onRouteAll: (String) -> Unit,
+    onAutoOpen: (Boolean) -> Unit,
     onBack: () -> Unit,
 ) {
     var kind by remember { mutableStateOf(AiKinds.OPENROUTER) }
@@ -95,6 +96,13 @@ fun AiServicesScreen(
                 FilterChip(stringResource(R.string.ai_route_all_direct), common == AiRoutes.DIRECT_ONLY, Lit) { onRouteAll(AiRoutes.DIRECT_ONLY) }
             }
             Text(stringResource(R.string.ai_route_hint), color = Muted, fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(top = 8.dp, bottom = 16.dp))
+
+            Text(stringResource(R.string.ai_section_open), color = Muted, fontFamily = FontFamily.Monospace, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(stringResource(R.string.ai_open_tap), !config.autoOpen, Lit) { onAutoOpen(false) }
+                FilterChip(stringResource(R.string.ai_open_auto), config.autoOpen, Lit) { onAutoOpen(true) }
+            }
+            Text(stringResource(R.string.ai_open_mode_hint), color = Muted, fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(top = 8.dp, bottom = 16.dp))
 
             Text(stringResource(R.string.ai_section_list), color = Muted, fontFamily = FontFamily.Monospace, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 8.dp))
             if (config.profiles.isEmpty()) Text(stringResource(R.string.ai_none_yet), color = Muted, fontSize = 13.sp, modifier = Modifier.padding(bottom = 8.dp))
