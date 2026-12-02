@@ -17,6 +17,7 @@
     <string name="from_buffer">ИЗ БУФЕРА</string>
     <string name="paused">ПАУЗА</string>
     <string name="hold_for_live">удерживайте ▶ — вернуться в эфир</string>
+    <string name="paused_missed">буфер полон: %1$d мин эфира не сохранились · удерживайте ▶ — в эфир</string>
     <string name="no_stream">нет прямого потока</string>
     <string name="settings">НАСТРОЙКИ</string>
     <string name="recordings">ЗАПИСИ</string>
@@ -209,6 +210,7 @@
     <string name="car_connecting">Подключение…</string>
     <string name="car_from_buffer" formatted="true">Из буфера %1$s</string>
     <string name="car_paused_behind" formatted="true">Пауза %1$s · удерживайте ▶ — в эфир</string>
+    <string name="car_paused_missed" formatted="true">Пауза %1$s · %2$d мин эфира не сохранились · удерживайте ▶ — в эфир</string>
     <string name="car_on_air">В эфире</string>
     <string name="car_paused">Пауза</string>
     <string name="car_genres">‹ ЖАНРЫ</string>

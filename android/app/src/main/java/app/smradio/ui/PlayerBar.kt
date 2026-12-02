@@ -120,6 +120,7 @@ internal fun MiniPlayer(
                     ui.offline -> T.OFFLINE
                     ui.reconnecting -> T.RECONNECTING
                     ui.buffering -> T.CONNECTING
+                    pausedBehind(ui) && LiveDelay.isMissing(ui.missedSec) -> T.missed(LiveDelay.missedMin(ui.missedSec))
                     pausedBehind(ui) -> T.HOLD_FOR_LIVE
                     ui.track != null -> ui.track
                     ui.isPlaying -> T.LIVE
@@ -379,6 +380,8 @@ internal fun statusText(ui: PlayerUi): String = when {
     ui.offline -> T.OFFLINE
     ui.reconnecting -> T.RECONNECTING
     ui.buffering -> T.CONNECTING
+    // the buffer filled up during a long pause: part of the broadcast is gone, not just "from the buffer"
+    pausedBehind(ui) && LiveDelay.isMissing(ui.missedSec) -> T.missed(LiveDelay.missedMin(ui.missedSec))
     pausedBehind(ui) -> T.HOLD_FOR_LIVE
     ui.track != null -> ui.track
     ui.isPlaying -> T.LIVE

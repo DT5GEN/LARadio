@@ -156,6 +156,8 @@ class PlaybackService : MediaLibraryService() {
                 }
                 LiveStats.behindSec.value =
                     if (player.mediaItemCount == 0) 0 else (liveDelay.behindMs(nowMs, player.totalBufferedDuration) / 1000).toInt()
+                LiveStats.missedSec.value =
+                    if (player.mediaItemCount == 0) 0 else (liveDelay.missedMs(nowMs, player.totalBufferedDuration) / 1000).toInt()
             }
             handler.postDelayed(this, BackgroundPolicy.statsTickMs(player.playWhenReady, container.visibility.visible.value))
         }
@@ -390,6 +392,7 @@ class PlaybackService : MediaLibraryService() {
         scope.cancel()
         LiveStats.bufferedSec.value = 0
         LiveStats.behindSec.value = 0
+        LiveStats.missedSec.value = 0
         session?.run {
             player.release()
             release()

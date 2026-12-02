@@ -34,7 +34,24 @@ class LiveDelay {
         return minOf(accumulatedMs + paused, bufferedMs.coerceAtLeast(0L))
     }
 
+    /**
+     * While paused: the part of the pause the buffer could not hold (it filled up and the stream stopped). After the
+     * buffer plays out, the sound jumps over this gap to the live edge. 0 while playing.
+     */
+    fun missedMs(now: Long, bufferedMs: Long): Long {
+        val since = pausedSince ?: return 0L
+        return (accumulatedMs + (now - since).coerceAtLeast(0L) - bufferedMs.coerceAtLeast(0L)).coerceAtLeast(0L)
+    }
+
     companion object {
+        /** A gap shorter than this is the buffer catching up, not worth mentioning. */
+        const val MISSED_SLACK_SEC = 30
+
+        fun isMissing(missedSec: Int): Boolean = missedSec >= MISSED_SLACK_SEC
+
+        /** whole minutes, rounded */
+        fun missedMin(missedSec: Int): Int = (missedSec + 30) / 60
+
         /** Smaller delays are not worth mentioning (stalls, start-up cushion). */
         const val SLACK_SEC = 5
 

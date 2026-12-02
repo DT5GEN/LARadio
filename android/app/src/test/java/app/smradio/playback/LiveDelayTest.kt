@@ -79,4 +79,28 @@ class LiveDelayTest {
         assertEquals("−2:15", LiveDelay.label(135))
         assertEquals("−10:00", LiveDelay.label(600))
     }
+
+    @Test fun `a pause longer than the buffer can hold leaves a gap that is gone for good`() {
+        val d = LiveDelay()
+        d.onPause(0)
+        // log 02.12: paused 31 min, the "road" buffer filled up at 11:23 and the stream stopped
+        val now = 31 * 60_000L
+        val held = (11 * 60 + 23) * 1000L
+        assertEquals(held, d.behindMs(now, held))
+        assertEquals(now - held, d.missedMs(now, held))
+        assertEquals(20, LiveDelay.missedMin(((now - held) / 1000).toInt()))
+    }
+
+    @Test fun `nothing is missed while the buffer holds the whole pause, or while playing`() {
+        val d = LiveDelay()
+        d.onPause(0)
+        assertEquals(0L, d.missedMs(60_000, bigBuffer))
+        d.onResume(60_000)
+        assertEquals(0L, d.missedMs(2_000_000, 10_000))
+    }
+
+    @Test fun `a small gap is not worth mentioning`() {
+        assertFalse(LiveDelay.isMissing(20))
+        assertTrue(LiveDelay.isMissing(LiveDelay.MISSED_SLACK_SEC))
+    }
 }

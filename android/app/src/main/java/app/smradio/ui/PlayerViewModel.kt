@@ -48,6 +48,8 @@ data class PlayerUi(
     val info: UiText = UiText.Raw(""),
     /** seconds behind the live broadcast (paused or playing from the buffer); 0 = on air */
     val behindSec: Int = 0,
+    /** while paused: seconds of the broadcast the full buffer could not keep */
+    val missedSec: Int = 0,
     /** the controls currently belong to a saved recording, not to the radio */
     val fromRecording: Boolean = false,
 )
@@ -154,6 +156,7 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
         viewModelScope.launch { LiveStats.behindSec.collect { sec -> _ui.update { it.copy(behindSec = sec) } } }
+        viewModelScope.launch { LiveStats.missedSec.collect { sec -> _ui.update { it.copy(missedSec = sec) } } }
         val token = SessionToken(app, ComponentName(app, PlaybackService::class.java))
         val future = MediaController.Builder(app, token).setListener(sessionListener).buildAsync()
         controllerFuture = future
@@ -190,6 +193,7 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
             offline = c.playWhenReady && status == PlaybackService.STATUS_OFFLINE,
             info = streamInfo(),
             behindSec = LiveStats.behindSec.value,
+            missedSec = LiveStats.missedSec.value,
         )
     }
 

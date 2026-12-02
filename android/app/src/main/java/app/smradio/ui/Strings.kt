@@ -50,6 +50,7 @@ internal object T {
     val BACK_TO_RADIO: String @Composable get() = stringResource(R.string.back_to_radio)
     @Composable fun bufferValue(sec: Int): String = stringResource(R.string.info_buffer_value, sec)
     @Composable fun sleepValue(min: Int, sec: Int): String = stringResource(R.string.info_sleep_value, min, sec)
+    @Composable fun missed(min: Int): String = stringResource(R.string.paused_missed, min)
     @Composable fun recording(time: String): String = stringResource(R.string.info_recording, time)
     @Composable fun waitingSong(time: String): String = stringResource(R.string.info_waiting_song, time)
     @Composable fun nowPlaying(title: String): String = stringResource(R.string.info_now_playing, title)
