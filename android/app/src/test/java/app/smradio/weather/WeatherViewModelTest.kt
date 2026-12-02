@@ -34,6 +34,7 @@ class WeatherViewModelTest {
         override var intervalMin = WeatherInterval.DEFAULT_MIN
         override var test: TestWeather? = null
         override var glass = true
+        override var frostStyle = FrostStyle.AUTO
     }
 
     private val dispatcher = StandardTestDispatcher()
@@ -110,6 +111,14 @@ class WeatherViewModelTest {
         vm.setGlass(false)
         assertEquals(false, prefs.glass)
         assertEquals(0f, vm.state.value.shownGlass.frost)
+        vm.stop()
+    }
+
+    @Test fun `the frost pattern is chosen in the test screen and kept`() = runTest(dispatcher) {
+        val vm = WeatherViewModel(source, prefs, io = dispatcher)
+        vm.setFrostStyle(FrostStyle.MATTE)
+        assertEquals(FrostStyle.MATTE, prefs.frostStyle)
+        assertEquals(FrostStyle.MATTE, vm.state.value.frostStyle)
         vm.stop()
     }
 }
