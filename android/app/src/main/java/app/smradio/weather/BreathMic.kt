@@ -20,9 +20,9 @@ import kotlinx.coroutines.withContext
  * has it, else the plain one): the voice-call source has a noise suppressor that silenced exactly the breath (the
  * log showed whole frames of digital silence while the user was breathing).
  */
-object BreathMic {
+class BreathMic(private val context: Context) : BreathListener {
     @SuppressLint("MissingPermission")   // checked just below
-    suspend fun listen(context: Context, ms: Long, onFrame: (Boolean) -> Unit) = withContext(Dispatchers.IO) {
+    override suspend fun listen(ms: Long, onFrame: (Boolean) -> Unit): Unit = withContext(Dispatchers.IO) {
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) return@withContext
         val rate = BreathSignal.RATE
         val n = BreathSignal.FRAME

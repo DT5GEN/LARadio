@@ -49,6 +49,9 @@ class MainActivity : ComponentActivity() {
     private val aiServicesViewModel: AiServicesViewModel by viewModels { AiServicesViewModel.factory((application as App).container) }
     private val weatherViewModel: WeatherViewModel by viewModels { WeatherViewModel.factory((application as App).container, application) }
 
+    /** the microphone for "breathe on the glass" (only while listening, a few seconds) */
+    private val breathMic by lazy { app.smradio.weather.BreathMic(applicationContext) }
+
     private val notificationPermission =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { /* playback works without it */ }
 
@@ -62,7 +65,7 @@ class MainActivity : ComponentActivity() {
                     AppRoot(viewModel, settingsViewModel, routingViewModel, recordingsViewModel, countriesViewModel, lyricsViewModel, savedLyricsViewModel, translationViewModel, listenViewModel, songNotesViewModel, aiServicesViewModel, weatherViewModel)
                     // the weather glass lies over every screen, the settings and the weather test included
                     val weather by weatherViewModel.state.collectAsState()
-                    GlassOverlay(weather.shownGlass, weather.frostStyle, weather.wiping, weatherViewModel::stopWiping)
+                    GlassOverlay(weather.shownGlass, weather.frostStyle, weather.wiping, weatherViewModel::stopWiping, breathMic)
                 }
             }
         }
