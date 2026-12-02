@@ -332,6 +332,12 @@
     <string name="lyrics_translate_error">Перевод не удался: %1$s</string>
     <string name="translate_unsupported">Этот язык перевод не поддерживает</string>
     <string name="lyrics_listen">▶ СЛУШАТЬ</string>
+    <string name="lyrics_copy_short">⧉ КОПИЯ</string>
+    <string name="lyrics_copy_sign">⧉</string>
+    <string name="lyrics_translate_sign">Аа</string>
+    <string name="lyrics_listen_sign">▶</string>
+    <string name="lyrics_all_short">⇄ ВСЁ</string>
+    <string name="lyrics_engine_ai_short">✦ ИИ</string>
     <string name="lyrics_translate_hint_ai">Нажмите на абзац — появится перевод по смыслу, нажмите ещё раз — оригинал. «Вся песня» переводит текст одним запросом.</string>
     <string name="lyrics_engine_device">ПЕРЕВОДЧИК: ОФЛАЙН</string>
     <string name="lyrics_engine_ai">ПЕРЕВОДЧИК: ✦ ИИ</string>

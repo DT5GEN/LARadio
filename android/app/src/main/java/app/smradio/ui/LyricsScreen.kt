@@ -302,26 +302,33 @@ fun LyricsScreen(
             val clipboard = LocalClipboardManager.current
             val context = LocalContext.current
             val copied = stringResource(R.string.lyrics_copied)
+            // all buttons equally wide in one row; with the translation on they shrink to signs to make room
+            val compact = translation != null && translateMode
             Row(
-                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = 2.dp, bottom = 8.dp),
+                Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically,
             ) {
-                ControlChip(stringResource(R.string.lyrics_copy)) {
+                val cell = Modifier.weight(1f)
+                ControlChip(stringResource(if (compact) R.string.lyrics_copy_sign else R.string.lyrics_copy_short), modifier = cell) {
                     clipboard.setText(AnnotatedString(lyricsText(state.song, l)))
                     android.widget.Toast.makeText(context, copied, android.widget.Toast.LENGTH_SHORT).show()
                 }
                 if (translation != null) {
-                    ControlChip(stringResource(R.string.lyrics_translate), translateMode) { translateMode = !translateMode; if (translateMode) listenMode = false }
+                    ControlChip(stringResource(if (compact) R.string.lyrics_translate_sign else R.string.lyrics_translate), translateMode, cell) {
+                        translateMode = !translateMode; if (translateMode) listenMode = false
+                    }
                 }
                 if (canListen) {
-                    ControlChip(stringResource(R.string.lyrics_listen), listening) { listenMode = !listenMode; if (listenMode) translateMode = false }
+                    ControlChip(stringResource(if (compact) R.string.lyrics_listen_sign else R.string.lyrics_listen), listening, cell) {
+                        listenMode = !listenMode; if (listenMode) translateMode = false
+                    }
                 }
                 if (translation != null && translateMode) {
-                    LanguageChip(translation.language, onLanguage)
-                    ControlChip(stringResource(R.string.lyrics_translate_all), onClick = onTranslateAll)
+                    LanguageChip(translation.language, onLanguage, cell)
+                    ControlChip(stringResource(R.string.lyrics_all_short), modifier = cell, onClick = onTranslateAll)
                     if (aiTranslate) {
                         val ai = translation.engine == TranslationViewModel.ENGINE_AI
-                        ControlChip(stringResource(if (ai) R.string.lyrics_engine_ai else R.string.lyrics_engine_device), ai) {
+                        ControlChip(stringResource(R.string.lyrics_engine_ai_short), ai, cell) {
                             onEngine(if (ai) TranslationViewModel.ENGINE_DEVICE else TranslationViewModel.ENGINE_AI)
                         }
                     }
@@ -333,24 +340,26 @@ fun LyricsScreen(
 
 /** A control under the text: all the same low height (caps text plus a few pixels), lit when on. */
 @Composable
-private fun ControlChip(text: String, on: Boolean = false, onClick: () -> Unit) {
+private fun ControlChip(text: String, on: Boolean = false, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val shape = RoundedCornerShape(8.dp)
     Text(
         text, color = if (on) Bg else Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1,
-        modifier = Modifier
+        textAlign = androidx.compose.ui.text.style.TextAlign.Center, overflow = TextOverflow.Clip,
+        modifier = modifier
             .clip(shape)
             .background(if (on) Sand else Bg)
             .border(BorderStroke(1.dp, Sand.copy(alpha = if (on) 1f else 0.5f)), shape)
             .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 4.dp),
+            .padding(horizontal = 4.dp, vertical = 4.dp),
     )
 }
 
 @Composable
-private fun LanguageChip(language: String, onLanguage: (String) -> Unit) {
+private fun LanguageChip(language: String, onLanguage: (String) -> Unit, modifier: Modifier = Modifier) {
     var open by remember { mutableStateOf(false) }
-    Box {
-        ControlChip((LANGUAGES.firstOrNull { it.first == language }?.second ?: language) + " ▾") { open = true }
+    Box(modifier) {
+        // short on the button ("РУС ▾"), the full names in the list
+        ControlChip((SHORT[language] ?: language.uppercase()) + " ▾", modifier = Modifier.fillMaxWidth()) { open = true }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }, containerColor = Panel) {
             for ((code, name) in LANGUAGES) {
                 DropdownMenuItem(
@@ -414,6 +423,11 @@ private fun SyncedLines(
         }
     }
 }
+
+private val SHORT = mapOf(
+    "ru" to "РУС", "en" to "ENG", "uk" to "УКР", "es" to "ESP", "de" to "DEU", "fr" to "FRA", "it" to "ITA",
+    "pt" to "POR", "pl" to "POL", "tr" to "TUR", "zh" to "中文", "ja" to "日本", "ko" to "한국",
+)
 
 /** Languages offered for translation (ML Kit codes); names in their own language. */
 private val LANGUAGES = listOf(

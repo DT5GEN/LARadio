@@ -24,7 +24,11 @@ data class AiProfile(
 
 /** The services in the order they are tried: the first that answers wins (see [AiFallback]). */
 @Serializable
-data class AiConfig(val profiles: List<AiProfile> = emptyList())
+data class AiConfig(
+    val profiles: List<AiProfile> = emptyList(),
+    /** the route new services get ("one route for all" on the screen) */
+    val route: String = AiRoutes.AUTO,
+)
 
 /** What the app knows about each kind of service: where it lives, how to talk to it and sensible models. */
 object AiKinds {

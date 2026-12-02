@@ -64,6 +64,7 @@ fun AiServicesScreen(
     onMove: (String, Int) -> Unit,
     onTest: (String) -> Unit,
     onRoute: (String) -> Unit,
+    onRouteAll: (String) -> Unit,
     onBack: () -> Unit,
 ) {
     var kind by remember { mutableStateOf(AiKinds.OPENROUTER) }
@@ -84,6 +85,16 @@ fun AiServicesScreen(
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
             Text(stringResource(R.string.ai_title), color = TextMain, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
             Text(stringResource(R.string.ai_intro), color = Muted, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 8.dp, bottom = 14.dp))
+
+            // one route for all services, like the mode of the station routing; each card can still differ
+            Text(stringResource(R.string.ai_section_route), color = Muted, fontFamily = FontFamily.Monospace, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 8.dp))
+            val common = config.profiles.map { it.route }.distinct().singleOrNull() ?: if (config.profiles.isEmpty()) config.route else null
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(stringResource(R.string.ai_route_all_auto), common == AiRoutes.AUTO, Lit) { onRouteAll(AiRoutes.AUTO) }
+                FilterChip(stringResource(R.string.ai_route_all_vpn), common == AiRoutes.VPN, Lit) { onRouteAll(AiRoutes.VPN) }
+                FilterChip(stringResource(R.string.ai_route_all_direct), common == AiRoutes.DIRECT_ONLY, Lit) { onRouteAll(AiRoutes.DIRECT_ONLY) }
+            }
+            Text(stringResource(R.string.ai_route_hint), color = Muted, fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(top = 8.dp, bottom = 16.dp))
 
             Text(stringResource(R.string.ai_section_list), color = Muted, fontFamily = FontFamily.Monospace, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 8.dp))
             if (config.profiles.isEmpty()) Text(stringResource(R.string.ai_none_yet), color = Muted, fontSize = 13.sp, modifier = Modifier.padding(bottom = 8.dp))
@@ -112,9 +123,6 @@ fun AiServicesScreen(
                         FilterChip(stringResource(R.string.proxy_remove), false, ErrorRed) { toRemove = p.id }
                     }
                 }
-            }
-            if (config.profiles.isNotEmpty()) {
-                Text(stringResource(R.string.ai_route_hint), color = Muted.copy(alpha = 0.8f), fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(bottom = 8.dp))
             }
             config.profiles.firstOrNull { it.id == toRemove }?.let { p ->
                 AlertDialog(
