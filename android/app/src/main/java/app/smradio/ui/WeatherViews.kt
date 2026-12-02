@@ -32,7 +32,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
@@ -46,11 +48,11 @@ import app.smradio.weather.City
 import app.smradio.weather.Sky
 import app.smradio.weather.TestWeather
 import app.smradio.weather.WeatherCodes
-import kotlinx.coroutines.withTimeoutOrNull
 import java.time.LocalDate
 import java.time.format.TextStyle
 import java.util.Locale
 import kotlin.math.roundToInt
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** 11×11 pixel pictures in the style of an electronic clock's weather display. */
 private val PICTURES: Map<String, List<String>> = run {
@@ -127,7 +129,7 @@ private fun temp(t: Double): String {
 /** The corner under "⏭": picture and temperature; hold for 1.5 s — the week ahead. A tap says so. */
 @Composable
 fun WeatherCorner(state: WeatherUi, onOpen: () -> Unit) {
-    val w = state.weather ?: return
+    val now = state.shown ?: return
     val context = LocalContext.current
     val hint = stringResource(R.string.weather_hold_hint)
     Row(
@@ -142,8 +144,10 @@ fun WeatherCorner(state: WeatherUi, onOpen: () -> Unit) {
         }.padding(horizontal = 4.dp, vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        WeatherIcon(w.now.sky, w.now.isDay, pixel = 1.1.dp)
-        Text(" " + temp(w.now.tempC), color = Lit, fontFamily = FontFamily.Monospace, fontSize = 11.sp)
+        // the test weather shows in amber, so it is not taken for the real one
+        val color = if (state.test != null) Sand else Lit
+        WeatherIcon(now.sky, now.isDay, pixel = 1.1.dp, color = color)
+        Text(" " + temp(now.tempC), color = color, fontFamily = FontFamily.Monospace, fontSize = 11.sp)
     }
 }
 
@@ -158,7 +162,14 @@ private fun fieldColors() = OutlinedTextFieldDefaults.colors(
 
 /** The "WEATHER" section of the settings: on/off, the city (search), how often to update. */
 @Composable
-fun WeatherSettings(state: WeatherUi, onEnabled: (Boolean) -> Unit, onSearch: (String) -> Unit, onPick: (City) -> Unit, onStep: (Int) -> Unit) {
+fun WeatherSettings(
+    state: WeatherUi,
+    onEnabled: (Boolean) -> Unit,
+    onSearch: (String) -> Unit,
+    onPick: (City) -> Unit,
+    onStep: (Int) -> Unit,
+    onGlass: (Boolean) -> Unit,
+) {
     var query by remember { mutableStateOf("") }
     Column(Modifier.fillMaxWidth()) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -177,6 +188,12 @@ fun WeatherSettings(state: WeatherUi, onEnabled: (Boolean) -> Unit, onSearch: (S
                     color = Muted, fontFamily = FontFamily.Monospace, fontSize = 12.sp,
                 )
             }
+            Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.weather_glass), color = Muted, fontFamily = FontFamily.Monospace, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                FilterChip(stringResource(R.string.weather_glass_on), state.glassOn, Lit) { onGlass(true) }
+                FilterChip(stringResource(R.string.weather_glass_off), !state.glassOn, Lit) { onGlass(false) }
+            }
+            Text(stringResource(R.string.weather_glass_hint), color = Muted.copy(alpha = 0.8f), fontSize = 11.sp, lineHeight = 15.sp, modifier = Modifier.padding(top = 4.dp))
             state.error?.let { Text(it.asString(), color = ErrorRed, fontFamily = FontFamily.Monospace, fontSize = 12.sp) }
             OutlinedTextField(
                 query, { query = it; onSearch(it) }, label = { Text(stringResource(R.string.weather_search)) }, singleLine = true,
@@ -289,3 +306,40 @@ fun WeatherTestScreen(state: WeatherUi, onSet: (TestWeather?) -> Unit, onBack: (
         )
     }
 }
+
+/**
+ * The weather glass over the whole app: frost from the edges and fog, drawn from a picture worked out once per
+ * change ([FrostPattern], a coarse grid scaled up smoothly). Grows and melts slowly (5 s); takes no touches.
+ */
+@Composable
+fun GlassOverlay(glass: app.smradio.weather.Glass) {
+    val frost by androidx.compose.animation.core.animateFloatAsState(glass.frost, androidx.compose.animation.core.tween(5000), label = "frost")
+    val fog by androidx.compose.animation.core.animateFloatAsState(glass.fog, androidx.compose.animation.core.tween(5000), label = "fog")
+    if (frost < 0.01f && fog < 0.01f) return
+    val density = androidx.compose.ui.platform.LocalDensity.current.density
+    var size by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
+    // in steps of 5 %: a growing frost redraws a few times, not every frame
+    val qFrost = (frost * 20).roundToInt() / 20f
+    val qFog = (fog * 20).roundToInt() / 20f
+    var picture by remember { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
+    androidx.compose.runtime.LaunchedEffect(size, qFrost, qFog) {
+        if (size.width == 0 || size.height == 0) return@LaunchedEffect
+        val cols = kotlin.math.ceil(size.width / density / GLASS_CELL_DP).toInt()
+        val rows = kotlin.math.ceil(size.height / density / GLASS_CELL_DP).toInt()
+        picture = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            val px = app.smradio.weather.FrostPattern.render(cols, rows, GLASS_CELL_DP, qFrost, qFog)
+            android.graphics.Bitmap.createBitmap(px, cols, rows, android.graphics.Bitmap.Config.ARGB_8888).asImageBitmap()
+        }
+    }
+    Canvas(Modifier.fillMaxSize().onSizeChanged { size = it }) {
+        picture?.let {
+            drawImage(
+                it, dstSize = androidx.compose.ui.unit.IntSize(this.size.width.toInt(), this.size.height.toInt()),
+                filterQuality = androidx.compose.ui.graphics.FilterQuality.Medium,
+            )
+        }
+    }
+}
+
+/** the size of one cell of the glass picture */
+private const val GLASS_CELL_DP = 2.5f

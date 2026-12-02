@@ -372,7 +372,7 @@ fun AppRoot(
                     onAdmin = { open(Destination.Proxy) },
                     onBack = back,
                     weather = {
-                        WeatherSettings(weather, weatherVm::setEnabled, weatherVm::search, weatherVm::pickCity, weatherVm::stepInterval)
+                        WeatherSettings(weather, weatherVm::setEnabled, weatherVm::search, weatherVm::pickCity, weatherVm::stepInterval, weatherVm::setGlass)
                     },
                 )
             }
@@ -508,7 +508,7 @@ fun AppRoot(
                     lyricsReady = lyricsReady,
                     lyricsSynced = lyricsSynced,
                     onLyrics = { open(Destination.Lyrics) },
-                    corner = if (weather.enabled && weather.weather != null) ({ WeatherCorner(weather) { open(Destination.Forecast) } }) else null,
+                    corner = if ((weather.enabled || weather.test != null) && weather.shown != null) ({ WeatherCorner(weather) { open(Destination.Forecast) } }) else null,
                 )
             },
         ) { padding ->

@@ -377,6 +377,10 @@
     <string name="weather_search">Другой город (поиск)</string>
     <string name="weather_interval_label">ОБНОВЛЯТЬ КАЖДЫЕ</string>
     <string name="weather_interval">%1$d мин</string>
+    <string name="weather_glass">СТЕКЛО ПО ПОГОДЕ</string>
+    <string name="weather_glass_on">ВКЛ</string>
+    <string name="weather_glass_off">ВЫКЛ</string>
+    <string name="weather_glass_hint">В мороз экран покрывается инеем от краёв (при −10 °C — весь), в туман и сырость запотевает. Скоро: стереть пальцем.</string>
     <string name="weather_hold_hint">Удерживайте — прогноз на неделю</string>
     <string name="weather_forecast_title">Прогноз</string>
     <string name="weather_night">НОЧЬ</string>

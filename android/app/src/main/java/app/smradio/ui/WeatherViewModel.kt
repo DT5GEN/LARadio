@@ -43,7 +43,16 @@ data class WeatherUi(
     val error: UiText? = null,
     val results: List<City> = emptyList(),
     val searching: Boolean = false,
-)
+    val glassOn: Boolean = true,
+) {
+    /** what the corner shows: the test weather while it is on, else the real one */
+    val shown: app.smradio.weather.WeatherNow?
+        get() = test?.let { app.smradio.weather.WeatherNow(it.tempC, it.humidity, if (it.fog) 45 else if (it.tempC <= 0) 71 else 3, true, false) }
+            ?: weather?.now
+
+    /** what the glass layer draws: nothing when switched off (a test always shows) */
+    val shownGlass: Glass get() = if (glassOn || test != null) glass else Glass.CLEAR
+}
 
 /**
  * The weather: shown in the bottom right corner (tap and hold: the week ahead) and used by the "weather glass".
@@ -54,7 +63,7 @@ class WeatherViewModel(
     private val prefs: WeatherPrefs,
     private val io: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel() {
-    private val _state = MutableStateFlow(WeatherUi(prefs.enabled, prefs.city, prefs.intervalMin, test = prefs.test).withGlass())
+    private val _state = MutableStateFlow(WeatherUi(prefs.enabled, prefs.city, prefs.intervalMin, test = prefs.test, glassOn = prefs.glass).withGlass())
     val state: StateFlow<WeatherUi> = _state.asStateFlow()
 
     private var loop: Job? = null
@@ -64,10 +73,12 @@ class WeatherViewModel(
 
     private fun WeatherUi.withGlass() = copy(glass = test?.let { Glass.of(it) } ?: weather?.now?.let { Glass.of(it) } ?: Glass.CLEAR)
 
-    private fun restart() {
+    /** [fetchNow] false: a new interval only changes the pace (tapping ±5 must not fire a request per tap) */
+    private fun restart(fetchNow: Boolean = true) {
         loop?.cancel()
         if (!prefs.enabled) return
         loop = viewModelScope.launch {
+            if (!fetchNow) delay(prefs.intervalMin * 60_000L)
             while (isActive) {
                 refresh()
                 delay(prefs.intervalMin * 60_000L)
@@ -105,7 +116,7 @@ class WeatherViewModel(
         val v = WeatherInterval.step(prefs.intervalMin, delta)
         prefs.intervalMin = v
         _state.update { it.copy(intervalMin = v) }
-        restart()
+        restart(fetchNow = false)
     }
 
     /** City search as the user types (from two letters, half a second after the last one). */
@@ -118,6 +129,11 @@ class WeatherViewModel(
             val found = try { withContext(io) { source.search(text) } } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { emptyList() }
             _state.update { it.copy(results = found, searching = false) }
         }
+    }
+
+    fun setGlass(on: Boolean) {
+        prefs.glass = on
+        _state.update { it.copy(glassOn = on) }
     }
 
     /** The hidden test: a hand-set weather for the glass; null = the real weather again. */

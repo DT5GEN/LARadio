@@ -9,6 +9,11 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -17,6 +22,7 @@ import app.smradio.playback.dsp.SpectrumBus
 import app.smradio.ui.AiServicesViewModel
 import app.smradio.ui.AppRoot
 import app.smradio.ui.CountriesViewModel
+import app.smradio.ui.GlassOverlay
 import app.smradio.ui.ListenViewModel
 import app.smradio.ui.LyricsViewModel
 import app.smradio.ui.PlayerViewModel
@@ -51,7 +57,14 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         requestNotificationPermissionIfNeeded()
         setContent {
-            RetroTheme { AppRoot(viewModel, settingsViewModel, routingViewModel, recordingsViewModel, countriesViewModel, lyricsViewModel, savedLyricsViewModel, translationViewModel, listenViewModel, songNotesViewModel, aiServicesViewModel, weatherViewModel) }
+            RetroTheme {
+                Box(Modifier.fillMaxSize()) {
+                    AppRoot(viewModel, settingsViewModel, routingViewModel, recordingsViewModel, countriesViewModel, lyricsViewModel, savedLyricsViewModel, translationViewModel, listenViewModel, songNotesViewModel, aiServicesViewModel, weatherViewModel)
+                    // the weather glass lies over every screen, the settings and the weather test included
+                    val weather by weatherViewModel.state.collectAsState()
+                    GlassOverlay(weather.shownGlass)
+                }
+            }
         }
         applySystemBars()
     }

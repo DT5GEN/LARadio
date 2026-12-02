@@ -34,6 +34,8 @@ interface WeatherPrefs {
     var city: City
     var intervalMin: Int
     var test: TestWeather?
+    /** the frost and fog layer over the interface (the weather in the corner stays) */
+    var glass: Boolean
 
     companion object {
         val DEFAULT_CITY = City("Бишкек", "Киргизия", 42.87, 74.59)
@@ -57,6 +59,10 @@ class SharedWeatherPrefs(context: Context) : WeatherPrefs {
     override var intervalMin: Int
         get() = p.getInt("interval", WeatherInterval.DEFAULT_MIN)
         set(v) { p.edit().putInt("interval", v).apply() }
+
+    override var glass: Boolean
+        get() = p.getBoolean("glass", true)
+        set(v) { p.edit().putBoolean("glass", v).apply() }
 
     override var test: TestWeather?
         get() = if (!p.getBoolean("test", false)) null
