@@ -40,4 +40,11 @@ class AiRoutesTest {
         assertEquals(AiRoutes.DIRECT_ONLY, AiRoutes.cycle(AiRoutes.VPN))
         assertEquals(AiRoutes.AUTO, AiRoutes.cycle(AiRoutes.DIRECT_ONLY))
     }
+
+    @Test fun `the way that answered last goes first, ways that failed lately go last`() {
+        val ways = listOf(AiRoutes.DIRECT, 0, 1, 2, 3, 4)
+        assertEquals(listOf(4, AiRoutes.DIRECT, 2, 3, 0, 1), AiRoutes.order(ways, lastGood = 4, failedAt = mapOf(0 to 900L, 1 to 950L), now = 1000L))
+        // ten minutes later the failed ones are tried in their places again
+        assertEquals(ways, AiRoutes.order(ways, lastGood = null, failedAt = mapOf(0 to 0L), now = AiRoutes.COOL_MS + 1))
+    }
 }
