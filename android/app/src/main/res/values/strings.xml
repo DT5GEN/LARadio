@@ -367,4 +367,21 @@
     <string name="ai_limit">Слишком много запросов, лимит сервиса (%1$d): %2$s</string>
     <string name="ai_http">Ошибка сервиса %1$d: %2$s</string>
     <string name="ai_empty">Сервис вернул пустой ответ</string>
+    <!-- weather -->
+    <string name="settings_section_weather">ПОГОДА</string>
+    <string name="weather_on">ПОКАЗЫВАТЬ</string>
+    <string name="weather_off">ВЫКЛ</string>
+    <string name="weather_hint">Погода в правом нижнем углу, под «⏭»: картинка и температура. Удерживайте её 1,5 с — прогноз на неделю. Данные: Open-Meteo, без ключа и без геолокации.</string>
+    <string name="weather_city">Город: %1$s</string>
+    <string name="weather_now">Сейчас: %1$s, влажность %2$d %%</string>
+    <string name="weather_search">Другой город (поиск)</string>
+    <string name="weather_interval_label">ОБНОВЛЯТЬ КАЖДЫЕ</string>
+    <string name="weather_interval">%1$d мин</string>
+    <string name="weather_hold_hint">Удерживайте — прогноз на неделю</string>
+    <string name="weather_forecast_title">Прогноз</string>
+    <string name="weather_night">НОЧЬ</string>
+    <string name="weather_morning">УТРО</string>
+    <string name="weather_day">ДЕНЬ</string>
+    <string name="weather_evening">ВЕЧЕР</string>
+    <string name="weather_source">Погода: Open-Meteo (open-meteo.com)</string>
 </resources>

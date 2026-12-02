@@ -60,6 +60,7 @@ fun AppRoot(
     listenVm: ListenViewModel,
     notesVm: SongNotesViewModel,
     aiVm: AiServicesViewModel,
+    weatherVm: WeatherViewModel,
 ) {
     val catalog by vm.catalog.collectAsState()
     val favorites by vm.favorites.collectAsState(initial = emptySet())
@@ -92,6 +93,7 @@ fun AppRoot(
     val noteState by notesVm.state.collectAsState()
     val aiConfig by aiVm.config.collectAsState()
     val aiTests by aiVm.tests.collectAsState()
+    val weather by weatherVm.state.collectAsState()
     // the buttons "the meaning" / "the analysis" exist only with at least one AI service connected
     val notes = noteState.takeIf { aiConfig.profiles.isNotEmpty() }
     val explain: (app.smradio.ai.SongPrompts.Kind, Song?, app.smradio.lyrics.Lyrics?) -> Unit = { kind, song, l ->
@@ -321,6 +323,8 @@ fun AppRoot(
             Destination.Log -> {
                 DebugScreen(scan = scan, landscape = landscape, onBack = back, onShare = vm::shareLog)
             }
+            Destination.Forecast -> ForecastScreen(weather, onBack = back)
+            Destination.WeatherTest -> WeatherTestScreen(weather, onSet = weatherVm::setTest, onBack = back)
             Destination.AiServices -> {
                 AiServicesScreen(
                     config = aiConfig, tests = aiTests,
@@ -343,6 +347,7 @@ fun AppRoot(
                     onRules = { open(Destination.CountryRules) },
                     aiCount = aiConfig.profiles.size,
                     onAi = { open(Destination.AiServices) },
+                    onWeatherTest = { open(Destination.WeatherTest) },
                     onBack = back,
                 )
             }
@@ -366,6 +371,9 @@ fun AppRoot(
                     onCountries = { open(Destination.Countries) },
                     onAdmin = { open(Destination.Proxy) },
                     onBack = back,
+                    weather = {
+                        WeatherSettings(weather, weatherVm::setEnabled, weatherVm::search, weatherVm::pickCity, weatherVm::stepInterval)
+                    },
                 )
             }
             Destination.Eq -> {
@@ -500,6 +508,7 @@ fun AppRoot(
                     lyricsReady = lyricsReady,
                     lyricsSynced = lyricsSynced,
                     onLyrics = { open(Destination.Lyrics) },
+                    corner = if (weather.enabled && weather.weather != null) ({ WeatherCorner(weather) { open(Destination.Forecast) } }) else null,
                 )
             },
         ) { padding ->

@@ -27,6 +27,7 @@ import app.smradio.ui.SavedLyricsViewModel
 import app.smradio.ui.SettingsViewModel
 import app.smradio.ui.SongNotesViewModel
 import app.smradio.ui.TranslationViewModel
+import app.smradio.ui.WeatherViewModel
 
 class MainActivity : ComponentActivity() {
     private val viewModel: PlayerViewModel by viewModels()
@@ -40,6 +41,7 @@ class MainActivity : ComponentActivity() {
     private val listenViewModel: ListenViewModel by viewModels { ListenViewModel.factory(application) }
     private val songNotesViewModel: SongNotesViewModel by viewModels { SongNotesViewModel.factory((application as App).container) }
     private val aiServicesViewModel: AiServicesViewModel by viewModels { AiServicesViewModel.factory((application as App).container) }
+    private val weatherViewModel: WeatherViewModel by viewModels { WeatherViewModel.factory((application as App).container, application) }
 
     private val notificationPermission =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { /* playback works without it */ }
@@ -49,7 +51,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         requestNotificationPermissionIfNeeded()
         setContent {
-            RetroTheme { AppRoot(viewModel, settingsViewModel, routingViewModel, recordingsViewModel, countriesViewModel, lyricsViewModel, savedLyricsViewModel, translationViewModel, listenViewModel, songNotesViewModel, aiServicesViewModel) }
+            RetroTheme { AppRoot(viewModel, settingsViewModel, routingViewModel, recordingsViewModel, countriesViewModel, lyricsViewModel, savedLyricsViewModel, translationViewModel, listenViewModel, songNotesViewModel, aiServicesViewModel, weatherViewModel) }
         }
         applySystemBars()
     }

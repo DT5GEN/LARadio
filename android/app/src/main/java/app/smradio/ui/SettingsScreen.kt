@@ -89,6 +89,8 @@ fun SettingsScreen(
     onCountries: () -> Unit,
     onAdmin: () -> Unit,
     onBack: () -> Unit,
+    /** the WEATHER section (its own view model) */
+    weather: @Composable () -> Unit = {},
 ) {
     Column(Modifier.fillMaxSize().topInset().padding(horizontal = 16.dp)) {
         // pinned: stays in place while the settings scroll; same action as the system back gesture
@@ -108,6 +110,10 @@ fun SettingsScreen(
             stringResource(R.string.settings_countries_open), color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 14.sp,
             modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Panel2).clickable(onClick = onCountries).padding(14.dp),
         )
+        Spacer(Modifier.height(22.dp))
+
+        Section(stringResource(R.string.settings_section_weather))
+        weather()
         Spacer(Modifier.height(22.dp))
 
         Section(stringResource(R.string.settings_section_quality))
