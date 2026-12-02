@@ -16,8 +16,9 @@ import kotlinx.coroutines.withContext
 
 /**
  * The microphone for "breathe on the glass": listens for at most a few seconds when asked, nothing is kept or sent —
- * each frame only answers "is this a breath" ([BreathSignal]). The voice-call source switches on the phone's echo
- * canceller, so the radio from the speaker is mostly not heard.
+ * each frame only answers "is this a breath" ([BreathSignal]). The raw microphone ("unprocessed" where the phone
+ * has it, else the plain one): the voice-call source has a noise suppressor that silenced exactly the breath (the
+ * log showed whole frames of digital silence while the user was breathing).
  */
 object BreathMic {
     @SuppressLint("MissingPermission")   // checked just below
@@ -27,7 +28,9 @@ object BreathMic {
         val n = BreathSignal.FRAME
         val min = AudioRecord.getMinBufferSize(rate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
         val rec = try {
-            AudioRecord(MediaRecorder.AudioSource.VOICE_COMMUNICATION, rate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, maxOf(min, n * 4))
+            val am = context.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager
+            val raw = am.getProperty(android.media.AudioManager.PROPERTY_SUPPORT_AUDIO_SOURCE_UNPROCESSED) == "true"
+            AudioRecord(if (raw) MediaRecorder.AudioSource.UNPROCESSED else MediaRecorder.AudioSource.MIC, rate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, maxOf(min, n * 4))
         } catch (e: Exception) {
             DebugLog.w("Breath", "микрофон не открылся: ${e.message}")
             return@withContext
@@ -47,11 +50,14 @@ object BreathMic {
                     got += r
                 }
                 if (got < n) break
-                val breath = BreathSignal.isBreath(buf)
+                val m = BreathSignal.measure(buf)
+                val breath = m.breath
                 frames++
                 if (breath) breaths++
                 // every half second: the level and flatness, to tune the thresholds from the log
-                if (frames % 16 == 0) DebugLog.i("Breath", "уровень %.1f дБ, плоскость %.2f, выдох=%s".format(BreathSignal.db(buf), BreathSignal.flatness(buf), breath))
+                if (frames % 8 == 0 || (breath && breaths % 8 == 1)) {
+                    DebugLog.i("Breath", "уровень %.1f дБ, плоскость %.2f, низы %.2f (плоскость низов %.2f), выдох=%s".format(m.db, m.flatness, m.lowShare, m.lowFlatness, breath))
+                }
                 onFrame(breath)
             }
         } finally {

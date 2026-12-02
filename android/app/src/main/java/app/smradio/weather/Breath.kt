@@ -10,8 +10,10 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 /**
- * Hearing a breath on the microphone: a breath is a loud rush of air — broadband noise, so its spectrum is "flat"
- * (spectral flatness: geometric over arithmetic mean of the power), unlike a voice, a tone or music from the speaker.
+ * Hearing a breath on the microphone. A breath is a loud rush of air: noise, not tones. Blown straight into the
+ * microphone it mostly rumbles low (wind noise below ~400 Hz, still noisy there), from further away it is broadband
+ * hiss with a "flat" spectrum (spectral flatness: geometric over arithmetic mean of the power). A voice, a tone or
+ * music has peaks (low flatness), and music from the phone's own small speaker has little bass.
  * Plain Kotlin over 16-bit PCM frames of [FRAME] samples at [RATE] Hz.
  */
 object BreathSignal {
@@ -20,6 +22,8 @@ object BreathSignal {
     /** quieter than this (dB of full scale) is not a breath */
     const val MIN_DB = -36f
     const val MIN_FLATNESS = 0.2f
+    const val MIN_LOW_SHARE = 0.6f
+    const val MIN_LOW_FLATNESS = 0.04f
 
     fun db(pcm: ShortArray): Float {
         var sum = 0.0
@@ -28,26 +32,35 @@ object BreathSignal {
         return if (rms <= 1e-9) -120f else (20 * log10(rms)).toFloat()
     }
 
-    /** spectral flatness 0..1 between 100 Hz and 4 kHz (a Hann window, a plain radix-2 FFT) */
-    fun flatness(pcm: ShortArray): Float {
+    /** [flatness] 100 Hz–4 kHz; [lowShare] of the power 30–400 Hz in 30 Hz–4 kHz; [lowFlatness] 30–400 Hz */
+    class Measure(val db: Float, val flatness: Float, val lowShare: Float, val lowFlatness: Float) {
+        val breath get() = db > MIN_DB && ((lowShare > MIN_LOW_SHARE && lowFlatness > MIN_LOW_FLATNESS) || flatness > MIN_FLATNESS)
+    }
+
+    fun measure(pcm: ShortArray): Measure {
         val n = FRAME
         val re = DoubleArray(n) { i -> if (i < pcm.size) pcm[i] * (0.5 - 0.5 * cos(2 * PI * i / (n - 1))) else 0.0 }
         val im = DoubleArray(n)
         fft(re, im)
-        val lo = 100 * n / RATE
-        val hi = 4000 * n / RATE
-        var logSum = 0.0
-        var sum = 0.0
-        for (k in lo..hi) {
-            val p = re[k] * re[k] + im[k] * im[k] + 1e-9
-            logSum += ln(p)
-            sum += p
+        val p = DoubleArray(n / 2 + 1) { re[it] * re[it] + im[it] * im[it] + 1e-9 }
+        fun bin(hz: Int) = (hz.toDouble() * n / RATE).let { kotlin.math.ceil(it).toInt() }
+        fun flat(from: Int, to: Int): Double {
+            var logSum = 0.0; var sum = 0.0
+            for (k in from..to) { logSum += ln(p[k]); sum += p[k] }
+            val c = to - from + 1
+            return exp(logSum / c) / (sum / c)
         }
-        val count = hi - lo + 1
-        return (exp(logSum / count) / (sum / count)).toFloat()
+        fun sum(from: Int, to: Int) = (from..to).sumOf { p[it] }
+        val lo = bin(30); val mid = 400 * n / RATE; val hi = 4000 * n / RATE
+        return Measure(
+            db(pcm), flat(bin(100), hi).toFloat(),
+            (sum(lo, mid) / sum(lo, hi)).toFloat(), flat(lo, mid).toFloat(),
+        )
     }
 
-    fun isBreath(pcm: ShortArray) = db(pcm) > MIN_DB && flatness(pcm) > MIN_FLATNESS
+    fun flatness(pcm: ShortArray) = measure(pcm).flatness
+
+    fun isBreath(pcm: ShortArray) = measure(pcm).breath
 
     private fun fft(re: DoubleArray, im: DoubleArray) {
         val n = re.size

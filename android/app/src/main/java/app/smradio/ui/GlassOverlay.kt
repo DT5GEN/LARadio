@@ -193,8 +193,13 @@ fun GlassOverlay(glass: Glass, style: FrostStyle, wiping: Boolean = false, onWip
                     val b = p / density
                     if (wipe.scrape(a.x, a.y, b.x, b.y)) {
                         wipeTick++
-                        if (frostNow > 0.4f && crumbs.size < 60) repeat(2) {
-                            crumbs += Crumb(b.x, b.y, (Math.random().toFloat() - 0.5f) * 120f, Math.random().toFloat() * 60f - 40f, 1f, 1.2f + Math.random().toFloat() * 1.8f)
+                        // scraped ice falls off in bits (more of them in a harder frost)
+                        if (frostNow > 0.4f && crumbs.size < 200) repeat(if (frostNow > 0.75f) 7 else 5) {
+                            crumbs += Crumb(
+                                b.x + (Math.random().toFloat() - 0.5f) * 12f, b.y + (Math.random().toFloat() - 0.5f) * 6f,
+                                (Math.random().toFloat() - 0.5f) * 160f, Math.random().toFloat() * 80f - 60f,
+                                0.7f + Math.random().toFloat() * 0.5f, 0.8f + Math.random().toFloat() * 2.4f,
+                            )
                         }
                     }
                     anchor = p
