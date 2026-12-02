@@ -134,7 +134,7 @@ fun WeatherCorner(state: WeatherUi, onOpen: () -> Unit) {
         Modifier.pointerInput(Unit) {
             detectTapGestures(
                 onPress = {
-                    val released = withTimeoutOrNull(HOLD_MS) { tryAwaitRelease() }
+                    val released = withTimeoutOrNull(WEATHER_HOLD_MS) { tryAwaitRelease() }
                     if (released == null) onOpen()
                 },
                 onTap = { Toast.makeText(context, hint, Toast.LENGTH_SHORT).show() },
@@ -147,7 +147,7 @@ fun WeatherCorner(state: WeatherUi, onOpen: () -> Unit) {
     }
 }
 
-private const val HOLD_MS = 1500L
+private const val WEATHER_HOLD_MS = 1500L
 
 @Composable
 private fun fieldColors() = OutlinedTextFieldDefaults.colors(
