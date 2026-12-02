@@ -32,6 +32,7 @@ import androidx.media3.session.MediaSession
 import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionResult
 import app.smradio.App
+import app.smradio.R
 import app.smradio.AppContainer
 import app.smradio.data.BufferProfile
 import app.smradio.data.QualitySetting
@@ -683,16 +684,18 @@ class PlaybackService : MediaLibraryService() {
             pageSize: Int,
             params: LibraryParams?,
         ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> {
-            val catalog = repo.current
-            val children: List<MediaItem> = when {
-                parentId == ROOT_ID -> catalog.genres.sortedBy { it.order }.map { it.toFolderItem() }
-                parentId.startsWith(GENRE_PREFIX) -> {
-                    val genreId = parentId.removePrefix(GENRE_PREFIX)
-                    catalog.stations.filter { genreId in it.genres && it.playable }.map { it.toMediaItem(null) }
-                }
-                else -> emptyList()
+            // Android Auto and other browsers: favorites, genres, recordings (LibraryTree, plain Kotlin)
+            val result = SettableFuture.create<LibraryResult<ImmutableList<MediaItem>>>()
+            scope.launch {
+                val favorites = container.prefs.favorites.first()
+                val recs = container.recordings.items.value.filter { !it.broken }
+                    .map { LibraryTree.Rec(it.id, it.title, it.artist ?: it.stationName, it.timeMs) }
+                val nodes = LibraryTree.page(LibraryTree.children(parentId, repo.current, favorites, recs), page, pageSize)
+                val fav = getString(R.string.auto_favorites)
+                val saved = getString(R.string.auto_recordings)
+                result.set(LibraryResult.ofItemList(ImmutableList.copyOf(nodes.map { it.toMediaItem(fav, saved) }), params))
             }
-            return Futures.immediateFuture(LibraryResult.ofItemList(ImmutableList.copyOf(children), params))
+            return result
         }
 
         override fun onGetItem(
@@ -700,10 +703,14 @@ class PlaybackService : MediaLibraryService() {
             browser: MediaSession.ControllerInfo,
             mediaId: String,
         ): ListenableFuture<LibraryResult<MediaItem>> {
+            val recording = container.recordings.items.value.find { MediaIds.recording(it.id) == mediaId }
             val station = repo.current.stations.find { it.id == mediaId }
             return Futures.immediateFuture(
-                if (station != null) LibraryResult.ofItem(station.toMediaItem(null), null)
-                else LibraryResult.ofError(LibraryResult.RESULT_ERROR_BAD_VALUE)
+                when {
+                    recording != null -> LibraryResult.ofItem(recording.toMediaItem(), null)
+                    station != null -> LibraryResult.ofItem(station.toMediaItem(null), null)
+                    else -> LibraryResult.ofError(LibraryResult.RESULT_ERROR_BAD_VALUE)
+                }
             )
         }
 

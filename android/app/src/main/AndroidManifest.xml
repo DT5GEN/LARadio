@@ -41,6 +41,11 @@
             </intent-filter>
         </activity>
 
+        <!-- Android Auto: the app is a media app (browse tree and controls from PlaybackService) -->
+        <meta-data
+            android:name="com.google.android.gms.car.application"
+            android:resource="@xml/automotive_app_desc" />
+
         <service
             android:name=".playback.PlaybackService"
             android:exported="true"

@@ -3,12 +3,10 @@ package app.smradio.playback
 import android.os.Bundle
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
-import app.smradio.data.Genre
 import app.smradio.data.Station
 import app.smradio.playback.rec.Recording
 
-const val ROOT_ID = "root"
-const val GENRE_PREFIX = "genre:"
+const val ROOT_ID = LibraryTree.ROOT
 
 /**
  * title and artist both hold the station name. When the stream sends ICY metadata,
@@ -46,17 +44,37 @@ fun Recording.toMediaItem(): MediaItem = MediaItem.Builder()
     )
     .build()
 
-fun Genre.toFolderItem(): MediaItem = MediaItem.Builder()
-    .setMediaId(GENRE_PREFIX + id)
+private fun folder(id: String, title: String, type: Int): MediaItem = MediaItem.Builder()
+    .setMediaId(id)
     .setMediaMetadata(
         MediaMetadata.Builder()
-            .setTitle(nameRu)
+            .setTitle(title)
             .setIsBrowsable(true)
             .setIsPlayable(false)
-            .setMediaType(MediaMetadata.MEDIA_TYPE_FOLDER_RADIO_STATIONS)
+            .setMediaType(type)
             .build()
     )
     .build()
+
+/** A node of [LibraryTree] as a Media3 item; [favorites] and [recordings] are the folder titles. */
+fun LibraryTree.Node.toMediaItem(favorites: String, recordings: String): MediaItem = when (kind) {
+    LibraryTree.Kind.STATION -> station!!.toMediaItem(null)
+    LibraryTree.Kind.GENRE -> folder(id, title, MediaMetadata.MEDIA_TYPE_FOLDER_RADIO_STATIONS)
+    LibraryTree.Kind.FAVORITES -> folder(id, favorites, MediaMetadata.MEDIA_TYPE_FOLDER_RADIO_STATIONS)
+    LibraryTree.Kind.RECORDINGS -> folder(id, recordings, MediaMetadata.MEDIA_TYPE_FOLDER_MIXED)
+    LibraryTree.Kind.RECORDING -> MediaItem.Builder()
+        .setMediaId(id)
+        .setMediaMetadata(
+            MediaMetadata.Builder()
+                .setTitle(title)
+                .setArtist(subtitle)
+                .setIsPlayable(true)
+                .setIsBrowsable(false)
+                .setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC)
+                .build()
+        )
+        .build()
+}
 
 fun rootItem(): MediaItem = MediaItem.Builder()
     .setMediaId(ROOT_ID)
