@@ -209,8 +209,12 @@ class App : Application() {
             cm.registerDefaultNetworkCallback(object : android.net.ConnectivityManager.NetworkCallback() {
                 override fun onAvailable(network: android.net.Network) = DebugLog.i("Net", "сеть доступна: ${container.net.describe()}")
                 override fun onLost(network: android.net.Network) = DebugLog.w("Net", "сеть потеряна")
-                override fun onCapabilitiesChanged(network: android.net.Network, caps: android.net.NetworkCapabilities) =
-                    DebugLog.i("Net", "параметры сети: ${container.net.describe()}")
+                // the system calls back every few seconds as its speed guess moves: log only real changes
+                private val filter = app.smradio.playback.NetLogFilter()
+                override fun onCapabilitiesChanged(network: android.net.Network, caps: android.net.NetworkCapabilities) {
+                    val d = container.net.describe()
+                    if (filter.shouldLog(d)) DebugLog.i("Net", "параметры сети: $d")
+                }
             })
         } catch (t: Throwable) {
             DebugLog.e("Net", "не удалось следить за сетью", t)
