@@ -33,6 +33,7 @@ class WeatherViewModelTest {
         override var city: City = WeatherPrefs.DEFAULT_CITY
         override var intervalMin = WeatherInterval.DEFAULT_MIN
         override var test: TestWeather? = null
+        override var glass = true
     }
 
     private val dispatcher = StandardTestDispatcher()
@@ -80,6 +81,35 @@ class WeatherViewModelTest {
         assertEquals(1f, vm.state.value.glass.frost)
         vm.setTest(null)
         assertEquals(0.4f, vm.state.value.glass.frost, 0.05f)
+        vm.stop()
+    }
+
+    @Test fun `changing the interval does not fetch at once, only at the new pace`() = runTest(dispatcher) {
+        val vm = WeatherViewModel(source, prefs, io = dispatcher)
+        runCurrent()
+        repeat(5) { vm.stepInterval(+5) }
+        runCurrent()
+        assertEquals(1, source.fetches)
+        assertEquals(40, prefs.intervalMin)
+        vm.stop()
+    }
+
+    @Test fun `the corner shows the test weather while it is on`() = runTest(dispatcher) {
+        val vm = WeatherViewModel(source, prefs, io = dispatcher)
+        runCurrent()
+        vm.setTest(TestWeather(tempC = -12.0, humidity = 90, fog = false))
+        assertEquals(-12.0, vm.state.value.shown!!.tempC, 0.001)
+        vm.setTest(null)
+        assertEquals(-3.0, vm.state.value.shown!!.tempC, 0.001)
+        vm.stop()
+    }
+
+    @Test fun `the glass can be switched off while the weather stays in the corner`() = runTest(dispatcher) {
+        val vm = WeatherViewModel(source, prefs, io = dispatcher)
+        runCurrent()
+        vm.setGlass(false)
+        assertEquals(false, prefs.glass)
+        assertEquals(0f, vm.state.value.shownGlass.frost)
         vm.stop()
     }
 }
