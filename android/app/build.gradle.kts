@@ -59,8 +59,10 @@ android {
         compose = true
     }
     lint {
-        // existing findings are reported (see the CI artifact "reports") but do not fail the build yet
-        abortOnError = false
+        // strict: a new finding fails the build. The findings that were there before (D-120) are listed in
+        // lint-baseline.xml and fixed one by one; delete a line from it once its finding is gone.
+        abortOnError = true
+        baseline = file("lint-baseline.xml")
         htmlReport = true
         xmlReport = true
     }
