@@ -5,7 +5,7 @@ package app.smradio.playback.rec
  * frame boundary, so a file cut at that point starts with a half frame; Android's AAC (ADTS) reader refuses
  * such a file outright ("не воспроизводится"), MP3 players have to guess. We drop the half frame.
  */
-internal object FrameSync {
+object FrameSync {
     /** Give up looking after this many bytes and keep everything. */
     const val GIVE_UP = 24 * 1024
 

@@ -51,6 +51,7 @@ dependencies {
     implementation(project(":core:weather"))
     implementation(project(":core:lyrics"))
     implementation(project(":core:ai"))
+    implementation(project(":core:playback"))
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
