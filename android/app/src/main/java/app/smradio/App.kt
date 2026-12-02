@@ -10,6 +10,8 @@ import app.smradio.data.SettingsRepository
 import app.smradio.data.SleepTimer
 import app.smradio.playback.NetworkMonitor
 import app.smradio.schedule.ScheduleStore
+import app.smradio.playback.rec.BackgroundRecordingService
+import app.smradio.playback.rec.RecKeepAlive
 import app.smradio.playback.rec.RecordingStore
 import app.smradio.playback.rec.TrackRecorder
 import app.smradio.playback.dsp.EqController
@@ -18,7 +20,9 @@ import app.smradio.debug.DebugLog
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
 import java.util.concurrent.TimeUnit
@@ -140,6 +144,7 @@ class App : Application() {
         logPreviousExits()
         watchNetwork()
         container.schedule.armAll() // restore alarms of scheduled recordings
+        keepBackgroundSongsAlive()
     }
 
     /**
@@ -201,6 +206,18 @@ class App : Application() {
             if (list.isNotEmpty()) prefs.edit().putLong("seen", list.maxOf { it.timestamp }).apply()
         } catch (t: Throwable) {
             DebugLog.e("Exit", "не удалось прочитать причины завершения процесса", t)
+        }
+    }
+
+    /** A song finished in the background gets a foreground service, so the process is not killed mid-song (4б.8). */
+    private fun keepBackgroundSongsAlive() {
+        container.appScope.launch {
+            container.recorder.state.map { it.background }.distinctUntilChanged().collect { b ->
+                val running = BackgroundRecordingService.running
+                if (RecKeepAlive.next(b, running, shown = null) == RecKeepAlive.Action.START) {
+                    BackgroundRecordingService.start(this@App)
+                }
+            }
         }
     }
 
