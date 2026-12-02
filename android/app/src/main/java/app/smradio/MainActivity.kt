@@ -62,7 +62,7 @@ class MainActivity : ComponentActivity() {
                     AppRoot(viewModel, settingsViewModel, routingViewModel, recordingsViewModel, countriesViewModel, lyricsViewModel, savedLyricsViewModel, translationViewModel, listenViewModel, songNotesViewModel, aiServicesViewModel, weatherViewModel)
                     // the weather glass lies over every screen, the settings and the weather test included
                     val weather by weatherViewModel.state.collectAsState()
-                    GlassOverlay(weather.shownGlass)
+                    GlassOverlay(weather.shownGlass, weather.frostStyle)
                 }
             }
         }

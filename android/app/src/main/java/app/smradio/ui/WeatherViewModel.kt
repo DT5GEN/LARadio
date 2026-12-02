@@ -44,6 +44,7 @@ data class WeatherUi(
     val results: List<City> = emptyList(),
     val searching: Boolean = false,
     val glassOn: Boolean = true,
+    val frostStyle: app.smradio.weather.FrostStyle = app.smradio.weather.FrostStyle.AUTO,
 ) {
     /** what the corner shows: the test weather while it is on, else the real one */
     val shown: app.smradio.weather.WeatherNow?
@@ -63,7 +64,7 @@ class WeatherViewModel(
     private val prefs: WeatherPrefs,
     private val io: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel() {
-    private val _state = MutableStateFlow(WeatherUi(prefs.enabled, prefs.city, prefs.intervalMin, test = prefs.test, glassOn = prefs.glass).withGlass())
+    private val _state = MutableStateFlow(WeatherUi(prefs.enabled, prefs.city, prefs.intervalMin, test = prefs.test, glassOn = prefs.glass, frostStyle = prefs.frostStyle).withGlass())
     val state: StateFlow<WeatherUi> = _state.asStateFlow()
 
     private var loop: Job? = null
@@ -129,6 +130,11 @@ class WeatherViewModel(
             val found = try { withContext(io) { source.search(text) } } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { emptyList() }
             _state.update { it.copy(results = found, searching = false) }
         }
+    }
+
+    fun setFrostStyle(s: app.smradio.weather.FrostStyle) {
+        prefs.frostStyle = s
+        _state.update { it.copy(frostStyle = s) }
     }
 
     fun setGlass(on: Boolean) {

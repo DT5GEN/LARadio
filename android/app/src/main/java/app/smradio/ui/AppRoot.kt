@@ -324,7 +324,7 @@ fun AppRoot(
                 DebugScreen(scan = scan, landscape = landscape, onBack = back, onShare = vm::shareLog)
             }
             Destination.Forecast -> ForecastScreen(weather, onBack = back)
-            Destination.WeatherTest -> WeatherTestScreen(weather, onSet = weatherVm::setTest, onBack = back)
+            Destination.WeatherTest -> WeatherTestScreen(weather, onSet = weatherVm::setTest, onStyle = weatherVm::setFrostStyle, onBack = back)
             Destination.AiServices -> {
                 AiServicesScreen(
                     config = aiConfig, tests = aiTests,

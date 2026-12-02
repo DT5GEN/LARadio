@@ -36,6 +36,8 @@ interface WeatherPrefs {
     var test: TestWeather?
     /** the frost and fog layer over the interface (the weather in the corner stays) */
     var glass: Boolean
+    /** the look of the frost (hidden weather test) */
+    var frostStyle: FrostStyle
 
     companion object {
         val DEFAULT_CITY = City("Бишкек", "Киргизия", 42.87, 74.59)
@@ -63,6 +65,10 @@ class SharedWeatherPrefs(context: Context) : WeatherPrefs {
     override var glass: Boolean
         get() = p.getBoolean("glass", true)
         set(v) { p.edit().putBoolean("glass", v).apply() }
+
+    override var frostStyle: FrostStyle
+        get() = runCatching { FrostStyle.valueOf(p.getString("frostStyle", null) ?: "AUTO") }.getOrDefault(FrostStyle.AUTO)
+        set(v) { p.edit().putString("frostStyle", v.name).apply() }
 
     override var test: TestWeather?
         get() = if (!p.getBoolean("test", false)) null

@@ -97,5 +97,10 @@
     <string name="weather_test_temp">ТЕМПЕРАТУРА</string>
     <string name="weather_test_humidity">ВЛАЖНОСТЬ</string>
     <string name="weather_test_fog">ТУМАН</string>
+    <string name="weather_test_style">УЗОР ИНЕЯ</string>
+    <string name="weather_style_auto">АВТО</string>
+    <string name="weather_style_fern">ПЕРЬЯ</string>
+    <string name="weather_style_stars">ЗВЁЗДЫ</string>
+    <string name="weather_style_matte">МАТОВЫЙ</string>
     <string name="weather_test_glass">Стекло: иней %1$d %%, запотевание %2$d %%</string>
 </resources>

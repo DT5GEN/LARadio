@@ -261,7 +261,7 @@ fun ForecastScreen(state: WeatherUi, onBack: () -> Unit) {
 
 /** Hidden: a hand-set weather for the glass (temperature, humidity, fog), to see it without waiting for frost. */
 @Composable
-fun WeatherTestScreen(state: WeatherUi, onSet: (TestWeather?) -> Unit, onBack: () -> Unit) {
+fun WeatherTestScreen(state: WeatherUi, onSet: (TestWeather?) -> Unit, onStyle: (app.smradio.weather.FrostStyle) -> Unit, onBack: () -> Unit) {
     val t = state.test ?: TestWeather(-10.0, 90, false)
     val on = state.test != null
     Column(Modifier.fillMaxSize().background(Bg).topInset().padding(horizontal = 16.dp)) {
@@ -300,6 +300,16 @@ fun WeatherTestScreen(state: WeatherUi, onSet: (TestWeather?) -> Unit, onBack: (
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(stringResource(R.string.weather_test_fog), t.fog, Lit) { onSet(t.copy(fog = !t.fog)) }
         }
+        Spacer(Modifier.height(16.dp))
+        Text(stringResource(R.string.weather_test_style), color = Muted, fontFamily = FontFamily.Monospace, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            for ((st, res) in listOf(
+                app.smradio.weather.FrostStyle.AUTO to R.string.weather_style_auto,
+                app.smradio.weather.FrostStyle.FERN to R.string.weather_style_fern,
+                app.smradio.weather.FrostStyle.STARS to R.string.weather_style_stars,
+                app.smradio.weather.FrostStyle.MATTE to R.string.weather_style_matte,
+            )) FilterChip(stringResource(res), state.frostStyle == st, Lit) { onStyle(st) }
+        }
         Text(
             stringResource(R.string.weather_test_glass, (state.glass.frost * 100).roundToInt(), (state.glass.fog * 100).roundToInt()),
             color = Lit, fontFamily = FontFamily.Monospace, fontSize = 13.sp, modifier = Modifier.padding(top = 16.dp),
@@ -307,39 +317,82 @@ fun WeatherTestScreen(state: WeatherUi, onSet: (TestWeather?) -> Unit, onBack: (
     }
 }
 
+/** The pictures of the glass: the matte ice and fog (coarse), the crystals (half the screen resolution), their glow. */
+class GlassPicture(val haze: androidx.compose.ui.graphics.ImageBitmap, val lines: androidx.compose.ui.graphics.ImageBitmap, val glow: androidx.compose.ui.graphics.ImageBitmap)
+
+/** the colour of the ice: white with a breath of the phosphor green */
+private const val ICE = 0xFFE1FFEB.toInt()
+
 /**
- * The weather glass over the whole app: frost from the edges and fog, drawn from a picture worked out once per
- * change ([FrostPattern], a coarse grid scaled up smoothly). Grows and melts slowly (5 s); takes no touches.
+ * Draws the glass once: a coarse grid of matte ice (thick at the edges, fading smoothly) and fog, then the crystals
+ * of [app.smradio.weather.FrostCrystals] as thin anti-aliased lines, then a soft copy of them (scaled down and up
+ * again — a cheap blur) for the green glow of the screen shining through the ice.
+ */
+fun renderGlass(w: Int, h: Int, frost: Float, fog: Float, style: app.smradio.weather.FrostStyle): GlassPicture {
+    val cell = 4
+    val cols = w / cell + 1
+    val rows = h / cell + 1
+    val px = IntArray(cols * rows)
+    for (j in 0 until rows) for (i in 0 until cols) {
+        val x = i * cell.toFloat()
+        val y = j * cell.toFloat()
+        val grain = ((i * 73856093) xor (j * 19349663)).let { ((it ushr 8) and 0xFFFF) / 65535f }
+        val ice = app.smradio.weather.FrostCrystals.haze(x, y, w.toFloat(), h.toFloat(), frost, style, grain)
+        val mist = if (fog > 0.01f) app.smradio.weather.FrostPattern.alpha(x / 2f, y / 2f, w / 2f, h / 2f, 0f, fog) else 0f
+        val a = (ice + mist * (1 - ice)).coerceIn(0f, app.smradio.weather.FrostPattern.MAX_ALPHA)
+        px[j * cols + i] = ((a * 255).toInt() shl 24) or (ICE and 0xFFFFFF)
+    }
+    val haze = android.graphics.Bitmap.createBitmap(px, cols, rows, android.graphics.Bitmap.Config.ARGB_8888)
+    val lines = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
+    val canvas = android.graphics.Canvas(lines)
+    val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        color = ICE
+        // "this.": the function has a parameter called style too
+        this.style = android.graphics.Paint.Style.STROKE
+        strokeCap = android.graphics.Paint.Cap.ROUND
+    }
+    app.smradio.weather.FrostCrystals.generate(w, h, frost, style, seed = 7) { x0, y0, x1, y1, a, kind ->
+        paint.strokeWidth = when (kind) {
+            app.smradio.weather.FrostCrystals.FEATHER -> 1f
+            app.smradio.weather.FrostCrystals.NEEDLE -> 0.6f
+            else -> 0.75f
+        }
+        paint.alpha = (a * 0.9f * 255).toInt().coerceIn(0, 240)
+        canvas.drawLine(x0, y0, x1, y1, paint)
+    }
+    val glow = android.graphics.Bitmap.createScaledBitmap(lines, (w / 6).coerceAtLeast(1), (h / 6).coerceAtLeast(1), true)
+    return GlassPicture(haze.asImageBitmap(), lines.asImageBitmap(), glow.asImageBitmap())
+}
+
+/**
+ * The weather glass over the whole app: frost growing from the edges and fog. Drawn once per change (not every
+ * frame: the equalizer under it moves all the time), at half the screen resolution and scaled up smoothly. Grows
+ * and melts slowly (5 s, redrawn in 5 % steps); takes no touches.
  */
 @Composable
-fun GlassOverlay(glass: app.smradio.weather.Glass) {
+fun GlassOverlay(glass: app.smradio.weather.Glass, style: app.smradio.weather.FrostStyle) {
     val frost by androidx.compose.animation.core.animateFloatAsState(glass.frost, androidx.compose.animation.core.tween(5000), label = "frost")
     val fog by androidx.compose.animation.core.animateFloatAsState(glass.fog, androidx.compose.animation.core.tween(5000), label = "fog")
     if (frost < 0.01f && fog < 0.01f) return
-    val density = androidx.compose.ui.platform.LocalDensity.current.density
     var size by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
-    // in steps of 5 %: a growing frost redraws a few times, not every frame
     val qFrost = (frost * 20).roundToInt() / 20f
     val qFog = (fog * 20).roundToInt() / 20f
-    var picture by remember { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
-    androidx.compose.runtime.LaunchedEffect(size, qFrost, qFog) {
-        if (size.width == 0 || size.height == 0) return@LaunchedEffect
-        val cols = kotlin.math.ceil(size.width / density / GLASS_CELL_DP).toInt()
-        val rows = kotlin.math.ceil(size.height / density / GLASS_CELL_DP).toInt()
+    var picture by remember { mutableStateOf<GlassPicture?>(null) }
+    androidx.compose.runtime.LaunchedEffect(size, qFrost, qFog, style) {
+        if (size.width < 2 || size.height < 2) return@LaunchedEffect
         picture = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
-            val px = app.smradio.weather.FrostPattern.render(cols, rows, GLASS_CELL_DP, qFrost, qFog)
-            android.graphics.Bitmap.createBitmap(px, cols, rows, android.graphics.Bitmap.Config.ARGB_8888).asImageBitmap()
+            renderGlass(size.width / 2, size.height / 2, qFrost, qFog, style)
         }
     }
     Canvas(Modifier.fillMaxSize().onSizeChanged { size = it }) {
-        picture?.let {
-            drawImage(
-                it, dstSize = androidx.compose.ui.unit.IntSize(this.size.width.toInt(), this.size.height.toInt()),
-                filterQuality = androidx.compose.ui.graphics.FilterQuality.Medium,
-            )
-        }
+        val p = picture ?: return@Canvas
+        val dst = androidx.compose.ui.unit.IntSize(this.size.width.toInt(), this.size.height.toInt())
+        val smooth = androidx.compose.ui.graphics.FilterQuality.Medium
+        drawImage(p.haze, dstSize = dst, filterQuality = smooth)
+        drawImage(
+            p.glow, dstSize = dst, filterQuality = smooth, alpha = 0.55f,
+            colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(Lit, androidx.compose.ui.graphics.BlendMode.SrcIn),
+        )
+        drawImage(p.lines, dstSize = dst, filterQuality = smooth)
     }
 }
-
-/** the size of one cell of the glass picture */
-private const val GLASS_CELL_DP = 2.5f
