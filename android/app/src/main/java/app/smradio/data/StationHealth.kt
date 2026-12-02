@@ -7,6 +7,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
@@ -66,6 +67,8 @@ class HealthScanner(
     private val scope: CoroutineScope,
     /** stations of locked countries go only through the VPN: a failure there says nothing about the station itself */
     private val isLocked: (String) -> Boolean = { false },
+    /** the app is on screen: the check pauses while it is folded away ([app.smradio.BackgroundPolicy]) */
+    private val visible: kotlinx.coroutines.flow.StateFlow<Boolean> = kotlinx.coroutines.flow.MutableStateFlow(true),
 ) {
     private val _state = MutableStateFlow(ScanState())
     val state: StateFlow<ScanState> = _state
@@ -110,6 +113,12 @@ class HealthScanner(
         var done = 0
         for (st in queue) {
             if (!scope.isActive) return
+            if (!app.smradio.BackgroundPolicy.healthScan(visible.value)) {
+                DebugLog.i("Health", "пауза: приложение свёрнуто (проверено $done из ${queue.size})")
+                _state.value = _state.value.copy(note = "пауза, приложение свёрнуто")
+                visible.first { it }
+                DebugLog.i("Health", "продолжаю проверку")
+            }
             while (!isOnline()) {
                 _state.value = _state.value.copy(note = "нет сети, жду")
                 delay(10_000)

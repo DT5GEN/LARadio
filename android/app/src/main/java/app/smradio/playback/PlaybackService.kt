@@ -156,7 +156,7 @@ class PlaybackService : MediaLibraryService() {
                 LiveStats.behindSec.value =
                     if (player.mediaItemCount == 0) 0 else (liveDelay.behindMs(nowMs, player.totalBufferedDuration) / 1000).toInt()
             }
-            handler.postDelayed(this, 1_000L)
+            handler.postDelayed(this, app.smradio.BackgroundPolicy.statsTickMs(player.playWhenReady, app.smradio.AppVisibility.visible.value))
         }
     }
 

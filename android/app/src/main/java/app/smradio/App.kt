@@ -81,7 +81,7 @@ class AppContainer(context: Context) {
     /** lives as long as the process: background work that must not depend on a screen */
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     val settingsRepository: SettingsRepository = PersistentSettings(settings, prefs::saveSettings, appScope)
-    val health = HealthScanner(catalogRepo, catalogRepo.checker, { net.isOnline }, appScope, { proxy.isLocked(it) })
+    val health = HealthScanner(catalogRepo, catalogRepo.checker, { net.isOnline }, appScope, { proxy.isLocked(it) }, AppVisibility.visible)
 
     init {
         // saved settings and equalizer are read off the main thread; nothing waits for them

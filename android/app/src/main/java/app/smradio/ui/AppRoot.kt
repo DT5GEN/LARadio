@@ -112,7 +112,7 @@ fun AppRoot(
     LaunchedEffect(playingRec?.id, nav.inCar) {
         if (nav.inCar) return@LaunchedEffect
         while (true) {
-            lyricsVm.load(songNow())
+            if (app.smradio.BackgroundPolicy.lyricsAhead(app.smradio.AppVisibility.visible.value, nav.inCar)) lyricsVm.load(songNow())
             delay(1_000)
         }
     }

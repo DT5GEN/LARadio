@@ -135,7 +135,8 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
             // first pass shortly after start, then every 15 minutes: only stations not checked in the last 12 hours
             kotlinx.coroutines.delay(20_000)
             while (true) {
-                if (container.settings.state.value.healthScan && !container.health.running) startScan(false)
+                // only while the app is on screen: in the background it is CPU the system punishes (BackgroundPolicy)
+                if (container.settings.state.value.healthScan && !container.health.running && app.smradio.BackgroundPolicy.healthScan(app.smradio.AppVisibility.visible.value)) startScan(false)
                 kotlinx.coroutines.delay(15 * 60_000L)
             }
         }

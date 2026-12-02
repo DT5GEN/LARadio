@@ -86,10 +86,12 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         SpectrumBus.appForeground = true
+        AppVisibility.set(true)
     }
 
     override fun onStop() {
         SpectrumBus.appForeground = false
+        AppVisibility.set(false)
         super.onStop()
     }
 
