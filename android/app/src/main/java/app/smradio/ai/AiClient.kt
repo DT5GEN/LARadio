@@ -12,11 +12,6 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.IOException
 
-/** Asks one service. Implemented over OkHttp; a fake in tests. */
-interface AiAsk {
-    suspend fun ask(profile: AiProfile, system: String, user: String, deep: Boolean): AiAnswer
-}
-
 /**
  * Talks to the services over HTTP, trying the ways and models of [AiRoutes]. [client] gives the HTTP client for a
  * way ([AiRoutes.DIRECT] or a VPN profile index); answers take tens of seconds, so these clients have long timeouts
