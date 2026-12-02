@@ -82,4 +82,15 @@ class AiServicesViewModelTest {
         vm.test("id0")
         assertEquals(true, vm.tests.value["id0"] is app.smradio.text.UiText.Join)
     }
+
+    @Test fun `one route for all services, and new services take it too`() {
+        vm.add(AiKinds.OPENROUTER, "", "k", "", "", "")
+        vm.add(AiKinds.ZAI, "", "k", "", "", "")
+        vm.setRouteAll(app.smradio.ai.AiRoutes.VPN)
+        assertEquals(listOf("vpn", "vpn"), store.config.value.profiles.map { it.route })
+        vm.add(AiKinds.CLAUDE, "", "k", "", "", "")
+        assertEquals("vpn", store.config.value.profiles.last().route)
+        vm.cycleRoute("id0")
+        assertEquals("direct", store.config.value.profiles.first().route)
+    }
 }
