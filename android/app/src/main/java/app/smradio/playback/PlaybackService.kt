@@ -56,6 +56,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import app.smradio.AppVisibility
+import app.smradio.BackgroundPolicy
 
 /**
  * Background radio playback + media session (notification, lock screen, Bluetooth/steering-wheel
@@ -156,7 +158,7 @@ class PlaybackService : MediaLibraryService() {
                 LiveStats.behindSec.value =
                     if (player.mediaItemCount == 0) 0 else (liveDelay.behindMs(nowMs, player.totalBufferedDuration) / 1000).toInt()
             }
-            handler.postDelayed(this, app.smradio.BackgroundPolicy.statsTickMs(player.playWhenReady, app.smradio.AppVisibility.visible.value))
+            handler.postDelayed(this, BackgroundPolicy.statsTickMs(player.playWhenReady, AppVisibility.visible.value))
         }
     }
 

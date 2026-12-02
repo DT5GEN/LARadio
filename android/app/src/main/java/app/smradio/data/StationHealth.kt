@@ -16,6 +16,7 @@ import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 import java.io.File
 import java.io.IOException
+import app.smradio.BackgroundPolicy
 
 /** Result of the last connection checks of one station. [fails] = consecutive failed checks. */
 @Serializable
@@ -67,7 +68,7 @@ class HealthScanner(
     private val scope: CoroutineScope,
     /** stations of locked countries go only through the VPN: a failure there says nothing about the station itself */
     private val isLocked: (String) -> Boolean = { false },
-    /** the app is on screen: the check pauses while it is folded away ([app.smradio.BackgroundPolicy]) */
+    /** the app is on screen: the check pauses while it is folded away ([BackgroundPolicy]) */
     private val visible: kotlinx.coroutines.flow.StateFlow<Boolean> = kotlinx.coroutines.flow.MutableStateFlow(true),
 ) {
     private val _state = MutableStateFlow(ScanState())
@@ -113,7 +114,7 @@ class HealthScanner(
         var done = 0
         for (st in queue) {
             if (!scope.isActive) return
-            if (!app.smradio.BackgroundPolicy.healthScan(visible.value)) {
+            if (!BackgroundPolicy.healthScan(visible.value)) {
                 DebugLog.i("Health", "пауза: приложение свёрнуто (проверено $done из ${queue.size})")
                 _state.value = _state.value.copy(note = "пауза, приложение свёрнуто")
                 visible.first { it }

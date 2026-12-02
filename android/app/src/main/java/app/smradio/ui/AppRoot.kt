@@ -46,6 +46,8 @@ import app.smradio.text.asString
 import app.smradio.ui.nav.BackStack
 import app.smradio.ui.nav.Destination
 import kotlinx.coroutines.delay
+import app.smradio.AppVisibility
+import app.smradio.BackgroundPolicy
 
 @Composable
 fun AppRoot(
@@ -112,7 +114,7 @@ fun AppRoot(
     LaunchedEffect(playingRec?.id, nav.inCar) {
         if (nav.inCar) return@LaunchedEffect
         while (true) {
-            if (app.smradio.BackgroundPolicy.lyricsAhead(app.smradio.AppVisibility.visible.value, nav.inCar)) lyricsVm.load(songNow())
+            if (BackgroundPolicy.lyricsAhead(AppVisibility.visible.value, nav.inCar)) lyricsVm.load(songNow())
             delay(1_000)
         }
     }

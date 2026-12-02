@@ -33,6 +33,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import app.smradio.AppVisibility
+import app.smradio.BackgroundPolicy
 
 data class PlayerUi(
     val stationId: String? = null,
@@ -136,7 +138,7 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
             kotlinx.coroutines.delay(20_000)
             while (true) {
                 // only while the app is on screen: in the background it is CPU the system punishes (BackgroundPolicy)
-                if (container.settings.state.value.healthScan && !container.health.running && app.smradio.BackgroundPolicy.healthScan(app.smradio.AppVisibility.visible.value)) startScan(false)
+                if (container.settings.state.value.healthScan && !container.health.running && BackgroundPolicy.healthScan(AppVisibility.visible.value)) startScan(false)
                 kotlinx.coroutines.delay(15 * 60_000L)
             }
         }
