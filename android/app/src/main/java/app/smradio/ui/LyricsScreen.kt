@@ -161,10 +161,14 @@ fun LyricsScreen(
     LaunchedEffect(noteSong) {
         if (noteSong != lastSong) { lastSong = noteSong; if (noteOpen) onNoteClose() }
     }
+    // the song plays: only then the text follows it (on pause or while translating the reader scrolls freely)
+    var playingNow by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         while (true) {
             now = System.currentTimeMillis()
-            pos = clock.update(currentPosition(), now, isPlaying())
+            val p = isPlaying()
+            playingNow = p
+            pos = clock.update(currentPosition(), now, p)
             delay(TICK_MS)
         }
     }
@@ -314,7 +318,7 @@ fun LyricsScreen(
                         }
                         val holdSung: (Int) -> Unit = { i -> heard?.let { onSetOffset(lines[i].timeMs - it) } }
                         val onHold = if (listening) holdSung else null
-                        SyncedLines(lines, if (reader && !listening) null else shown, now, Modifier.weight(1f), overrides, busyLines, plain = false, onLineHold = onHold, bottomPad = footerDp) { i ->
+                        SyncedLines(lines, if (reader && !listening) null else shown, now, Modifier.weight(1f), overrides, busyLines, plain = false, onLineHold = onHold, bottomPad = footerDp, follow = playingNow && !translateMode) { i ->
                             val lineAt = lines[i].timeMs
                             when {
                                 translateMode -> paragraphOf[i]?.let(onToggleParagraph)
@@ -492,6 +496,8 @@ private fun SyncedLines(
     plain: Boolean,
     /** a long press on a line; null: none */
     onLineHold: ((Int) -> Unit)? = null,
+    /** scroll to the current line (off on pause and while translating: the reader moves on his own) */
+    follow: Boolean = true,
     /** room under the last line for the controls lying over the text */
     bottomPad: androidx.compose.ui.unit.Dp = 0.dp,
     onLineTap: (Int) -> Unit,
@@ -501,7 +507,7 @@ private fun SyncedLines(
     val dragged by listState.interactionSource.collectIsDraggedAsState()
     var touchedAt by remember { mutableLongStateOf(0L) }
     LaunchedEffect(dragged) { if (dragged) touchedAt = System.currentTimeMillis() }
-    val following = !dragged && now - touchedAt > PAUSE_AFTER_TOUCH_MS
+    val following = follow && !dragged && now - touchedAt > PAUSE_AFTER_TOUCH_MS
     LaunchedEffect(current, following) {
         // keep two lines of context above the current one
         if (following && current >= 0) listState.animateScrollToItem((current - 2).coerceAtLeast(0))
