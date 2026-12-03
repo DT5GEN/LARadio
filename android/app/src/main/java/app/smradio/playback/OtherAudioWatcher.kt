@@ -49,10 +49,13 @@ class OtherAudioWatcher(
         }
     }
 
-    /** The player paused itself because another app took the audio focus for good (a voice message). */
-    fun focusLost() {
-        logic.onFocusLost(mode(), SystemClock.elapsedRealtime())
-        DebugLog.i("Audio", "фокус забрало другое приложение — радио продолжит, когда его звук закончится")
+    /**
+     * The player paused itself because another app took the audio focus for good (a voice message). [wasPlaying]:
+     * the radio was playing right before — a radio the listener had paused stays paused.
+     */
+    fun focusLost(wasPlaying: Boolean) {
+        logic.onFocusLost(mode(), wasPlaying, SystemClock.elapsedRealtime())
+        if (wasPlaying) DebugLog.i("Audio", "фокус забрало другое приложение — радио продолжит, когда его звук закончится")
     }
 
     fun stop() {

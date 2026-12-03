@@ -110,6 +110,8 @@ class PlaybackService : MediaLibraryService() {
     private fun nameOf(id: String?): String = id?.let { findStation(it)?.name?.let { n -> "$id «$n»" } ?: id } ?: "—"
 
     private var setToken = 0
+    /** play was requested before the latest change (Android reports a focus loss also to an already paused player) */
+    private var lastPlayWhenReady = false
     private var lastStat = 0L
     private var lastPositionSave = 0L
     private var lastBw = 0L
@@ -300,11 +302,13 @@ class PlaybackService : MediaLibraryService() {
 
         override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
             DebugLog.i("Player", "play=${playWhenReady} (причина ${pwrReason(reason)})")
+            val wasPlayWhenReady = lastPlayWhenReady
+            lastPlayWhenReady = playWhenReady
             val now = android.os.SystemClock.elapsedRealtime()
             if (playWhenReady) liveDelay.onResume(now) else liveDelay.onPause(now)
             if (!playWhenReady) {
                 // a voice message took the focus: play again when it ends (OtherAudio)
-                if (reason == Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS) otherAudio.focusLost()
+                if (reason == Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS) otherAudio.focusLost(wasPlayWhenReady)
                 execute(recovery.onPaused()) // user paused or sleep timer
                 if (pendingProfile) handler.post { if (pendingProfile && !player.playWhenReady) rebuildPlayer() }
                 // a saved recording resumes where it was paused, also after process death
