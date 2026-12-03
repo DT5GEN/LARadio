@@ -84,6 +84,18 @@ class MainActivity : ComponentActivity() {
             }
         }
         applySystemBars()
+        handleVoiceSearch(intent)
+    }
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        handleVoiceSearch(intent)
+    }
+
+    /** "Play Power 106" from the voice assistant (MEDIA_PLAY_FROM_SEARCH). */
+    private fun handleVoiceSearch(intent: android.content.Intent?) {
+        if (intent?.action != android.provider.MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH) return
+        viewModel.playFromSearch(intent.getStringExtra(android.app.SearchManager.QUERY).orEmpty())
     }
 
     /** Landscape = car / dock use: hide the status bar (swipe from the top edge shows it briefly). */

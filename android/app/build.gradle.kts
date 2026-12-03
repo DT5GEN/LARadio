@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -13,15 +15,37 @@ android {
         applicationId = "app.smradio"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        // CI passes them from the release tag (v0.2.0 → 0.2.0) and the run number
+        versionCode = (project.findProperty("versionCode") as String?)?.toInt() ?: 1
+        versionName = (project.findProperty("versionName") as String?) ?: "0.1.0"
         // the Xray core is ~33 MB per processor: only phones (no x86 emulators)
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
 
+    /*
+     * Release signing (docs/RELEASE.md). The key never goes into git: locally from keystore.properties (git-ignored),
+     * in CI from secrets written into the same file by .github/workflows/release.yml. Without it the release APK is
+     * built unsigned.
+     */
+    val keystore = rootProject.file("keystore.properties").takeIf { it.exists() }?.let { f ->
+        Properties().apply { f.inputStream().use { load(it) } }
+    }
+    signingConfigs {
+        if (keystore != null) create("release") {
+            storeFile = rootProject.file(keystore.getProperty("storeFile"))
+            storePassword = keystore.getProperty("storePassword")
+            keyAlias = keystore.getProperty("keyAlias")
+            keyPassword = keystore.getProperty("keyPassword")
+        }
+    }
+
     buildTypes {
         release {
-            isMinifyEnabled = false
+            // R8: shrink and obfuscate; keep rules for the Xray core (JNI) in proguard-rules.pro
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            if (keystore != null) signingConfig = signingConfigs.getByName("release")
         }
     }
     compileOptions {
@@ -35,8 +59,11 @@ android {
         compose = true
     }
     lint {
-        // existing findings are reported (see the CI artifact "reports") but do not fail the build yet
-        abortOnError = false
+        // strict once the baseline exists: a new finding fails the build. The findings that were there before (D-120)
+        // are listed in lint-baseline.xml (made by ./gradlew :app:updateLintBaseline) and fixed one by one.
+        val lintBaseline = file("lint-baseline.xml")
+        abortOnError = lintBaseline.exists()
+        baseline = lintBaseline
         htmlReport = true
         xmlReport = true
     }
