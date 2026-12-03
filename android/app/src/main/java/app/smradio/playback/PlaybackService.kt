@@ -745,9 +745,14 @@ class PlaybackService : MediaLibraryService() {
             val stations = repo.full.stations.associateBy { it.id }
             val recordings = container.recordings.items.value.associateBy { MediaIds.recording(it.id) }
             var dropped = 0
+            val playable = repo.full.stations.filter { it.playable }
             val resolved = mediaItems.mapNotNull { item ->
                 recordings[item.mediaId]?.let { return@mapNotNull it.toMediaItem() }
-                val station = stations[item.mediaId]
+                // a voice request ("play Power 106" in the car) comes as words, not an id
+                val query = item.requestMetadata.searchQuery
+                val station = if (item.mediaId.isEmpty() && query != null) {
+                    StationSearch.best(query, playable).also { DebugLog.i("Library", "голосовой запрос «$query» → ${it?.let { s -> "${s.id} «${s.name}»" } ?: "ничего"}") }
+                } else stations[item.mediaId]
                 val url = station?.let { StreamSelector.order(it, quality).firstOrNull()?.url }
                 if (station == null || url == null) { dropped++; null } else station.toMediaItem(url)
             }.toMutableList()

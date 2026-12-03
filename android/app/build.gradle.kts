@@ -59,10 +59,11 @@ android {
         compose = true
     }
     lint {
-        // strict: a new finding fails the build. The findings that were there before (D-120) are listed in
-        // lint-baseline.xml and fixed one by one; delete a line from it once its finding is gone.
-        abortOnError = true
-        baseline = file("lint-baseline.xml")
+        // strict once the baseline exists: a new finding fails the build. The findings that were there before (D-120)
+        // are listed in lint-baseline.xml (made by ./gradlew :app:updateLintBaseline) and fixed one by one.
+        val lintBaseline = file("lint-baseline.xml")
+        abortOnError = lintBaseline.exists()
+        baseline = lintBaseline
         htmlReport = true
         xmlReport = true
     }

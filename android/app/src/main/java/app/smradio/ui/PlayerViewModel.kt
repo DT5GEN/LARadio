@@ -241,6 +241,19 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
         if (!a.playList(ids, station.id)) DebugLog.e("UI", "станции нет в списке — команда не отправлена")
     }
 
+    /** "Play Power 106" from the voice assistant: the best match, inside its genre so ⏮ ⏭ keep working. */
+    fun playFromSearch(query: String) {
+        val stations = container.catalogRepo.full.stations
+        val station = app.smradio.playback.StationSearch.best(query, stations)
+        DebugLog.i("UI", "голосовой запрос «$query» → ${station?.let { "${it.id} «${it.name}»" } ?: "ничего не найдено"}")
+        if (station == null) {
+            if (query.isBlank() && !_ui.value.isPlaying) togglePlay()
+            return
+        }
+        val genre = station.genres.firstOrNull()
+        play(station, stations.filter { it.playable && (genre == null || genre in it.genres) && it.region == station.region })
+    }
+
     fun togglePlay() {
         val a = actions ?: return
         val u = _ui.value
