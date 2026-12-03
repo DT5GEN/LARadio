@@ -288,6 +288,8 @@
     <string name="sched_running" formatted="true">Запись эфира: %1$s</string>
     <string name="sched_channel">Запись эфира по расписанию</string>
     <string name="sched_stop">Остановить запись</string>
+    <string name="auto_favorites">★ Избранное</string>
+    <string name="auto_recordings">● Записи</string>
     <string name="bg_rec_channel">Дописывание песни в фоне</string>
     <string name="bg_rec_title">● Дописывается песня</string>
     <string name="bg_rec_stop">Остановить и сохранить</string>
