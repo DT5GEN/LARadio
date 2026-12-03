@@ -49,6 +49,12 @@ class OtherAudioWatcher(
         }
     }
 
+    /** The player paused itself because another app took the audio focus for good (a voice message). */
+    fun focusLost() {
+        logic.onFocusLost(mode(), SystemClock.elapsedRealtime())
+        DebugLog.i("Audio", "фокус забрало другое приложение — радио продолжит, когда его звук закончится")
+    }
+
     fun stop() {
         handler.removeCallbacks(check)
         try { audio.unregisterAudioPlaybackCallback(callback) } catch (_: Throwable) {}
@@ -64,8 +70,9 @@ class OtherAudioWatcher(
         val others = media - (if (playing) 1 else 0) > 0
         if (others != lastOthers) DebugLog.i("Audio", if (others) "другое приложение играет звук (активных плееров: $media)" else "чужой звук закончился")
         lastOthers = others
-        when (logic.onChange(mode(), others, playing, SystemClock.elapsedRealtime())) {
-            OtherAudio.Action.DUCK -> { DebugLog.i("Audio", "приглушаю радио до ${(OtherAudio.DUCK_VOLUME * 100).toInt()} %"); player.setVolume(OtherAudio.DUCK_VOLUME) }
+        val m = mode()
+        when (logic.onChange(m, others, playing, SystemClock.elapsedRealtime())) {
+            OtherAudio.Action.DUCK -> { DebugLog.i("Audio", "приглушаю радио до ${(m.volume * 100).toInt()} %"); player.setVolume(m.volume) }
             OtherAudio.Action.RESTORE -> { DebugLog.i("Audio", "громкость радио — обратно"); player.setVolume(1f) }
             OtherAudio.Action.PAUSE -> { DebugLog.i("Audio", "пауза: играет другое приложение"); player.pause() }
             OtherAudio.Action.RESUME -> { DebugLog.i("Audio", "чужой звук закончился — радио снова играет"); player.play() }

@@ -303,6 +303,8 @@ class PlaybackService : MediaLibraryService() {
             val now = android.os.SystemClock.elapsedRealtime()
             if (playWhenReady) liveDelay.onResume(now) else liveDelay.onPause(now)
             if (!playWhenReady) {
+                // a voice message took the focus: play again when it ends (OtherAudio)
+                if (reason == Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS) otherAudio.focusLost()
                 execute(recovery.onPaused()) // user paused or sleep timer
                 if (pendingProfile) handler.post { if (pendingProfile && !player.playWhenReady) rebuildPlayer() }
                 // a saved recording resumes where it was paused, also after process death

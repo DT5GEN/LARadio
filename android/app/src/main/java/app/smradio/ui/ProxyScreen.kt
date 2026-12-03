@@ -246,6 +246,7 @@ fun ProxyScreen(
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val modes = listOf(
                 app.smradio.playback.OtherAudio.Mode.DUCK to R.string.other_audio_duck,
+                app.smradio.playback.OtherAudio.Mode.DUCK_QUIET to R.string.other_audio_duck_quiet,
                 app.smradio.playback.OtherAudio.Mode.PAUSE to R.string.other_audio_pause,
                 app.smradio.playback.OtherAudio.Mode.OFF to R.string.other_audio_off,
             )
