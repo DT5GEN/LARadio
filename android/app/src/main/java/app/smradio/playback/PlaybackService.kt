@@ -303,6 +303,8 @@ class PlaybackService : MediaLibraryService() {
             val now = android.os.SystemClock.elapsedRealtime()
             if (playWhenReady) liveDelay.onResume(now) else liveDelay.onPause(now)
             if (!playWhenReady) {
+                // a voice message took the focus: play again when it ends (OtherAudio)
+                if (reason == Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS) otherAudio.focusLost()
                 execute(recovery.onPaused()) // user paused or sleep timer
                 if (pendingProfile) handler.post { if (pendingProfile && !player.playWhenReady) rebuildPlayer() }
                 // a saved recording resumes where it was paused, also after process death
@@ -330,6 +332,21 @@ class PlaybackService : MediaLibraryService() {
         scope.launch { container.settings.state.collect { onSettingsChanged(it) } }
         scope.launch { container.sleep.endAtMs.collectLatest { end -> if (end != null) runSleepTimer(end) } }
         handler.post(statsTick)
+        otherAudio.start()
+    }
+
+    /** Another app plays sound without asking for audio focus: duck or pause (hidden menu, D-122). */
+    private val otherAudio by lazy {
+        OtherAudioWatcher(
+            this, handler,
+            mode = { OtherAudio.Mode.of(getSharedPreferences(AUDIO_PREFS, MODE_PRIVATE).getString(OTHER_AUDIO_KEY, null)) },
+            player = object : OtherAudioWatcher.Target {
+                override val isPlaying get() = player.isPlaying
+                override fun setVolume(v: Float) { player.volume = v }
+                override fun pause() { player.pause() }
+                override fun play() { player.play() }
+            },
+        )
     }
 
     /** Audio goes through: equalizer -> spectrum tap -> speaker. Buffer behaviour follows [profile]. */
@@ -389,6 +406,7 @@ class PlaybackService : MediaLibraryService() {
     override fun onDestroy() {
         DebugLog.w("Service", "сервис воспроизведения уничтожен")
         handler.removeCallbacksAndMessages(null)
+        otherAudio.stop()
         netCallback?.let { container.net.stopListening(it) }
         scope.cancel()
         LiveStats.bufferedSec.value = 0
@@ -823,6 +841,9 @@ class PlaybackService : MediaLibraryService() {
     }
 
     companion object {
+        /** hidden menu: what to do when another app plays sound ([OtherAudio.Mode]) */
+        const val AUDIO_PREFS = "audio"
+        const val OTHER_AUDIO_KEY = "other"
         const val START_TIMEOUT_MS = 8_000L
         private const val FADE_MS = 15_000L
 

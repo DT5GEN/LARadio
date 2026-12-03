@@ -70,12 +70,17 @@ class MainActivity : ComponentActivity() {
                 // the segment display style (experimental, hidden menu): numbers in the DSEG font
                 val display = remember { getSharedPreferences("display", MODE_PRIVATE) }
                 var segments by remember { mutableStateOf(SegmentStyle.of(display.getString("segments", null))) }
+                // another app's sound: duck or pause the radio (experimental, hidden menu); the service reads the same prefs
+                val audioPrefs = remember { getSharedPreferences(app.smradio.playback.PlaybackService.AUDIO_PREFS, MODE_PRIVATE) }
+                var otherAudio by remember { mutableStateOf(app.smradio.playback.OtherAudio.Mode.of(audioPrefs.getString(app.smradio.playback.PlaybackService.OTHER_AUDIO_KEY, null))) }
                 CompositionLocalProvider(LocalSegments provides segments) {
                     Box(Modifier.fillMaxSize()) {
                         AppRoot(viewModel, settingsViewModel, routingViewModel, recordingsViewModel, countriesViewModel, lyricsViewModel, savedLyricsViewModel, translationViewModel, listenViewModel, songNotesViewModel, aiServicesViewModel, weatherViewModel,
                             isVisible = { (application as App).container.visibility.visible.value },
                             segments = segments,
-                            onSegments = { segments = it; display.edit().putString("segments", it.name).apply() })
+                            onSegments = { segments = it; display.edit().putString("segments", it.name).apply() },
+                            otherAudio = otherAudio,
+                            onOtherAudio = { otherAudio = it; audioPrefs.edit().putString(app.smradio.playback.PlaybackService.OTHER_AUDIO_KEY, it.name).apply() })
                         // the weather glass lies over every screen, the settings and the weather test included
                         val weather by weatherViewModel.state.collectAsState()
                         GlassOverlay(weather.shownGlass, weather.frostStyle, weather.wiping, weatherViewModel::stopWiping, breathMic)

@@ -115,8 +115,13 @@ object DebugLog {
         }
     }
 
-    /** Entries of the last [minutes] minutes as text with a header describing the device and the app state. */
+    /**
+     * Entries of the last [minutes] minutes as text with a header describing the device and the app state.
+     * "Everything" (a day or more) is the whole log kept on the phone — the two files of up to 1.5 MB each, not only
+     * the last [MAX] lines held in memory (before D-122 "everything" stopped growing at those 4000 lines).
+     */
     fun export(minutes: Int, header: String): String {
+        if (minutes >= 24 * 60) exportFiles(header)?.let { return it }
         val since = System.currentTimeMillis() - minutes * 60_000L
         val everything = minutes >= 24 * 60
         val items = synchronized(lock) { buf.filter { it.tag != "prev" && it.time >= since } }
@@ -137,6 +142,27 @@ object DebugLog {
                 appendLine("--- текущий запуск ---")
             }
             items.forEach { appendLine(it.line()) }
+        }
+    }
+
+    /** The whole log on the phone: previous.log + current.log, with what span it covers. */
+    private fun exportFiles(header: String): String? {
+        val d = dir ?: return null
+        flush()
+        val lines = try {
+            listOf("previous.log", "current.log").map { File(d, it) }.filter { it.exists() }.flatMap { it.readLines() }
+        } catch (_: Throwable) {
+            return null
+        }
+        if (lines.isEmpty()) return null
+        val span = LogSpan.of(lines)
+        return buildString {
+            appendLine("Santa Monica Radio — весь журнал, который хранится на телефоне (до 3 МБ, старое удаляется)")
+            span?.let { appendLine("С ${it.from} по ${it.to} · строк: ${it.lines} (в строках только время, без даты; несколько дней идут подряд)") }
+            appendLine("Сформирован: ${STAMP.format(Date())}")
+            appendLine(header)
+            appendLine("----")
+            lines.forEach { appendLine(it) }
         }
     }
 
