@@ -62,14 +62,21 @@ class OtherAudioTest {
     @Test fun `a voice message takes the audio focus and pauses the radio — it plays again when the message ends`() {
         // log 03.12 10:02: Telegram voice → "потерян аудиофокус", the message ended, the radio stayed silent
         val o = OtherAudio()
-        o.onFocusLost(Mode.DUCK, now = 0)
+        o.onFocusLost(Mode.DUCK, wasPlaying = true, now = 0)
         assertEquals(Action.NONE, o.onChange(Mode.DUCK, othersPlaying = true, playing = false, now = 800))
         assertEquals(Action.RESUME, o.onChange(Mode.DUCK, othersPlaying = false, playing = false, now = 30_000))
     }
 
     @Test fun `with "off" a lost focus is left as Android does it`() {
         val o = OtherAudio()
-        o.onFocusLost(Mode.OFF, now = 0)
+        o.onFocusLost(Mode.OFF, wasPlaying = true, now = 0)
         assertEquals(Action.NONE, o.onChange(Mode.OFF, othersPlaying = false, playing = false, now = 5_000))
+    }
+
+    @Test fun `a radio the listener paused stays paused after a voice message`() {
+        // log 03.12 11:11: paused by hand, then a Telegram voice message — Android still reported a focus loss
+        val o = OtherAudio()
+        o.onFocusLost(Mode.DUCK, wasPlaying = false, now = 4_000)
+        assertEquals(Action.NONE, o.onChange(Mode.DUCK, othersPlaying = false, playing = false, now = 25_000))
     }
 }
