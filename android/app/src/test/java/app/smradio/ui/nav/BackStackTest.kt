@@ -70,4 +70,12 @@ class BackStackTest {
         val s = BackStack().open(Destination.Lyrics)
         assertEquals(s, BackStack.decode(s.encode()))
     }
+
+    @Test fun `a lyrics page replaces the one already open, so an old text never comes back over the new one`() {
+        // log 03.12: a saved song's text was open; "TXT" on the radio opened the radio song, closing it showed the old text
+        val s = BackStack().open(Recordings).open(Destination.SavedLyrics).open(Destination.LyricsReader).open(Destination.Lyrics)
+        assertEquals(listOf(Recordings, Destination.SavedLyrics, Destination.Lyrics), s.entries)
+        val r = BackStack().open(Destination.Lyrics).open(Destination.SavedLyrics).open(Destination.LyricsReader)
+        assertEquals(listOf(Destination.SavedLyrics, Destination.LyricsReader), r.entries)
+    }
 }
