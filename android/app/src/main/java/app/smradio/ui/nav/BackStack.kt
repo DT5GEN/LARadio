@@ -39,7 +39,14 @@ data class BackStack(val entries: List<Destination> = emptyList()) {
     /** id of the genre list currently open under the overlays, if any */
     val genre: String? get() = entries.filterIsInstance<Destination.Genre>().lastOrNull()?.id
 
-    fun open(d: Destination): BackStack = if (top == d) this else BackStack(entries + d)
+    /** A lyrics page replaces the one already in the stack: an old text must not come back over the new one. */
+    fun open(d: Destination): BackStack {
+        if (top == d) return this
+        val base = if (d.isLyricsPage) entries.filterNot { it.isLyricsPage } else entries
+        return BackStack(base + d)
+    }
+
+    private val Destination.isLyricsPage get() = this == Destination.Lyrics || this == Destination.LyricsReader
 
     fun back(): BackStack = if (entries.isEmpty()) this else BackStack(entries.dropLast(1))
 

@@ -90,6 +90,11 @@
     <!-- weather test (hidden) -->
     <string name="weather_test_section">ТЕСТ ПОГОДЫ</string>
     <string name="segments_section">ТАБЛО (ЭКСПЕРИМЕНТ)</string>
+    <string name="other_audio_section">ЧУЖОЙ ЗВУК (ЭКСПЕРИМЕНТ)</string>
+    <string name="other_audio_duck">ПРИГЛУШАТЬ</string>
+    <string name="other_audio_pause">ПАУЗА</string>
+    <string name="other_audio_off">НЕ ТРОГАТЬ</string>
+    <string name="other_audio_hint">Если другое приложение (видео в YouTube или Telegram) играет звук, не спросив у системы, радио приглушается до 20 % или встаёт на паузу и само продолжает, если видео закончилось в течение 10 минут. Приложения, которые спрашивают систему (звонок, навигатор, музыка), как и раньше ставят радио на паузу сами.</string>
     <string name="segments_off">ВЫКЛ</string>
     <string name="segments_green">ЗЕЛЁНЫЙ</string>
     <string name="segments_amber">ЯНТАРНЫЙ</string>

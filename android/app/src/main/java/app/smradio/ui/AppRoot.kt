@@ -67,6 +67,9 @@ fun AppRoot(
     /** the segment display style (hidden menu, experimental) */
     segments: SegmentStyle = SegmentStyle.OFF,
     onSegments: (SegmentStyle) -> Unit = {},
+    /** what the radio does when another app plays sound (hidden menu, experimental) */
+    otherAudio: app.smradio.playback.OtherAudio.Mode = app.smradio.playback.OtherAudio.Mode.DUCK,
+    onOtherAudio: (app.smradio.playback.OtherAudio.Mode) -> Unit = {},
 ) {
     val catalog by vm.catalog.collectAsState()
     val favorites by vm.favorites.collectAsState(initial = emptySet())
@@ -368,6 +371,8 @@ fun AppRoot(
                     onWeatherTest = { open(Destination.WeatherTest) },
                     segments = segments,
                     onSegments = onSegments,
+                    otherAudio = otherAudio,
+                    onOtherAudio = onOtherAudio,
                     onBack = back,
                 )
             }
@@ -494,7 +499,7 @@ fun AppRoot(
                 onCar = { open(Destination.Car) },
                 onRecs = { open(Destination.Recordings) },
                 onOfficial = { openOfficial(ui.stationId) },
-                onLyrics = { open(Destination.Lyrics) },
+                onLyrics = { lyricsVm.load(songNow()); open(Destination.Lyrics) },
                 lyricsReady = lyricsReady,
                 lyricsSynced = lyricsSynced,
                 weather = weatherCorner,
@@ -528,7 +533,7 @@ fun AppRoot(
                     // "TXT" in the info row instead of a tab over the screen (it covered the lyrics and other screens)
                     lyricsReady = lyricsReady,
                     lyricsSynced = lyricsSynced,
-                    onLyrics = { open(Destination.Lyrics) },
+                    onLyrics = { lyricsVm.load(songNow()); open(Destination.Lyrics) },
                     corner = weatherCorner,
                 )
             },
