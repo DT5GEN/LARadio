@@ -31,10 +31,12 @@ class OtherAudio {
 
     /**
      * Another app took the audio focus for good (a Telegram voice message does) and the player paused itself: like
-     * our own pause, the radio plays again if that sound ends within [RESUME_WITHIN_MS] — unless the mode is off.
+     * our own pause, the radio plays again if that sound ends within [RESUME_WITHIN_MS] — unless the mode is off or
+     * the radio was not playing ([wasPlaying] false: the listener had paused it).
      */
-    fun onFocusLost(mode: Mode, now: Long) {
-        if (mode != Mode.OFF) pausedAt = now
+    fun onFocusLost(mode: Mode, wasPlaying: Boolean, now: Long) {
+        // Android reports a focus loss also to a player the listener had already paused: that pause is the listener's
+        if (mode != Mode.OFF && wasPlaying) pausedAt = now
     }
 
     fun onChange(mode: Mode, othersPlaying: Boolean, playing: Boolean, now: Long): Action {
