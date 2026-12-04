@@ -113,4 +113,12 @@ class IcyMetadataTest {
         assertEquals("Nokia", IcyMetadata.id3Track(title = "Nokia", artist = null))
         assertEquals(null, IcyMetadata.id3Track(title = " ", artist = "Drake"))
     }
+
+    @Test fun `a JSON blob, a web address or a lone dash is not a title (D-127)`() {
+        assertTrue(IcyMetadata.isJunk("""{"status":1,"message":"Ok","result":"Ok","errorCode":0} 0"""))
+        assertTrue(IcyMetadata.isJunk("  [1,2]"))
+        assertTrue(IcyMetadata.isJunk("www.station.ru"))
+        assertTrue(IcyMetadata.isJunk(" - "))
+        assertFalse(IcyMetadata.isJunk("Ice Cube - Check Yo Self"))
+    }
 }
