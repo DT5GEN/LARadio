@@ -36,10 +36,11 @@ class LyricsViewModelTest {
     private val repo = FakeRepo()
     private lateinit var vm: LyricsViewModel
     private val umbrella = Song("Rihanna", "Umbrella")
+    private var clock = 0L
 
     @Before fun setUp() {
         Dispatchers.setMain(dispatcher)
-        vm = LyricsViewModel(repo, io = dispatcher)
+        vm = LyricsViewModel(repo, io = dispatcher, now = { clock })
     }
 
     @After fun tearDown() = Dispatchers.resetMain()
@@ -104,5 +105,36 @@ class LyricsViewModelTest {
         vm.load(umbrella)
         vm.setOffset(12_345)
         assertEquals(12_345L, vm.offsetMs.value)
+    }
+
+    // D-129: the look-ahead loop asks every second; a song whose lookup fails (a timeout through every proxy, a
+    // station's name taken for a song) was asked again every ~13 s all evening.
+
+    @Test fun `looking ahead does not hammer a song whose lookup fails`() {
+        repo.fail = true
+        vm.loadAhead(umbrella)
+        clock = 10_000; vm.loadAhead(umbrella)
+        assertEquals(1, repo.asked.size)
+        clock = 31_000; vm.loadAhead(umbrella)
+        assertEquals(2, repo.asked.size)
+        // the next wait is longer: 2 minutes
+        clock = 31_000 + 60_000; vm.loadAhead(umbrella)
+        assertEquals(2, repo.asked.size)
+        clock = 31_000 + 121_000; vm.loadAhead(umbrella)
+        assertEquals(3, repo.asked.size)
+    }
+
+    @Test fun `opening the lyrics asks again at once, even after a failure`() {
+        repo.fail = true
+        vm.loadAhead(umbrella)
+        vm.load(umbrella)
+        assertEquals(2, repo.asked.size)
+    }
+
+    @Test fun `a new song is looked up at once`() {
+        repo.fail = true
+        vm.loadAhead(umbrella)
+        vm.loadAhead(Song("Drake", "Nokia"))
+        assertEquals(2, repo.asked.size)
     }
 }

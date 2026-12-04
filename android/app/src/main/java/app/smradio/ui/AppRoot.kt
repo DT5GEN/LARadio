@@ -128,7 +128,7 @@ fun AppRoot(
     LaunchedEffect(playingRec?.id, nav.inCar) {
         if (nav.inCar) return@LaunchedEffect
         while (true) {
-            if (BackgroundPolicy.lyricsAhead(isVisible(), nav.inCar)) lyricsVm.load(songNow())
+            if (BackgroundPolicy.lyricsAhead(isVisible(), nav.inCar)) lyricsVm.loadAhead(songNow())
             delay(1_000)
         }
     }

@@ -39,6 +39,7 @@ data class LyricsState(
 class LyricsViewModel(
     private val repo: LyricsRepository,
     private val io: CoroutineDispatcher = Dispatchers.IO,
+    private val now: () -> Long = { System.currentTimeMillis() },
 ) : ViewModel() {
     private val _state = MutableStateFlow(LyricsState())
     val state: StateFlow<LyricsState> = _state.asStateFlow()
@@ -48,6 +49,22 @@ class LyricsViewModel(
     val offsetMs: StateFlow<Long> = _offset.asStateFlow()
 
     private var job: Job? = null
+
+    // a failing lookup of one song (a timeout through every proxy): the look-ahead waits longer after each failure
+    private var failedSong: Song? = null
+    private var failures = 0
+    private var failedAt = 0L
+
+    /**
+     * The look-ahead loop (every second while on screen): like [load], but a song whose lookup failed is asked
+     * again only after 30 s, then 2 min, then every 10 min (D-129). Opening the lyrics ([load]) asks at once.
+     */
+    fun loadAhead(song: Song?) {
+        val cur = _state.value
+        val waiting = song != null && song == cur.song && cur.error != null && song == failedSong &&
+            now() - failedAt < retryAfterMs(failures)
+        if (!waiting) load(song)
+    }
 
     /** Called with the song that plays now (often, so the same song is loaded once; a failed load is retried). */
     fun load(song: Song?) {
@@ -68,11 +85,14 @@ class LyricsViewModel(
                     found.lines.isNotEmpty() -> "строк с временем ${found.lines.size}"
                     else -> "текст без времени"
                 })
+                if (failedSong == song) failedSong = null
                 if (found == null) LyricsState(song, notFound = true) else LyricsState(song, lyrics = found)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                DebugLog.w("Lyrics", "${song.artist} — ${song.title}: ошибка ${e.message}")
+                if (failedSong == song) failures++ else { failedSong = song; failures = 1 }
+                failedAt = now()
+                DebugLog.w("Lyrics", "${song.artist} — ${song.title}: ошибка ${e.message} · следующая попытка через ${retryAfterMs(failures) / 1000} с")
                 LyricsState(song, error = e.userText(UiText.res(R.string.error_generic)))
             }
             if (_state.value.song == song) _state.value = next
@@ -88,6 +108,13 @@ class LyricsViewModel(
 
     companion object {
         private const val MAX_SHIFT_MS = 120_000L
+
+        /** 30 s after the first failure, 2 min after the second, then 10 min */
+        internal fun retryAfterMs(failures: Int): Long = when {
+            failures <= 1 -> 30_000L
+            failures == 2 -> 120_000L
+            else -> 600_000L
+        }
 
         fun factory(container: AppContainer): ViewModelProvider.Factory = viewModelFactory {
             initializer { LyricsViewModel(container.lyrics) }
