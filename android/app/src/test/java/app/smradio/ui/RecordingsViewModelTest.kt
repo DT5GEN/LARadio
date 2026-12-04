@@ -31,6 +31,7 @@ class RecordingsViewModelTest {
         override fun setEnabled(id: String, enabled: Boolean) {
             items.value = items.value.map { if (it.id == id) it.copy(enabled = enabled) else it }
         }
+        override fun update(plan: RecPlan) { items.value = items.value.map { if (it.id == plan.id) plan else it } }
     }
 
     companion object {
@@ -63,5 +64,14 @@ class RecordingsViewModelTest {
         assertEquals(true, vm.plans.value.single().enabled)
         vm.deletePlan(vm.plans.value.single())
         assertTrue(vm.plans.value.isEmpty())
+    }
+
+    @Test fun `a plan can be edited — the same plan with a new time, length and repeat`() {
+        vm.addPlan(plan("p1"))
+        vm.updatePlan(plan("p1").copy(startMs = 5_000, durationMin = 90, repeat = app.smradio.schedule.Repeat.DAILY))
+        val p = vm.plans.value.single()
+        assertEquals(5_000L, p.startMs)
+        assertEquals(90, p.durationMin)
+        assertEquals(app.smradio.schedule.Repeat.DAILY, p.repeat)
     }
 }

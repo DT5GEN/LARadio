@@ -20,6 +20,8 @@ class RecordingsViewModel(
     private val library: RecordingLibrary,
     private val schedule: PlanStore,
     private val io: CoroutineDispatcher = Dispatchers.IO,
+    /** scheduled recordings running now (D-135) */
+    private val shows: app.smradio.schedule.RunningShows = app.smradio.schedule.RunningShows(),
 ) : ViewModel() {
     val recordings: StateFlow<List<Recording>> = library.items
     val plans: StateFlow<List<RecPlan>> = schedule.items
@@ -28,13 +30,16 @@ class RecordingsViewModel(
         viewModelScope.launch(io) { library.remove(r.id) }
     }
 
+    val running: StateFlow<List<app.smradio.schedule.RunningShow>> = shows.running
+
     fun addPlan(plan: RecPlan) = schedule.add(plan)
+    fun updatePlan(plan: RecPlan) = schedule.update(plan)
     fun deletePlan(plan: RecPlan) = schedule.remove(plan.id)
     fun togglePlan(plan: RecPlan) = schedule.setEnabled(plan.id, !plan.enabled)
 
     companion object {
         fun factory(container: AppContainer): ViewModelProvider.Factory = viewModelFactory {
-            initializer { RecordingsViewModel(container.recordings, container.schedule) }
+            initializer { RecordingsViewModel(container.recordings, container.schedule, shows = container.runningShows) }
         }
     }
 }

@@ -53,6 +53,8 @@ class AppContainer(context: Context) {
     val recordings = RecordingStore(context.applicationContext)
     val recorder = TrackRecorder(context.applicationContext, recordings, http)
     val schedule = ScheduleStore(context.applicationContext)
+    /** scheduled recordings running now, for the screens (D-135) */
+    val runningShows = app.smradio.schedule.RunningShows()
     private val lrclib = app.smradio.lyrics.LrclibLyrics(http, java.io.File(context.applicationContext.cacheDir, "lyrics"))
     val lyrics: app.smradio.lyrics.LyricsRepository = lrclib
     val lyricsSearch: app.smradio.lyrics.LyricsSearch = lrclib

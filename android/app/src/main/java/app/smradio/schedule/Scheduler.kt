@@ -34,6 +34,7 @@ object Scheduler {
             } else {
                 am.setAlarmClock(AlarmManager.AlarmClockInfo(at, show), firePending(context, plan.id))
             }
+            app.smradio.debug.DebugLog.i("Schedule", "будильник поставлен: ${plan.stationName} на ${java.text.SimpleDateFormat("EEE d MMM HH:mm:ss", java.util.Locale("ru")).format(java.util.Date(at))}")
         } catch (t: Throwable) {
             Log.w("Scheduler", "arm failed", t)
             app.smradio.debug.DebugLog.e("Schedule", "запись по расписанию не поставлена: ${t.message}")
@@ -55,12 +56,14 @@ object Scheduler {
 class ScheduleFireReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val id = intent.getStringExtra(Scheduler.EXTRA_ID) ?: return
+        app.smradio.debug.DebugLog.i("Schedule", "будильник сработал: план $id — запускаю запись")
         try {
             ContextCompat.startForegroundService(
                 context, Intent(context, ScheduledRecordingService::class.java).putExtra(Scheduler.EXTRA_ID, id)
             )
         } catch (t: Throwable) {
             Log.w("ScheduleFire", "cannot start service", t)
+            app.smradio.debug.DebugLog.e("Schedule", "не удалось запустить сервис записи: ${t.message}")
         }
     }
 }

@@ -99,6 +99,7 @@ fun AppRoot(
     val recordings by recordingsVm.recordings.collectAsState()
     val recPlay by vm.recPlay.collectAsState()
     val recShuffle by vm.recShuffle.collectAsState()
+    val runningShows by recordingsVm.running.collectAsState()
     // while a saved song plays, the bottom controls belong to it, not to the radio
     val playingRec = recPlay.id?.let { id -> recordings.find { it.id == id } }
     // lyrics are looked up ahead for every new song, so the "lyrics" tab appears only when there is a text
@@ -277,6 +278,9 @@ fun AppRoot(
                     onAdd = recordingsVm::addPlan,
                     onDelete = recordingsVm::deletePlan,
                     onToggle = recordingsVm::togglePlan,
+                    onUpdate = recordingsVm::updatePlan,
+                    running = runningShows,
+                    onStopRunning = { app.smradio.schedule.ScheduledRecordingService.stopAll(context) },
                 )
             }
             Destination.Recordings -> {
@@ -552,6 +556,9 @@ fun AppRoot(
                     lyricsSynced = lyricsSynced,
                     onLyrics = { lyricsVm.load(songNow()); open(Destination.Lyrics) },
                     corner = weatherCorner,
+                    scheduled = runningShows.firstOrNull()?.let { s ->
+                        androidx.compose.ui.res.stringResource(app.smradio.R.string.rec_scheduled_running, s.stationName, java.text.SimpleDateFormat("HH:mm", java.util.Locale.US).format(java.util.Date(s.endMs)))
+                    },
                 )
             },
         ) { padding ->

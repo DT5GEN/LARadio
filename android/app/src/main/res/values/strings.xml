@@ -171,6 +171,13 @@
     <string name="cancel_back">‹ ОТМЕНА</string>
     <string name="schedule_pick_title">Станция</string>
     <string name="schedule_form_title">Новая запись</string>
+    <string name="schedule_edit_title">Изменить запись</string>
+    <string name="schedule_running">● ИДЁТ ЗАПИСЬ</string>
+    <string name="schedule_running_sub" formatted="true">до %1$s · %2$d МБ</string>
+    <string name="schedule_stop">■ СТОП</string>
+    <string name="schedule_in_hm" formatted="true">через %1$d ч %2$d мин</string>
+    <string name="schedule_in_m" formatted="true">через %1$d мин</string>
+    <string name="rec_scheduled_running" formatted="true">● ЗАПИСЬ ЭФИРА: %1$s до %2$s</string>
     <string name="schedule_title">Расписание</string>
     <string name="schedule_label_station">СТАНЦИЯ</string>
     <string name="schedule_pick">Выбрать…</string>

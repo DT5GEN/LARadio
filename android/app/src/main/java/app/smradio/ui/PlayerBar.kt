@@ -79,6 +79,8 @@ internal fun MiniPlayer(
     onLyrics: () -> Unit = {},
     /** the bottom right corner under "⏭": the weather */
     corner: (@Composable () -> Unit)? = null,
+    /** a scheduled recording runs now: "● ЗАПИСЬ ЭФИРА: POWER 106 до 02:10" (D-135) */
+    scheduled: String? = null,
 ) {
     val txt: (@Composable () -> Unit)? = if (lyricsReady) ({ TxtTag(lyricsSynced, onLyrics) }) else null
     // station, track and the info line scroll one after another
@@ -96,7 +98,7 @@ internal fun MiniPlayer(
         if (recPlay.id != null) {
             RecProgress(recPlay, onRecSeek, onRecStop, txt)
         } else {
-            InfoLine(ui.info.asString(), bufferedSec, sleepEnd, rec, onRec, eqOn, onEq, onCancelArm, lines, onStopBackground, txt)
+            InfoLine(ui.info.asString(), bufferedSec, sleepEnd, rec, onRec, eqOn, onEq, onCancelArm, lines, onStopBackground, txt, scheduled)
         }
         if (debug) {
             LogConsole(Modifier.fillMaxWidth().height(100.dp).padding(bottom = 8.dp), onLog)
@@ -178,6 +180,7 @@ internal fun InfoLine(
     lines: MarqueeSequence? = null,
     onStopBackground: () -> Unit = {},
     txt: (@Composable () -> Unit)? = null,
+    scheduled: String? = null,
 ) {
     val buffered by bufferedSec.collectAsState()
     val end by sleepEnd.collectAsState()
@@ -197,11 +200,12 @@ internal fun InfoLine(
         rec.armed -> T.waitingSong(clock(rec.seconds)) + (rec.title?.let { T.nowPlaying(it) } ?: "")
         rec.message != null -> rec.message.asString()
         rec.background != null -> T.background(rec.background)
+        scheduled != null -> scheduled
         else -> info
     }
     Row(Modifier.fillMaxWidth().padding(bottom = 4.dp).height(CHIP_HEIGHT), verticalAlignment = Alignment.CenterVertically) {
         MarqueeText(
-            left, color = if (rec.recording) ErrorRed else if (rec.armed || rec.message != null) Sand else Muted,
+            left, color = if (rec.recording || (scheduled != null && left == scheduled)) ErrorRed else if (rec.armed || rec.message != null) Sand else Muted,
             fontFamily = FontFamily.Monospace, fontSize = 11.sp,
             modifier = Modifier.weight(1f).padding(end = 2.dp), sequence = lines, slot = 2,
         )
