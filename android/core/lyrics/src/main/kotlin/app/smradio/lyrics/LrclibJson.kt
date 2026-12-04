@@ -36,7 +36,8 @@ object LrclibJson {
         val synced = o.text("syncedLyrics")
         val plain = o.text("plainLyrics")?.takeIf { it.isNotBlank() }
         val instrumental = (o["instrumental"] as? JsonPrimitive)?.booleanOrNull ?: false
-        return Lyrics(synced?.let(LrcParser::parse).orEmpty(), plain, instrumental)
+        val duration = (o["duration"] as? JsonPrimitive)?.doubleOrNull?.toInt()?.takeIf { it > 0 }
+        return Lyrics(synced?.let(LrcParser::parse).orEmpty(), plain, instrumental, duration)
     }
 
     private fun JsonObject.text(key: String): String? = (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.content

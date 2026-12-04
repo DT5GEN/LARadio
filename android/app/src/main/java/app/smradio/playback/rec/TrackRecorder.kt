@@ -66,6 +66,8 @@ class TrackRecorder(
     private val context: Context,
     private val store: RecordingStore,
     private val http: OkHttpClient,
+    /** how long the song [title] is (lyrics database), answered asynchronously; null = unknown (D-136) */
+    private val songLength: (title: String, done: (Long?) -> Unit) -> Unit = { _, done -> done(null) },
 ) {
 
     private enum class Fmt(val ext: String, val mime: String) {
@@ -87,6 +89,8 @@ class TrackRecorder(
         val song: String? = title,
     ) {
         var bytes = 0L
+        /** the song's length from the lyrics database: past it (and a margin) without a new title, the song is over */
+        @Volatile var expectedMs: Long? = null
         private val gate = FrameGate(ext)
         /** bytes dropped in front of the first whole audio frame */
         val skipped: Int get() = gate.skipped
@@ -308,6 +312,7 @@ class TrackRecorder(
         val f = fmt ?: return say(UiText.res(R.string.rec_format_unsupported))
         val sink = openSink(m.title, meta.stationName ?: icyName, f) ?: return say(UiText.res(R.string.rec_file_failed))
         active = Active(sink.first, m.title, partial = false, kind = RecPress.Kind.SONG, startedAt = SystemClock.elapsedRealtime(), meta = meta, close = sink.second, ext = f.ext)
+        active?.let(::askLength)
         buzz(150)
         say(UiText.res(R.string.rec_started, m.title))
         publish(force = true)
@@ -319,6 +324,13 @@ class TrackRecorder(
         buf.append(b, off, n, now)
         active?.let {
             try { it.write(b, off, n) } catch (e: Exception) { Log.w(TAG, "write failed", e); finish() }
+        }
+        active?.let {
+            val audioMs = (it.bytes / bytesPerSec() * 1000).toLong()
+            if (RecPress.overrun(it.kind, audioMs, it.expectedMs)) {
+                DebugLog.i("REC", "песня уже дольше, чем в базе текстов (${(it.expectedMs ?: 0) / 1000} с), а новой метки нет — сохраняю «${it.title}»")
+                finish()
+            }
         }
         active?.let {
             if (now - it.startedAt > RecPress.maxMs(it.kind)) {
@@ -405,6 +417,7 @@ class TrackRecorder(
             }, startedAt = SystemClock.elapsedRealtime(), meta = meta, close = sink.second, ext = f.ext)
         backfill(a, startAbs, endAbs ?: buf.total)
         active = a
+        askLength(a)
         if (endAbs != null) finish() else publish(force = true)
     }
 
@@ -418,6 +431,24 @@ class TrackRecorder(
         active = a
         say(UiText.res(R.string.rec_forced))
         publish(force = true)
+    }
+
+    /** A song recording asks for the song's length, to end near it if the station sends no next title (D-136). */
+    private fun askLength(a: Active) {
+        val title = a.song ?: return
+        if (a.kind != RecPress.Kind.SONG) return
+        try {
+            songLength(title) { ms ->
+                if (ms == null) return@songLength
+                synchronized(lock) {
+                    if (active !== a) return@synchronized
+                    a.expectedMs = ms
+                    DebugLog.i("REC", "длина песни по базе текстов: ${ms / 60_000}:${"%02d".format(ms / 1000 % 60)} — без новой метки запись закончится около этого")
+                }
+            }
+        } catch (t: Throwable) {
+            Log.w(TAG, "song length lookup failed", t)
+        }
     }
 
     /** Copies [startAbs, stop) of the rolling buffer into the new file. */

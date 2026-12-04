@@ -1,7 +1,22 @@
 package app.smradio.lyrics
 
 /** Lyrics of one song: synced [lines] (may be empty), the plain text, or nothing for an instrumental. */
-data class Lyrics(val lines: List<LrcLine>, val plain: String?, val instrumental: Boolean)
+data class Lyrics(
+    val lines: List<LrcLine>,
+    val plain: String?,
+    val instrumental: Boolean,
+    /** the song's length from the database, when it says (D-136) */
+    val durationSec: Int? = null,
+)
+
+/**
+ * How long the song is (D-136): the database length, otherwise the last sung line plus a short outro; null when
+ * only plain text is known. A song recording uses it to stop when the station sends no next title.
+ */
+fun Lyrics.songLengthMs(): Long? =
+    durationSec?.let { it * 1000L } ?: lines.lastOrNull()?.let { it.timeMs + OUTRO_MS }
+
+private const val OUTRO_MS = 30_000L
 
 /** Where the lyrics come from ([LrclibLyrics] in the app, a fake in tests). Blocking; null = not in the database. */
 interface LyricsRepository {
