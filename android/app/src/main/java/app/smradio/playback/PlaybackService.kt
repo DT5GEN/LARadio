@@ -24,15 +24,10 @@ import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
 import androidx.media3.extractor.DefaultExtractorsFactory
-import androidx.media3.session.LibraryResult
 import androidx.media3.session.MediaLibraryService
-import androidx.media3.session.MediaLibraryService.LibraryParams
 import androidx.media3.session.MediaLibraryService.MediaLibrarySession
 import androidx.media3.session.MediaSession
-import androidx.media3.session.SessionCommand
-import androidx.media3.session.SessionResult
 import app.smradio.App
-import app.smradio.R
 import app.smradio.AppContainer
 import app.smradio.data.BufferProfile
 import app.smradio.data.QualitySetting
@@ -45,17 +40,12 @@ import app.smradio.playback.dsp.FftTapProcessor
 import app.smradio.playback.dsp.SpectrumBus
 import app.smradio.playback.rec.IcyMetadata
 import app.smradio.playback.rec.IcyTeeDataSource
-import com.google.common.collect.ImmutableList
-import com.google.common.util.concurrent.Futures
-import com.google.common.util.concurrent.ListenableFuture
-import com.google.common.util.concurrent.SettableFuture
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import app.smradio.BackgroundPolicy
 
@@ -67,7 +57,7 @@ import app.smradio.BackgroundPolicy
  * this service reports player events to it and executes the returned [RecoveryAction]s.
  * The buffer profile (start delay, retry count, stall timeout) comes from user settings.
  */
-@OptIn(UnstableApi::class)
+@androidx.annotation.OptIn(UnstableApi::class)
 class PlaybackService : MediaLibraryService() {
 
     private var session: MediaLibrarySession? = null
@@ -99,22 +89,14 @@ class PlaybackService : MediaLibraryService() {
     /** the song heard now (stream metadata), pushed to the screens */
     private var liveTrack: String? = null
 
-    private fun stateName(s: Int) = when (s) {
-        Player.STATE_IDLE -> "IDLE"
-        Player.STATE_BUFFERING -> "BUFFERING"
-        Player.STATE_READY -> "READY"
-        Player.STATE_ENDED -> "ENDED"
-        else -> "?$s"
-    }
+    private fun stateName(s: Int) = PlayerNames.state(s)
 
     private fun nameOf(id: String?): String = id?.let { findStation(it)?.name?.let { n -> "$id «$n»" } ?: id } ?: "—"
 
-    private var setToken = 0
     /** play was requested before the latest change (Android reports a focus loss also to an already paused player) */
     private var lastPlayWhenReady = false
     private var lastStat = 0L
     private var lastPositionSave = 0L
-    private var lastBw = 0L
 
     private val settings: Settings get() = container.settings.state.value
     private val repo get() = container.catalogRepo
@@ -166,71 +148,11 @@ class PlaybackService : MediaLibraryService() {
         }
     }
 
-    private fun reasonName(r: Int) = when (r) {
-        Player.MEDIA_ITEM_TRANSITION_REASON_AUTO -> "AUTO"
-        Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED -> "PLAYLIST_CHANGED"
-        Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT -> "REPEAT"
-        Player.MEDIA_ITEM_TRANSITION_REASON_SEEK -> "SEEK"
-        else -> "?$r"
-    }
+    private fun reasonName(r: Int) = PlayerNames.transition(r)
 
-    private fun pwrReason(r: Int) = when (r) {
-        Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST -> "команда пользователя"
-        Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS -> "потерян аудиофокус"
-        Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_BECOMING_NOISY -> "отключены наушники"
-        Player.PLAY_WHEN_READY_CHANGE_REASON_REMOTE -> "внешнее управление"
-        Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM -> "конец элемента"
-        else -> "?$r"
-    }
+    private fun pwrReason(r: Int) = PlayerNames.playWhenReadyReason(r)
 
-    /** Connection / throughput metrics straight from ExoPlayer. */
-    private val analytics = object : androidx.media3.exoplayer.analytics.AnalyticsListener {
-        override fun onBandwidthEstimate(eventTime: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime, totalLoadTimeMs: Int, totalBytesLoaded: Long, bitrateEstimate: Long) {
-            val now = android.os.SystemClock.elapsedRealtime()
-            if (now - lastBw < 15_000L) return
-            lastBw = now
-            DebugLog.i("Net", "оценка скорости: ${bitrateEstimate / 1000} кбит/с (загружено ${totalBytesLoaded / 1024} КБ за $totalLoadTimeMs мс)")
-        }
-
-        override fun onAudioInputFormatChanged(
-            eventTime: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime,
-            format: androidx.media3.common.Format,
-            decoderReuseEvaluation: androidx.media3.exoplayer.DecoderReuseEvaluation?,
-        ) {
-            DebugLog.i("Audio", "формат звука: ${format.sampleMimeType} · кодек ${format.codecs ?: "—"} · ${format.channelCount} кан · ${format.sampleRate} Гц · ${format.bitrate / 1000} кбит/с · ${nameOf(currentId)}")
-        }
-
-        override fun onAudioDecoderInitialized(
-            eventTime: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime,
-            decoderName: String,
-            initializedTimestampMs: Long,
-            initializationDurationMs: Long,
-        ) {
-            DebugLog.i("Audio", "декодер: $decoderName (запуск $initializationDurationMs мс)")
-        }
-
-        override fun onAudioSinkError(eventTime: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime, audioSinkError: Exception) {
-            DebugLog.e("Audio", "ошибка вывода звука", audioSinkError)
-        }
-
-        override fun onAudioCodecError(eventTime: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime, audioCodecError: Exception) {
-            DebugLog.e("Audio", "ошибка декодера звука", audioCodecError)
-        }
-
-        override fun onAudioUnderrun(eventTime: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime, bufferSize: Int, bufferSizeMs: Long, elapsedSinceLastFeedMs: Long) {
-            DebugLog.w("Audio", "нехватка данных звука (underrun): буфер $bufferSizeMs мс, пауза подачи $elapsedSinceLastFeedMs мс")
-        }
-
-        override fun onLoadError(
-            eventTime: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime,
-            loadEventInfo: androidx.media3.exoplayer.source.LoadEventInfo,
-            mediaLoadData: androidx.media3.exoplayer.source.MediaLoadData,
-            error: java.io.IOException,
-            wasCanceled: Boolean,
-        ) {
-            DebugLog.e("Stream", "ошибка загрузки (отмена=$wasCanceled) ${loadEventInfo.uri}", error)
-        }
-    }
+    private val analytics = PlaybackAnalyticsLog { nameOf(currentId) }
 
     private val playerListener = object : Player.Listener {
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
@@ -331,12 +253,26 @@ class PlaybackService : MediaLibraryService() {
         applyProfile()
         appliedQuality = settings.quality
         player = buildPlayer(builtBuffer)
-        session = MediaLibrarySession.Builder(this, player, LibraryCallback()).build()
+        session = MediaLibrarySession.Builder(this, player, PlaybackLibraryCallback(libraryHost)).build()
         netCallback = container.net.listen(handler) { onNetworkAvailable() }
         scope.launch { container.settings.state.collect { onSettingsChanged(it) } }
         scope.launch { container.sleep.endAtMs.collectLatest { end -> if (end != null) runSleepTimer(end) } }
         handler.post(statsTick)
         otherAudio.start()
+    }
+
+    /** What the session callback ([PlaybackLibraryCallback]) may use of the service. */
+    private val libraryHost = object : PlaybackLibraryCallback.Host {
+        override val context: Context get() = this@PlaybackService
+        override val container: AppContainer get() = this@PlaybackService.container
+        override val scope: CoroutineScope get() = this@PlaybackService.scope
+        override val handler: Handler get() = this@PlaybackService.handler
+        override fun player(): Player = player
+        override fun quality(): QualityPref = effectiveQuality()
+        override fun nameOf(id: String?): String = this@PlaybackService.nameOf(id)
+        override fun goLive() = this@PlaybackService.goLive()
+        override fun resetStationState(id: String?) = this@PlaybackService.resetStationState(id)
+        override fun playableIds(): Set<String> = this@PlaybackService.playableIds()
     }
 
     /** Another app plays sound without asking for audio focus: duck or pause (hidden menu, D-122). */
@@ -657,8 +593,8 @@ class PlaybackService : MediaLibraryService() {
                 val left = endAtMs - System.currentTimeMillis()
                 if (left <= 0) break
                 // gentle fade over the last 15 s
-                player.volume = if (left <= FADE_MS) (left.toFloat() / FADE_MS).coerceIn(0f, 1f) else 1f
-                delay(if (left > FADE_MS + 1_000) minOf(left - FADE_MS, 30_000L) else 250L)
+                player.volume = SleepFade.volume(left)
+                delay(SleepFade.nextCheckMs(left))
             }
             player.pause()
             container.sleep.cancel()
@@ -667,189 +603,11 @@ class PlaybackService : MediaLibraryService() {
         }
     }
 
-    private inner class LibraryCallback : MediaLibrarySession.Callback {
-
-        override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo): MediaSession.ConnectionResult {
-            val commands = MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.buildUpon()
-                .add(SessionCommand(CMD_GO_LIVE, Bundle.EMPTY))
-                .build()
-            return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
-                .setAvailableSessionCommands(commands)
-                .build()
-        }
-
-        override fun onCustomCommand(
-            session: MediaSession,
-            controller: MediaSession.ControllerInfo,
-            customCommand: SessionCommand,
-            args: Bundle,
-        ): ListenableFuture<SessionResult> {
-            if (customCommand.customAction != CMD_GO_LIVE) {
-                return Futures.immediateFuture(SessionResult(SessionResult.RESULT_ERROR_NOT_SUPPORTED))
-            }
-            goLive()
-            return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
-        }
-
-        override fun onGetLibraryRoot(
-            session: MediaLibrarySession,
-            browser: MediaSession.ControllerInfo,
-            params: LibraryParams?,
-        ): ListenableFuture<LibraryResult<MediaItem>> =
-            Futures.immediateFuture(LibraryResult.ofItem(rootItem(), params))
-
-        override fun onGetChildren(
-            session: MediaLibrarySession,
-            browser: MediaSession.ControllerInfo,
-            parentId: String,
-            page: Int,
-            pageSize: Int,
-            params: LibraryParams?,
-        ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> {
-            // Android Auto and other browsers: favorites, genres, recordings (LibraryTree, plain Kotlin)
-            val result = SettableFuture.create<LibraryResult<ImmutableList<MediaItem>>>()
-            scope.launch {
-                val favorites = container.prefs.favorites.first()
-                val recs = container.recordings.items.value.filter { !it.broken }
-                    .map { LibraryTree.Rec(it.id, it.title, it.artist ?: it.stationName, it.timeMs) }
-                val nodes = LibraryTree.page(LibraryTree.children(parentId, repo.current, favorites, recs), page, pageSize)
-                val fav = getString(R.string.auto_favorites)
-                val saved = getString(R.string.auto_recordings)
-                result.set(LibraryResult.ofItemList(ImmutableList.copyOf(nodes.map { it.toMediaItem(fav, saved) }), params))
-            }
-            return result
-        }
-
-        override fun onGetItem(
-            session: MediaLibrarySession,
-            browser: MediaSession.ControllerInfo,
-            mediaId: String,
-        ): ListenableFuture<LibraryResult<MediaItem>> {
-            val recording = container.recordings.items.value.find { MediaIds.recording(it.id) == mediaId }
-            val station = repo.current.stations.find { it.id == mediaId }
-            return Futures.immediateFuture(
-                when {
-                    recording != null -> LibraryResult.ofItem(recording.toMediaItem(), null)
-                    station != null -> LibraryResult.ofItem(station.toMediaItem(null), null)
-                    else -> LibraryResult.ofError(LibraryResult.RESULT_ERROR_BAD_VALUE)
-                }
-            )
-        }
-
-        /**
-         * Play pressed on a headset, in the car or in the system media controls while the app process was dead:
-         * Media3 asks what to resume. The last station is resolved like any other request.
-         */
-        override fun onPlaybackResumption(
-            mediaSession: MediaSession,
-            controller: MediaSession.ControllerInfo,
-        ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
-            val result = SettableFuture.create<MediaSession.MediaItemsWithStartPosition>()
-            scope.launch {
-                val last = container.prefs.lastPlayed.first()
-                val plan = last?.restore(playableIds())
-                if (last == null || plan == null) {
-                    result.setException(UnsupportedOperationException("nothing to resume"))
-                    return@launch
-                }
-                val resolved = resolve(plan.ids.map { MediaItem.Builder().setMediaId(it).build() })
-                val index = resolved.indexOfFirst { it.mediaId == last.stationId }.coerceAtLeast(0)
-                DebugLog.i("Library", "возобновление после перезапуска: ${nameOf(last.stationId)} от ${controller.packageName}")
-                val start = if (MediaIds.isRecording(last.stationId) && last.positionMs > 0) last.positionMs else C.TIME_UNSET
-                result.set(MediaSession.MediaItemsWithStartPosition(resolved, index, start))
-            }
-            return result
-        }
-
-        /** Controllers send items with only a mediaId; the service picks the real stream URL. */
-        private fun resolve(mediaItems: List<MediaItem>): MutableList<MediaItem> {
-            val quality = effectiveQuality()
-            val stations = repo.full.stations.associateBy { it.id }
-            val recordings = container.recordings.items.value.associateBy { MediaIds.recording(it.id) }
-            var dropped = 0
-            val playable = repo.full.stations.filter { it.playable }
-            val resolved = mediaItems.mapNotNull { item ->
-                recordings[item.mediaId]?.let { return@mapNotNull it.toMediaItem() }
-                // a voice request ("play Power 106" in the car) comes as words, not an id
-                val query = item.requestMetadata.searchQuery
-                val station = if (item.mediaId.isEmpty() && query != null) {
-                    StationSearch.best(query, playable).also { DebugLog.i("Library", "голосовой запрос «$query» → ${it?.let { s -> "${s.id} «${s.name}»" } ?: "ничего"}") }
-                } else stations[item.mediaId]
-                val url = station?.let { StreamSelector.order(it, quality).firstOrNull()?.url }
-                if (station == null || url == null) { dropped++; null } else station.toMediaItem(url)
-            }.toMutableList()
-            if (dropped > 0) DebugLog.w("Library", "при подготовке списка отброшено $dropped из ${mediaItems.size} станций (нет в каталоге или без потока)")
-            return resolved
-        }
-
-        override fun onAddMediaItems(
-            mediaSession: MediaSession,
-            controller: MediaSession.ControllerInfo,
-            mediaItems: MutableList<MediaItem>,
-        ): ListenableFuture<MutableList<MediaItem>> {
-            DebugLog.i("Library", "добавление элементов: ${mediaItems.size} (${nameOf(mediaItems.firstOrNull()?.mediaId)}…) от ${controller.packageName}")
-            resetStationState(mediaItems.firstOrNull()?.mediaId)
-            return Futures.immediateFuture(resolve(mediaItems))
-        }
-
-        /**
-         * The chosen station is found again by its id after the list was resolved: when the service had to drop some
-         * entries, the plain start index would point at a different station (the "previous station plays" symptom).
-         */
-        override fun onSetMediaItems(
-            mediaSession: MediaSession,
-            controller: MediaSession.ControllerInfo,
-            mediaItems: MutableList<MediaItem>,
-            startIndex: Int,
-            startPositionMs: Long,
-        ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
-            val wanted = mediaItems.getOrNull(startIndex)?.mediaId
-            DebugLog.i("Library", "ЗАПРОС воспроизведения: ${nameOf(wanted)} · список ${mediaItems.size} · индекс $startIndex · от ${controller.packageName}")
-            resetStationState(wanted)
-            val resolved = resolve(mediaItems)
-            var idx = if (wanted == null) 0 else resolved.indexOfFirst { it.mediaId == wanted }
-            if (idx < 0) {
-                DebugLog.e("Library", "выбранной станции $wanted нет в подготовленном списке — запуск невозможен, беру первую")
-                idx = 0
-            } else if (wanted != null && idx != startIndex) {
-                DebugLog.w("Library", "индекс исправлен $startIndex → $idx (список был сдвинут)")
-            }
-            DebugLog.i("Library", "будет играть: ${nameOf(resolved.getOrNull(idx)?.mediaId)} → ${resolved.getOrNull(idx)?.localConfiguration?.uri}")
-            // Guard: if the request arrived but the player did not switch, apply the same list to the player directly.
-            if (wanted != null && resolved.isNotEmpty()) {
-                val token = ++setToken
-                val items = resolved.toList()
-                handler.postDelayed({
-                    if (token != setToken) return@postDelayed
-                    val cur = player.currentMediaItem?.mediaId
-                    if (cur == wanted) {
-                        DebugLog.i("Library", "переключение подтверждено: ${nameOf(cur)}")
-                    } else {
-                        DebugLog.e(
-                            "Library",
-                            "ПЛЕЕР НЕ ПЕРЕКЛЮЧИЛСЯ на ${nameOf(wanted)}: играет ${nameOf(cur)} · состояние ${stateName(player.playbackState)} · playWhenReady=${player.playWhenReady} · " +
-                                "элементов ${player.mediaItemCount} · индекс ${player.currentMediaItemIndex} · команда смены списка доступна=${player.isCommandAvailable(Player.COMMAND_CHANGE_MEDIA_ITEMS)} — ставлю список напрямую"
-                        )
-                        try {
-                            player.setMediaItems(items, idx, C.TIME_UNSET)
-                            player.prepare()
-                            player.play()
-                        } catch (t: Throwable) {
-                            DebugLog.e("Library", "не удалось поставить станцию напрямую: ${nameOf(wanted)}", t)
-                        }
-                    }
-                }, 700L)
-            }
-            return Futures.immediateFuture(MediaSession.MediaItemsWithStartPosition(resolved, idx, startPositionMs))
-        }
-    }
-
     companion object {
         /** hidden menu: what to do when another app plays sound ([OtherAudio.Mode]) */
         const val AUDIO_PREFS = "audio"
         const val OTHER_AUDIO_KEY = "other"
         const val START_TIMEOUT_MS = 8_000L
-        private const val FADE_MS = 15_000L
 
         /** Session command: drop the buffer and continue from the live broadcast. */
         const val CMD_GO_LIVE = "app.smradio.GO_LIVE"
