@@ -134,7 +134,7 @@ private fun lightCrtModifier(level: Int): Modifier = remember(level) {
  * up to ~15 px), vignette, scan lines, a trace of colour fringing, film grain, a faint wobble, and every 15-20 s a
  * short analog "interference" band that rolls down the screen. About 15 frames per second, paused in the background.
  *
- * Level 3 ("hardcore", [hard] = true) is an old monitor: monochrome (green and amber phosphor only), coarse grain,
+ * Level 3 ("hardcore", [hard] = true) is an old monitor: monochrome in two phosphors (the palette's main colour and its accent), coarse grain,
  * heavy scan lines, a slow hum bar, more frequent interference and, now and then, a lost vertical sync: the picture
  * jumps up or down a little and settles back.
  */
@@ -203,6 +203,10 @@ private fun crtShaderModifier(hard: Boolean): Modifier {
                 shader.setFloatUniform("density", density)
                 shader.setFloatUniform("hard", if (hard) 1f else 0f)
                 shader.setFloatUniform("roll", roll)
+                // hardcore is monochrome in the colours of the chosen palette (D-127), not always green and amber
+                val pal = ThemePalette.current
+                shader.setFloatUniform("phos", rgbOf(pal.lit))
+                shader.setFloatUniform("accent", rgbOf(pal.sand))
                 renderEffect = RenderEffect.createRuntimeShaderEffect(shader, "content").asComposeRenderEffect()
             }
 }
@@ -225,6 +229,8 @@ uniform float gpos;
 uniform float density;
 uniform float hard;
 uniform float roll;
+uniform float3 phos;
+uniform float3 accent;
 
 float hash(float2 p) {
     return fract(sin(dot(p, float2(12.9898, 78.233))) * 43758.5453);
@@ -268,12 +274,16 @@ half4 main(float2 fc) {
     half4 cb = content.eval(q - float2(ca, 0.0));
     float3 rgb = float3(cr.r, cg.g, cb.b);
 
-    // hardcore: old phosphor monitor, only green and amber (anything reddish becomes amber)
+    // hardcore: old phosphor monitor with two phosphors — the palette's main colour and its accent; every pixel
+    // takes the one its own hue is closer to (green palette: green and amber, as before)
     float3 tint = float3(1.0);
     if (hard > 0.5) {
         float v = max(rgb.r, max(rgb.g, rgb.b));
-        float amberish = step(rgb.g * 0.85, rgb.r);
-        tint = mix(float3(0.22, 1.0, 0.42), float3(1.0, 0.69, 0.0), amberish);
+        float3 hueN = rgb / max(v, 0.001);
+        float3 phosN = phos / max(phos.r, max(phos.g, phos.b));
+        float3 accN = accent / max(accent.r, max(accent.g, accent.b));
+        float amberish = step(distance(hueN, accN), distance(hueN, phosN));
+        tint = mix(phosN, accN, amberish);
         rgb = tint * v;
         rgb *= seam;
     }
@@ -306,3 +316,7 @@ half4 main(float2 fc) {
     return half4(half3(clamp(rgb, 0.0, 1.0)), 1.0);
 }
 """
+
+/** an ARGB colour as the three 0..1 floats a shader uniform takes */
+private fun rgbOf(argb: Long): FloatArray =
+    floatArrayOf(((argb shr 16) and 0xFF) / 255f, ((argb shr 8) and 0xFF) / 255f, (argb and 0xFF) / 255f)

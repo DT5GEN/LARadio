@@ -83,6 +83,12 @@ class RecordingStore(private val context: Context) : RecordingLibrary {
         var fixed = 0
         for (r in list) {
             try {
+                RecTitleRepair.repair(r) { t ->
+                    context.getString(app.smradio.R.string.rec_title_from, java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date(t)))
+                }?.let { fixed ->
+                    DebugLog.i("RecAudit", "название-мусор заменено: ${r.title.take(40)} → ${fixed.title}")
+                    update(r.id) { it.copy(title = fixed.title, artist = fixed.artist) }
+                }
                 var res = RecVerify.probe(context, r.uri)
                 if (!res.ok) {
                     DebugLog.w("RecAudit", "не читается: ${r.fileName} · индекс ${r.sizeBytes / 1024} КБ · ${res.describe()}")

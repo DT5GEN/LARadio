@@ -33,7 +33,7 @@ object IcyMetadata {
      * [stationName] while no song is playing.
      */
     fun classify(title: String, stationName: String?): IcyTitle {
-        if (junk(title)) return IcyTitle("", false)
+        if (isJunk(title)) return IcyTitle("", false)
         val structured = title.contains("text=\"") || title.contains("song_spot=") || title.startsWith("title=\"")
         if (!structured) return IcyTitle(title, !(stationName != null && title.equals(stationName, ignoreCase = true)))
         val spot = tritonSpot.find(title)?.groupValues?.get(1)
@@ -64,7 +64,7 @@ object IcyMetadata {
     private val webAddress = Regex("""^(https?://|www\.)\S+$""", RegexOption.IGNORE_CASE)
 
     /** Not a title at all: a JSON blob some stations send, a web address, a lone dash. */
-    private fun junk(title: String): Boolean {
+    fun isJunk(title: String): Boolean {
         val t = title.trim()
         return t.startsWith("{") || t.startsWith("[") || webAddress.matches(t) || t.all { it == '-' || it.isWhitespace() }
     }

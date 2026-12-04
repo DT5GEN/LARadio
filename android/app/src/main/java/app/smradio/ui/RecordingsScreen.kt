@@ -153,7 +153,16 @@ fun RecordingsScreen(
             val listState = androidx.compose.foundation.lazy.rememberLazyListState()
             val playingIndex = shown.indexOfFirst { it.id == play.id }
             androidx.compose.runtime.LaunchedEffect(play.id, playingIndex >= 0) {
-                ListFollow.firstVisibleOrNull(playingIndex)?.let { listState.animateScrollToItem(it) }
+                val target = ListFollow.firstVisibleOrNull(playingIndex) ?: return@LaunchedEffect
+                if (ListFollow.jumps(listState.firstVisibleItemIndex, target)) listState.scrollToItem(target)
+                else listState.animateScrollToItem(target)
+                // a slide can stop short (estimated item heights, a touch): make sure the song is really on screen
+                var seen = listState.layoutInfo.visibleItemsInfo.map { it.index }
+                if (playingIndex !in seen) {
+                    listState.scrollToItem(target)
+                    seen = listState.layoutInfo.visibleItemsInfo.map { it.index }
+                }
+                app.smradio.debug.DebugLog.i("UI", "записи: список к ${playingIndex + 1}-й из ${shown.size}, видно ${seen.firstOrNull()?.plus(1)}–${seen.lastOrNull()?.plus(1)}")
             }
             LazyColumn(
                 Modifier.weight(1f).fillMaxWidth(),
