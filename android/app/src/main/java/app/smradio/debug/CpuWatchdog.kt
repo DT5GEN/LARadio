@@ -16,7 +16,7 @@ import kotlinx.coroutines.launch
  * (D-129). Reading ~100 small files a minute costs next to nothing; on screen it does not run.
  */
 class CpuWatchdog(private val scope: CoroutineScope, private val visible: StateFlow<Boolean>) {
-    private val ticksPerSecond: Long = try { Os.sysconf(OsConstants._SC_CLK_TCK).takeIf { it > 0 } ?: 100 } catch (_: Throwable) { 100 }
+    private val ticksPerSecond: Long = try { Os.sysconf(OsConstants._SC_CLK_TCK).takeIf { it > 0 } ?: 100L } catch (_: Throwable) { 100L }
 
     fun start() {
         scope.launch(Dispatchers.IO) {
