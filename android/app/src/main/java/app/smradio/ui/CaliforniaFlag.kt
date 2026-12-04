@@ -13,11 +13,11 @@ import app.smradio.R
 
 /** The official flag of California (res/drawable-nodpi/ca_flag.png, a reduced copy of the state flag) for the "Лос-Анджелес" tab. */
 @Composable
-fun CaliforniaFlag(modifier: Modifier = Modifier.size(width = 24.dp, height = 15.dp)) {
+fun CaliforniaFlag(modifier: Modifier = Modifier) {
     Image(
         painter = painterResource(R.drawable.ca_flag),
         contentDescription = null,
         contentScale = ContentScale.Crop,
-        modifier = modifier.clip(RoundedCornerShape(2.dp)),
+        modifier = modifier.size(width = 24.dp, height = 15.dp).clip(RoundedCornerShape(2.dp)),
     )
 }

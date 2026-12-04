@@ -5,6 +5,7 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.util.Log
 import androidx.core.content.ContextCompat
 import app.smradio.App
@@ -26,9 +27,16 @@ object Scheduler {
         try {
             val am = context.getSystemService(AlarmManager::class.java)
             val show = PendingIntent.getActivity(context, 0, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
-            am.setAlarmClock(AlarmManager.AlarmClockInfo(at, show), firePending(context, plan.id))
+            if (Build.VERSION.SDK_INT >= 31 && !am.canScheduleExactAlarms()) {
+                // no exact alarms allowed (should not happen with USE_EXACT_ALARM): start within a few minutes instead
+                app.smradio.debug.DebugLog.w("Schedule", "точный будильник запрещён системой — запись «${plan.stationName}» начнётся с опозданием до нескольких минут")
+                am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, firePending(context, plan.id))
+            } else {
+                am.setAlarmClock(AlarmManager.AlarmClockInfo(at, show), firePending(context, plan.id))
+            }
         } catch (t: Throwable) {
             Log.w("Scheduler", "arm failed", t)
+            app.smradio.debug.DebugLog.e("Schedule", "запись по расписанию не поставлена: ${t.message}")
         }
     }
 

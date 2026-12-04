@@ -333,9 +333,7 @@
     <string name="saved_lyrics_search_error" formatted="true">Поиск не удался: %1$s</string>
     <string name="saved_lyrics_synced">с разметкой</string>
     <string name="saved_lyrics_plain">только текст</string>
-    <string name="lyrics_copy">⧉ КОПИРОВАТЬ</string>
     <string name="lyrics_translate">Аа ПЕРЕВОД</string>
-    <string name="lyrics_translate_all">⇄ ВСЯ ПЕСНЯ</string>
     <string name="lyrics_translate_hint">Нажмите на абзац — появится перевод, нажмите ещё раз — оригинал. Первый перевод на язык загрузит модель (~30 МБ).</string>
     <string name="lyrics_translate_error">Перевод не удался: %1$s</string>
     <string name="translate_unsupported">Этот язык перевод не поддерживает</string>
@@ -347,13 +345,9 @@
     <string name="lyrics_all_short">⇄ ВСЁ</string>
     <string name="lyrics_engine_ai_short">✦ ИИ</string>
     <string name="lyrics_translate_hint_ai">Нажмите на абзац — появится перевод по смыслу, нажмите ещё раз — оригинал. «Вся песня» переводит текст одним запросом.</string>
-    <string name="lyrics_engine_device">ПЕРЕВОДЧИК: ОФЛАЙН</string>
-    <string name="lyrics_engine_ai">ПЕРЕВОДЧИК: ✦ ИИ</string>
     <string name="lyrics_listen_hint">Нажмите на абзац — он прозвучит из вашей записи (%1$s). Если подсветка спешит или отстаёт, удерживайте строку, которая звучит сейчас, или сдвигайте кнопками: сдвиг запомнится для этой записи.</string>
     <string name="lyrics_copied">Текст скопирован</string>
     <!-- the meaning of the song (AI) -->
-    <string name="ai_gist_button">✦ СМЫСЛ ПЕСНИ</string>
-    <string name="ai_deep_button">✦ ПОДРОБНЫЙ РАЗБОР</string>
     <string name="ai_gist">СМЫСЛ ПЕСНИ</string>
     <string name="ai_deep">ПОДРОБНЫЙ РАЗБОР</string>
     <string name="ai_again">↻ ЗАНОВО</string>

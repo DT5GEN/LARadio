@@ -32,6 +32,7 @@ import kotlinx.coroutines.launch
  * and lose the file. Started by [App] when [RecState.background] appears, stops itself when it is gone
  * ([RecKeepAlive]). The notification shows the song and "stop and save".
  */
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 class BackgroundRecordingService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var watch: Job? = null

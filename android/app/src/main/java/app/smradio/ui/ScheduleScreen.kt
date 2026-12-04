@@ -24,6 +24,7 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -89,7 +90,7 @@ fun ScheduleScreen(
     var mode by rememberSaveable { mutableStateOf("list") } // list | form | pick
     var station by remember { mutableStateOf<Station?>(null) }
     var startMs by remember { mutableLongStateOf(defaultStart()) }
-    var duration by rememberSaveable { mutableStateOf(60) }
+    var duration by rememberSaveable { mutableIntStateOf(60) }
     var repeat by rememberSaveable { mutableStateOf(Repeat.NONE) }
     var pickRegion by rememberSaveable { mutableStateOf<String?>(null) }
     var query by rememberSaveable { mutableStateOf("") }

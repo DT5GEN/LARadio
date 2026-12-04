@@ -1,5 +1,6 @@
 package app.smradio
 
+import androidx.core.content.edit
 import android.app.Application
 import android.content.Context
 import app.smradio.data.CatalogRepository
@@ -28,6 +29,7 @@ import okhttp3.OkHttpClient
 import java.util.concurrent.TimeUnit
 
 /** Manual dependency container (the project is small, no DI framework needed). */
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 class AppContainer(context: Context) {
     /** hidden feature: stations blocked for the user go through his own proxy (see ProxyRouter) */
     val proxy = app.smradio.data.ProxyRouter(context.applicationContext)
@@ -104,7 +106,7 @@ class AppContainer(context: Context) {
     /** Text block at the top of an exported log: what the app is and in which state it was. */
     fun debugHeader(): String {
         val v = try {
-            appContext.packageManager.getPackageInfo(appContext.packageName, 0).let { "${it.versionName} (${it.longVersionCode})" }
+            appContext.packageManager.getPackageInfo(appContext.packageName, 0).let { "${it.versionName} (${androidx.core.content.pm.PackageInfoCompat.getLongVersionCode(it)})" }
         } catch (_: Throwable) { "?" }
         val s = settings.state.value
         val c = catalogRepo.full
@@ -205,7 +207,7 @@ class App : Application() {
                 }
             }
             report?.let { app.smradio.debug.CrashReports.saveFromExit(this, it.first, it.second) }
-            if (list.isNotEmpty()) prefs.edit().putLong("seen", list.maxOf { it.timestamp }).apply()
+            if (list.isNotEmpty()) prefs.edit { putLong("seen", list.maxOf { it.timestamp }) }
         } catch (t: Throwable) {
             DebugLog.e("Exit", "не удалось прочитать причины завершения процесса", t)
         }

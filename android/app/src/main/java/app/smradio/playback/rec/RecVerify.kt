@@ -1,5 +1,6 @@
 package app.smradio.playback.rec
 
+import androidx.core.net.toUri
 import android.content.Context
 import android.media.MediaMetadataRetriever
 import android.net.Uri
@@ -14,7 +15,7 @@ object RecVerify {
     }
 
     fun probe(context: Context, uriString: String): Result {
-        val uri = Uri.parse(uriString)
+        val uri = uriString.toUri()
         var size = -1L
         var head = ""
         var err: String? = null
@@ -50,7 +51,7 @@ object RecVerify {
      */
     fun repairHead(context: Context, uriString: String, ext: String): Int {
         if (ext != "aac") return 0
-        val uri = Uri.parse(uriString)
+        val uri = uriString.toUri()
         val cr = context.contentResolver
         val tmp = File(context.cacheDir, "repair.tmp")
         return try {

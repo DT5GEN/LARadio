@@ -211,7 +211,7 @@ class ScheduledRecordingService : Service() {
     }
 
     private fun ensureChannel() {
-        if (Build.VERSION.SDK_INT >= 26) {
+        run {
             val nm = getSystemService(NotificationManager::class.java)
             if (nm.getNotificationChannel(CHANNEL) == null) {
                 nm.createNotificationChannel(NotificationChannel(CHANNEL, getString(R.string.sched_channel), NotificationManager.IMPORTANCE_LOW))

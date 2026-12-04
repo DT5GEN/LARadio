@@ -1,5 +1,6 @@
 package app.smradio.ui
 
+import androidx.core.net.toUri
 import android.content.Intent
 import android.content.res.Configuration
 import android.net.Uri
@@ -239,7 +240,7 @@ fun AppRoot(
 
     fun openOfficial(stationId: String?) {
         val url = catalog.stations.find { it.id == stationId }?.officialPlayer ?: return
-        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 
     val body: @Composable () -> Unit = { Box(Modifier.fillMaxSize()) {

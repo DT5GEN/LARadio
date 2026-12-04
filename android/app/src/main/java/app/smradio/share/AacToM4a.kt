@@ -1,5 +1,6 @@
 package app.smradio.share
 
+import androidx.core.net.toUri
 import android.content.Context
 import android.media.MediaCodec
 import android.media.MediaExtractor
@@ -28,7 +29,7 @@ object AacToM4a {
         val tmp = File(folder, "repack.tmp")
         val extractor = MediaExtractor()
         try {
-            extractor.setDataSource(context, Uri.parse(rec.uri), null)
+            extractor.setDataSource(context, rec.uri.toUri(), null)
             val track = (0 until extractor.trackCount).firstOrNull {
                 extractor.getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.startsWith("audio/") == true
             } ?: throw IOException("no audio track")

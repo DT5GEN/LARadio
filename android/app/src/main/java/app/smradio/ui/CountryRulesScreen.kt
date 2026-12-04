@@ -98,8 +98,8 @@ fun CountryRulesScreen(
 
 /** Shield with a padlock; lit (glowing phosphor green) when [on], dim outline otherwise. */
 @Composable
-fun ShieldLock(on: Boolean, modifier: Modifier = Modifier.size(30.dp)) {
-    Canvas(modifier) {
+fun ShieldLock(on: Boolean, modifier: Modifier = Modifier) {
+    Canvas(modifier.size(30.dp)) {
         val w = size.width
         val h = size.height
         val c = if (on) Lit else Muted.copy(alpha = 0.55f)
