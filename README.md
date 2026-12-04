@@ -4,9 +4,11 @@
 монитора 80-х (ЭЛТ-эффекты, сегментное табло, столбики эквалайзера), с записью песен из эфира, текстами песен для
 изучения языка и «стеклом по погоде».
 
-| Главный экран | Плеер и текст | Записи | Машина |
+| Главный экран | Текст песни | Записи | Машина |
 |---|---|---|---|
-| ![](docs/screenshots/home.png) | ![](docs/screenshots/lyrics.png) | ![](docs/screenshots/recordings.png) | ![](docs/screenshots/car.png) |
+| ![](docs/screenshots/home.jpg) | ![](docs/screenshots/lyrics.jpg) | ![](docs/screenshots/recordings.jpg) | ![](docs/screenshots/car.jpg) |
+
+![Машина, горизонтально](docs/screenshots/car-landscape.jpg)
 
 ## Что умеет
 
