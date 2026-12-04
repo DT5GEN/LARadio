@@ -70,6 +70,9 @@ fun AppRoot(
     /** brighter on the charger (hidden menu, experimental) */
     boost: Boolean = false,
     onBoost: (Boolean) -> Unit = {},
+    /** the colour of the whole interface (hidden menu, experimental) */
+    palette: UiPalette = UiPalette.GREEN,
+    onPalette: (UiPalette) -> Unit = {},
     /** what the radio does when another app plays sound (hidden menu, experimental) */
     otherAudio: app.smradio.playback.OtherAudio.Mode = app.smradio.playback.OtherAudio.Mode.DUCK,
     onOtherAudio: (app.smradio.playback.OtherAudio.Mode) -> Unit = {},
@@ -94,6 +97,7 @@ fun AppRoot(
     val plans by recordingsVm.plans.collectAsState()
     val recordings by recordingsVm.recordings.collectAsState()
     val recPlay by vm.recPlay.collectAsState()
+    val recShuffle by vm.recShuffle.collectAsState()
     // while a saved song plays, the bottom controls belong to it, not to the radio
     val playingRec = recPlay.id?.let { id -> recordings.find { it.id == id } }
     // lyrics are looked up ahead for every new song, so the "lyrics" tab appears only when there is a text
@@ -213,6 +217,7 @@ fun AppRoot(
             onBack = back,
             onPlay = vm::playRecording, onToggle = vm::toggleRecPlay, onPrev = vm::previousRec, onNext = vm::nextRec,
             onSeek = vm::seekRec, onDelete = deleteRecording, onSchedule = null,
+            shuffle = recShuffle, onShuffle = vm::setRecShuffle,
         )
         return
     }
@@ -287,6 +292,8 @@ fun AppRoot(
                     onDelete = deleteRecording,
                     onSchedule = { open(Destination.Schedule) },
                     onLyrics = { open(Destination.SavedLyrics) },
+                    shuffle = recShuffle,
+                    onShuffle = vm::setRecShuffle,
                 )
             }
             Destination.SavedLyrics -> {
@@ -376,6 +383,8 @@ fun AppRoot(
                     onSegments = onSegments,
                     boost = boost,
                     onBoost = onBoost,
+                    palette = palette,
+                    onPalette = onPalette,
                     otherAudio = otherAudio,
                     onOtherAudio = onOtherAudio,
                     onBack = back,

@@ -301,10 +301,22 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
     // Saved recordings play through the same media session as the radio: headset and car buttons, the notification
     // and the restore after process death work for them too.
 
+    private val playbackPrefs = app.getSharedPreferences("playback", android.content.Context.MODE_PRIVATE)
+    private val _recShuffle = MutableStateFlow(playbackPrefs.getBoolean(SHUFFLE_KEY, false))
+    /** saved songs in a random order (the switch on the recordings screen, D-126) */
+    val recShuffle: StateFlow<Boolean> = _recShuffle.asStateFlow()
+
+    fun setRecShuffle(on: Boolean) {
+        _recShuffle.value = on
+        playbackPrefs.edit().putBoolean(SHUFFLE_KEY, on).apply()
+        DebugLog.i("RecPlay", "перемешать записи: $on")
+        actions?.shuffleRecordings(on, playingRecording = _recPlay.value.id != null)
+    }
+
     fun playRecording(r: Recording, list: List<Recording>) {
         val a = actions ?: return
-        DebugLog.i("RecPlay", "играть запись: ${r.fileName} · список ${list.size}")
-        a.playList(list.map { MediaIds.recording(it.id) }, MediaIds.recording(r.id), startMs = 0L)
+        DebugLog.i("RecPlay", "играть запись: ${r.fileName} · список ${list.size}" + if (_recShuffle.value) " · вперемешку" else "")
+        a.playList(list.map { MediaIds.recording(it.id) }, MediaIds.recording(r.id), startMs = 0L, shuffle = _recShuffle.value)
     }
 
     private var clipJob: kotlinx.coroutines.Job? = null
@@ -362,3 +374,4 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
 
 /** how often a paragraph played from a recording checks whether it reached its end */
 private const val CLIP_TICK_MS = 50L
+private const val SHUFFLE_KEY = "rec_shuffle"

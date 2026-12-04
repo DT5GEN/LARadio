@@ -71,6 +71,9 @@ fun RecordingsScreen(
     onDelete: (Recording) -> Unit,
     onSchedule: (() -> Unit)?,
     onLyrics: (() -> Unit)? = null,
+    /** saved songs in a random order (D-126); null hides the switch */
+    shuffle: Boolean = false,
+    onShuffle: ((Boolean) -> Unit)? = null,
 ) {
     var genreFilter by rememberSaveable { mutableStateOf<String?>(null) }
     var stationFilter by rememberSaveable { mutableStateOf<String?>(null) }
@@ -119,6 +122,8 @@ fun RecordingsScreen(
             Spacer(Modifier.padding(start = 10.dp))
             Text("${shown.size}", color = Muted, fontFamily = FontFamily.Monospace, fontSize = 14.sp, modifier = Modifier.padding(bottom = 4.dp))
             Spacer(Modifier.weight(1f))
+            if (onShuffle != null) FilterChip(stringResource(R.string.recs_shuffle), shuffle, Lit) { onShuffle(!shuffle) }
+            if (onShuffle != null) Spacer(Modifier.padding(start = 6.dp))
             if (onLyrics != null) FilterChip(stringResource(R.string.recs_lyrics), false, Star, onLyrics)
             if (onSchedule != null) FilterChip(stringResource(R.string.recs_schedule), false, Sand, onSchedule)
         }
@@ -143,8 +148,16 @@ fun RecordingsScreen(
                     for (s in stationChips) FilterChip(s, sf == s, Sand) { stationFilter = if (sf == s) null else s }
                 }
             }
+            // the list follows the song that plays: second from the top, the one before it visible above (D-126);
+            // also brings it back into view after a rotation
+            val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+            val playingIndex = shown.indexOfFirst { it.id == play.id }
+            androidx.compose.runtime.LaunchedEffect(play.id, playingIndex >= 0) {
+                ListFollow.firstVisibleOrNull(playingIndex)?.let { listState.animateScrollToItem(it) }
+            }
             LazyColumn(
                 Modifier.weight(1f).fillMaxWidth(),
+                state = listState,
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {

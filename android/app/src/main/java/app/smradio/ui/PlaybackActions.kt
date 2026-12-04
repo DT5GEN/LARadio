@@ -6,10 +6,14 @@ import app.smradio.playback.RadioPlayer
 /** The play controls of the app as commands to a [RadioPlayer]; plain Kotlin, unit-tested with a fake player. */
 class PlaybackActions(private val player: RadioPlayer) {
 
-    /** Plays [targetId] inside [ids] (so ⏮ ⏭ stay in the list). False when it is not in the list. */
-    fun playList(ids: List<String>, targetId: String, startMs: Long? = null): Boolean {
+    /**
+     * Plays [targetId] inside [ids] (so ⏮ ⏭ stay in the list). False when it is not in the list.
+     * [shuffle]: saved songs in a random order after this one; a station list is always in order.
+     */
+    fun playList(ids: List<String>, targetId: String, startMs: Long? = null, shuffle: Boolean = false): Boolean {
         val index = ids.indexOf(targetId)
         if (index < 0) return false
+        player.setShuffle(shuffle)
         player.setItems(ids, index, startMs)
         player.prepare()
         player.play()
@@ -35,6 +39,11 @@ class PlaybackActions(private val player: RadioPlayer) {
     fun seekFraction(f: Float) {
         val d = player.durationMs ?: return
         if (d > 0) player.seekTo((d * f.coerceIn(0f, 1f)).toLong())
+    }
+
+    /** The shuffle switch on the recordings screen: while saved songs play it applies at once. */
+    fun shuffleRecordings(on: Boolean, playingRecording: Boolean) {
+        if (playingRecording) player.setShuffle(on)
     }
 
     fun next() = player.next()

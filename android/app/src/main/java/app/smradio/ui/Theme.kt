@@ -17,8 +17,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.movableContentOf
-import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -41,20 +41,26 @@ import kotlinx.coroutines.delay
 import kotlin.math.sin
 import kotlin.random.Random
 
-// CRT-monitor skin: phosphor green on near-black, amber accents, white-hot peaks.
-val Bg = Color(0xFF020904)
-val Panel = Color(0xFF06140A)
-val Panel2 = Color(0xFF0A1D10)
-val TextMain = Color(0xFFC8FFD4)   // pale phosphor
-val Muted = Color(0xFF5FBF7A)      // dim phosphor
-val Line = Color(0xFF14401F)
+// CRT-monitor skin: phosphor green on near-black, amber accents, white-hot peaks — or another palette chosen in the
+// hidden menu (D-126). The colours are read from [ThemePalette] every time, so the whole interface changes at once.
+object ThemePalette {
+    var current by mutableStateOf(UiPalette.GREEN)
+}
+
+private val p get() = ThemePalette.current
+val Bg: Color get() = Color(p.bg)
+val Panel: Color get() = Color(p.panel)
+val Panel2: Color get() = Color(p.panel2)
+val TextMain: Color get() = Color(p.text)   // pale phosphor
+val Muted: Color get() = Color(p.muted)     // dim phosphor
+val Line: Color get() = Color(p.line)
 /** the classic yellow star of saved lyrics */
 val Star = Color(0xFFFFD54A)
-val Sand = Color(0xFFFFB000)       // amber
-val Lit = Color(0xFF39FF6A)        // bright phosphor
-val Dim = Color(0xFF0F4A22)
-val Hot = Color(0xFFFFE066)        // hot yellow
-val ErrorRed = Color(0xFFFF5A4D)
+val Sand: Color get() = Color(p.sand)       // amber accent
+val Lit: Color get() = Color(p.lit)         // bright phosphor
+val Dim: Color get() = Color(p.dim)
+val Hot: Color get() = Color(p.hot)         // hot yellow
+val ErrorRed: Color get() = Color(p.error)
 
 fun parseColor(hex: String, fallback: Color = Lit): Color = try {
     Color(android.graphics.Color.parseColor(hex))
@@ -70,9 +76,6 @@ object CrtFx {
 @Composable
 fun RetroTheme(content: @Composable () -> Unit) {
     val level = CrtFx.level
-    // the same content instance survives switching between effect levels (no state loss)
-    val current by rememberUpdatedState(content)
-    val body = remember { movableContentOf { current() } }
     MaterialTheme(
         colorScheme = darkColorScheme(
             background = Bg,
@@ -90,38 +93,40 @@ fun RetroTheme(content: @Composable () -> Unit) {
                 shadow = if (level >= 1) Shadow(Lit.copy(alpha = 0.45f), Offset.Zero, 7f) else null,
             )
         ) {
-            if (level >= 2 && Build.VERSION.SDK_INT >= 33) CrtShaderBox(level >= 3, body) else LightCrtBox(level, body)
+            // One wrapper whatever the effect level, only its modifier changes: the content keeps its place in the
+            // composition, so its state (and the state saved across a rotation) survives switching the level.
+            // It used to be movableContentOf, whose saved-state keys change with every new activity (D-126).
+            val fx = if (level >= 2 && Build.VERSION.SDK_INT >= 33) crtShaderModifier(level >= 3) else lightCrtModifier(level)
+            key("crt-body") {
+                Box(Modifier.fillMaxSize().then(fx)) { content() }
+            }
         }
     }
 }
 
 /** Level 1 (and level 2 on old phones): scan lines and dark corners drawn over the content. */
 @Composable
-private fun LightCrtBox(level: Int, content: @Composable () -> Unit) {
-    Box(
-        Modifier
-            .fillMaxSize()
-            .drawWithContent {
-                drawContent()
-                if (level >= 1) {
-                    val step = 3.dp.toPx()
-                    val h = 1.dp.toPx()
-                    var y = 0f
-                    while (y < size.height) {
-                        drawRect(Color.Black.copy(alpha = 0.16f), Offset(0f, y), Size(size.width, h))
-                        y += step
-                    }
-                    drawRect(
-                        Brush.radialGradient(
-                            0.55f to Color.Transparent,
-                            1f to Color.Black.copy(alpha = 0.38f),
-                            center = center,
-                            radius = maxOf(size.width, size.height) * 0.75f,
-                        )
-                    )
-                }
+private fun lightCrtModifier(level: Int): Modifier = remember(level) {
+    Modifier.drawWithContent {
+        drawContent()
+        if (level >= 1) {
+            val step = 3.dp.toPx()
+            val h = 1.dp.toPx()
+            var y = 0f
+            while (y < size.height) {
+                drawRect(Color.Black.copy(alpha = 0.16f), Offset(0f, y), Size(size.width, h))
+                y += step
             }
-    ) { content() }
+            drawRect(
+                Brush.radialGradient(
+                    0.55f to Color.Transparent,
+                    1f to Color.Black.copy(alpha = 0.38f),
+                    center = center,
+                    radius = maxOf(size.width, size.height) * 0.75f,
+                )
+            )
+        }
+    }
 }
 
 /**
@@ -135,7 +140,7 @@ private fun LightCrtBox(level: Int, content: @Composable () -> Unit) {
  */
 @RequiresApi(33)
 @Composable
-private fun CrtShaderBox(hard: Boolean, content: @Composable () -> Unit) {
+private fun crtShaderModifier(hard: Boolean): Modifier {
     val shader = remember { RuntimeShader(CRT_AGSL) }
     var time by remember { mutableFloatStateOf(0f) }
     var glitch by remember { mutableFloatStateOf(0f) }
@@ -188,9 +193,7 @@ private fun CrtShaderBox(hard: Boolean, content: @Composable () -> Unit) {
         }
     }
 
-    Box(
-        Modifier
-            .fillMaxSize()
+    return Modifier
             .background(Bg)
             .graphicsLayer {
                 shader.setFloatUniform("size", size.width, size.height)
@@ -202,7 +205,6 @@ private fun CrtShaderBox(hard: Boolean, content: @Composable () -> Unit) {
                 shader.setFloatUniform("roll", roll)
                 renderEffect = RenderEffect.createRuntimeShaderEffect(shader, "content").asComposeRenderEffect()
             }
-    ) { content() }
 }
 
 private fun Context.findLifecycleOwner(): LifecycleOwner? {

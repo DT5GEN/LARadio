@@ -75,12 +75,15 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         requestNotificationPermissionIfNeeded()
+        // the interface colour before the first frame, so the app does not flash green first
+        app.smradio.ui.ThemePalette.current = app.smradio.ui.UiPalette.of(getSharedPreferences("display", MODE_PRIVATE).getString(PALETTE_KEY, null))
         setContent {
             RetroTheme {
                 // the segment display style (experimental, hidden menu): numbers in the DSEG font
                 val display = remember { getSharedPreferences("display", MODE_PRIVATE) }
                 var segments by remember { mutableStateOf(SegmentStyle.of(display.getString("segments", null))) }
                 var boost by remember { mutableStateOf(display.getBoolean(app.smradio.display.ScreenKeeper.BOOST_KEY, false)) }
+                val palette = app.smradio.ui.ThemePalette.current
                 // another app's sound: duck or pause the radio (experimental, hidden menu); the service reads the same prefs
                 val audioPrefs = remember { getSharedPreferences(app.smradio.playback.PlaybackService.AUDIO_PREFS, MODE_PRIVATE) }
                 var otherAudio by remember { mutableStateOf(app.smradio.playback.OtherAudio.Mode.of(audioPrefs.getString(app.smradio.playback.PlaybackService.OTHER_AUDIO_KEY, null))) }
@@ -93,6 +96,12 @@ class MainActivity : ComponentActivity() {
                                 segments = it
                                 display.edit().putString("segments", it.name).apply()
                                 app.smradio.debug.DebugLog.i("Settings", "табло: ${it.name}")
+                            },
+                            palette = palette,
+                            onPalette = {
+                                app.smradio.ui.ThemePalette.current = it
+                                display.edit().putString(PALETTE_KEY, it.name).apply()
+                                app.smradio.debug.DebugLog.i("Settings", "цвет интерфейса: ${it.name}")
                             },
                             boost = boost,
                             onBoost = {
@@ -163,5 +172,9 @@ class MainActivity : ComponentActivity() {
         ) {
             notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
+    }
+
+    private companion object {
+        const val PALETTE_KEY = "palette"
     }
 }

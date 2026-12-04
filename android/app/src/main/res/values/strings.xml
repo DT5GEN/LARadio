@@ -322,6 +322,7 @@
 
     <!-- Saved lyrics -->
     <string name="recs_lyrics">♪ ТЕКСТЫ</string>
+    <string name="recs_shuffle">МИКС</string>
     <string name="saved_lyrics_title">Тексты песен</string>
     <string name="saved_lyrics_tab_saved" formatted="true">★ СОХРАНЁННЫЕ · %1$d</string>
     <string name="saved_lyrics_tab_search">ПОИСК В БАЗЕ</string>

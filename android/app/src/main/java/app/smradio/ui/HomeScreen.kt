@@ -98,9 +98,11 @@ internal fun HomeHeader(onRecs: () -> Unit, onCountries: () -> Unit, onCar: () -
     // in the middle and both texts stay at the sides; the title and the buttons start below the cut-out
     val band = topBandHeight()
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-        Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(T.TAGLINE, color = Sand, fontFamily = FontFamily.Monospace, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-            RetroStatus()
+        // tagline, clock and battery stand on one baseline: the segment font sits higher in its box than the
+        // monospace one, so centring them put the clock above the line (D-126)
+        Row(Modifier.fillMaxWidth().padding(top = 4.dp)) {
+            Text(T.TAGLINE, color = Sand, fontFamily = FontFamily.Monospace, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f).alignByBaseline())
+            RetroStatus(Modifier.alignByBaseline())
         }
         Spacer(Modifier.height(maxOf(band - 20.dp, 2.dp)))
         Text("Santa Monica Radio", color = Sand, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)

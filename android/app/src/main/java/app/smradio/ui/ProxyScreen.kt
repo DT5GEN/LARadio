@@ -73,6 +73,8 @@ fun ProxyScreen(
     onSegments: (SegmentStyle) -> Unit = {},
     boost: Boolean = false,
     onBoost: (Boolean) -> Unit = {},
+    palette: UiPalette = UiPalette.GREEN,
+    onPalette: (UiPalette) -> Unit = {},
     otherAudio: app.smradio.playback.OtherAudio.Mode = app.smradio.playback.OtherAudio.Mode.DUCK,
     onOtherAudio: (app.smradio.playback.OtherAudio.Mode) -> Unit = {},
     onBack: () -> Unit,
@@ -227,6 +229,19 @@ fun ProxyScreen(
         Text(
             stringResource(R.string.weather_test_open), color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 14.sp,
             modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Panel2).clickable(onClick = onWeatherTest).padding(14.dp),
+        )
+
+        Text(stringResource(R.string.palette_section), color = Muted, fontFamily = FontFamily.Monospace, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 18.dp, bottom = 8.dp))
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            val names = listOf(
+                UiPalette.GREEN to R.string.segments_green, UiPalette.AMBER to R.string.segments_amber,
+                UiPalette.BLUE to R.string.segments_blue, UiPalette.RED to R.string.segments_red,
+            )
+            for ((pal, label) in names) FilterChip(stringResource(label), palette == pal, androidx.compose.ui.graphics.Color(pal.lit)) { onPalette(pal) }
+        }
+        Text(
+            stringResource(R.string.palette_hint),
+            color = Muted.copy(alpha = 0.8f), fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(top = 8.dp),
         )
 
         Text(stringResource(R.string.segments_section), color = Muted, fontFamily = FontFamily.Monospace, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 18.dp, bottom = 8.dp))
