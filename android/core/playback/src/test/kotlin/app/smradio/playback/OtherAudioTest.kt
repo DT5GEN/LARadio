@@ -79,4 +79,38 @@ class OtherAudioTest {
         o.onFocusLost(Mode.DUCK, wasPlaying = false, now = 4_000)
         assertEquals(Action.NONE, o.onChange(Mode.DUCK, othersPlaying = false, playing = false, now = 25_000))
     }
+
+    // D-128: a Telegram voice message is being RECORDED. Telegram does not ask for audio focus, so Android tells the
+    // radio nothing; quieter is not enough — the music would get into the message. The radio pauses for the mic.
+
+    @Test fun `someone records with the mic — the radio pauses even in the quieter mode, and plays again after`() {
+        val o = OtherAudio()
+        assertEquals(Action.PAUSE, o.onRecording(Mode.DUCK, recording = true, playing = true, now = 0))
+        assertEquals(Action.RESUME, o.onRecording(Mode.DUCK, recording = false, playing = false, now = 40_000))
+    }
+
+    @Test fun `the mic does not touch the radio when the mode is off`() {
+        val o = OtherAudio()
+        assertEquals(Action.NONE, o.onRecording(Mode.OFF, recording = true, playing = true, now = 0))
+        assertEquals(Action.NONE, o.onRecording(Mode.OFF, recording = false, playing = true, now = 1_000))
+    }
+
+    @Test fun `a radio paused by hand stays paused after the mic`() {
+        val o = OtherAudio()
+        assertEquals(Action.NONE, o.onRecording(Mode.DUCK, recording = true, playing = false, now = 0))
+        assertEquals(Action.NONE, o.onRecording(Mode.DUCK, recording = false, playing = false, now = 30_000))
+    }
+
+    @Test fun `started again by hand while recording — left alone until the recording ends`() {
+        val o = OtherAudio()
+        assertEquals(Action.PAUSE, o.onRecording(Mode.PAUSE, recording = true, playing = true, now = 0))
+        assertEquals(Action.NONE, o.onRecording(Mode.PAUSE, recording = true, playing = true, now = 5_000))
+        assertEquals(Action.NONE, o.onRecording(Mode.PAUSE, recording = false, playing = true, now = 20_000))
+    }
+
+    @Test fun `a recording longer than ten minutes does not start the radio again`() {
+        val o = OtherAudio()
+        o.onRecording(Mode.DUCK, recording = true, playing = true, now = 0)
+        assertEquals(Action.NONE, o.onRecording(Mode.DUCK, recording = false, playing = false, now = 11 * 60_000L))
+    }
 }

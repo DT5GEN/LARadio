@@ -39,6 +39,30 @@ class OtherAudio {
         if (mode != Mode.OFF && wasPlaying) pausedAt = now
     }
 
+    private var micPausedAt: Long? = null
+    private var micOverridden = false
+
+    /**
+     * Another app records with the microphone (a Telegram voice message; Telegram does not ask for audio focus, so
+     * Android tells the radio nothing). Quieter is not enough — the music would get into the message — so the radio
+     * pauses in every mode but [Mode.OFF] and plays again when the recording ends within [RESUME_WITHIN_MS]
+     * (D-128). A radio the listener had paused stays paused; one he starts again during the recording is left alone.
+     */
+    fun onRecording(mode: Mode, recording: Boolean, playing: Boolean, now: Long): Action {
+        if (!recording) {
+            micOverridden = false
+            val at = micPausedAt ?: return Action.NONE
+            micPausedAt = null
+            return if (mode != Mode.OFF && !playing && now - at <= RESUME_WITHIN_MS) Action.RESUME else Action.NONE
+        }
+        if (mode == Mode.OFF) return Action.NONE
+        return when {
+            micPausedAt != null && playing -> { micPausedAt = null; micOverridden = true; Action.NONE }
+            playing && !micOverridden && micPausedAt == null -> { micPausedAt = now; Action.PAUSE }
+            else -> Action.NONE
+        }
+    }
+
     fun onChange(mode: Mode, othersPlaying: Boolean, playing: Boolean, now: Long): Action {
         if (!othersPlaying) {
             overridden = false

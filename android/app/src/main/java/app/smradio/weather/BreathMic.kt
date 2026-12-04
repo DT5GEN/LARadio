@@ -40,6 +40,7 @@ class BreathMic(private val context: Context) : BreathListener {
         var frames = 0
         var breaths = 0
         try {
+            app.smradio.playback.OwnMic.active = true
             rec.startRecording()
             val end = SystemClock.uptimeMillis() + ms
             while (isActive && SystemClock.uptimeMillis() < end) {
@@ -63,6 +64,7 @@ class BreathMic(private val context: Context) : BreathListener {
         } finally {
             try { rec.stop() } catch (_: Exception) {}
             rec.release()
+            app.smradio.playback.OwnMic.active = false
             DebugLog.i("Breath", "слушала ${frames * n * 1000L / rate} мс, выдох в $breaths кадрах из $frames")
         }
     }

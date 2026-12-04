@@ -4,6 +4,7 @@ import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioManager
 import android.media.AudioPlaybackConfiguration
+import android.media.AudioRecordingConfiguration
 import android.os.Handler
 import android.os.SystemClock
 import app.smradio.debug.DebugLog
@@ -41,11 +42,39 @@ class OtherAudioWatcher(
         }
     }
 
+    private var lastRecording = false
+    private val checkMic = Runnable { evaluateMic() }
+
+    /** another app starts or stops recording (a voice message): acts almost at once, the message starts at once */
+    private val micCallback = object : AudioManager.AudioRecordingCallback() {
+        override fun onRecordingConfigChanged(configs: MutableList<AudioRecordingConfiguration>) {
+            handler.removeCallbacks(checkMic)
+            handler.postDelayed(checkMic, MIC_SETTLE_MS)
+        }
+    }
+
     fun start() {
         try {
             audio.registerAudioPlaybackCallback(callback, handler)
         } catch (t: Throwable) {
             DebugLog.w("Audio", "не удалось следить за чужим звуком: ${t.message}")
+        }
+        try {
+            audio.registerAudioRecordingCallback(micCallback, handler)
+        } catch (t: Throwable) {
+            DebugLog.w("Audio", "не удалось следить за чужим микрофоном: ${t.message}")
+        }
+    }
+
+    private fun evaluateMic() {
+        val count = try { audio.activeRecordingConfigurations.size } catch (_: Throwable) { return }
+        val recording = count - (if (OwnMic.active) 1 else 0) > 0
+        if (recording != lastRecording) DebugLog.i("Audio", if (recording) "другое приложение записывает с микрофона (записей: $count)" else "чужая запись с микрофона закончилась")
+        lastRecording = recording
+        when (logic.onRecording(mode(), recording, player.isPlaying, SystemClock.elapsedRealtime())) {
+            OtherAudio.Action.PAUSE -> { DebugLog.i("Audio", "пауза: идёт запись с микрофона (голосовое сообщение)"); player.pause() }
+            OtherAudio.Action.RESUME -> { DebugLog.i("Audio", "запись с микрофона закончилась — радио снова играет"); player.play() }
+            else -> Unit
         }
     }
 
@@ -60,7 +89,9 @@ class OtherAudioWatcher(
 
     fun stop() {
         handler.removeCallbacks(check)
+        handler.removeCallbacks(checkMic)
         try { audio.unregisterAudioPlaybackCallback(callback) } catch (_: Throwable) {}
+        try { audio.unregisterAudioRecordingCallback(micCallback) } catch (_: Throwable) {}
     }
 
     private fun evaluate() {
@@ -85,5 +116,6 @@ class OtherAudioWatcher(
 
     companion object {
         const val SETTLE_MS = 800L
+        const val MIC_SETTLE_MS = 200L
     }
 }
