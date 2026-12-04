@@ -62,6 +62,16 @@ object RecPress {
 
     fun maxMs(kind: Kind): Long = if (kind == Kind.AIR) 3 * 60 * 60_000L else 20 * 60_000L
 
+    /**
+     * A song recording that is clearly longer than the song ([expectedMs], from the lyrics database) while no next
+     * title came: the station stopped sending titles (04.12 02:10, three songs in one file), so it ends here (D-136).
+     * Only for [Kind.SONG] — it started at the song's own beginning, so the file length is the song position.
+     */
+    fun overrun(kind: Kind, audioMs: Long, expectedMs: Long?): Boolean =
+        kind == Kind.SONG && expectedMs != null && audioMs > expectedMs + OVERRUN_GRACE_MS
+
+    const val OVERRUN_GRACE_MS = 30_000L
+
     const val AIR_AFTER_SWITCH_MS = 5 * 60_000L
 
     /**

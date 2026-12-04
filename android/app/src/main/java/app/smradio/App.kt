@@ -25,6 +25,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import app.smradio.lyrics.songLengthMs
 import okhttp3.OkHttpClient
 import java.util.concurrent.TimeUnit
 
@@ -51,7 +52,13 @@ class AppContainer(context: Context) {
     val sleep = SleepTimer()
     val net = NetworkMonitor(context.applicationContext)
     val recordings = RecordingStore(context.applicationContext)
-    val recorder = TrackRecorder(context.applicationContext, recordings, http)
+    // a whole-song recording asks the lyrics database how long the song is, to stop near its end when the station
+    // sends no next title (D-136); the answer is usually already cached by the lyrics look-ahead
+    val recorder = TrackRecorder(context.applicationContext, recordings, http) { title, done ->
+        appScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            done(try { app.smradio.lyrics.TrackName.parse(title)?.let { lyrics.find(it) }?.songLengthMs() } catch (_: Throwable) { null })
+        }
+    }
     val schedule = ScheduleStore(context.applicationContext)
     /** scheduled recordings running now, for the screens (D-135) */
     val runningShows = app.smradio.schedule.RunningShows()
