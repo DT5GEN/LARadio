@@ -1,5 +1,6 @@
 package app.smradio.weather
 
+import androidx.core.content.edit
 import android.content.Context
 
 /** [WeatherPrefs] in the app's SharedPreferences ("weather"). */
@@ -8,33 +9,34 @@ class SharedWeatherPrefs(context: Context) : WeatherPrefs {
 
     override var enabled: Boolean
         get() = p.getBoolean("enabled", false)
-        set(v) { p.edit().putBoolean("enabled", v).apply() }
+        set(v) { p.edit { putBoolean("enabled", v) } }
 
     override var city: City
         get() = if (!p.contains("lat")) WeatherPrefs.DEFAULT_CITY else City(
             p.getString("name", null).orEmpty(), p.getString("country", null).orEmpty(),
             p.getFloat("lat", 0f).toDouble(), p.getFloat("lon", 0f).toDouble(),
         )
-        set(c) { p.edit().putString("name", c.name).putString("country", c.country).putFloat("lat", c.lat.toFloat()).putFloat("lon", c.lon.toFloat()).apply() }
+        set(c) { p.edit { putString("name", c.name).putString("country", c.country).putFloat("lat", c.lat.toFloat()).putFloat("lon", c.lon.toFloat()) } }
 
     override var intervalMin: Int
         get() = p.getInt("interval", WeatherInterval.DEFAULT_MIN)
-        set(v) { p.edit().putInt("interval", v).apply() }
+        set(v) { p.edit { putInt("interval", v) } }
 
     override var glass: Boolean
         get() = p.getBoolean("glass", true)
-        set(v) { p.edit().putBoolean("glass", v).apply() }
+        set(v) { p.edit { putBoolean("glass", v) } }
 
     override var frostStyle: FrostStyle
         get() = runCatching { FrostStyle.valueOf(p.getString("frostStyle", null) ?: "AUTO") }.getOrDefault(FrostStyle.AUTO)
-        set(v) { p.edit().putString("frostStyle", v.name).apply() }
+        set(v) { p.edit { putString("frostStyle", v.name) } }
 
     override var test: TestWeather?
         get() = if (!p.getBoolean("test", false)) null
             else TestWeather(p.getFloat("testTemp", -10f).toDouble(), p.getInt("testHum", 90), p.getBoolean("testFog", false))
         set(t) {
-            val e = p.edit().putBoolean("test", t != null)
-            if (t != null) e.putFloat("testTemp", t.tempC.toFloat()).putInt("testHum", t.humidity).putBoolean("testFog", t.fog)
-            e.apply()
+            p.edit {
+                putBoolean("test", t != null)
+                if (t != null) putFloat("testTemp", t.tempC.toFloat()).putInt("testHum", t.humidity).putBoolean("testFog", t.fog)
+            }
         }
 }

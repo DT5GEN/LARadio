@@ -1,5 +1,6 @@
 package app.smradio.ui
 
+import androidx.core.graphics.toColorInt
 import android.content.Context
 import android.content.ContextWrapper
 import android.graphics.RenderEffect
@@ -64,7 +65,7 @@ val Hot: Color get() = Color(p.hot)         // hot yellow
 val ErrorRed: Color get() = Color(p.error)
 
 fun parseColor(hex: String, fallback: Color = Lit): Color = try {
-    Color(android.graphics.Color.parseColor(hex))
+    Color(hex.toColorInt())
 } catch (e: IllegalArgumentException) {
     fallback
 }

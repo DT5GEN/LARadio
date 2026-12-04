@@ -1,5 +1,6 @@
 package app.smradio
 
+import androidx.core.content.edit
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
@@ -94,24 +95,24 @@ class MainActivity : ComponentActivity() {
                             segments = segments,
                             onSegments = {
                                 segments = it
-                                display.edit().putString("segments", it.name).apply()
+                                display.edit { putString("segments", it.name) }
                                 app.smradio.debug.DebugLog.i("Settings", "табло: ${it.name}")
                             },
                             palette = palette,
                             onPalette = {
                                 app.smradio.ui.ThemePalette.current = it
-                                display.edit().putString(PALETTE_KEY, it.name).apply()
+                                display.edit { putString(PALETTE_KEY, it.name) }
                                 app.smradio.debug.DebugLog.i("Settings", "цвет интерфейса: ${it.name}")
                             },
                             boost = boost,
                             onBoost = {
                                 boost = it
-                                display.edit().putBoolean(app.smradio.display.ScreenKeeper.BOOST_KEY, it).apply()
+                                display.edit { putBoolean(app.smradio.display.ScreenKeeper.BOOST_KEY, it) }
                                 app.smradio.debug.DebugLog.i("Settings", "ярче на зарядке: $it")
                                 screenKeeper.check()
                             },
                             otherAudio = otherAudio,
-                            onOtherAudio = { otherAudio = it; audioPrefs.edit().putString(app.smradio.playback.PlaybackService.OTHER_AUDIO_KEY, it.name).apply() })
+                            onOtherAudio = { otherAudio = it; audioPrefs.edit { putString(app.smradio.playback.PlaybackService.OTHER_AUDIO_KEY, it.name) } })
                         // the weather glass lies over every screen, the settings and the weather test included
                         val weather by weatherViewModel.state.collectAsState()
                         GlassOverlay(weather.shownGlass, weather.frostStyle, weather.wiping, weatherViewModel::stopWiping, breathMic)

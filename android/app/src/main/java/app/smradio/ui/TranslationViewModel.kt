@@ -1,5 +1,6 @@
 package app.smradio.ui
 
+import androidx.core.content.edit
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -180,9 +181,9 @@ class TranslationViewModel(
 private class PrefsLanguage(context: Context) : TranslationViewModel.LanguagePref {
     private val prefs = context.applicationContext.getSharedPreferences("translation", Context.MODE_PRIVATE)
     override fun get(): String = prefs.getString("language", null) ?: "ru"
-    override fun set(code: String) { prefs.edit().putString("language", code).apply() }
+    override fun set(code: String) { prefs.edit { putString("language", code) } }
     override fun engine(): String = prefs.getString("engine", null) ?: TranslationViewModel.ENGINE_DEVICE
-    override fun setEngine(engine: String) { prefs.edit().putString("engine", engine).apply() }
+    override fun setEngine(engine: String) { prefs.edit { putString("engine", engine) } }
     override fun hintsShown(): Int = prefs.getInt("hints", 0)
-    override fun setHintsShown(n: Int) { prefs.edit().putInt("hints", n).apply() }
+    override fun setHintsShown(n: Int) { prefs.edit { putInt("hints", n) } }
 }

@@ -1,5 +1,7 @@
 package app.smradio.ui
 
+import androidx.core.graphics.scale
+import androidx.core.graphics.createBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 
 /** The pictures of the glass: the matte ice and fog (coarse), the crystals (half the screen resolution), their glow. */
@@ -33,7 +35,7 @@ fun renderGlass(w: Int, h: Int, frost: Float, fog: Float, style: app.smradio.wea
         px[j * cols + i] = ((a * 255).toInt() shl 24) or (ICE and 0xFFFFFF)
     }
     val haze = android.graphics.Bitmap.createBitmap(px, cols, rows, android.graphics.Bitmap.Config.ARGB_8888)
-    val lines = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
+    val lines = createBitmap(w, h)
     val canvas = android.graphics.Canvas(lines)
     val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
         color = ICE
@@ -47,7 +49,7 @@ fun renderGlass(w: Int, h: Int, frost: Float, fog: Float, style: app.smradio.wea
         canvas.drawLine(x0 * scale, y0 * scale, x1 * scale, y1 * scale, paint)
     }
     if (drops != null) drawDrops(canvas, drops, scale, fog)
-    val glow = android.graphics.Bitmap.createScaledBitmap(lines, (w / 6).coerceAtLeast(1), (h / 6).coerceAtLeast(1), true)
+    val glow = lines.scale((w / 6).coerceAtLeast(1), (h / 6).coerceAtLeast(1))
     return GlassPicture(haze.asImageBitmap(), lines.asImageBitmap(), glow.asImageBitmap())
 }
 

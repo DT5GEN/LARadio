@@ -1,5 +1,6 @@
 package app.smradio.ui
 
+import androidx.core.content.edit
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -326,12 +327,12 @@ fun LyricsScreen(
                                 translateMode -> paragraphOf[i]?.let(onToggleParagraph)
                                 listening -> paragraphOf[i]?.let { p ->
                                     ParagraphClip.of(lines, paragraphs[p], offsetMs, listenDurationMs)?.let(onPlayClip)
-                                    if (listenUses < HINT_USES) { listenUses++; hintPrefs.edit().putInt("listen", listenUses).apply() }
+                                    if (listenUses < HINT_USES) { listenUses++; hintPrefs.edit { putInt("listen", listenUses) } }
                                 }
                                 reader -> Unit
                                 heard != null -> {
                                     onSetOffset(lineAt - heard)
-                                    if (tapUses < HINT_USES) { tapUses++; hintPrefs.edit().putInt("tap", tapUses).apply() }
+                                    if (tapUses < HINT_USES) { tapUses++; hintPrefs.edit { putInt("tap", tapUses) } }
                                 }
                                 else -> manual = lineAt to System.currentTimeMillis()
                             }

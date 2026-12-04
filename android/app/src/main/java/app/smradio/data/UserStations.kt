@@ -37,7 +37,7 @@ class UserStationStore(private val context: Context) {
 /** Splits an m3u / pls / xspf text into (name, address) pairs. */
 object PlaylistParser {
     fun parse(text: String): List<Pair<String, String>> {
-        val t = text.trimStart('﻿', ' ', '\n', '\r', '\t')
+        val t = text.trimStart('\uFEFF', ' ', '\n', '\r', '\t')
         return when {
             t.contains("<playlist", ignoreCase = true) && t.contains("<location", ignoreCase = true) -> xspf(t)
             t.contains("[playlist]", ignoreCase = true) -> pls(t)

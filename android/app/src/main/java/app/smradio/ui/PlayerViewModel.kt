@@ -1,5 +1,6 @@
 package app.smradio.ui
 
+import androidx.core.content.edit
 import android.app.Application
 import android.content.ComponentName
 import android.os.Bundle
@@ -54,6 +55,7 @@ data class PlayerUi(
     val fromRecording: Boolean = false,
 )
 
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 class PlayerViewModel(app: Application) : AndroidViewModel(app) {
     private val container = (app as App).container
 
@@ -309,7 +311,7 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setRecShuffle(on: Boolean) {
         _recShuffle.value = on
-        playbackPrefs.edit().putBoolean(SHUFFLE_KEY, on).apply()
+        playbackPrefs.edit { putBoolean(SHUFFLE_KEY, on) }
         DebugLog.i("RecPlay", "перемешать записи: $on")
         actions?.shuffleRecordings(on, playingRecording = _recPlay.value.id != null)
     }

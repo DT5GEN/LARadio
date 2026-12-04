@@ -1,5 +1,6 @@
 package app.smradio.ui
 
+import androidx.core.net.toUri
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent
@@ -64,7 +65,7 @@ object RecShare {
 
     /** The file to send: an .aac repacked into .m4a, anything else as it is; null if it cannot be shared. */
     private fun shareUri(context: Context, rec: Recording, dir: File): Uri? {
-        val original = Uri.parse(rec.uri).takeIf { it.scheme == "content" } ?: return null
+        val original = rec.uri.toUri().takeIf { it.scheme == "content" } ?: return null
         if (!AacToM4a.needed(rec)) return original
         return try {
             val t0 = System.currentTimeMillis()

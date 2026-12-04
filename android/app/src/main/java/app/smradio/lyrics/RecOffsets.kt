@@ -1,5 +1,6 @@
 package app.smradio.lyrics
 
+import androidx.core.content.edit
 import android.content.Context
 
 /**
@@ -18,6 +19,6 @@ class PrefsRecOffsets(context: Context) : RecOffsets {
     override fun all(): Map<String, Long> = prefs.all.mapNotNull { (k, v) -> (v as? Long)?.let { k to it } }.toMap()
 
     override fun save(recordingId: String, offsetMs: Long) {
-        prefs.edit().putLong(recordingId, offsetMs).apply()
+        prefs.edit { putLong(recordingId, offsetMs) }
     }
 }

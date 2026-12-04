@@ -1,5 +1,6 @@
 package app.smradio.playback.rec
 
+import androidx.core.net.toUri
 import android.content.Context
 import android.net.Uri
 import android.provider.MediaStore
@@ -130,7 +131,7 @@ class RecordingStore(private val context: Context) : RecordingLibrary {
     }
 
     private fun exists(r: Recording): Boolean = try {
-        val uri = Uri.parse(r.uri)
+        val uri = r.uri.toUri()
         if (uri.scheme == "content") {
             context.contentResolver.query(uri, arrayOf(MediaStore.MediaColumns._ID), null, null, null)?.use { it.count > 0 } ?: false
         } else {
@@ -140,7 +141,7 @@ class RecordingStore(private val context: Context) : RecordingLibrary {
 
     private fun deleteFile(r: Recording) {
         try {
-            val uri = Uri.parse(r.uri)
+            val uri = r.uri.toUri()
             if (uri.scheme == "content") context.contentResolver.delete(uri, null, null) else File(uri.path ?: "").delete()
         } catch (t: Throwable) {
             Log.w(TAG, "delete failed", t)

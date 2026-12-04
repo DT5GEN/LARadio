@@ -26,6 +26,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -310,7 +311,7 @@ private fun RecordingRow(
 
 @Composable
 internal fun ProgressBar(fraction: Float, onSeek: (Float) -> Unit, modifier: Modifier = Modifier) {
-    var width by remember { mutableStateOf(1) }
+    var width by remember { mutableIntStateOf(1) }
     Box(
         modifier
             .height(28.dp)
