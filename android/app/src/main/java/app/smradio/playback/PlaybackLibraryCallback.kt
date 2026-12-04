@@ -39,10 +39,10 @@ class PlaybackLibraryCallback(private val host: Host) : MediaLibrarySession.Call
         /** the player now (it is rebuilt when the buffer profile changes) */
         fun player(): Player
         fun quality(): QualityPref
-        fun host.nameOf(id: String?): String
+        fun nameOf(id: String?): String
         fun goLive()
-        fun host.resetStationState(id: String?)
-        fun host.playableIds(): Set<String>
+        fun resetStationState(id: String?)
+        fun playableIds(): Set<String>
     }
 
     private val repo get() = host.container.catalogRepo
@@ -67,7 +67,7 @@ class PlaybackLibraryCallback(private val host: Host) : MediaLibrarySession.Call
         if (customCommand.customAction != PlaybackService.CMD_GO_LIVE) {
             return Futures.immediateFuture(SessionResult(SessionResult.RESULT_ERROR_NOT_SUPPORTED))
         }
-        goLive()
+        host.goLive()
         return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
     }
 
