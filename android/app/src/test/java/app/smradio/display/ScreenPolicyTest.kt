@@ -20,20 +20,20 @@ class ScreenPolicyTest {
         boost: Boolean = false,
     ) = ScreenPolicy.State(playing, charging, landscape, idleMs, hour, boost)
 
-    @Test fun `portrait on battery: the system decides`() {
+    @Test fun `portrait on battery — the system decides`() {
         assertFalse(policy.decide(state()).keepOn)
     }
 
-    @Test fun `nothing plays: the system decides, even on the charger`() {
+    @Test fun `nothing plays — the system decides, even on the charger`() {
         assertFalse(policy.decide(state(playing = false, charging = true)).keepOn)
         assertFalse(policy.decide(state(playing = false, landscape = true)).keepOn)
     }
 
-    @Test fun `playing on the charger: never goes dark, however long untouched`() {
+    @Test fun `playing on the charger — never goes dark, however long untouched`() {
         assertTrue(policy.decide(state(charging = true, idleMs = 600 * min)).keepOn)
     }
 
-    @Test fun `playing in landscape: stays on for 20 minutes after the last touch, then the system decides`() {
+    @Test fun `playing in landscape — stays on for 20 minutes after the last touch, then the system decides`() {
         assertTrue(policy.decide(state(landscape = true, idleMs = 19 * min)).keepOn)
         assertFalse(policy.decide(state(landscape = true, idleMs = 20 * min)).keepOn)
     }
