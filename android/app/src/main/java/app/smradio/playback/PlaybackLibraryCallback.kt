@@ -112,7 +112,7 @@ class PlaybackLibraryCallback(private val host: Host) : MediaLibrarySession.Call
             when {
                 recording != null -> LibraryResult.ofItem(recording.toMediaItem(), null)
                 station != null -> LibraryResult.ofItem(station.toMediaItem(null), null)
-                else -> LibraryResult.ofError(LibraryResult.RESULT_ERROR_BAD_VALUE)
+                else -> LibraryResult.ofError(SessionError.ERROR_BAD_VALUE)
             }
         )
     }
