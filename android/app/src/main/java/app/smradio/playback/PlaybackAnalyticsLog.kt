@@ -6,7 +6,7 @@ import app.smradio.debug.DebugLog
  * Connection, format and decoder events straight from ExoPlayer, written to the log (D-130, moved out of
  * PlaybackService). [current]: the name of what plays now, for the lines that mention it.
  */
-@OptIn(androidx.media3.common.util.UnstableApi::class)
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 class PlaybackAnalyticsLog(private val current: () -> String) : androidx.media3.exoplayer.analytics.AnalyticsListener {
     private var lastBw = 0L
 

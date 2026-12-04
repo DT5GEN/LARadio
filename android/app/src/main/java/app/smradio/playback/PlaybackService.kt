@@ -57,7 +57,7 @@ import app.smradio.BackgroundPolicy
  * this service reports player events to it and executes the returned [RecoveryAction]s.
  * The buffer profile (start delay, retry count, stall timeout) comes from user settings.
  */
-@OptIn(UnstableApi::class)
+@androidx.annotation.OptIn(UnstableApi::class)
 class PlaybackService : MediaLibraryService() {
 
     private var session: MediaLibrarySession? = null

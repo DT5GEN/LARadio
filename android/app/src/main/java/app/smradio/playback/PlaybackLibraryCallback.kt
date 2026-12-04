@@ -11,6 +11,7 @@ import androidx.media3.session.MediaLibraryService.LibraryParams
 import androidx.media3.session.MediaLibraryService.MediaLibrarySession
 import androidx.media3.session.MediaSession
 import androidx.media3.session.SessionCommand
+import androidx.media3.session.SessionError
 import androidx.media3.session.SessionResult
 import app.smradio.AppContainer
 import app.smradio.R
@@ -28,7 +29,7 @@ import kotlinx.coroutines.launch
  * browse tree ([LibraryTree]), resuming after process death, and turning play requests into playable items
  * ([PlayRequest]). It reaches the service only through [Host].
  */
-@OptIn(androidx.media3.common.util.UnstableApi::class)
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 class PlaybackLibraryCallback(private val host: Host) : MediaLibrarySession.Callback {
     /** what the callback may use of the service */
     interface Host {
@@ -65,7 +66,7 @@ class PlaybackLibraryCallback(private val host: Host) : MediaLibrarySession.Call
         args: Bundle,
     ): ListenableFuture<SessionResult> {
         if (customCommand.customAction != PlaybackService.CMD_GO_LIVE) {
-            return Futures.immediateFuture(SessionResult(SessionResult.RESULT_ERROR_NOT_SUPPORTED))
+            return Futures.immediateFuture(SessionResult(SessionError.ERROR_NOT_SUPPORTED))
         }
         host.goLive()
         return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
