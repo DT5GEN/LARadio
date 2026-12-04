@@ -145,6 +145,8 @@ class App : Application() {
         watchNetwork()
         container.schedule.armAll() // restore alarms of scheduled recordings
         keepBackgroundSongsAlive()
+        // who uses the CPU while folded away (D-129): the log names the thread before Android closes the app
+        app.smradio.debug.CpuWatchdog(container.appScope, container.visibility.visible).start()
     }
 
     /**
