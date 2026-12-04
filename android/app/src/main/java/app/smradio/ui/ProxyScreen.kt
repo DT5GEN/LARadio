@@ -71,6 +71,8 @@ fun ProxyScreen(
     onWeatherTest: () -> Unit = {},
     segments: SegmentStyle = SegmentStyle.OFF,
     onSegments: (SegmentStyle) -> Unit = {},
+    boost: Boolean = false,
+    onBoost: (Boolean) -> Unit = {},
     otherAudio: app.smradio.playback.OtherAudio.Mode = app.smradio.playback.OtherAudio.Mode.DUCK,
     onOtherAudio: (app.smradio.playback.OtherAudio.Mode) -> Unit = {},
     onBack: () -> Unit,
@@ -237,6 +239,14 @@ fun ProxyScreen(
                 FilterChip(stringResource(label), segments == s, if (s == SegmentStyle.OFF) Lit else androidx.compose.ui.graphics.Color(s.argb)) { onSegments(s) }
             }
         }
+        // a sample right here: what the chosen style looks like, without hunting for a number on other screens
+        if (segments != SegmentStyle.OFF) {
+            Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.CenterVertically) {
+                SegmentNumber("106.7", 20.sp) {}
+                SegmentNumber("21:45", 20.sp) {}
+                SegmentNumber("-11:23", 20.sp) {}
+            }
+        }
         Text(
             stringResource(R.string.segments_hint),
             color = Muted.copy(alpha = 0.8f), fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(top = 8.dp),
@@ -254,6 +264,16 @@ fun ProxyScreen(
         }
         Text(
             stringResource(R.string.other_audio_hint),
+            color = Muted.copy(alpha = 0.8f), fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(top = 8.dp),
+        )
+
+        Text(stringResource(R.string.screen_section), color = Muted, fontFamily = FontFamily.Monospace, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 18.dp, bottom = 8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(stringResource(R.string.screen_boost_off), !boost, Lit) { onBoost(false) }
+            FilterChip(stringResource(R.string.screen_boost_on), boost, Lit) { onBoost(true) }
+        }
+        Text(
+            stringResource(R.string.screen_hint),
             color = Muted.copy(alpha = 0.8f), fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(top = 8.dp),
         )
         Spacer(Modifier.height(24.dp))

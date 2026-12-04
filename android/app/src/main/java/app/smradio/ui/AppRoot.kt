@@ -24,8 +24,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.Saver
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -43,7 +41,7 @@ import app.smradio.lyrics.TrackName
 import app.smradio.playback.rec.Recording
 import app.smradio.text.UiText
 import app.smradio.text.asString
-import app.smradio.ui.nav.BackStack
+import app.smradio.ui.nav.NavViewModel
 import app.smradio.ui.nav.Destination
 import kotlinx.coroutines.delay
 import app.smradio.BackgroundPolicy
@@ -62,11 +60,16 @@ fun AppRoot(
     notesVm: SongNotesViewModel,
     aiVm: AiServicesViewModel,
     weatherVm: WeatherViewModel,
+    /** the back stack: kept in a ViewModel so a rotation does not lose the open screen (D-125) */
+    navVm: NavViewModel,
     /** is the app on screen (lookups ahead stop in the background, [BackgroundPolicy]) */
     isVisible: () -> Boolean = { true },
     /** the segment display style (hidden menu, experimental) */
     segments: SegmentStyle = SegmentStyle.OFF,
     onSegments: (SegmentStyle) -> Unit = {},
+    /** brighter on the charger (hidden menu, experimental) */
+    boost: Boolean = false,
+    onBoost: (Boolean) -> Unit = {},
     /** what the radio does when another app plays sound (hidden menu, experimental) */
     otherAudio: app.smradio.playback.OtherAudio.Mode = app.smradio.playback.OtherAudio.Mode.DUCK,
     onOtherAudio: (app.smradio.playback.OtherAudio.Mode) -> Unit = {},
@@ -77,9 +80,9 @@ fun AppRoot(
     val ui by vm.ui.collectAsState()
     val eq by vm.eq.collectAsState()
     val rec by vm.rec.collectAsState()
-    var nav by rememberSaveable(stateSaver = BackStackSaver) { mutableStateOf(BackStack()) }
-    val open: (Destination) -> Unit = { nav = nav.open(it) }
-    val back: () -> Unit = { nav = nav.back() }
+    val nav by navVm.stack.collectAsState()
+    val open: (Destination) -> Unit = navVm::open
+    val back: () -> Unit = navVm::back
     val proxyConfig by routingVm.config.collectAsState()
     val proxyTests by routingVm.tests.collectAsState()
     val scan by vm.scan.collectAsState()
@@ -185,7 +188,7 @@ fun AppRoot(
         stations = regionStations,
         genres = catalog.genres.filter { g -> regionStations.any { g.id in it.genres } },
     )
-    val onRegion: (String) -> Unit = { id -> if (id != regionId) { nav = nav.withoutGenres(); vm.setRegion(id) } }
+    val onRegion: (String) -> Unit = { id -> if (id != regionId) { navVm.withoutGenres(); vm.setRegion(id) } }
 
     // the car screen handles back itself (its own genre list, then exit)
     BackHandler(enabled = nav.canGoBack && nav.top != Destination.Car) {
@@ -371,6 +374,8 @@ fun AppRoot(
                     onWeatherTest = { open(Destination.WeatherTest) },
                     segments = segments,
                     onSegments = onSegments,
+                    boost = boost,
+                    onBoost = onBoost,
                     otherAudio = otherAudio,
                     onOtherAudio = onOtherAudio,
                     onBack = back,
@@ -542,8 +547,6 @@ fun AppRoot(
         }
     }
 }
-
-private val BackStackSaver = Saver<BackStack, String>(save = { it.encode() }, restore = { BackStack.decode(it) })
 
 /** "POWER 106 · 01.12": which recording the paragraphs of the lyrics play from. */
 private fun recordingLabel(r: Recording): String {
