@@ -28,8 +28,8 @@ class PlaybackActionsTest {
         override fun previous() { calls += "previous" }
         override fun clear() { calls += "clear"; itemCount = 0; currentId = null }
         override fun goLive() { calls += "live" }
-        var shuffle = false
-        override fun setShuffle(on: Boolean) { shuffle = on }
+        var shuffled = false
+        override fun setShuffle(on: Boolean) { shuffled = on }
     }
 
     private val player = FakePlayer()
@@ -144,15 +144,15 @@ class PlaybackActionsTest {
 
     @Test fun `saved songs play shuffled when shuffle is on, a station never`() {
         actions.playList(listOf("rec:1", "rec:2", "rec:3"), "rec:2", startMs = 0L, shuffle = true)
-        assertTrue(player.shuffle)
+        assertTrue(player.shuffled)
         actions.playList(listOf("a", "b"), "a")
-        assertFalse(player.shuffle)
+        assertFalse(player.shuffled)
     }
 
     @Test fun `turning shuffle on while saved songs play shuffles the rest at once, not the radio`() {
         actions.shuffleRecordings(on = true, playingRecording = false)
-        assertFalse(player.shuffle)
+        assertFalse(player.shuffled)
         actions.shuffleRecordings(on = true, playingRecording = true)
-        assertTrue(player.shuffle)
+        assertTrue(player.shuffled)
     }
 }
