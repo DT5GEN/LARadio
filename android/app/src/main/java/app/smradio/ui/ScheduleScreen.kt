@@ -10,6 +10,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -86,8 +89,15 @@ fun ScheduleScreen(
     onAdd: (RecPlan) -> Unit,
     onDelete: (RecPlan) -> Unit,
     onToggle: (RecPlan) -> Unit,
+    /** save changes to an existing plan (D-135) */
+    onUpdate: (RecPlan) -> Unit = onAdd,
+    /** scheduled recordings running now and the stop button (D-135) */
+    running: List<app.smradio.schedule.RunningShow> = emptyList(),
+    onStopRunning: () -> Unit = {},
 ) {
     var mode by rememberSaveable { mutableStateOf("list") } // list | form | pick
+    /** the plan being edited; null = a new one */
+    var editingId by rememberSaveable { mutableStateOf<String?>(null) }
     var station by remember { mutableStateOf<Station?>(null) }
     var startMs by remember { mutableLongStateOf(defaultStart()) }
     var duration by rememberSaveable { mutableIntStateOf(60) }
@@ -108,7 +118,11 @@ fun ScheduleScreen(
             )
         }
         Text(
-            when (mode) { "pick" -> stringResource(R.string.schedule_pick_title); "form" -> stringResource(R.string.schedule_form_title); else -> stringResource(R.string.schedule_title) },
+            when (mode) {
+                "pick" -> stringResource(R.string.schedule_pick_title)
+                "form" -> stringResource(if (editingId != null) R.string.schedule_edit_title else R.string.schedule_form_title)
+                else -> stringResource(R.string.schedule_title)
+            },
             color = TextMain, fontSize = if (landscape) 22.sp else 28.sp, fontWeight = FontWeight.ExtraBold,
             modifier = Modifier.padding(horizontal = 16.dp),
         )
@@ -233,13 +247,13 @@ fun ScheduleScreen(
                     Box(
                         Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(if (ok) Lit else Dim)
                             .clickable(enabled = ok) {
-                                onAdd(
-                                    RecPlan(
-                                        id = "p" + System.currentTimeMillis(),
-                                        stationId = st!!.id, stationName = st.name, genres = st.genres,
-                                        startMs = startMs, durationMin = duration, repeat = repeat,
-                                    )
+                                val plan = RecPlan(
+                                    id = editingId ?: ("p" + System.currentTimeMillis()),
+                                    stationId = st!!.id, stationName = st.name, genres = st.genres,
+                                    startMs = startMs, durationMin = duration, repeat = repeat,
                                 )
+                                if (editingId != null) onUpdate(plan) else onAdd(plan)
+                                editingId = null
                                 mode = "list"
                             }
                             .padding(vertical = 14.dp),
@@ -252,12 +266,13 @@ fun ScheduleScreen(
             else -> {
                 Box(
                     Modifier.padding(horizontal = 16.dp, vertical = 10.dp).clip(RoundedCornerShape(12.dp)).background(Lit)
-                        .clickable { startMs = defaultStart(); mode = if (station == null) "pick" else "form" }
+                        .clickable { editingId = null; startMs = defaultStart(); mode = if (station == null) "pick" else "form" }
                         .padding(horizontal = 18.dp, vertical = 12.dp),
                 ) {
                     Text(stringResource(R.string.schedule_new), color = Bg, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
                 }
-                if (plans.isEmpty()) {
+                for (show in running) RunningRow(show, onStopRunning)
+                if (plans.isEmpty() && running.isEmpty()) {
                     Text(
                         stringResource(R.string.schedule_empty),
                         color = Muted, fontFamily = FontFamily.Monospace, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 16.dp),
@@ -269,7 +284,15 @@ fun ScheduleScreen(
                         verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         items(plans, key = { it.id }) { p ->
-                            PlanRow(p, onToggle = { onToggle(p) }, onDelete = { onDelete(p) })
+                            PlanRow(p, onToggle = { onToggle(p) }, onDelete = { onDelete(p) }, onEdit = {
+                                // open the form with this plan's values (D-135)
+                                editingId = p.id
+                                station = catalog.stations.find { it.id == p.stationId } ?: Station(p.stationId, p.stationName, genres = p.genres)
+                                startMs = p.nextStart(System.currentTimeMillis()) ?: p.startMs
+                                duration = p.durationMin
+                                repeat = p.repeat
+                                mode = "form"
+                            })
                         }
                     }
                 }
@@ -279,10 +302,17 @@ fun ScheduleScreen(
 }
 
 @Composable
-private fun PlanRow(p: RecPlan, onToggle: () -> Unit, onDelete: () -> Unit) {
-    val next = remember(p) { p.nextStart(System.currentTimeMillis()) }
+private fun PlanRow(p: RecPlan, onToggle: () -> Unit, onDelete: () -> Unit, onEdit: () -> Unit) {
+    val now = System.currentTimeMillis()
+    val next = remember(p) { p.nextStart(now) }
+    // "через 1 ч 20 мин": a 01:40 start is not mistaken for 13:40 (D-135)
+    val until = next?.let { app.smradio.schedule.PlanTime.until(now, it) }?.let { u ->
+        if (u.hours > 0) stringResource(R.string.schedule_in_hm, u.hours.toInt(), u.minutes.toInt())
+        else stringResource(R.string.schedule_in_m, u.minutes.toInt())
+    }
     val sub = listOfNotNull(
         next?.let { fmt(it) },
+        until.takeIf { p.enabled },
         stringResource(R.string.minutes, p.durationMin),
         repeatName(p.repeat).takeIf { p.repeat != Repeat.NONE },
     ).joinToString(" · ")
@@ -290,12 +320,32 @@ private fun PlanRow(p: RecPlan, onToggle: () -> Unit, onDelete: () -> Unit) {
         Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Panel2).padding(start = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(Modifier.weight(1f).padding(vertical = 10.dp)) {
+        Column(Modifier.weight(1f).clickable(onClick = onEdit).padding(vertical = 10.dp)) {
             Text(p.stationName, color = if (p.enabled) TextMain else Muted, fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(sub, color = Muted, fontFamily = FontFamily.Monospace, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         FilterChip(if (p.enabled) stringResource(R.string.on_caps) else stringResource(R.string.off_caps), p.enabled, Lit, onToggle)
         Text("✕", color = Muted, fontSize = 18.sp, modifier = Modifier.clickable(onClick = onDelete).padding(horizontal = 16.dp, vertical = 18.dp))
+    }
+}
+
+/** A scheduled recording that runs now: station, until when, how much so far, and a stop button (D-135). */
+@Composable
+private fun RunningRow(show: app.smradio.schedule.RunningShow, onStop: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 3.dp).clip(RoundedCornerShape(12.dp))
+            .background(Panel2).border(BorderStroke(1.dp, ErrorRed.copy(alpha = 0.6f)), RoundedCornerShape(12.dp)).padding(start = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f).padding(vertical = 10.dp)) {
+            Text(stringResource(R.string.schedule_running) + " · " + show.stationName, color = ErrorRed, fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                stringResource(R.string.schedule_running_sub, SimpleDateFormat("HH:mm", Locale.US).format(Date(show.endMs)), (show.bytes / 1_000_000).toInt()),
+                color = Muted, fontFamily = FontFamily.Monospace, fontSize = 11.sp, maxLines = 1,
+            )
+        }
+        FilterChip(stringResource(R.string.schedule_stop), false, ErrorRed, onStop)
+        Spacer(Modifier.width(12.dp))
     }
 }
 

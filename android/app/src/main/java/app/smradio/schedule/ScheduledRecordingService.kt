@@ -58,6 +58,7 @@ class ScheduledRecordingService : Service() {
             Log.w(TAG, "startForeground failed", t)
         }
         if (intent?.action == ACTION_STOP) {
+            app.smradio.debug.DebugLog.i("Schedule", "запись эфира остановлена пользователем")
             synchronized(jobs) { jobs.values.forEach { it.cancelled = true; it.call?.cancel() } }
             return START_NOT_STICKY
         }
@@ -67,6 +68,12 @@ class ScheduledRecordingService : Service() {
         val now = System.currentTimeMillis()
         val occ = plan?.nextStart(now)
         if (plan == null || !plan.enabled || occ == null || occ > now + 90_000) {
+            app.smradio.debug.DebugLog.w("Schedule", "запись не начата: " + when {
+                plan == null -> "плана $id больше нет"
+                !plan.enabled -> "план выключен"
+                occ == null -> "время записи прошло"
+                else -> "будильник раньше времени, ставлю снова"
+            })
             if (plan != null) Scheduler.arm(this, plan) // woke up too early or stale: set the alarm again
             finishIfIdle()
             return START_NOT_STICKY
@@ -80,6 +87,8 @@ class ScheduledRecordingService : Service() {
         val end = occ + plan.durationMin * 60_000L
         val job = Job(plan, now, end)
         synchronized(jobs) { jobs[plan.id] = job }
+        container.runningShows.started(plan.id, plan.stationName, now, end)
+        app.smradio.debug.DebugLog.i("Schedule", "запись эфира началась: ${plan.stationName} до ${SimpleDateFormat("HH:mm", Locale.US).format(Date(end))}")
         acquireWakeLock(end - now + 120_000)
         // next occurrence (or forget a one-time plan) right away, so a crash cannot lose the repeat
         if (plan.repeat == Repeat.NONE) container.schedule.remove(plan.id) else Scheduler.arm(this, plan, end)
@@ -98,6 +107,8 @@ class ScheduledRecordingService : Service() {
             val buf = ByteArray(16 * 1024)
             var failures = 0
             var si = 0
+            var lastReport = 0L
+            if (streams.isEmpty()) app.smradio.debug.DebugLog.e("Schedule", "${plan.stationName}: у станции нет потоков в каталоге")
             while (!job.cancelled && System.currentTimeMillis() < job.endMs && streams.isNotEmpty() && failures < 40) {
                 val stream = streams[si % streams.size]
                 try {
@@ -109,6 +120,7 @@ class ScheduledRecordingService : Service() {
                     job.call = call
                     call.execute().use { resp ->
                         if (!resp.isSuccessful) throw IOException("HTTP ${resp.code}")
+                        app.smradio.debug.DebugLog.i("Schedule", "${plan.stationName}: поток открыт · ${resp.header("Content-Type")} · ${stream.url}")
                         val ct = (resp.header("Content-Type") ?: "").lowercase()
                         val (ext, mime) = when {
                             ct.contains("mpeg") || ct.contains("mp3") -> "mp3" to "audio/mpeg"
@@ -133,6 +145,8 @@ class ScheduledRecordingService : Service() {
                             out.write(buf, 0, n)
                             bytes += n
                             failures = 0
+                            val t = System.currentTimeMillis()
+                            if (t - lastReport > 5_000) { lastReport = t; container.runningShows.progress(plan.id, bytes) }
                         }
                     }
                     if (!job.cancelled && System.currentTimeMillis() < job.endMs) {
@@ -146,11 +160,13 @@ class ScheduledRecordingService : Service() {
                     failures++
                     si++
                     Log.w(TAG, "stream error: ${e.message}")
+                    app.smradio.debug.DebugLog.w("Schedule", "${plan.stationName}: ошибка потока (${failures}): ${e.message}")
                     Thread.sleep(minOf(2_000L * failures, 10_000L))
                 }
             }
         } catch (t: Throwable) {
             Log.w(TAG, "recording failed", t)
+            app.smradio.debug.DebugLog.e("Schedule", "запись эфира прервана: ${t.message}")
         }
 
         val seconds = ((System.currentTimeMillis() - job.startMs) / 1000).toInt()
@@ -175,10 +191,13 @@ class ScheduledRecordingService : Service() {
                 )
             )
             notifyDone(getString(R.string.sched_done, plan.stationName), getString(R.string.sched_done_details, bytes / 1_000_000, seconds / 60))
+            app.smradio.debug.DebugLog.i("Schedule", "запись эфира сохранена: ${saved.first} · ${bytes / 1024} КБ · ${seconds / 60} мин")
         } else {
             notifyDone(getString(R.string.sched_failed), plan.stationName)
+            app.smradio.debug.DebugLog.e("Schedule", "запись эфира не сохранена: ${plan.stationName} · записано ${bytes / 1024} КБ")
         }
         synchronized(jobs) { jobs.remove(plan.id) }
+        container.runningShows.finished(plan.id)
         updateNotification()
         finishIfIdle()
     }
@@ -257,11 +276,20 @@ class ScheduledRecordingService : Service() {
         super.onDestroy()
     }
 
-    private companion object {
-        const val TAG = "SchedRec"
-        const val CHANNEL = "schedule"
-        const val NOTIFICATION_ID = 7
-        const val ACTION_STOP = "app.smradio.action.STOP_SCHEDULED"
-        const val MIN_BYTES = 150_000L
+    companion object {
+        private const val TAG = "SchedRec"
+        private const val CHANNEL = "schedule"
+        private const val NOTIFICATION_ID = 7
+        private const val ACTION_STOP = "app.smradio.action.STOP_SCHEDULED"
+        private const val MIN_BYTES = 150_000L
+
+        /** "■ СТОП" on the schedule screen: stop the running scheduled recordings, keeping what was recorded (D-135) */
+        fun stopAll(context: android.content.Context) {
+            try {
+                context.startService(Intent(context, ScheduledRecordingService::class.java).setAction(ACTION_STOP))
+            } catch (t: Throwable) {
+                app.smradio.debug.DebugLog.w("Schedule", "не удалось остановить запись эфира: ${t.message}")
+            }
+        }
     }
 }
