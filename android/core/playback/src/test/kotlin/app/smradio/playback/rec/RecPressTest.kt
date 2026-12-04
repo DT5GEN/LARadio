@@ -157,4 +157,19 @@ class RecPressTest {
 
     @Test fun `an unknown station never matches`() =
         assertFalse(RecPress.stopsBackground(currentStation = null, backgroundStation = null, recordingHere = false))
+
+    // D-136: the station sent no title for the next songs, and a whole-song recording ran on for three songs
+
+    @Test fun `a song recording stops when it is clearly longer than the song`() {
+        assertTrue(RecPress.overrun(RecPress.Kind.SONG, audioMs = 4 * 60_000L + 31_000, expectedMs = 4 * 60_000L))
+        assertFalse(RecPress.overrun(RecPress.Kind.SONG, audioMs = 4 * 60_000L + 20_000, expectedMs = 4 * 60_000L))
+    }
+
+    @Test fun `without a known length only the next title or the 20 minute limit ends it`() =
+        assertFalse(RecPress.overrun(RecPress.Kind.SONG, audioMs = 15 * 60_000L, expectedMs = null))
+
+    @Test fun `recordings started in the middle and air recordings are not cut by length`() {
+        assertFalse(RecPress.overrun(RecPress.Kind.UNTIL_NEXT_SONG, audioMs = 10 * 60_000L, expectedMs = 60_000L))
+        assertFalse(RecPress.overrun(RecPress.Kind.AIR, audioMs = 10 * 60_000L, expectedMs = 60_000L))
+    }
 }

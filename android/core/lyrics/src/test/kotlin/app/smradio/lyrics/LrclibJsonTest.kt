@@ -51,4 +51,6 @@ class LrclibJsonTest {
         assertTrue(LrclibJson.hits("""[{"id":2,"trackName":"Intro","artistName":"X","instrumental":true,"plainLyrics":null,"syncedLyrics":null}]""").isEmpty())
 
     @Test fun `a broken answer gives no results`() = assertTrue(LrclibJson.hits("oops").isEmpty())
+
+    @Test fun `the record tells the song length`() = assertEquals(275, LrclibJson.record(record)!!.durationSec)
 }
