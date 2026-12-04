@@ -6,18 +6,13 @@ import app.smradio.text.UiText
 import app.smradio.text.resolve
 
 import android.content.Context
-import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.datasource.DataSource
-import androidx.media3.datasource.DataSpec
-import androidx.media3.datasource.TransferListener
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import java.io.ByteArrayOutputStream
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.OutputStream
@@ -25,7 +20,6 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.concurrent.Executors
-import kotlin.math.min
 
 /** What the UI shows about recording. */
 data class RecState(
@@ -78,8 +72,6 @@ class TrackRecorder(
         MP3("mp3", "audio/mpeg"), AAC("aac", "audio/aac"), OGG("ogg", "audio/ogg")
     }
 
-    private class Chunk(val data: ByteArray, val startAbs: Long, val timeMs: Long) { var len = 0 }
-    private class Marker(val absPos: Long, val title: String, val fromStart: Boolean, val music: Boolean)
 
     private inner class Active(
         val out: OutputStream,
@@ -95,35 +87,19 @@ class TrackRecorder(
         val song: String? = title,
     ) {
         var bytes = 0L
+        private val gate = FrameGate(ext)
         /** bytes dropped in front of the first whole audio frame */
-        var skipped = 0
-        private var synced = false
-        private val pending = ByteArrayOutputStream()
+        val skipped: Int get() = gate.skipped
 
         /** The first bytes are held back until a clean frame start is found, so the file begins with a whole frame. */
-        fun write(b: ByteArray, off: Int, n: Int) {
-            if (synced) { out.write(b, off, n); bytes += n; return }
-            pending.write(b, off, n)
-            val buf = pending.toByteArray()
-            val at = FrameSync.find(ext, buf, buf.size)
-            if (at >= 0) release(buf, at)
-            else if (buf.size >= FrameSync.GIVE_UP) release(buf, 0)
-        }
-
-        private fun release(buf: ByteArray, at: Int) {
-            synced = true
-            skipped = at
-            out.write(buf, at, buf.size - at)
-            bytes += buf.size - at
-            pending.reset()
-        }
+        fun write(b: ByteArray, off: Int, n: Int) = gate.write(b, off, n, ::emit)
 
         /** Called before closing: whatever is still held back goes to the file as it is. */
-        fun flushPending() {
-            if (synced) return
-            val buf = pending.toByteArray()
-            val at = FrameSync.find(ext, buf, buf.size)
-            release(buf, if (at > 0) at else 0)
+        fun flushPending() = gate.flush(::emit)
+
+        private fun emit(b: ByteArray, off: Int, n: Int) {
+            out.write(b, off, n)
+            bytes += n
         }
     }
 
@@ -140,9 +116,8 @@ class TrackRecorder(
     private val verifyExec = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
 
-    private val chunks = ArrayDeque<Chunk>()
-    private val markers = ArrayDeque<Marker>()
-    private var totalAbs = 0L
+    /** the last minutes of the station's audio with title marks ([StreamBuffer], plain Kotlin) */
+    private val buf = StreamBuffer(CHUNK, BUFFER_MS, MAX_BYTES)
     private var fmt: Fmt? = null
     private var metaint = 0
     private var icyBitrate = 0
@@ -165,11 +140,8 @@ class TrackRecorder(
     private var currentStation: String? = null
     private val backgroundExec = Executors.newSingleThreadExecutor()
 
-    // ICY parser state
-    private var phase = 0 // 0 audio, 1 length byte, 2 metadata
-    private var audioLeft = 0
-    private var metaLeft = 0
-    private val metaBuf = ByteArrayOutputStream()
+    /** ICY: audio and title blocks apart ([IcyDemux], plain Kotlin) */
+    private val demux = IcyDemux(0)
 
     // ------------------------------------------------------------------ public API
 
@@ -215,9 +187,9 @@ class TrackRecorder(
     /** For the lyrics screen: the song at the listening position and how far into it the listener is. */
     fun songClock(): SongClock? {
         synchronized(lock) {
-            val first = chunks.firstOrNull() ?: return null
-            val playAbs = (totalAbs - (aheadMs / 1000.0 * bytesPerSec()).toLong()).coerceIn(first.startAbs, totalAbs)
-            val cur = markers.lastOrNull { it.absPos <= playAbs } ?: return null
+            if (buf.isEmpty) return null
+            val playAbs = (buf.total - (aheadMs / 1000.0 * bytesPerSec()).toLong()).coerceIn(buf.start, buf.total)
+            val cur = buf.marks.lastOrNull { it.absPos <= playAbs } ?: return null
             val pos = if (cur.music && cur.fromStart) ((playAbs - cur.absPos) * 1000 / bytesPerSec()).toLong() else null
             return SongClock(cur.title, pos)
         }
@@ -250,8 +222,7 @@ class TrackRecorder(
                 if (a != null && newStationId != null && a.meta?.stationId == newStationId) return
                 if (a != null) handOver(a)
                 armed = null
-                chunks.clear()
-                markers.clear()
+                buf.clear()
                 currentTitle = null
                 currentRaw = null
                 hlsMode = false
@@ -276,7 +247,7 @@ class TrackRecorder(
                     if (!hlsMode) {
                         hlsMode = true
                         if (active != null) finish()
-                        chunks.clear(); markers.clear(); fmt = null
+                        buf.clear(); fmt = null
                         publish(force = true)
                     }
                     return@synchronized
@@ -291,9 +262,7 @@ class TrackRecorder(
                 metaint = h("icy-metaint")?.toIntOrNull() ?: 0
                 icyBitrate = h("icy-br")?.substringBefore(',')?.trim()?.toIntOrNull() ?: 0
                 icyName = h("icy-name")?.trim()?.takeIf { it.isNotEmpty() }
-                phase = 0
-                audioLeft = metaint
-                metaBuf.reset()
+                demux.reset(metaint)
                 publish(force = true)
             }
         }
@@ -311,39 +280,7 @@ class TrackRecorder(
     // ------------------------------------------------------------------ stream parsing (under lock)
 
     private fun consume(b: ByteArray, off: Int, n: Int) {
-        var i = off
-        val end = off + n
-        while (i < end) {
-            if (metaint <= 0) {
-                appendAudio(b, i, end - i)
-                break
-            }
-            when (phase) {
-                0 -> {
-                    val take = min(end - i, audioLeft)
-                    appendAudio(b, i, take)
-                    i += take
-                    audioLeft -= take
-                    if (audioLeft == 0) phase = 1
-                }
-                1 -> {
-                    metaLeft = (b[i].toInt() and 0xFF) * 16
-                    i++
-                    if (metaLeft == 0) { phase = 0; audioLeft = metaint } else { phase = 2; metaBuf.reset() }
-                }
-                else -> {
-                    val take = min(end - i, metaLeft)
-                    metaBuf.write(b, i, take)
-                    i += take
-                    metaLeft -= take
-                    if (metaLeft == 0) {
-                        onMetadata(metaBuf.toByteArray())
-                        phase = 0
-                        audioLeft = metaint
-                    }
-                }
-            }
-        }
+        demux.feed(b, off, n, ::appendAudio) { raw -> onMetadata(raw); true }
         publish(force = false)
     }
 
@@ -357,15 +294,15 @@ class TrackRecorder(
         currentTitle = if (music && shown.isNotEmpty()) shown else null
         // the first title of a connection is "whatever is playing now": it is not a real song start
         DebugLog.i("REC", "метка эфира: «$shown» · песня=$music · с начала=$sawTitle · ждём=${armed != null} · пишем=${active != null} · исходное: ${title.take(80)}")
-        markers.addLast(Marker(totalAbs, shown, fromStart = sawTitle, music = music))
+        buf.mark(shown, fromStart = sawTitle, music = music)
         sawTitle = true
-        val m = markers.last()
+        val m = buf.marks.last()
         active?.let { if (RecPress.stopsAt(it.kind, RecPress.Mark(m.music, m.fromStart))) finish() }
         if (armed != null && active == null && m.music && m.fromStart && shown.isNotEmpty()) startArmed(m)
     }
 
     /** The awaited song begins right now: its first byte is the next one we receive. */
-    private fun startArmed(m: Marker) {
+    private fun startArmed(m: StreamMark) {
         val meta = armed ?: return
         armed = null
         val f = fmt ?: return say(UiText.res(R.string.rec_format_unsupported))
@@ -379,21 +316,7 @@ class TrackRecorder(
     private fun appendAudio(b: ByteArray, off: Int, n: Int) {
         if (n <= 0) return
         val now = SystemClock.elapsedRealtime()
-        var o = off
-        var left = n
-        while (left > 0) {
-            var c = chunks.lastOrNull()
-            if (c == null || c.len == c.data.size) {
-                c = Chunk(ByteArray(CHUNK), totalAbs, now)
-                chunks.addLast(c)
-            }
-            val take = min(left, c.data.size - c.len)
-            System.arraycopy(b, o, c.data, c.len, take)
-            c.len += take
-            o += take
-            left -= take
-            totalAbs += take
-        }
+        buf.append(b, off, n, now)
         active?.let {
             try { it.write(b, off, n) } catch (e: Exception) { Log.w(TAG, "write failed", e); finish() }
         }
@@ -404,40 +327,29 @@ class TrackRecorder(
             }
         }
         if (armed != null && now - armedAt > ARM_TIMEOUT_MS) { armed = null; say(UiText.res(R.string.rec_arm_timeout)) }
-        // prune by age and size
-        while (chunks.size > 1 && (now - chunks.first().timeMs > BUFFER_MS || totalAbs - chunks.first().startAbs > MAX_BYTES)) {
-            chunks.removeFirst()
-        }
-        val start = chunks.firstOrNull()?.startAbs ?: totalAbs
-        while (markers.size >= 2 && markers[1].absPos <= start) markers.removeFirst()
     }
 
     // ------------------------------------------------------------------ recording (under lock)
 
-    private fun bytesPerSec(): Double {
-        val now = SystemClock.elapsedRealtime()
-        for (c in chunks.reversed()) {
-            if (now - c.timeMs >= 30_000) return (totalAbs - c.startAbs) / ((now - c.timeMs) / 1000.0)
-        }
-        return if (icyBitrate > 0) icyBitrate * 125.0 else 16_000.0
-    }
+    private fun bytesPerSec(): Double =
+        buf.bytesPerSec(SystemClock.elapsedRealtime(), if (icyBitrate > 0) icyBitrate * 125.0 else 16_000.0)
 
     private fun begin(meta: RecMeta?, confirmed: Boolean = false) {
         val station = meta?.stationName ?: icyName
         val cont = meta?.continuous == true
-        val bufferStart = chunks.firstOrNull()?.startAbs ?: totalAbs
+        val bufferStart = buf.start
         // where the listener is: what we received minus what the player still holds in its buffer
-        val playAbs = (totalAbs - (aheadMs / 1000.0 * bytesPerSec()).toLong()).coerceIn(bufferStart, totalAbs)
-        var cur = if (cont) null else markers.lastOrNull { it.absPos <= playAbs }
-        var next = if (cont) null else markers.firstOrNull { it.absPos > playAbs }
+        val playAbs = (buf.total - (aheadMs / 1000.0 * bytesPerSec()).toLong()).coerceIn(bufferStart, buf.total)
+        var cur = if (cont) null else buf.marks.lastOrNull { it.absPos <= playAbs }
+        var next = if (cont) null else buf.marks.firstOrNull { it.absPos > playAbs }
         val decision = RecPress.decide(
             RecPress.Input(
                 hls = hlsMode,
                 formatSupported = fmt != null,
-                hasAudio = chunks.isNotEmpty(),
+                hasAudio = !buf.isEmpty,
                 continuous = cont,
                 wholeOnly = meta?.wholeOnly == true,
-                titles = metaint > 0 && markers.isNotEmpty(),
+                titles = metaint > 0 && buf.marks.isNotEmpty(),
                 current = cur?.let { RecPress.Mark(it.music, it.fromStart) },
                 confirmed = confirmed,
                 upcoming = next?.let { RecPress.Mark(it.music, it.fromStart) },
@@ -449,7 +361,7 @@ class TrackRecorder(
             RecPress.Decision.UNSUPPORTED -> return say(UiText.res(R.string.rec_station_format_unsupported))
             RecPress.Decision.NOT_READY -> return say(UiText.res(R.string.rec_not_ready))
             RecPress.Decision.ARM -> {
-                DebugLog.i("REC", "взвод: текущая песня ${cur?.title ?: "—"} (песня=${cur?.music}, с начала=${cur?.fromStart}), меток ${markers.size}")
+                DebugLog.i("REC", "взвод: текущая песня ${cur?.title ?: "—"} (песня=${cur?.music}, с начала=${cur?.fromStart}), меток ${buf.marks.size}")
                 armed = meta
                 armedAt = SystemClock.elapsedRealtime()
                 say(
@@ -474,7 +386,7 @@ class TrackRecorder(
                 DebugLog.i("REC", "следующая песня уже в буфере: ${next?.title} — пишу её с начала")
                 val from = next?.absPos ?: playAbs
                 cur = next
-                next = markers.firstOrNull { it.absPos > from }
+                next = buf.marks.firstOrNull { it.absPos > from }
             }
             RecPress.Decision.RECORD -> if (f == null) return
         }
@@ -491,33 +403,25 @@ class TrackRecorder(
                 cur != null -> RecPress.Kind.SONG
                 else -> RecPress.Kind.UNTIL_NEXT_SONG
             }, startedAt = SystemClock.elapsedRealtime(), meta = meta, close = sink.second, ext = f.ext)
-        backfill(a, startAbs, endAbs ?: totalAbs)
+        backfill(a, startAbs, endAbs ?: buf.total)
         active = a
         if (endAbs != null) finish() else publish(force = true)
     }
 
     /** The user hears a song the metadata calls a jingle: record from the listening position until STOP. */
-    private fun startForced(meta: RecMeta?, station: String?, f: Fmt, playAbs: Long, cur: Marker?) {
+    private fun startForced(meta: RecMeta?, station: String?, f: Fmt, playAbs: Long, cur: StreamMark?) {
         DebugLog.i("REC", "запись по решению пользователя: метка «${cur?.title}» считалась не песней")
         val title = context.getString(R.string.rec_title_from, clockNow())
         val sink = openSink(title, station, f) ?: return say(UiText.res(R.string.rec_file_failed))
         val a = Active(sink.first, title, partial = true, kind = RecPress.Kind.UNTIL_NEXT_SONG, startedAt = SystemClock.elapsedRealtime(), meta = meta, close = sink.second, ext = f.ext, song = cur?.title)
-        backfill(a, playAbs, totalAbs)
+        backfill(a, playAbs, buf.total)
         active = a
         say(UiText.res(R.string.rec_forced))
         publish(force = true)
     }
 
     /** Copies [startAbs, stop) of the rolling buffer into the new file. */
-    private fun backfill(a: Active, startAbs: Long, stop: Long) {
-        for (c in chunks) {
-            val cEnd = c.startAbs + c.len
-            if (cEnd <= startAbs || c.startAbs >= stop) continue
-            val from = (maxOf(startAbs, c.startAbs) - c.startAbs).toInt()
-            val to = (minOf(stop, cEnd) - c.startAbs).toInt()
-            a.write(c.data, from, to - from)
-        }
-    }
+    private fun backfill(a: Active, startAbs: Long, stop: Long) = buf.copy(startAbs, stop, a::write)
 
     private fun clockNow(): String = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
 
@@ -568,59 +472,32 @@ class TrackRecorder(
             }
         }
 
-        /** Copies audio into the file, skipping ICY metadata; returns why it stopped. */
+        /** Copies audio into the file, skipping ICY metadata ([IcyDemux]); returns why it stopped. */
         private fun pump(input: java.io.InputStream, metaint: Int, stationName: String?): String {
-            val buf = ByteArray(16 * 1024)
-            val seam = ByteArrayOutputStream()
-            var joined = false
-            var audioLeft = if (metaint > 0) metaint else Int.MAX_VALUE
+            val chunk = ByteArray(16 * 1024)
+            // the new connection does not start on a frame boundary: join at the first whole frame
+            val seam = FrameGate(a.ext)
+            val icy = IcyDemux(metaint)
             var first = true
             var lastRaw: String? = null
+            var stop: String? = null
             while (true) {
                 if (stopRequested) return "остановлено пользователем"
                 if (SystemClock.elapsedRealtime() > deadline) return "предел длительности"
-                val n = input.read(buf)
+                val n = input.read(chunk)
                 if (n < 0) return "поток закончился"
-                var i = 0
-                while (i < n) {
-                    if (audioLeft > 0) {
-                        val take = min(n - i, audioLeft)
-                        if (joined) {
-                            a.write(buf, i, take)
-                        } else {
-                            // the new connection does not start on a frame boundary: join at the first whole frame
-                            seam.write(buf, i, take)
-                            val bytes = seam.toByteArray()
-                            val at = FrameSync.find(a.ext, bytes, bytes.size)
-                            if (at >= 0 || bytes.size >= FrameSync.GIVE_UP) {
-                                val from = at.coerceAtLeast(0)
-                                a.write(bytes, from, bytes.size - from)
-                                joined = true
-                            }
-                        }
-                        i += take
-                        if (metaint > 0) audioLeft -= take
-                    } else {
-                        val len = (buf[i].toInt() and 0xFF) * 16
-                        i++
-                        val meta = ByteArray(len)
-                        var got = 0
-                        while (got < len) {
-                            val fromBuf = min(len - got, n - i)
-                            if (fromBuf > 0) { System.arraycopy(buf, i, meta, got, fromBuf); got += fromBuf; i += fromBuf }
-                            else { val r = input.read(meta, got, len - got); if (r < 0) return "поток закончился"; got += r }
-                        }
-                        audioLeft = metaint
-                        val raw = if (len > 0) IcyMetadata.streamTitle(meta) else null
-                        if (raw != null && raw != lastRaw) {
-                            lastRaw = raw
-                            val t = IcyMetadata.classify(raw, stationName)
-                            val same = app.smradio.decodeEntities(t.text) == a.song
-                            if (RecPress.backgroundStops(a.kind, t.music, first, same)) return "новая метка эфира: «${t.text}»"
-                            first = false
-                        }
+                icy.feed(chunk, 0, n, { b, o, len -> seam.write(b, o, len, a::write) }) { meta ->
+                    val raw = IcyMetadata.streamTitle(meta)
+                    if (raw != null && raw != lastRaw) {
+                        lastRaw = raw
+                        val t = IcyMetadata.classify(raw, stationName)
+                        val same = app.smradio.decodeEntities(t.text) == a.song
+                        if (RecPress.backgroundStops(a.kind, t.music, first, same)) stop = "новая метка эфира: «${t.text}»"
+                        first = false
                     }
+                    stop == null
                 }
+                stop?.let { return it }
             }
         }
     }
@@ -702,7 +579,7 @@ class TrackRecorder(
             recording = a != null,
             title = a?.title ?: currentTitle,
             seconds = if (a != null) ((now - a.startedAt) / 1000).toInt() else if (armed != null) ((now - armedAt) / 1000).toInt() else 0,
-            canRecord = fmt != null && chunks.isNotEmpty(),
+            canRecord = fmt != null && !buf.isEmpty,
             message = message,
             armed = armed != null,
             background = background?.takeIf { !it.stopRequested }?.a?.title,
@@ -727,57 +604,5 @@ class TrackRecorder(
         private const val ARM_TIMEOUT_MS = 15 * 60 * 1000L
         private const val MAX_BYTES = 40L * 1024 * 1024
         private const val MIN_BYTES = 150_000L
-    }
-}
-
-/** Passes everything through unchanged and shows the raw bytes to [TrackRecorder.Tap]. */
-@UnstableApi
-class IcyTeeDataSource(private val upstream: DataSource, private val tap: TrackRecorder.Tap) : DataSource {
-    override fun addTransferListener(transferListener: TransferListener) = upstream.addTransferListener(transferListener)
-
-    private var opened = 0L
-    private var bytesIn = 0L
-
-    override fun open(dataSpec: DataSpec): Long {
-        val url = dataSpec.uri.toString()
-        val t0 = SystemClock.elapsedRealtime()
-        DebugLog.i("Stream", "подключение → $url")
-        val length = try {
-            upstream.open(dataSpec)
-        } catch (e: Exception) {
-            val cancelled = generateSequence<Throwable>(e) { it.cause }.any { it is java.io.InterruptedIOException || it is InterruptedException }
-            if (cancelled) DebugLog.i("Stream", "подключение отменено (${SystemClock.elapsedRealtime() - t0} мс, смена станции) → $url")
-            else DebugLog.e("Stream", "не удалось подключиться (${SystemClock.elapsedRealtime() - t0} мс) → $url", e)
-            throw e
-        }
-        opened = SystemClock.elapsedRealtime()
-        bytesIn = 0
-        val h = upstream.responseHeaders
-        fun hv(n: String) = h.entries.firstOrNull { it.key.equals(n, true) }?.value?.firstOrNull()
-        DebugLog.i(
-            "Stream",
-            "соединено за ${opened - t0} мс · ${hv("content-type")} · icy-name=${hv("icy-name")} · icy-br=${hv("icy-br")} · metaint=${hv("icy-metaint")} · сервер=${hv("server")} → $url"
-        )
-        tap.onOpen(h, url)
-        return length
-    }
-
-    override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
-        val n = upstream.read(buffer, offset, length)
-        if (n > 0) { bytesIn += n; tap.onBytes(buffer, offset, n) }
-        return n
-    }
-
-    override fun getUri(): Uri? = upstream.uri
-
-    override fun getResponseHeaders(): Map<String, List<String>> = upstream.responseHeaders
-
-    override fun close() {
-        if (opened != 0L) {
-            val sec = (SystemClock.elapsedRealtime() - opened) / 1000.0
-            DebugLog.i("Stream", "поток закрыт: получено ${bytesIn / 1024} КБ за ${"%.1f".format(sec)} с → ${upstream.uri}")
-            opened = 0L
-        }
-        upstream.close()
     }
 }
