@@ -151,6 +151,7 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             // position of a playing recording for the progress bar
             while (true) {
+                container.visibility.visible.awaitOnScreen() // nobody sees the progress bar in the background (D-131)
                 kotlinx.coroutines.delay(500)
                 if (_recPlay.value.playing) sync()
             }

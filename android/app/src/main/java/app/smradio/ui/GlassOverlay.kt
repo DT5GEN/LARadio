@@ -138,10 +138,12 @@ fun GlassOverlay(
             if (!wiping && !listening && !s.breath.visible && s.crumbs.isEmpty()) break
         }
     }
-    // the ice grows back
+    // the ice grows back (on screen only)
+    val onScreen = LocalOnScreen.current
     LaunchedEffect(session) {
         val s = session ?: return@LaunchedEffect
         while (true) {
+            onScreen.awaitOnScreen()
             delay(1000)
             if (s.regrow(1000)) wipeTick++
         }

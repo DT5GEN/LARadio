@@ -40,8 +40,10 @@ fun RetroStatus(modifier: Modifier = Modifier) {
     val context = LocalContext.current
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var battery by remember { mutableIntStateOf(-1) }
+    val onScreen = LocalOnScreen.current
     LaunchedEffect(Unit) {
         while (true) {
+            onScreen.awaitOnScreen()
             now = System.currentTimeMillis()
             battery = try {
                 context.getSystemService(BatteryManager::class.java).getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)

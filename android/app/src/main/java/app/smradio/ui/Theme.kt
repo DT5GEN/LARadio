@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlin.math.sin
 import kotlin.random.Random
 
@@ -161,7 +162,8 @@ private fun crtShaderModifier(hard: Boolean): Modifier {
         var rollAmp = 0f
         while (true) {
             val visible = owner?.lifecycle?.currentState?.isAtLeast(Lifecycle.State.STARTED) ?: true
-            if (!visible) { delay(500); continue }
+            // folded away: sleep until the activity is started again (no polling, D-131)
+            if (!visible) { owner?.lifecycle?.currentStateFlow?.first { it.isAtLeast(Lifecycle.State.STARTED) }; continue }
             val now = System.nanoTime()
             time = ((now - t0) / 1e9f) % 1000f
             if (glitchStart < 0 && now >= nextGlitch) glitchStart = now

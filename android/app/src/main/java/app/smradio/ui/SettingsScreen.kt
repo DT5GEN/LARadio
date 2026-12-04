@@ -226,8 +226,10 @@ private fun CrtPreview() {
 @Composable
 private fun SleepLeft(endAtMs: Long) {
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    val onScreen = LocalOnScreen.current
     LaunchedEffect(endAtMs) {
         while (true) {
+            onScreen.awaitOnScreen()
             now = System.currentTimeMillis()
             delay(1_000)
         }
