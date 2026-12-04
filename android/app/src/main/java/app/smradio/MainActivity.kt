@@ -87,7 +87,7 @@ class MainActivity : ComponentActivity() {
                 // another app's sound: duck or pause the radio (experimental, hidden menu); the service reads the same prefs
                 val audioPrefs = remember { getSharedPreferences(app.smradio.playback.PlaybackService.AUDIO_PREFS, MODE_PRIVATE) }
                 var otherAudio by remember { mutableStateOf(app.smradio.playback.OtherAudio.Mode.of(audioPrefs.getString(app.smradio.playback.PlaybackService.OTHER_AUDIO_KEY, null))) }
-                CompositionLocalProvider(LocalSegments provides segments) {
+                CompositionLocalProvider(LocalSegments provides segments, app.smradio.ui.LocalOnScreen provides (application as App).container.visibility.visible) {
                     Box(Modifier.fillMaxSize()) {
                         AppRoot(viewModel, settingsViewModel, routingViewModel, recordingsViewModel, countriesViewModel, lyricsViewModel, savedLyricsViewModel, translationViewModel, listenViewModel, songNotesViewModel, aiServicesViewModel, weatherViewModel, navViewModel,
                             isVisible = { (application as App).container.visibility.visible.value },

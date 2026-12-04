@@ -163,8 +163,10 @@ fun LyricsScreen(
     }
     // the song plays: only then the text follows it (on pause or while translating the reader scrolls freely)
     var playingNow by remember { mutableStateOf(false) }
+    val onScreen = LocalOnScreen.current
     LaunchedEffect(Unit) {
         while (true) {
+            onScreen.awaitOnScreen()
             now = System.currentTimeMillis()
             val p = isPlaying()
             playingNow = p

@@ -70,6 +70,7 @@ fun MarqueeText(
     val offset = remember { Animatable(0f) }
     // a line that leaves the screen must not keep the turn, or the other lines would wait forever
     if (sequence != null) DisposableEffect(sequence, slot) { onDispose { sequence.done(slot) } }
+    val onScreen = LocalOnScreen.current
     LaunchedEffect(text, boxW, textW, sequence) {
         offset.snapTo(0f)
         val overflow = textW - boxW
@@ -79,6 +80,7 @@ fun MarqueeText(
         val forward = MarqueeTiming.forwardMs(overflow.toFloat(), pxPerSec)
         val back = MarqueeTiming.backMs(forward)
         while (true) {
+            onScreen.awaitOnScreen()
             if (sequence != null) snapshotFlow { sequence.turn }.first { it == slot }
             if (fits) {
                 delay(MarqueeTiming.SKIP_MS)

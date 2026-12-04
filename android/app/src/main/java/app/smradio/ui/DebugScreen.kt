@@ -34,9 +34,11 @@ import kotlinx.coroutines.delay
 @Composable
 private fun rememberLogEntries(n: Int, onlyProblems: Boolean): List<DebugLog.Entry> {
     var list by remember { mutableStateOf(DebugLog.recent(n, onlyProblems)) }
+    val onScreen = LocalOnScreen.current
     LaunchedEffect(n, onlyProblems) {
         var last = -1L
         while (true) {
+            onScreen.awaitOnScreen()
             val v = DebugLog.version.value
             if (v != last) { last = v; list = DebugLog.recent(n, onlyProblems) }
             delay(500)

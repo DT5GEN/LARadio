@@ -125,9 +125,11 @@ fun AppRoot(
         if (saved != null) vm.recPlay.value.posMs.toLong().takeIf { !saved.partial } else vm.radioSong().second
     }
     val songPlaying: () -> Boolean = { if (playingRec != null) vm.recPlay.value.playing else vm.ui.value.isPlaying }
+    val onScreen = LocalOnScreen.current
     LaunchedEffect(playingRec?.id, nav.inCar) {
         if (nav.inCar) return@LaunchedEffect
         while (true) {
+            onScreen.awaitOnScreen()
             if (BackgroundPolicy.lyricsAhead(isVisible(), nav.inCar)) lyricsVm.loadAhead(songNow())
             delay(1_000)
         }

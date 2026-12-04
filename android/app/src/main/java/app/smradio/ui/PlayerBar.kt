@@ -182,9 +182,11 @@ internal fun InfoLine(
     val buffered by bufferedSec.collectAsState()
     val end by sleepEnd.collectAsState()
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    val onScreen = LocalOnScreen.current
     LaunchedEffect(end) {
         if (end == null) return@LaunchedEffect
         while (true) {
+            onScreen.awaitOnScreen()
             now = System.currentTimeMillis()
             delay(1_000)
         }
