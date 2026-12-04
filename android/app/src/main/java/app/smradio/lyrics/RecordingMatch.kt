@@ -17,8 +17,18 @@ object RecordingMatch {
             .firstOrNull()
     }
 
+    /**
+     * Looser than the lookup: stations write co-artists as "Ice Cube / Das Efx" and a text may be saved for the
+     * remix, while the words (and the paragraphs to play) are the same song (D-125). So only the first artist counts
+     * and a "(… Remix)" / "(… Mix)" is dropped from the title.
+     */
     private fun key(s: Song): String {
         val clean = TrackName.of(s.artist, s.title, null) ?: s
-        return "${clean.artist.lowercase()}|${clean.title.lowercase()}"
+        val artist = clean.artist.split(CO_ARTISTS).first().trim()
+        val title = clean.title.replace(REMIX, "").trim()
+        return "${artist.lowercase()}|${title.lowercase()}"
     }
+
+    private val CO_ARTISTS = Regex("""\s*[/&,]\s*""")
+    private val REMIX = Regex("""\s*[(\[][^)\]]*\b(re)?mix\b[^)\]]*[)\]]""", RegexOption.IGNORE_CASE)
 }
