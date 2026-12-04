@@ -25,4 +25,18 @@ class RecordingMatchTest {
 
     @Test fun `unreadable recordings and whole broadcasts do not count`() =
         assertNull(RecordingMatch.find(umbrella, listOf(rec("b", "Rihanna", "Umbrella", broken = true), rec("s", "Rihanna", "Umbrella", kind = "show"))))
+
+    @Test fun `a text saved for the remix plays from a recording where the station named both artists`() {
+        // D-125: "Ice Cube — Check Yo Self (Remix)" was starred, the recording is "Ice Cube / Das Efx — Check Yo Self"
+        val saved = Song("Ice Cube", "Check Yo Self (Remix)")
+        assertEquals("1", RecordingMatch.find(saved, listOf(rec("1", "Ice Cube / Das Efx", "Check Yo Self")))?.id)
+    }
+
+    @Test fun `co-artists written with an ampersand or a comma count as the first one`() {
+        assertEquals("1", RecordingMatch.find(umbrella, listOf(rec("1", "Rihanna & Jay-Z", "Umbrella")))?.id)
+        assertEquals("2", RecordingMatch.find(umbrella, listOf(rec("2", "Rihanna, Jay-Z", "Umbrella")))?.id)
+    }
+
+    @Test fun `another song of the same artist still does not match`() =
+        assertNull(RecordingMatch.find(Song("Ice Cube", "It Was A Good Day"), listOf(rec("1", "Ice Cube / Das Efx", "Check Yo Self"))))
 }

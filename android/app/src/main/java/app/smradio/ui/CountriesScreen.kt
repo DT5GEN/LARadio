@@ -232,7 +232,7 @@ fun CountriesScreen(
 }
 
 /** Header over the scrolling list: dark bottle glass, the rows below only show as shadows (0.7 mixed green text). */
-private val HeaderGlass = Bg.copy(alpha = 0.92f)
+private val HeaderGlass get() = Bg.copy(alpha = 0.92f)
 
 /**
  * A short bubble just above the tapped row (below it when there is no room above), so the finger does not cover

@@ -54,6 +54,16 @@ class MainActivity : ComponentActivity() {
     private val songNotesViewModel: SongNotesViewModel by viewModels { SongNotesViewModel.factory((application as App).container) }
     private val aiServicesViewModel: AiServicesViewModel by viewModels { AiServicesViewModel.factory((application as App).container) }
     private val weatherViewModel: WeatherViewModel by viewModels { WeatherViewModel.factory((application as App).container, application) }
+    private val navViewModel: app.smradio.ui.nav.NavViewModel by viewModels()
+
+    /** keeps the screen on while playing on the charger or in landscape, brighter on the charger (D-125) */
+    private val screenKeeper by lazy {
+        app.smradio.display.ScreenKeeper(
+            this,
+            playing = { viewModel.ui.value.isPlaying || viewModel.recPlay.value.playing },
+            boost = { getSharedPreferences(app.smradio.display.ScreenKeeper.PREFS, MODE_PRIVATE).getBoolean(app.smradio.display.ScreenKeeper.BOOST_KEY, false) },
+        )
+    }
 
     /** the microphone for "breathe on the glass" (only while listening, a few seconds) */
     private val breathMic by lazy { app.smradio.weather.BreathMic(applicationContext) }
@@ -65,20 +75,41 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         requestNotificationPermissionIfNeeded()
+        // the interface colour before the first frame, so the app does not flash green first
+        app.smradio.ui.ThemePalette.current = app.smradio.ui.UiPalette.of(getSharedPreferences("display", MODE_PRIVATE).getString(PALETTE_KEY, null))
         setContent {
             RetroTheme {
                 // the segment display style (experimental, hidden menu): numbers in the DSEG font
                 val display = remember { getSharedPreferences("display", MODE_PRIVATE) }
                 var segments by remember { mutableStateOf(SegmentStyle.of(display.getString("segments", null))) }
+                var boost by remember { mutableStateOf(display.getBoolean(app.smradio.display.ScreenKeeper.BOOST_KEY, false)) }
+                val palette = app.smradio.ui.ThemePalette.current
                 // another app's sound: duck or pause the radio (experimental, hidden menu); the service reads the same prefs
                 val audioPrefs = remember { getSharedPreferences(app.smradio.playback.PlaybackService.AUDIO_PREFS, MODE_PRIVATE) }
                 var otherAudio by remember { mutableStateOf(app.smradio.playback.OtherAudio.Mode.of(audioPrefs.getString(app.smradio.playback.PlaybackService.OTHER_AUDIO_KEY, null))) }
                 CompositionLocalProvider(LocalSegments provides segments) {
                     Box(Modifier.fillMaxSize()) {
-                        AppRoot(viewModel, settingsViewModel, routingViewModel, recordingsViewModel, countriesViewModel, lyricsViewModel, savedLyricsViewModel, translationViewModel, listenViewModel, songNotesViewModel, aiServicesViewModel, weatherViewModel,
+                        AppRoot(viewModel, settingsViewModel, routingViewModel, recordingsViewModel, countriesViewModel, lyricsViewModel, savedLyricsViewModel, translationViewModel, listenViewModel, songNotesViewModel, aiServicesViewModel, weatherViewModel, navViewModel,
                             isVisible = { (application as App).container.visibility.visible.value },
                             segments = segments,
-                            onSegments = { segments = it; display.edit().putString("segments", it.name).apply() },
+                            onSegments = {
+                                segments = it
+                                display.edit().putString("segments", it.name).apply()
+                                app.smradio.debug.DebugLog.i("Settings", "табло: ${it.name}")
+                            },
+                            palette = palette,
+                            onPalette = {
+                                app.smradio.ui.ThemePalette.current = it
+                                display.edit().putString(PALETTE_KEY, it.name).apply()
+                                app.smradio.debug.DebugLog.i("Settings", "цвет интерфейса: ${it.name}")
+                            },
+                            boost = boost,
+                            onBoost = {
+                                boost = it
+                                display.edit().putBoolean(app.smradio.display.ScreenKeeper.BOOST_KEY, it).apply()
+                                app.smradio.debug.DebugLog.i("Settings", "ярче на зарядке: $it")
+                                screenKeeper.check()
+                            },
                             otherAudio = otherAudio,
                             onOtherAudio = { otherAudio = it; audioPrefs.edit().putString(app.smradio.playback.PlaybackService.OTHER_AUDIO_KEY, it.name).apply() })
                         // the weather glass lies over every screen, the settings and the weather test included
@@ -90,6 +121,12 @@ class MainActivity : ComponentActivity() {
         }
         applySystemBars()
         handleVoiceSearch(intent)
+        screenKeeper.start()
+    }
+
+    override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
+        screenKeeper.touched()
+        return super.dispatchTouchEvent(ev)
     }
 
     override fun onNewIntent(intent: android.content.Intent) {
@@ -135,5 +172,9 @@ class MainActivity : ComponentActivity() {
         ) {
             notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
+    }
+
+    private companion object {
+        const val PALETTE_KEY = "palette"
     }
 }

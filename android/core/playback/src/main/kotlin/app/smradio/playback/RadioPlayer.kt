@@ -28,4 +28,6 @@ interface RadioPlayer {
     fun clear()
     /** Drop the buffer and continue from the live broadcast (session command of PlaybackService). */
     fun goLive()
+    /** Saved songs in a random order (the radio never shuffles) — D-126. */
+    fun setShuffle(on: Boolean)
 }

@@ -152,7 +152,7 @@ internal fun MiniPlayer(
 /** Replaces the radio info line while a saved song plays: position, seek bar, and a way back to the radio. */
 @Composable
 internal fun RecProgress(play: RecPlayState, onSeek: (Float) -> Unit, onStop: () -> Unit, txt: (@Composable () -> Unit)? = null) {
-    Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(bottom = 4.dp).height(CHIP_HEIGHT), verticalAlignment = Alignment.CenterVertically) {
         Text(clock(play.posMs / 1000), color = Lit, fontFamily = FontFamily.Monospace, fontSize = 11.sp)
         ProgressBar(
             if (play.durMs > 0) play.posMs.toFloat() / play.durMs else 0f, onSeek,
@@ -197,7 +197,7 @@ internal fun InfoLine(
         rec.background != null -> T.background(rec.background)
         else -> info
     }
-    Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(bottom = 4.dp).height(CHIP_HEIGHT), verticalAlignment = Alignment.CenterVertically) {
         MarqueeText(
             left, color = if (rec.recording) ErrorRed else if (rec.armed || rec.message != null) Sand else Muted,
             fontFamily = FontFamily.Monospace, fontSize = 11.sp,
@@ -233,8 +233,8 @@ internal fun InfoChip(text: String, filled: Boolean, color: Color, onClick: () -
     }
 }
 
-/** All chips of the info line share one height, so their borders line up. */
-private val CHIP_HEIGHT = 36.dp
+/** All chips of the info line share one height, so their borders line up; the line itself is exactly this high. */
+internal val CHIP_HEIGHT = 32.dp
 
 /** A read-only value in a chip of the same height as the buttons: a small label over the value ("БУФЕР" / "20с"). */
 @Composable
@@ -308,10 +308,13 @@ internal fun LiveTag(ui: PlayerUi) {
 @Composable
 internal fun TxtTag(synced: Boolean, onClick: () -> Unit) {
     // the size and font of the song time; amber when the lines will be lit, dim for a text without timing
-    Text(
-        "TXT", color = if (synced) Sand else Muted, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 11.sp,
-        modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable(onClick = onClick).padding(horizontal = 8.dp, vertical = 10.dp),
-    )
+    // exactly the chips' height: the info line must not grow when "TXT" appears (D-125)
+    Box(
+        Modifier.height(CHIP_HEIGHT).clip(RoundedCornerShape(6.dp)).clickable(onClick = onClick).padding(horizontal = 8.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text("TXT", color = if (synced) Sand else Muted, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 11.sp, maxLines = 1)
+    }
 }
 
 @Composable
