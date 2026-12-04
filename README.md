@@ -26,18 +26,18 @@
 ```mermaid
 flowchart LR
   subgraph app[":app — Android"]
-    UI["Compose-экраны\nViewModel"] --> PS["PlaybackService\nMedia3"]
-    PS --> TR["TrackRecorder\nзапись"]
-    UI --> REPO["репозитории\nкэш, DataStore"]
+    UI["Compose-экраны<br/>ViewModel"] --> PS["PlaybackService<br/>Media3"]
+    PS --> TR["TrackRecorder<br/>запись"]
+    UI --> REPO["репозитории<br/>кэш, DataStore"]
   end
   subgraph core["чистый Kotlin, тесты на JVM"]
-    CP[":core:playback\nкаталог, восстановление потока,\nбуфер эфира, ICY, REC, расписание"]
-    CL[":core:lyrics\nLRC, синхронизация, абзацы"]
-    CA[":core:ai\nзапросы и резерв ИИ-сервисов"]
-    CW[":core:weather\nпогода, иней, протирание"]
+    CP[":core:playback<br/>каталог, восстановление потока,<br/>буфер эфира, ICY, REC, расписание"]
+    CL[":core:lyrics<br/>LRC, синхронизация, абзацы"]
+    CA[":core:ai<br/>запросы и резерв ИИ-сервисов"]
+    CW[":core:weather<br/>погода, иней, протирание"]
   end
   app --> CP & CL & CA & CW
-  app --> X[":xray\nсетевое ядро (AAR)"]
+  app --> X[":xray<br/>сетевое ядро (AAR)"]
 ```
 
 Правило: логика, которую можно проверить без телефона, живёт в модулях `:core:*` (плагин `kotlin-jvm`, без
