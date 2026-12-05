@@ -78,7 +78,7 @@
 santa-monica-radio-pwa/
 ├── AGENTS.md, README.md
 ├── docs/            CONCEPT.md, PROGRESS.md, RELEASE.md, REVIEW.md, screenshots/
-├── android/         Gradle-проект: app, core/{playback,lyrics,ai,weather}, xray
+├── android/         Gradle-проект: app, core/{playback,lyrics,ai,weather,io}, xray
 ├── catalog/         сборка и проверка каталога станций (Node.js + TypeScript), dist/stations.json
 ├── design/          tokens.json — цвета, полосы EQ, параметры визуализатора
 ├── legacy/          старые прототипы PWA — только для справки
