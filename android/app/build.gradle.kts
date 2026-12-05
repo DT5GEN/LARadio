@@ -112,3 +112,8 @@ dependencies {
     testImplementation(libs.robolectric)
     debugImplementation(libs.compose.ui.test.manifest)
 }
+
+// Robolectric loads a whole Android into the test JVM: the default 512 MB runs out on the Compose screen tests (D-146)
+tasks.withType<Test>().configureEach {
+    maxHeapSize = "2g"
+}
