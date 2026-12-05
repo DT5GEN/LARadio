@@ -38,7 +38,7 @@ object RetroArtwork {
         return (0xFF shl 24) or (r shl 16) or (g shl 8) or b
     }
 
-    fun render(context: Context, station: Station?, palette: UiPalette): Bitmap {
+    fun render(context: Context, station: Station?, palette: UiPalette, layout: ArtworkLayout = ArtworkLayout.of(android.os.Build.MANUFACTURER)): Bitmap {
         val bmp = createBitmap(SIZE, SIZE)
         val c = Canvas(bmp)
         val bg = palette.bg.toInt(); val lit = palette.lit.toInt(); val dim = palette.dim.toInt()
@@ -46,11 +46,11 @@ object RetroArtwork {
         c.drawColor(bg)
         val text = ArtworkText.of(station?.frequency)
         val p = Paint(Paint.ANTI_ALIAS_FLAG)
-        // Where things sit, measured on a Samsung player (One UI 6): the square is cropped to the middle band
-        // (y 146..365); the title and subtitle are top left, the output chip top right, the seek bar at y 274,
-        // the buttons at y 300..356. So: bars behind the title (a little dimmer, the white text stays readable),
-        // the frequency right between the chip and the seek bar, the bottom left dark for the buttons.
-        val count = 12; val segs = 8; val bx0 = 30f; val bx1 = 238f; val by0 = 206f; val by1 = 270f
+        // Where things sit depends on the phone maker's player ([ArtworkLayout]): on Samsung the bars lie behind
+        // the title (a little dimmer, the white text stays readable) and the bottom is left to the buttons; on stock
+        // Android everything goes to the top band, clear of the big play button.
+        val count = 12; val segs = 8
+        val bx0 = layout.barsLeft; val bx1 = layout.barsRight; val by0 = layout.barsTop; val by1 = layout.barsBottom
         val bw = (bx1 - bx0) / count; val sh = (by1 - by0) / segs
         val levels = ArtworkText.bars(station?.id ?: "", count, segs)
         for (i in 0 until count) {
@@ -71,13 +71,13 @@ object RetroArtwork {
         p.clearShadowLayer()
         // the frequency in segment digits, unlit "8"s behind, the band small beside it; "LIVE" for an internet station
         val mono = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
-        val right = SIZE - 24f; val left = 262f; val base = 272f
+        val right = layout.digitsRight; val left = layout.digitsLeft; val base = layout.digitsBase
         p.textAlign = Paint.Align.RIGHT
         val digits = text.digits
         val shownWidth: Float
         if (digits != null) {
             p.typeface = try { ResourcesCompat.getFont(context, R.font.dseg7_classic_bold) } catch (_: Exception) { null } ?: mono
-            p.textSize = 52f
+            p.textSize = layout.digitsMaxSize
             while (p.textSize > 24f && p.measureText(digits) > right - left - 30) p.textSize -= 2f
             shownWidth = p.measureText(digits)
             val ghost = digits.map { if (it == '.') '.' else '8' }.joinToString("")
@@ -86,19 +86,21 @@ object RetroArtwork {
             p.color = lit; p.setShadowLayer(12f, 0f, 0f, lit)
             c.drawText(digits, right, base, p)
         } else {
-            p.typeface = mono; p.textSize = 44f; p.color = lit; p.setShadowLayer(12f, 0f, 0f, lit)
+            p.typeface = mono; p.textSize = layout.digitsMaxSize * 0.85f; p.color = lit; p.setShadowLayer(12f, 0f, 0f, lit)
             c.drawText("LIVE", right, base, p)
             shownWidth = p.measureText("LIVE")
         }
         p.typeface = mono; p.textSize = 17f; p.color = sand; p.setShadowLayer(6f, 0f, 0f, sand)
         c.drawText(text.band, right - shownWidth - 8, base, p)
         p.clearShadowLayer()
-        // a dotted pixel frame around the button row
-        p.color = line
-        var x = 48f
-        while (x <= 462f) { c.drawRect(x, 298f, x + 3, 301f, p); c.drawRect(x, 354f, x + 3, 357f, p); x += 8f }
-        var yy = 298f
-        while (yy <= 354f) { c.drawRect(48f, yy, 51f, yy + 3, p); c.drawRect(462f, yy, 465f, yy + 3, p); yy += 8f }
+        // a dotted pixel frame around the button row (Samsung: the row is at the bottom, its place is known)
+        if (layout.buttonFrame) {
+            p.color = line
+            var x = 48f
+            while (x <= 462f) { c.drawRect(x, 298f, x + 3, 301f, p); c.drawRect(x, 354f, x + 3, 357f, p); x += 8f }
+            var yy = 298f
+            while (yy <= 354f) { c.drawRect(48f, yy, 51f, yy + 3, p); c.drawRect(462f, yy, 465f, yy + 3, p); yy += 8f }
+        }
         // scan lines over everything
         val scan = Paint().apply { color = 0x46000000 }
         var y = 0f
