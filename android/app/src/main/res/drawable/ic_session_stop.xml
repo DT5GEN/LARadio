@@ -1,4 +1,5 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
-    <path android:fillColor="#FFFFFFFF" android:pathData="M7,6h10a1,1 0,0 1,1 1v10a1,1 0,0 1,-1 1h-10a1,1 0,0 1,-1 -1v-10a1,1 0,0 1,1 -1z"/>
+    <!-- pixel lettering in the style of the app's segment display (D-142) -->
+    <path android:fillColor="#FFFFFFFF" android:pathData="M2.25,8.25h3v1.5h-3zM6.75,8.25h4.5v1.5h-4.5zM14.25,8.25h1.5v1.5h-1.5zM18.75,8.25h3v1.5h-3zM0.75,9.75h1.5v1.5h-1.5zM8.25,9.75h1.5v1.5h-1.5zM12.75,9.75h1.5v1.5h-1.5zM15.75,9.75h1.5v1.5h-1.5zM18.75,9.75h1.5v1.5h-1.5zM21.75,9.75h1.5v1.5h-1.5zM2.25,11.25h1.5v1.5h-1.5zM8.25,11.25h1.5v1.5h-1.5zM12.75,11.25h1.5v1.5h-1.5zM15.75,11.25h1.5v1.5h-1.5zM18.75,11.25h3v1.5h-3zM3.75,12.75h1.5v1.5h-1.5zM8.25,12.75h1.5v1.5h-1.5zM12.75,12.75h1.5v1.5h-1.5zM15.75,12.75h1.5v1.5h-1.5zM18.75,12.75h1.5v1.5h-1.5zM0.75,14.25h3v1.5h-3zM8.25,14.25h1.5v1.5h-1.5zM14.25,14.25h1.5v1.5h-1.5zM18.75,14.25h1.5v1.5h-1.5z"/>
 </vector>

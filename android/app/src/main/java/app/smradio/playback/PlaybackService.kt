@@ -1,5 +1,6 @@
 package app.smradio.playback
 
+import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.net.ConnectivityManager
@@ -253,13 +254,22 @@ class PlaybackService : MediaLibraryService() {
         applyProfile()
         appliedQuality = settings.quality
         player = buildPlayer(builtBuffer)
-        session = MediaLibrarySession.Builder(this, player, PlaybackLibraryCallback(libraryHost)).build()
+        session = MediaLibrarySession.Builder(this, player, PlaybackLibraryCallback(libraryHost))
+            // a tap on the notification or the lock-screen player brings the app back (D-142)
+            .apply { openAppIntent()?.let { setSessionActivity(it) } }
+            .build()
         sessionButtons.start()
         netCallback = container.net.listen(handler) { onNetworkAvailable() }
         scope.launch { container.settings.state.collect { onSettingsChanged(it) } }
         scope.launch { container.sleep.endAtMs.collectLatest { end -> if (end != null) runSleepTimer(end) } }
         handler.post(statsTick)
         otherAudio.start()
+    }
+
+    /** The launcher's own intent: brings the running app to the front instead of opening a second copy. */
+    private fun openAppIntent(): PendingIntent? {
+        val launch = packageManager.getLaunchIntentForPackage(packageName) ?: return null
+        return PendingIntent.getActivity(this, 0, launch, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
     }
 
     /** What the session callback ([PlaybackLibraryCallback]) may use of the service. */
