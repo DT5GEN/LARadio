@@ -20,6 +20,7 @@ kotlin {
 
 dependencies {
     api(project(":core:lyrics"))
+    implementation(project(":core:io"))
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.kotlinx.coroutines.core)
     testImplementation(libs.junit)

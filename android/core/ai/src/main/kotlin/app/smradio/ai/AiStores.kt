@@ -1,5 +1,6 @@
 package app.smradio.ai
 
+import app.smradio.io.writeTextAtomically
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -33,12 +34,11 @@ interface SongNotesStore {
 
 private val json = Json { ignoreUnknownKeys = true }
 
+/** A failed save keeps the old file; the in-memory value stays, so the screen is not affected. */
 private fun File.writeSafely(text: String) {
     try {
-        val tmp = File(parentFile, "$name.tmp")
-        tmp.writeText(text)
-        tmp.renameTo(this)
-    } catch (_: Throwable) {
+        writeTextAtomically(text)
+    } catch (_: java.io.IOException) {
     }
 }
 

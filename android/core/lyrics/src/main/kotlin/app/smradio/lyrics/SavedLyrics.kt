@@ -1,6 +1,8 @@
 package app.smradio.lyrics
 
+import app.smradio.io.writeTextAtomically
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -68,15 +70,14 @@ class FileSavedLyricsLibrary(private val file: File) : SavedLyricsLibrary {
     private fun write(list: List<SavedLyrics>) {
         _items.value = list
         try {
-            val tmp = File(file.parentFile, file.name + ".tmp")
-            tmp.writeText(json.encodeToString(kotlinx.serialization.builtins.ListSerializer(SavedLyrics.serializer()), list))
-            tmp.renameTo(file)
-        } catch (_: Throwable) {
+            file.writeTextAtomically(json.encodeToString(ListSerializer(SavedLyrics.serializer()), list))
+        } catch (_: java.io.IOException) {
+            // the list on screen stays; the next save writes it again
         }
     }
 
     private fun load(): List<SavedLyrics> = try {
-        if (file.isFile) json.decodeFromString(kotlinx.serialization.builtins.ListSerializer(SavedLyrics.serializer()), file.readText()) else emptyList()
+        if (file.isFile) json.decodeFromString(ListSerializer(SavedLyrics.serializer()), file.readText()) else emptyList()
     } catch (_: Throwable) {
         emptyList()
     }
