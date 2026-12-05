@@ -62,6 +62,8 @@ import app.smradio.BackgroundPolicy
 class PlaybackService : MediaLibraryService() {
 
     private var session: MediaLibrarySession? = null
+    /** what the session sees: the player with the song in its metadata (D-144) */
+    private var shown: TrackMetadataPlayer? = null
     private lateinit var player: ExoPlayer
     private lateinit var container: AppContainer
     private val handler = Handler(Looper.getMainLooper())
@@ -254,7 +256,7 @@ class PlaybackService : MediaLibraryService() {
         applyProfile()
         appliedQuality = settings.quality
         player = buildPlayer(builtBuffer)
-        session = MediaLibrarySession.Builder(this, player, PlaybackLibraryCallback(libraryHost))
+        session = MediaLibrarySession.Builder(this, TrackMetadataPlayer(player).also { shown = it }, PlaybackLibraryCallback(libraryHost))
             // a tap on the notification or the lock-screen player brings the app back (D-142)
             .apply { openAppIntent()?.let { setSessionActivity(it) } }
             // the retro cover is drawn here, not loaded from the network (D-143)
@@ -270,6 +272,15 @@ class PlaybackService : MediaLibraryService() {
 
     /** the colour of the interface (hidden menu): the cover is drawn in it */
     private fun palette() = app.smradio.ui.UiPalette.of(getSharedPreferences("display", MODE_PRIVATE).getString(app.smradio.MainActivity.PALETTE_KEY, null))
+
+    /** The lines of the notification player: the song and the station, or the station and its frequency (D-144). */
+    private fun showNowPlaying() {
+        val item = player.currentMediaItem
+        val id = item?.mediaId
+        if (id == null || MediaIds.isRecording(id)) { shown?.show(null); return }
+        val name = findStation(id)?.name ?: item.mediaMetadata.title?.toString().orEmpty()
+        shown?.show(NowPlayingText.of(liveTrack, name, item.mediaMetadata.albumTitle?.toString()))
+    }
 
     /** The launcher's own intent: brings the running app to the front instead of opening a second copy. */
     private fun openAppIntent(): PendingIntent? {
@@ -426,7 +437,7 @@ class PlaybackService : MediaLibraryService() {
             fresh.playWhenReady = play
         }
         player = fresh
-        session?.player = fresh
+        session?.player = TrackMetadataPlayer(fresh).also { shown = it }
         old.release()
         lastState = Player.STATE_IDLE
         liveDelay.onLive(android.os.SystemClock.elapsedRealtime(), play)
@@ -501,6 +512,7 @@ class PlaybackService : MediaLibraryService() {
             putString(EXTRA_TRACK, liveTrack)
         })
         sessionButtons.onSong(player.currentMediaItem?.mediaId, liveTrack)
+        showNowPlaying()
     }
 
     private fun resetStationState(stationId: String? = null) {
