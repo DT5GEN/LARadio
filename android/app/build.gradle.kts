@@ -70,6 +70,8 @@ android {
     testOptions {
         // android.util.Log and friends return defaults instead of throwing in plain JVM tests
         unitTests.isReturnDefaultValues = true
+        // Compose screen tests on Robolectric read the app's strings and fonts (D-146)
+        unitTests.isIncludeAndroidResources = true
     }
 }
 
@@ -104,4 +106,9 @@ dependencies {
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
+    // Compose screens tested on the JVM (D-146)
+    testImplementation(platform(libs.compose.bom))
+    testImplementation(libs.compose.ui.test.junit4)
+    testImplementation(libs.robolectric)
+    debugImplementation(libs.compose.ui.test.manifest)
 }
