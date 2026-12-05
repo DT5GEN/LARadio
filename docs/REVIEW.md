@@ -87,7 +87,7 @@
 
 ```bash
 cd android
-./gradlew testDebugUnitTest :core:weather:test :core:lyrics:test :core:ai:test :core:playback:test :core:io:test
+./gradlew testDebugUnitTest :core:weather:test :core:lyrics:test :core:ai:test :core:playback:test :core:io:test :core:skins:test
 ./gradlew lintDebug
 git log --format=%s main | grep -c '^test:'        # коммиты с тестами до кода
 git grep -l 'android\.' -- 'core/*.kt'             # пусто: в :core:* нет Android

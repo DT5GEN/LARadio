@@ -57,6 +57,8 @@
 - **Стекло по погоде:** в мороз экран покрывается инеем, в туман запотевает с каплями; иней можно протереть пальцем,
   соскрести с крошками льда, растопить пальцем или подышать на стекло. Погода в углу и прогноз на неделю.
 - **Бегущие строки** по очереди, как на табло магнитолы.
+- **Шапка с фото Лос-Анджелеса:** три полароида рядом с названием или коллаж на всю шапку; фото мест со
+  свободной лицензией с Wikimedia Commons, каждые три часа другие; авторы и лицензии — в настройках.
 
 ### Плеер, машина и экран блокировки
 - **В шторке и на экране блокировки** — кнопки REC и TXT (сохранить текст песни и сразу запросить её смысл),
@@ -109,7 +111,7 @@ flowchart LR
 
 ```bash
 cd android
-./gradlew testDebugUnitTest :core:weather:test :core:lyrics:test :core:ai:test :core:playback:test :core:io:test   # ~525 тестов
+./gradlew testDebugUnitTest :core:weather:test :core:lyrics:test :core:ai:test :core:playback:test :core:io:test :core:skins:test   # ~525 тестов
 ./gradlew lintDebug          # строгий lint: новое замечание ломает сборку, старые — в app/lint-baseline.xml
 ./gradlew assembleDebug      # app/build/outputs/apk/debug/app-debug.apk
 ```

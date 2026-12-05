@@ -34,7 +34,7 @@
 - Запись эфира из «не-целей» стала одной из главных функций (D-020 и дальше).
 - Добавлены тексты песен с переводом и ИИ-разбором, «стекло по погоде», Android Auto, запись по расписанию.
 - Вместо Room — DataStore, SharedPreferences и JSON-файлы в `filesDir` (данных мало, без кодогенерации).
-- Один модуль `:app` превратился в семь: логика вынесена в модули `:core:*` на чистом Kotlin (D-115, D-119, D-148).
+- Один модуль `:app` превратился в восемь: логика вынесена в модули `:core:*` на чистом Kotlin (D-115, D-119, D-148, D-151).
 - Работа идёт через ветки, PR, CI и TDD (D-055).
 
 Предыстория: прототипы PWA лежат в `legacy/` — только для справки; их ошибки перечислены в PROGRESS.md
@@ -107,7 +107,7 @@ catalog/ (Node.js + TS, GitHub Actions)              Radio Browser API          
 │   ScheduledRecordingService, BackgroundRecordingService (foreground dataSync)              │
 │   AppContainer — ручной DI: создаёт всё и передаёт через конструкторы                      │
 ├────────────────────────────────────────────────────────────────────────────────────────────┤
-│ :core:playback :core:lyrics :core:ai :core:weather :core:io — чистый Kotlin, без android.* │
+│ :core:playback lyrics ai weather io skins — чистый Kotlin, без android.*                   │
 │ :xray           — нативная сетевая библиотека (AAR) и её запуск                            │
 └────────────────────────────────────────────────────────────────────────────────────────────┘
           │ напрямую (OkHttp)
@@ -238,7 +238,8 @@ android/
 │   ├── lyrics/          ML Kit-переводчик, сдвиг записи, поиск записи для текста
 │   ├── ai/              HTTP-клиент ИИ-сервисов
 │   ├── weather/         микрофон «подышать», настройки погоды
-│   ├── display/         ScreenPolicy, ScreenKeeper (экран на зарядке)
+│   ├── display/         ScreenPolicy, ScreenKeeper (экран на зарядке), DisplayPrefs (вид, шапка)
+│   ├── skins/           CommonsPhotoRepository: фото для шапки с Wikimedia Commons и их кэш
 │   ├── debug/           DebugLog, CrashReports, CpuWatchdog
 │   ├── share/, text/    AAC → M4A для отправки, UiText (строки без Context в логике)
 │   └── ui/              экраны и ViewModel; ui/nav — BackStack, NavViewModel
@@ -248,6 +249,8 @@ android/
 ├── core/lyrics/         LrcParser, LyricsSync, SmoothClock, Paragraphs, ParagraphClip, TrackName, LRCLIB
 ├── core/ai/             профили, тела запросов и разбор ответов, резерв (AiFallback), пути, перевод, смысл песни
 ├── core/weather/        Open-Meteo, сила инея и запотевания, кристаллы, капли, протирание, дыхание, GlassSession
+├── core/io/             атомарная запись файлов (writeTextAtomically)
+├── core/skins/          вид шапки: свободные фото с Commons (авторы, лицензии), смена фото, полароиды, коллаж
 └── xray/                нативная сетевая библиотека (AAR из локального Maven-репозитория, D-070) и её запуск
 ```
 
@@ -410,6 +413,11 @@ HTTP-потоки разрешены (`network_security_config.xml`, D-009): м�
 - Циклы экрана (бегущие строки, часы, страница текста, шейдер ЭЛТ, прогресс записи) ждут возвращения
   приложения на экран без опроса — `awaitOnScreen` / `LocalOnScreen` (D-131).
 - `CpuWatchdog` в свёрнутом виде раз в минуту пишет в журнал потоки, которые тратят процессор (D-129).
+- Шапка с фото (D-151): «Полароиды» (три фото справа от названия) или «Коллаж» (четыре фото под всей шапкой,
+  притемнены, строки развёртки). Список мест — `LaPhotos`; авторы и лицензии читаются с Wikimedia Commons, берутся
+  только CC BY / BY-SA / CC0 / общественное достояние (`PhotoLicense`). Список хранится неделю, копии по 400 px —
+  в кэше; сеть только когда выбран вид с фото. Фото меняются каждые три часа (`PhotoRotation`); авторы со ссылками —
+  в настройках «ШАПКА».
 
 ### 5.15 Журнал и отчёты о падениях
 
