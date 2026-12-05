@@ -62,7 +62,7 @@ flowchart LR
 | `:core:lyrics` | LRCLIB, разбор LRC, синхронизация, абзацы, длина песни | ~400 |
 | `:xray` | нативная сетевая библиотека и её запуск | ~500 |
 
-Ключевые решения с причинами — в журнале [docs/PROGRESS.md](docs/PROGRESS.md) (записи D-001…D-136),
+Ключевые решения с причинами — в журнале [docs/PROGRESS.md](docs/PROGRESS.md) (записи D-001…),
 концепция — [docs/CONCEPT.md](docs/CONCEPT.md).
 
 ## Сборка и проверка

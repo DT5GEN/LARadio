@@ -1,38 +1,44 @@
 # Santa Monica Radio — концепция и архитектура
 
-> Версия документа: 1.0 · Дата: 2026-11-08 · Статус: утверждена как основа, детали уточняются в ходе работы.
-> Источник истины для всех ассистентов и разработчиков. Изменения фиксируются в `docs/PROGRESS.md` → «Журнал решений».
+> Версия 2.0 · 05.12.2026 · Описывает приложение таким, какое оно есть, и то, что запланировано.
+> Решения и их причины — в журнале `docs/PROGRESS.md` (записи D-001…). Если код и этот документ расходятся,
+> правится документ или пишется новая запись журнала.
 
 ## Содержание
 
 0. О документе
 1. Видение, сценарии, границы
-2. Обзор архитектуры
-3. Выбор технологий
+2. Архитектура
+3. Технологии
 4. Каталог станций
 5. Android-приложение
-6. Веб-версия
-7. Ретранслятор (relay)
-8. Ретро-дизайн, визуализатор, эквалайзер
-9. iHeartRadio
-10. Качество потока и плохая сеть
-11. Правовые ограничения
-12. Тестирование и критерии качества
-13. Риски
-14. Глоссарий
+6. Веб-версия и ретранслятор (отложено)
+7. Ретро-дизайн
+8. iHeartRadio (план)
+9. Качество потока, буфер, переподключение
+10. Правовые ограничения
+11. Тестирование и проверка
+12. Риски
+13. Глоссарий
 
 ---
 
 ## 0. О документе
 
-Документ описывает, **что** строим и **как**, достаточно подробно, чтобы любой разработчик или ИИ-ассистент
-мог продолжить работу без доступа к истории переписки. Прогресс и следующий шаг — в `docs/PROGRESS.md`.
+Документ нужен, чтобы любой разработчик или ИИ-ассистент мог продолжить работу без истории переписки.
+Где остановились и что дальше — `docs/PROGRESS.md`; правила работы — `AGENTS.md`; выпуск версии — `docs/RELEASE.md`;
+что изменилось после ревью кода — `docs/REVIEW.md`.
 
-Предыстория: в папке лежит прототип PWA (`index.html`, `app.js`, `styles.css`, `service-worker.js`,
-`manifest.webmanifest`) и ещё более ранний одностраничный прототип `la_hiphop_radio_player_v3.html`.
-Они задают **настроение** (Санта-Моника, бумбокс, неоновые столбики) и стартовый список из 6 станций,
-но архитектурно заменяются этим проектом. Найденные в прототипе ошибки перечислены в PROGRESS.md
-(раздел «Уроки прототипа») — их нельзя повторять.
+**Что изменилось с версии 1.0 (08.11.2026):**
+- Веб-версия и ретранслятор отложены (D-111): все силы на Android.
+- Запись эфира из «не-целей» стала одной из главных функций (D-020 и дальше).
+- Добавлены тексты песен с переводом и ИИ-разбором, «стекло по погоде», Android Auto, запись по расписанию.
+- Вместо Room — DataStore, SharedPreferences и JSON-файлы в `filesDir` (данных мало, без кодогенерации).
+- Один модуль `:app` превратился в шесть: логика вынесена в модули `:core:*` на чистом Kotlin (D-115, D-119).
+- Работа идёт через ветки, PR, CI и TDD (D-055).
+
+Предыстория: прототипы PWA лежат в `legacy/` — только для справки; их ошибки перечислены в PROGRESS.md
+(«Уроки прототипа»).
 
 ---
 
@@ -40,120 +46,118 @@
 
 ### 1.1 Видение
 
-Быстрый, лёгкий плеер, в котором **все бесплатные радиостанции Лос-Анджелеса собраны по жанрам**.
-Открыл → выбрал жанр → выбрал станцию → играет. Выглядит и ощущается как магнитола/бумбокс 80-х:
-сегментные столбики эквалайзера, «частотное» табло, механические ползунки. Работает на телефоне
-(в том числе в машине) и на компьютере.
+Быстрый, лёгкий плеер, в котором бесплатные радиостанции Лос-Анджелеса и стран, которые выбрал слушатель,
+собраны по жанрам. Открыл → выбрал жанр → станция играет. Выглядит как монитор и магнитола 80-х: сегментные столбики
+эквалайзера, светящиеся буквы, эффекты ЭЛТ. Главный сценарий — слушать в машине. Второй — учить язык по песням:
+текст с подсветкой строки, перевод по абзацам, смысл песни, абзац из своей записи.
 
-### 1.2 Пользовательские сценарии
+### 1.2 Сценарии
 
-| # | Сценарий | Где |
-|---|----------|-----|
-| S1 | Сел в машину, телефон подключился по Bluetooth — продолжает играть последняя станция | Android |
-| S2 | В машине за 2 касания: плитка жанра → станция | Android (Car mode / Android Auto) |
-| S3 | Кнопками на руле переключаю станции внутри жанра | Android (MediaSession) |
-| S4 | Убавляю басы и добавляю верха 5-полосным эквалайзером, сохраняю пресет | Android, веб |
-| S5 | Смотрю, как столбики «прыгают» в такт музыке | Android, веб |
-| S6 | Плохой интернет — переключаю «Экономию» (или «Авто» делает это сам), музыка не рвётся | Android, веб (частично) |
-| S7 | Добавляю станцию в избранное, избранное — первая вкладка | Android, веб |
-| S8 | Ищу станцию iHeartRadio по названию или вставляю ссылку — она добавляется в мою коллекцию | Android, веб |
-| S9 | На компьютере открываю сайт/PWA, слушаю с тем же эквалайзером и визуализатором | веб |
-| S10 | Вижу, что сейчас играет (исполнитель — трек), если станция это сообщает | Android, веб |
-| S11 | Таймер сна: выключить через 30/60 мин | Android, веб |
+| # | Сценарий |
+|---|----------|
+| S1 | Нажал Play на гарнитуре или в машине — играет последняя станция, даже после того как система выгрузила приложение |
+| S2 | В машине за два касания: жанр → станция; крупный экран «Машина» или Android Auto |
+| S3 | Кнопками руля и гарнитуры переключаю станции внутри жанра |
+| S4 | Настраиваю 5-полосный эквалайзер, смотрю, как столбики прыгают в такт |
+| S5 | Плохая связь — «Авто» сам выбирает более лёгкий поток, буфер «Дорога» переживает туннели |
+| S6 | Поставил на паузу — эфир копится в буфере; удержание ▶ возвращает в прямой эфир |
+| S7 | Нажал REC посреди песни — сохраняется вся песня с начала; переключил станцию — песня дописывается в фоне |
+| S8 | Поставил запись передачи по расписанию — она запишется при выключенном экране |
+| S9 | Открыл текст песни: строка подсвечивается, нажатие на абзац — перевод, кнопка — смысл песни |
+| S10 | Включил видео или голосовое в мессенджере — радио приглушается или встаёт на паузу и потом продолжает |
+| S11 | Зимой экран покрывается инеем по погоде; его можно протереть пальцем или подышать на него |
+| S12 | Добавляю страну во вкладки — её станции скачиваются из Radio Browser |
 
-### 1.3 Не-цели (сознательно не делаем)
+### 1.3 Не-цели
 
-- Вход в аккаунт iHeartRadio логином/паролем, синхронизация их избранного (см. §9).
-- Запись эфира, скачивание треков.
-- Платные/DRM-сервисы (SiriusXM и т.п.).
-- Публикация в Google Play на первом этапе (возможно позже; архитектура не мешает).
-- Публичный сервис для других людей с ретрансляцией эфиров (юридические причины, §11).
+- Вход в аккаунт iHeartRadio логином и паролем (§8).
+- Платные и DRM-сервисы (SiriusXM и т. п.), обход DRM.
+- Распространение записей: они для личного прослушивания; «Поделиться» отправляет файл в мессенджер самому себе
+  или другу — как любой файл с телефона.
+- Встраивание текстов песен в приложение: только запрос к открытой базе и кэш на телефоне.
+- Google Play на текущем этапе (APK ставится напрямую; архитектура не мешает).
 
 ### 1.4 Нефункциональные требования
 
-- **Старт воспроизведения:** ≤ 3 с на хорошей сети (от нажатия до звука).
-- **Размер APK:** ≤ 15 МБ. **Веб-бандл:** ≤ 300 КБ JS (gzip) без шрифтов.
-- **Фон:** Android продолжает играть при выключенном экране, не убивается системой (foreground service).
-- **Батарея:** визуализатор не рисуется при выключенном экране / свёрнутом приложении.
-- **Офлайн-старт:** приложение открывается без сети и показывает каталог из кэша (звука, понятно, нет).
-- **Доступность:** контраст, крупные цели касания (≥ 48 dp), поддержка «уменьшить движение».
+- Старт воспроизведения ≤ 3 с на хорошей сети.
+- Фон: играет при выключенном экране (foreground-сервис медиасессии); запись в фоне держит свой foreground-сервис.
+- Батарея: в свёрнутом виде циклы экрана спят, визуализатор и шейдер не рисуются (§5.14); на паузе в фоне —
+  не больше ~1 % ядра.
+- Офлайн-старт: каталог из кэша или встроенной копии.
+- Размер APK: основную часть занимает нативная сетевая библиотека модуля `:xray` (~67 МБ для двух ABI);
+  сам код и ресурсы — единицы мегабайт. Вес не ограничение (решение пользователя).
+- Доступность: контраст текста ≥ 7:1 во всех цветах интерфейса (`UiPalette`), крупные цели касания.
 
 ---
 
-## 2. Обзор архитектуры
+## 2. Архитектура
 
 ```
-                ┌──────────────────────────────────────────────┐
-                │  catalog/  (Node.js + TS, GitHub Actions)     │
-                │  curated.yaml + Radio Browser API             │
-                │  → объединение → проверка потоков             │
-                │  → dist/stations.json  (GitHub Pages)         │
-                └──────────────────────┬───────────────────────┘
-                                       │ HTTPS GET раз в сутки / при старте
-                  ┌────────────────────┴─────────────────────┐
-                  │                                          │
-     ┌────────────▼─────────────┐              ┌─────────────▼────────────┐
-     │  android/                │              │  web/                     │
-     │  Compose UI (MVVM)       │              │  Svelte UI                │
-     │  MediaController ◄──┐    │              │  AudioEngine (Web Audio)  │
-     │                     │    │              │   <audio> → 5×Biquad →    │
-     │  PlaybackService    │    │              │   Gain → Analyser → out   │
-     │  (MediaLibraryService)   │              │  Service Worker (PWA)     │
-     │   ExoPlayer         │    │              │  Media Session API        │
-     │   ├ EqProcessor (5 полос) │              └─────────────┬────────────┘
-     │   └ FftTapProcessor ─┘    │                            │ аудио через relay
-     │  Room (избранное, кэш)    │              ┌─────────────▼────────────┐
-     │  DataStore (настройки)    │              │  relay/  (Node.js + TS)   │
-     │  Android Auto (дерево)    │              │  HTTPS + CORS для потока  │
-     └────────────┬─────────────┘              │  ICY «что играет» → JSON  │
-                  │ напрямую                    │  опц. транскодинг ffmpeg  │
-                  ▼                             └─────────────┬────────────┘
-        ┌──────────────────────────────────────────────────────▼─────┐
-        │  Радиостанции: StreamTheWorld, Abacast, iHeart (HLS/AAC),   │
-        │  Icecast/Shoutcast серверы, публичное радио (KCRW, KUSC…)   │
-        └─────────────────────────────────────────────────────────────┘
+catalog/ (Node.js + TS, GitHub Actions)              Radio Browser API          LRCLIB, Open-Meteo, ИИ-сервисы
+  curated*.yaml + импорт → проверка → stations.json        │                         │
+          │ GitHub Pages                                   │                         │
+          ▼                                                ▼                         ▼
+┌──────────────────────────────── android/ ─────────────────────────────────────────────────┐
+│ :app                                                                                       │
+│   MainActivity → AppRoot (Compose) → экраны → ViewModel ──интерфейсы──► репозитории, плеер │
+│   PlaybackService (Media3 MediaLibraryService, ExoPlayer, EQ + спектр)                     │
+│     ├ PlaybackLibraryCallback (медиатека, Android Auto, возобновление)                     │
+│     ├ TrackRecorder ← IcyTeeDataSource (запись из того же потока)                          │
+│     └ OtherAudioWatcher (чужой звук и микрофон)                                            │
+│   ScheduledRecordingService, BackgroundRecordingService (foreground dataSync)              │
+│   AppContainer — ручной DI: создаёт всё и передаёт через конструкторы                      │
+├────────────────────────────────────────────────────────────────────────────────────────────┤
+│ :core:playback  :core:lyrics  :core:ai  :core:weather   — чистый Kotlin, без android.*     │
+│ :xray           — нативная сетевая библиотека (AAR) и её запуск                            │
+└────────────────────────────────────────────────────────────────────────────────────────────┘
+          │ напрямую (OkHttp)
+          ▼
+Радиостанции: StreamTheWorld, iHeart (Icecast/HLS), Icecast/Shoutcast, Sveriges Radio, TDTChannels…
 ```
 
-**Ключевые принципы:**
+**Принципы:**
 
-1. **Каталог — данные, а не код.** Список станций живёт в одном JSON, оба клиента его читают. Добавить станцию = поправить `curated.yaml`.
-2. **Android ходит к станциям напрямую** — ему CORS не мешает, звук обрабатывается внутри ExoPlayer.
-3. **Веб ходит через relay** — иначе браузер не даст обрабатывать звук (EQ и визуализатор) и не даст играть HTTP-потоки на HTTPS-странице.
-4. **Веб деградирует плавно:** если relay недоступен — играет напрямую через `<audio>`, но EQ выключен, а визуализатор в «декоративном» режиме (честно помечен).
-5. **Общий дизайн** через `design/tokens.json`: одинаковые цвета, частоты полос EQ, параметры столбиков.
+1. **Каталог — данные, а не код.** Станции живут в `stations.json`; добавить станцию — поправить `curated*.yaml`
+   или выбрать страну в приложении.
+2. **Логика — в `:core:*`.** Всё, что можно проверить без телефона (решения о восстановлении потока, кнопка REC,
+   разбор ICY, буфер эфира, синхронизация текста, тела запросов к ИИ, иней), — чистый Kotlin с тестами на JVM.
+   Плагин `kotlin-jvm` не даёт этим модулям использовать `android.*`.
+3. **`:app` соединяет логику с Android:** сервисы, экраны, файлы, сеть, разрешения.
+4. **Зависимости через конструкторы и интерфейсы** (`RadioPlayer`, `SettingsRepository`, `PlanStore`,
+   `RecordingLibrary`, `CountryStations`, `RoutingControl`, `SongExplainer`, `BreathListener`…). ViewModel
+   тестируются с подделками.
+5. **Один плеер на всё:** станции и сохранённые записи играют через одну медиасессию — гарнитура, машина,
+   уведомление, эквалайзер работают одинаково (D-066).
+6. **Всё заметное пишется в журнал приложения** (§5.15): так проверяется поведение на телефоне.
 
 ---
 
-## 3. Выбор технологий
+## 3. Технологии
 
-### 3.1 Решение
+### 3.1 Что используется
 
 | Часть | Технология | Почему |
 |-------|-----------|--------|
-| Android UI | Kotlin, Jetpack Compose, Material 3 (сильно перекрашенный) | Современный стандарт, Canvas для визуализатора |
-| Android звук | **AndroidX Media3**: ExoPlayer + `MediaLibraryService` + `MediaSession` | Фон, уведомление, Bluetooth/руль, Android Auto, HLS, ICY-метаданные из коробки |
-| Android DSP | Собственные `AudioProcessor` в ExoPlayer: EQ (biquad) + FFT-отвод | Одинаковые полосы с вебом, не нужен микрофон, работает на любом устройстве |
-| Android данные | Room (избранное, свои станции, кэш каталога), DataStore (настройки) | Стандарт |
-| Android сеть | OkHttp (используется и ExoPlayer через `OkHttpDataSource`), kotlinx.serialization | Один HTTP-стек |
-| Android DI | Ручной DI (`AppContainer`) | Проект маленький, Hilt избыточен |
-| Веб UI | Vite + Svelte 5 + TypeScript | Минимальный бандл, быстро |
-| Веб звук | Web Audio API (`BiquadFilterNode`, `AnalyserNode`) | Нативно в браузере |
-| Веб PWA | `vite-plugin-pwa` (Workbox) | Установка, офлайн-оболочка |
-| Каталог | Node.js 20+ + TypeScript, запуск в GitHub Actions по расписанию | Бесплатно, без своего сервера |
-| Хостинг каталога и веба | GitHub Pages (или Cloudflare Pages) | Бесплатно, HTTPS |
-| Relay | Node.js 20+ + TypeScript (без фреймворка или Fastify), ffmpeg (опц.), Docker | Простой стриминг-прокси |
-| Хостинг relay | Docker на дешёвом VPS или домашний ПК + Cloudflare Tunnel | Минимальная стоимость |
+| UI | Kotlin 2.1, Jetpack Compose (BOM 2025.04), Material 3, сильно перекрашенный | Canvas для визуализатора, шейдеры AGSL |
+| Звук | AndroidX Media3 1.6: ExoPlayer + `MediaLibraryService` + `MediaSession`, модуль HLS | Фон, уведомление, Bluetooth, Android Auto, HLS, ICY |
+| DSP | Свои `AudioProcessor` в ExoPlayer: EQ (biquad) и отвод спектра (FFT) | Одинаково на всех телефонах, без микрофона |
+| Данные | DataStore (настройки), SharedPreferences (мелкие флаги), JSON-файлы в `filesDir` | Данных мало, без кодогенерации |
+| Сеть | OkHttp 4 (и для ExoPlayer через `OkHttpDataSource`), kotlinx.serialization, DoH-запасной DNS | Один HTTP-стек |
+| DI | Ручной `AppContainer` | Зависимостей немного, всё видно в одном файле; переход на Hilt механический (D-068) |
+| Навигация | Свой `BackStack` (неизменяемый стек) в `NavViewModel` + `SavedStateHandle` | Экраны — слои поверх главного, без глубоких ссылок; стек тестируется на JVM (D-061, D-125) |
+| Перевод на телефоне | ML Kit Translation + Language ID | Бесплатно, офлайн после загрузки модели языка |
+| Каталог | Node.js 20 + TypeScript (`tsx`, `yaml`, `ajv`), GitHub Actions по расписанию | Без своего сервера |
+| Сборка | AGP 8.9, Gradle 8.11 (wrapper), version catalog, `compileSdk`/`targetSdk` 35, `minSdk` 26 | |
 
-### 3.2 Рассмотренные и отклонённые варианты
+### 3.2 Рассмотрено и отклонено
 
 | Вариант | Почему нет |
 |---------|-----------|
-| Одна PWA + обёртка (Capacitor/TWA) | По сути веб-вьюшка; нет нормального Android Auto, проблемы с фоном, EQ упирается в CORS |
-| Flutter (Android + Web + Desktop) | Один UI-код, но EQ/визуализатор всё равно пишутся отдельно под каждую платформу; `just_audio` даёт EQ только на Android; веб-сборка Flutter тяжёлая |
-| Kotlin Multiplatform + Compose Web (Wasm) | Тяжёлый веб-бандл, аудио в вебе всё равно через JS-интероп; избыточно для двух небольших клиентов |
-| React Native | Те же проблемы с нативным аудио, плюс мост JS↔натив |
-| Системный `android.media.audiofx.Equalizer` | Число полос и частоты зависят от устройства, на части прошивок работает плохо; оставлен как запасной вариант |
-| Системный `android.media.audiofx.Visualizer` | Требует разрешения на запись звука (микрофон) — пугает пользователя |
+| PWA в обёртке (Capacitor/TWA) | Нет нормального фона и Android Auto, EQ упирается в CORS |
+| Flutter, React Native, Compose Multiplatform | Звук и EQ всё равно пишутся отдельно под платформу; веб-сборка тяжёлая |
+| Системные `audiofx.Equalizer` / `Visualizer` | Полосы зависят от прошивки; Visualizer требует микрофон |
+| Room | Данных мало; отказ от кодогенерации снизил риск сломать сборку |
+| Hilt, Navigation Compose | См. таблицу выше: не нужны при текущем размере; интерфейсы оставляют переход открытым |
 
 ---
 
@@ -161,31 +165,19 @@
 
 ### 4.1 Источники
 
-1. **`catalog/curated.yaml`** — ручной список ключевых станций LA с правильными жанрами, частотами, ссылками на официальный плеер. Ручные данные имеют приоритет.
-2. **Radio Browser API** (`https://de1.api.radio-browser.info`, список зеркал через `all.api.radio-browser.info`) — открытая бесплатная база. Запрос: `GET /json/stations/search?countrycode=US&state=California&hidebroken=true&limit=500`, дальше фильтр по LA-региону (по полям `geo_lat`/`geo_long` в радиусе ~80 км от центра LA (34.05, -118.25), либо по городу/тегам). Поля: `stationuuid`, `name`, `url`, `url_resolved`, `codec`, `bitrate`, `hls`, `tags`, `homepage`, `favicon`, `lastcheckok`, `geo_lat`, `geo_long`. Обязательно передавать понятный `User-Agent` (например `SantaMonicaRadio/0.1`).
-3. **Пользовательские станции** (iHeart по ссылке/поиску, ручной URL) — хранятся только локально у пользователя, в общий каталог не попадают.
+1. **`catalog/curated.yaml`** (Лос-Анджелес), **`curated-es.yaml`**, **`curated-se.yaml`** — ручные списки
+   с жанрами, частотами, официальными плеерами. Ручные данные важнее автоматических.
+2. **Radio Browser API** — открытая база; `import.ts` в CI берёт станции по странам и по зоне Лос-Анджелеса.
+3. **TDTChannels** (Испания) и потоки **Sveriges Radio** (D-019); свои `.m3u`/`.pls` — в `catalog/imports/<регион>/`.
+4. **В приложении:** станции выбранных стран скачиваются из Radio Browser на телефоне (`CountrySync`, §5.9),
+   свои станции — по адресу или из файла (`UserStations`). В общий каталог они не попадают.
 
-### 4.2 Жанры (фиксированный справочник)
+### 4.2 Жанры
 
-| id | Название (EN / RU) | Примеры станций (кандидаты) |
-|----|--------------------|------------------------------|
-| `hiphop` | Hip-Hop / Хип-хоп | POWER 106 (KPWR 105.9), REAL 92.3 (KRRL) |
-| `classic-hiphop` | Classic Hip-Hop / Олдскул | 93.5 KDAY |
-| `rnb` | R&B / Soul | 102.3 KJLH, 94.7 The Wave (KTWV) |
-| `top40` | Top 40 / Pop | 102.7 KIIS-FM, 104.3 MYfm (KBIG) |
-| `latin` | Latin / Латино | CALI 93.9 (KLLI), 97.9 La Raza (KLAX), 107.5 KLVE |
-| `alternative` | Alternative / Альтернатива | 106.7 KROQ, ALT 98.7 (KYSR) |
-| `rock` | Rock / Рок | 95.5 KLOS |
-| `classic-hits` | Classic Hits / 70–80–90-е | K-EARTH 101 (KRTH 101.1) |
-| `jazz` | Jazz / Джаз | KJazz 88.1 (KKJZ) |
-| `classical` | Classical / Классика | Classical KUSC 91.5 |
-| `eclectic` | Eclectic & Public / Независимое | KCRW 89.9, KXLU 88.9, KPFK 90.7 |
-| `country` | Country / Кантри | Go Country 105 (KKGO 105.1) |
-| `news` | News & Talk / Новости | KNX News 97.1, LAist 89.3 (KPCC) |
-
-> ⚠️ Список станций — **кандидаты из памяти на 2026 год**. Форматы и позывные в LA меняются.
-> Каждая станция проверяется на этапе 1 (сборка каталога): жива ли, какой формат, какой поток.
-> Станция может входить в несколько жанров (`genres` — массив), первый жанр — основной.
+Фиксированный справочник: `hiphop`, `classic-hiphop`, `rnb`, `top40`, `latin`, `alternative`, `rock`,
+`classic-hits`, `jazz`, `classical`, `eclectic`, `country`, `news`, а также «Фолк и традиции» и
+«Шлягер и данс-банд» для Испании и Швеции (D-018). Станция может входить в несколько жанров, первый — основной.
+Станции стран из Radio Browser раскладываются по жанрам по их тегам; недостающие жанры берутся из `DEFAULT_GENRES`.
 
 ### 4.3 Схема `stations.json` (schemaVersion 1)
 
@@ -193,92 +185,34 @@
 {
   "schemaVersion": 1,
   "generatedAt": "2026-11-08T03:00:00Z",
-  "region": { "id": "la", "name": "Los Angeles", "center": [34.05, -118.25] },
-  "genres": [
-    { "id": "hiphop", "name": "Hip-Hop", "nameRu": "Хип-хоп", "order": 1, "color": "#67ff91" }
-  ],
-  "stations": [
-    {
-      "id": "kpwr",                       // стабильный id: позывной в нижнем регистре или slug
-      "name": "POWER 106",
-      "callsign": "KPWR",
-      "frequency": "105.9 FM",            // строка для табло; для интернет-станций — "WEB"
-      "city": "Los Angeles",
-      "genres": ["hiphop"],
-      "description": "Hip-Hop",
-      "logo": "https://…/kpwr.png",       // может быть null; клиент рисует ретро-заглушку с частотой
-      "homepage": "https://www.power106.com/",
-      "officialPlayer": "https://player.listenlive.co/44031/",
-      "source": "curated",                // curated | radiobrowser
-      "radioBrowserUuid": null,
-      "streams": [
-        {
-          "url": "https://playerservices.streamtheworld.com/api/livestream-redirect/KPWRFM.mp3",
-          "format": "mp3",                // mp3 | aac | hls | ogg | opus
-          "bitrate": 128,                 // кбит/с, null если неизвестно
-          "quality": "high",              // high | medium | low  (для выбора качества)
-          "https": true,
-          "icy": true,                    // поток отдаёт ICY-метаданные
-          "check": { "ok": true, "at": "2026-11-08T03:00:00Z", "latencyMs": 640, "contentType": "audio/mpeg" }
-        }
-      ],
-      "status": "ok"                      // ok | degraded | dead  (dead не показывается клиентам)
-    }
-  ]
+  "regions": [{ "id": "la", "name": "Los Angeles", "nameRu": "Лос-Анджелес", "flag": "…", "center": [34.05, -118.25] }],
+  "genres": [{ "id": "hiphop", "name": "Hip-Hop", "nameRu": "Хип-хоп", "order": 1, "color": "#67ff91" }],
+  "stations": [{
+    "id": "kpwr", "name": "POWER 106", "callsign": "KPWR", "frequency": "105.9 FM", "city": "Los Angeles",
+    "region": "la", "genres": ["hiphop"], "logo": null,
+    "homepage": "https://www.power106.com/", "officialPlayer": "https://player.listenlive.co/44031/",
+    "source": "curated",
+    "streams": [{ "url": "https://playerservices.streamtheworld.com/api/livestream-redirect/KPWRFM.mp3",
+                  "format": "mp3", "bitrate": 128, "quality": "high", "https": true, "icy": true }],
+    "status": "ok"
+  }]
 }
 ```
 
-Правила:
-- `streams` отсортированы от лучшего качества к худшему внутри каждого `quality`.
-- Станция без рабочих потоков, но с `officialPlayer` — получает `status: "degraded"`; клиент показывает кнопку «Официальный плеер».
-- Обратная совместимость: клиент игнорирует неизвестные поля; при `schemaVersion` больше известной — использует встроенную копию каталога и показывает «обновите приложение».
+Правила: потоки отсортированы от лучшего к худшему внутри `quality`; станция без рабочих потоков, но с
+`officialPlayer` — `degraded`; клиент игнорирует неизвестные поля; схема меняется только с увеличением
+`schemaVersion` (поле `regions` добавлено без него — оно необязательное). JSON Schema — `catalog/schema/`.
 
-### 4.3a Регионы (решение D-018)
+### 4.4 Сборка каталога (`catalog/`)
 
-Один `stations.json` содержит несколько регионов. Верхний уровень: `regions: [{id, name, nameRu, flag, center}]` (старое поле `region` оставлено для старых клиентов); у каждой станции — `region` (`la` / `es` / `se`, по умолчанию `la`). Изменение **аддитивное** (необязательные поля), поэтому `schemaVersion` остаётся 1. Ручные списки: `curated.yaml` (la), `curated-es.yaml`, `curated-se.yaml`; список регионов — `catalog/src/regions.ts`. Автоимпорт (`import.ts`) берёт Radio Browser по странам (ES, SE) и по зоне Лос-Анджелеса. Источники: Радио Browser по странам, **TDTChannels** (Испания, ~80 станций: популярные, музыкальные, спортивные), потоки **Sveriges Radio**, а также любые свои `.m3u` в `catalog/imports/<регион>/` (см. `catalog/imports/README.md`). В приложении — три вкладки сверху главной; жанры, избранное и «Машина» работают внутри выбранного региона.
+Команды: `npm run import` (Radio Browser → `auto.yaml`), `npm run build` (объединение, проверка потоков,
+`dist/stations.json` + отчёт), `npm run build:offline`, `npm run check`, `npm run discover`, `npm run probe`
+(поиск адресов потоков). Проверка потока: 401/403/451, таймаут, «ICY 200 OK» — «не проверено», а не «мёртвая»;
+убирают только 404/410/5xx/DNS (D-021). GitHub Actions `catalog.yml` раз в сутки публикует `dist/` на GitHub Pages:
+`https://dt5gen.github.io/LARadio/stations.json`. Облако ассистента сайты радио не видит — проверки потоков идут в
+CI или на компьютере пользователя.
 
-### 4.4 Формат `curated.yaml`
-
-```yaml
-- id: kpwr
-  name: POWER 106
-  callsign: KPWR
-  frequency: 105.9 FM
-  genres: [hiphop]
-  homepage: https://www.power106.com/
-  officialPlayer: https://player.listenlive.co/44031/
-  streams:
-    - url: https://playerservices.streamtheworld.com/api/livestream-redirect/KPWRFM.mp3
-      quality: high
-    - url: https://playerservices.streamtheworld.com/api/livestream-redirect/KPWRFMAAC.aac
-      quality: medium
-  notes: "StreamTheWorld; mount KPWRFM"
-```
-
-### 4.5 Пайплайн сборки (`catalog/src`)
-
-1. `fetch-radiobrowser.ts` — скачать станции Калифорнии, отфильтровать LA-регион, нормализовать.
-2. `merge.ts` — объединить с `curated.yaml`: совпадение по `callsign`, затем по нормализованному имени; ручные поля важнее; дубли убрать.
-3. `resolve.ts` — развернуть плейлисты `.pls` / `.m3u` в прямые URL; для StreamTheWorld понимать формат `livestream-redirect/<MOUNT>.<ext>`.
-4. `check.ts` — для каждого потока: `GET` с заголовком `Icy-MetaData: 1`, таймаут 8 с, прочитать первые ~32 КБ, записать `content-type`, `icy-br`, `icy-metaint`, время до первого байта; `hls` — скачать мастер-плейлист и перечислить варианты битрейта. Параллельность 8.
-5. `classify.ts` — проставить `quality` по битрейту: ≥ 96 кбит/с → high, 48–95 → medium, < 48 → low; HLS → `high` с адаптацией.
-6. `build.ts` — собрать `dist/stations.json` + `dist/report.md` (что умерло, что появилось).
-7. GitHub Actions `catalog.yml`: по расписанию раз в сутки + вручную; публикует `dist/` на GitHub Pages.
-
-Клиенты: при старте берут удалённый каталог (кэш 24 ч), при ошибке — локальный кэш, при его отсутствии — копию, встроенную в сборку (`assets/stations.json` в APK, `public/stations.json` в вебе).
-
-### 4.6 Известные адреса потоков (из прототипа, проверить)
-
-| Станция | Потоки |
-|---------|--------|
-| POWER 106 | `…/livestream-redirect/KPWRFM.mp3`, `…/KPWRFMAAC.aac` (StreamTheWorld) |
-| 93.5 KDAY | `…/livestream-redirect/KDAYFM.mp3` |
-| CALI 93.9 | `…/livestream-redirect/KLLI_FMAAC.aac`, `…/KLLI_FMAAC_SC` |
-| 102.3 KJLH | `http://stream.abacast.net/direct/kjlh-kjlhfmaac-ibc2` (только HTTP!) |
-| REAL 92.3, KIIS 102.7 | только iHeart (см. §9) |
-
-Префикс StreamTheWorld: `https://playerservices.streamtheworld.com/api/livestream-redirect/`.
-Справочно: `https://playerservices.streamtheworld.com/api/livestream?version=1.9&mount=<MOUNT>&lang=en` возвращает XML со списком серверов — запасной способ, если redirect перестанет работать.
+Приложение берёт каталог так: GitHub Pages → кэш на телефоне → встроенная копия (`assets/stations.json`).
 
 ---
 
@@ -286,75 +220,63 @@
 
 ### 5.1 Базовые параметры
 
-- `applicationId`: `app.smradio` (рабочее, см. открытые вопросы).
-- `minSdk` 26 (Android 8.0), `targetSdk`/`compileSdk` — последний стабильный на момент начала.
-- Язык интерфейса: английский + русский (`values-ru`). Названия станций не переводятся.
-- Одна Activity (`MainActivity`) + Compose Navigation.
-- Сборка: Gradle Kotlin DSL, version catalog `gradle/libs.versions.toml`. Версии библиотек — последние стабильные на момент создания проекта (записать в PROGRESS.md).
+`applicationId` `app.smradio`, `minSdk` 26, `targetSdk` 35. Одна Activity (`MainActivity`) с Compose.
+Интерфейс на русском, все строки — в `res/values/strings.xml` (D-079…D-083), второй язык — вторая папка
+`values-xx` (открытый вопрос Q6). Строки журнала остаются в коде: это диагностика.
 
-### 5.2 Структура пакетов (один модуль `:app` на старте)
+### 5.2 Модули и пакеты
 
 ```
-app.smradio
-├── App.kt                      // Application, создаёт AppContainer
-├── AppContainer.kt             // ручной DI: репозитории, OkHttp, БД
-├── data/
-│   ├── catalog/                // CatalogRepository: remote → cache → bundled
-│   │   ├── CatalogApi.kt
-│   │   ├── CatalogDto.kt       // @Serializable классы схемы §4.3
-│   │   └── CatalogRepository.kt
-│   ├── db/                     // Room: FavoriteEntity, UserStationEntity, RecentEntity
-│   ├── settings/               // DataStore: качество, буфер, EQ, скин, автостарт
-│   └── iheart/                 // IHeartResolver (экспериментально, §9)
-├── domain/                     // Station, Genre, StreamVariant, Quality, EqPreset
-├── playback/
-│   ├── PlaybackService.kt      // MediaLibraryService + ExoPlayer + MediaSession
-│   ├── LibraryTree.kt          // дерево для Android Auto: Избранное / Жанры / Недавние
-│   ├── StreamSelector.kt       // выбор потока по качеству, фолбэк, авто-понижение
-│   ├── dsp/
-│   │   ├── Biquad.kt           // коэффициенты RBJ cookbook
-│   │   ├── EqAudioProcessor.kt // 5 полос + преамп/лимитер
-│   │   ├── FftTapProcessor.kt  // копирует PCM → FFT → уровни полос
-│   │   └── SpectrumBus.kt      // StateFlow<FloatArray> для UI
-│   └── SleepTimer.kt
-└── ui/
-    ├── theme/                  // RetroTheme: цвета/шрифты из tokens.json
-    ├── components/             // SegmentBars, FrequencyDisplay, RetroSlider, Knob, StationTile
-    ├── home/                   // жанры + «продолжить»
-    ├── genre/                  // станции жанра
-    ├── player/                 // полноэкранный плеер с визуализатором
-    ├── eq/                     // эквалайзер
-    ├── favorites/
-    ├── search/                 // поиск по каталогу + добавление iHeart/URL
-    ├── car/                    // Car mode
-    └── settings/
+android/
+├── app/                 app.smradio
+│   ├── App, MainActivity, AppContainer (ручной DI), BackgroundPolicy
+│   ├── data/            каталог и его кэш, страны (CountrySync), свои станции, настройки, проверка станций
+│   ├── playback/        PlaybackService, PlaybackLibraryCallback, PlayRequest, OtherAudioWatcher, NetworkMonitor
+│   │   ├── dsp/         EqAudioProcessor, FftTapProcessor, EqController
+│   │   └── rec/         TrackRecorder, IcyTeeDataSource, RecordingStore, RecVerify, BackgroundRecordingService
+│   ├── schedule/        ScheduleStore, Scheduler (будильники), ScheduledRecordingService
+│   ├── lyrics/          ML Kit-переводчик, сдвиг записи, поиск записи для текста
+│   ├── ai/              HTTP-клиент ИИ-сервисов
+│   ├── weather/         микрофон «подышать», настройки погоды
+│   ├── display/         ScreenPolicy, ScreenKeeper (экран на зарядке)
+│   ├── debug/           DebugLog, CrashReports, CpuWatchdog
+│   ├── share/, text/    AAC → M4A для отправки, UiText (строки без Context в логике)
+│   └── ui/              экраны и ViewModel; ui/nav — BackStack, NavViewModel
+├── core/playback/       модель каталога, RecoveryPolicy, StreamSelector, LiveDelay, LastStation, LibraryTree,
+│                        StationSearch, OtherAudio, IcyDemux, IcyMetadata, StreamBuffer, FrameGate, RecPress,
+│                        RecPlan, RunningShows, Mp4Tags, Biquad
+├── core/lyrics/         LrcParser, LyricsSync, SmoothClock, Paragraphs, ParagraphClip, TrackName, LRCLIB
+├── core/ai/             профили, тела запросов и разбор ответов, резерв (AiFallback), пути, перевод, смысл песни
+├── core/weather/        Open-Meteo, сила инея и запотевания, кристаллы, капли, протирание, дыхание, GlassSession
+└── xray/                нативная сетевая библиотека (AAR из локального Maven-репозитория, D-070) и её запуск
 ```
-
-Если проект разрастётся — выделить `:core:dsp` и `:core:catalog` в отдельные модули. Не раньше.
 
 ### 5.3 Воспроизведение
 
-- `PlaybackService : MediaLibraryService`, внутри один `ExoPlayer`.
-- `ExoPlayer` строится с:
-  - `OkHttpDataSource.Factory` (общий OkHttpClient, `User-Agent: SantaMonicaRadio/<версия>`);
-  - `DefaultRenderersFactory`, у которого переопределён `buildAudioSink(...)`, чтобы вернуть `DefaultAudioSink.Builder(context).setAudioProcessors(arrayOf(eqProcessor, fftTapProcessor)).build()`;
-  - `setAudioAttributes(USAGE_MEDIA, CONTENT_TYPE_MUSIC, handleAudioFocus = true)`;
-  - `setHandleAudioBecomingNoisy(true)` — пауза при отключении наушников/Bluetooth;
-  - `setWakeMode(C.WAKE_MODE_NETWORK)`;
-  - `DefaultLoadControl` с буфером из настроек (§10).
-- Каждая станция — `MediaItem` с `mediaId = station.id`, `MediaMetadata` (название, частота, жанр, логотип). URI выбирает `StreamSelector`.
-- **Фолбэк потоков:** при `onPlayerError` — следующий поток станции; когда кончились — статус «станция недоступна» + кнопка «Официальный плеер» (открывает браузер). Таймаут на старт — **8 секунд**, а не 1,5 (урок прототипа).
-- **«Что играет»:** `Player.Listener.onMediaMetadataChanged` / `onMetadata` → `IcyInfo.title` (формат обычно `Artist - Title`) → обновить `MediaMetadata` сессии (видно в уведомлении, на экране блокировки, в машине).
-- **Переключение станций кнопками «вперёд/назад»** (руль, наушники): плейлист сервиса = станции текущего жанра (или избранного), `seekToNext/Previous` переключают станцию.
-- UI подключается к сервису через `MediaController` (`SessionToken`).
+- `PlaybackService : MediaLibraryService`, один `ExoPlayer`: `OkHttpDataSource` с общим клиентом, свои
+  аудиопроцессоры (EQ → спектр), аудиофокус, пауза при отключении наушников, `WAKE_MODE_NETWORK`,
+  `DefaultLoadControl` из профиля буфера (§9). Для «сырого» AAC включена перемотка с постоянным битрейтом (D-097).
+- Библиотечная сторона сессии (дерево для Android Auto, команда «в эфир», возобновление после смерти процесса,
+  подготовка списка) — `PlaybackLibraryCallback`, к сервису обращается через интерфейс `Host` (D-130).
+- Запрос → что играть: `PlayRequest` (id станции, `rec:<id>` записи или слова голосового запроса).
+- Восстановление потока — решения принимает `RecoveryPolicy` (§9.3), сервис только исполняет.
+- «Что играет»: сервис читает ICY и ID3 у HLS в `onMetadata`, отбрасывает заставки, рекламу и мусор
+  (`IcyMetadata`), передаёт название экранам через extras сессии (D-087).
+- Плейлист сессии — станции текущего жанра или избранного: ⏮ ⏭ на руле и гарнитуре переключают станции.
+  Записи играют в том же плеере, можно вперемешку («МИКС», D-126).
+- Смерть процесса: последняя станция или запись с позицией сохраняются (`LastStation`, `PositionSave`);
+  при запуске возвращаются на паузе без загрузки потока, Play с гарнитуры возобновляет (D-065, D-078).
+- Чужой звук (D-122…D-128): `OtherAudioWatcher` следит за чужими плеерами и записью с микрофона; решение —
+  `OtherAudio`: приглушить до 20 % или 10 %, пауза с продолжением в течение 10 мин, или не трогать.
+  Пауза, поставленная вручную, не снимается.
+- Таймер сна 15/30/60/90 мин с плавным затуханием (`SleepFade`).
+- Пауза держит эфир в буфере (до 2 мин в «Обычном», ~10 мин в «Дороге»); удержание ▶ 1 с — «в эфир»
+  (`LiveDelay`, D-053, D-116). Media3 держит сервис на переднем плане ~10 мин паузы, потом система может выгрузить
+  приложение — это нормальное поведение (D-132, D-133).
 
 ### 5.4 DSP: эквалайзер и спектр
 
-**Обе обработки внутри ExoPlayer, над декодированным PCM 16-бит**, до вывода в динамик.
-
-`EqAudioProcessor` (наследник `BaseAudioProcessor`):
-- принимает `C.ENCODING_PCM_16BIT`, любое число каналов и частоту;
-- 5 фильтров на канал (параметры одинаковые с вебом, из `tokens.json`):
+`EqAudioProcessor` над PCM 16 бит, 5 полос на канал (RBJ cookbook):
 
 | Полоса | Частота | Тип | Q |
 |--------|---------|-----|---|
@@ -364,416 +286,280 @@ app.smradio
 | 4 | 3.6 кГц | peaking | 1.0 |
 | 5 | 14 кГц | high-shelf | 0.707 |
 
-- усиление каждой полосы −12…+12 дБ, шаг 0.5 дБ;
-- подстройка уровня (исправлено после теста: громкость падала на 15–20 %): `trim = -0.2·максимальный_подъём + 0.3·максимальный_срез` дБ, затем **пиковый лимитер** (порог 0.95, мгновенная атака, отпускание 150 мс) и мягкий клиппер;
-- мягкий лимитер на выходе (tanh-клиппер выше −1 dBFS);
-- коэффициенты по RBJ Audio EQ Cookbook, пересчёт при смене настроек атомарно (без щелчков — плавное изменение коэффициентов за ~20 мс);
-- флаг `enabled`; при выключении процессор неактивен (`isActive = false`) — ноль нагрузки.
+Усиление −12…+12 дБ; небольшая подстройка уровня и пиковый лимитер вместо сильного преампа (D-017); выключенный
+EQ не нагружает процессор. Пресеты: «Ровно», «Меньше баса», «Больше баса», «Авто», «Голос», «Высокие».
 
-`FftTapProcessor`:
-- пропускает звук без изменений, копирует моно-сумму в кольцевой буфер;
-- каждые ~33 мс (30 кадров/с) берёт окно 1024 отсчёта, окно Ханна, FFT (своя реализация radix-2 или маленькая библиотека, например JTransforms — если вес приемлем);
-- раскладывает спектр на **N полос визуализатора** (по умолчанию 16) логарифмически от 40 Гц до 16 кГц;
-- переводит в дБ, нормализует (−60…0 дБ → 0…1), публикует в `SpectrumBus` (`MutableStateFlow<FloatArray>`);
-- **работает только когда UI видим** (флаг от `Lifecycle` UI) — экономия батареи;
-- сервис и UI в одном процессе, поэтому достаточно синглтона `SpectrumBus` в `AppContainer`.
-
-Запасной вариант EQ: если собственный процессор вызовет проблемы, можно подключить системный `android.media.audiofx.Equalizer` к `player.audioSessionId` (число полос зависит от устройства; привести к 5 ближайшим).
+`FftTapProcessor` копирует моно-сумму, ~30 раз в секунду считает FFT 1024 и раскладывает на 16 логарифмических
+полос 40 Гц–16 кГц → `SpectrumBus`; работает, только пока экран виден.
 
 ### 5.5 Android Auto
 
-- В манифесте: сервис с `intent-filter` `androidx.media3.session.MediaLibraryService` и `android.media.browse.MediaBrowserService`; `meta-data com.google.android.gms.car.application` → `res/xml/automotive_app_desc.xml` с `<uses name="media"/>`.
-- `LibraryTree`: корень → «Избранное», «Недавние», «Жанры» → жанр → станции (`isPlayable = true`, артворк = логотип или сгенерированная ретро-плитка).
-- Поиск голосом: `onSearch` / `onGetSearchResult` — поиск по названию и позывному.
-- **Важно для установки не из Play Market:** в Android Auto на телефоне включить режим разработчика (10 нажатий на «Версия»), затем в настройках разработчика включить «Неизвестные источники». Иначе приложение не появится на экране машины.
-- Тестирование без машины: Desktop Head Unit (DHU) из Android SDK.
+Приложение объявлено медиаприложением (`automotive_app_desc.xml`). Дерево — `LibraryTree`: «★ Избранное»,
+жанры со станциями, «● Записи», постранично. Голосовой поиск («включи Power 106») — `StationSearch` в
+`MEDIA_PLAY_FROM_SEARCH` и запросах медиатеки (D-120, D-121). Для установки не из Play Market: в Android Auto
+включить режим разработчика и «Неизвестные источники». Проверка без машины — DHU. **В машине пока не проверено.**
 
-### 5.6 Car mode (без Android Auto, просто Bluetooth)
+### 5.6 «Машина», CarLife и горизонтальный режим
 
-- Отдельный экран: тёмный, крупные плитки (минимум 96 dp), 2×3 жанра, затем крупный список станций, огромные «⏮ ⏯ ⏭».
-- Включается вручную или автоматически при подключении выбранного Bluetooth-устройства (настройка «Моя машина»; требует разрешения `BLUETOOTH_CONNECT` на Android 12+, запрашивать только когда пользователь включает эту функцию).
-- **Автостарт последней станции** при подключении к машине — опция (по умолчанию выключена).
-- Экран не гаснет в Car mode (`FLAG_KEEP_SCREEN_ON`), визуализатор упрощён.
-
-### 5.6a CarLife (головное устройство пользователя) — решение D-013
-
-Магнитола пользователя понимает **CarLife** (китайская система проекции, Baidu CarLife и её вариации), а не Android Auto. Выводы исследования (2026-11-08):
-
-- CarLife проецирует интерфейс **приложения телефона** на экран головного устройства: логика на телефоне, а магнитола декодирует видео, проигрывает звук и передаёт касания/кнопки. Улучшенная версия соединяется по Wi-Fi.
-- Публичного SDK для сторонних приложений и документации протокола не найдено (на GitHub есть код стороны магнитолы, но не телефонной). Писать собственный «CarLife-клиент» вслепую — нереалистично.
-- Режим «Screen Mirroring» у пользователя тормозит (зеркалирует весь экран с видеокодированием).
-
-Практический путь (в порядке реализации):
-1. **Звук и кнопки без проекции:** воспроизведение идёт через `MediaSession` — работают кнопки руля / Bluetooth (AVRCP: ⏮ ⏯ ⏭), название станции и трека. Проверить, играет ли магнитола звук телефона по Bluetooth/USB.
-2. **Car mode (фаза 5.4):** очень лёгкий экран для зеркалирования — крупные кнопки, чёрный фон, **без анимаций по умолчанию** (визуализатор — статичный или 5–10 кадров/с), чтобы кодек зеркалирования не захлёбывался; экран не гаснет.
-3. Выяснить у пользователя: модель магнитолы, как именно подключается CarLife (приложение на телефоне, USB или Wi-Fi), поддерживает ли магнитола список «приложений-плееров». Если приложение-посредник CarLife умеет запускать/показывать сторонние Android-приложения — Car mode станет основным интерфейсом.
-
-### 5.6b Ландшафтная раскладка (решение D-016)
-
-- Горизонтально: список слева (3/4 ширины), кнопки справа под большим пальцем (⏮ ⏯ ⏭, назад, EQ, МАШИНА, НАСТРОЙКИ), внизу одна тонкая строка «станция · трек/статус · битрейт». Визуализатора нет, статус-бар скрыт (смахивание с верхнего края показывает его), весь интерфейс масштабирован на 0.85.
-- Car mode горизонтально: список слева (2/3), справа 1/3 — ВЫХОД/ЖАНРЫ, ⏯, ⏮ ⏭; внизу строка с названием станции и статусом. Строки списка 56 dp.
-- Вертикально без изменений.
+- Магнитола пользователя — китайский блок с CarLife; свой CarLife-клиент не делаем (нет SDK) — достаточно
+  медиасессии и лёгкого экрана (D-013, D-015).
+- Экран «Машина»: крупные кнопки, жанры и станции, REC, записи, погода; эффекты ЭЛТ сохраняются (D-027).
+- Горизонтально: список слева, кнопки справа под большим пальцем, строка состояния внизу (D-016).
+- Экран не гаснет (`ScreenPolicy`): пока играет — на зарядке всегда, в горизонтальном режиме 20 мин после касания;
+  по желанию «ярче днём» на зарядке (D-125).
 
 ### 5.7 Хранение
 
-- Room: `favorites(stationId, order, addedAt)`, `user_stations(...)` (iHeart/ручные, та же схема что Station + `origin`), `recents(stationId, playedAt)`, `catalog_cache(json, fetchedAt)`.
-- DataStore: `quality` (auto/high/medium/low), `bufferProfile` (fast/balanced/stable), `eq` (enabled, gains[5], presetId), `skin` (green/amber/blue), `visualizerBars`, `carDevice`, `autostartInCar`, `lastStationId`.
+- DataStore `settings` — качество, буфер, ЭЛТ, режим REC, проверка станций и т. п.
+- SharedPreferences — `playback` (последнее, МИКС), `display` (табло, цвет, экран), `weather`, `translation`,
+  `lyrics-hints`, `rec-lyrics-offset`, `exit-log`.
+- JSON в `filesDir`: `stations-cache.json` и `synced-<cc>.json` (каталог), `user-stations.json`,
+  `station-health.json`, `recordings.json` (индекс записей), `plans.json` (расписание), `saved-lyrics.json`,
+  `song-notes.json` (ответы ИИ), `ai.json` (ключи ИИ-сервисов), служебные настройки сети.
+- Файлы записей — `Music/SantaMonicaRadio` через MediaStore. Кэш текстов песен — `cacheDir/lyrics`.
+- Ключи ИИ, сетевые настройки и журнал исключены из резервной копии Android (`backup_rules.xml`,
+  `data_extraction_rules.xml`).
 
-### 5.8 Экраны (описание для реализации)
+### 5.8 Экраны и навигация
 
-1. **Home:** сверху «частотное табло» с последней станцией и кнопкой ▶; ниже вкладки «Избранное / Жанры / Недавние»; жанры — сетка плиток 2 колонки с цветной полоской жанра.
-2. **Genre:** список станций: частота крупно (7-сегментный шрифт), название, мини-индикатор «LIVE», сердечко.
-3. **Player (развёрнутый):** табло частоты + название + «что играет» бегущей строкой; большой визуализатор (столбики); транспорт ⏮ ⏯ ⏭; кнопки EQ, качество, таймер сна, официальный плеер.
-4. **Mini-player:** закреплён снизу на всех экранах, мини-столбики.
-5. **EQ:** 5 вертикальных ползунков-«фейдеров» с подписями частот, переключатель ON/OFF, пресеты: Flat, Bass Cut, Bass Boost, Car, Vocal, Treble+, Custom.
-6. **Search/Add:** поиск по каталогу; вкладка «iHeartRadio» (поиск/вставка ссылки); вкладка «URL» (ручной поток).
-7. **Settings:** качество, буфер, скин, число столбиков, «Моя машина», автостарт, обновить каталог, о приложении.
-8. **Car mode:** см. §5.6.
+Главный (вкладки стран, избранное, жанры, закреплённая шапка), станции жанра, нижняя панель плеера на всех экранах,
+эквалайзер, «Настройки», «Страны», «Записи», «Расписание», «Тексты песен» (сохранённые и поиск), страница текста,
+прогноз погоды, «Журнал», «Машина», горизонтальная раскладка.
 
-### 5.9 Разрешения
+Скрытое меню (7 нажатий на строку версии внизу «Настроек») — экспериментальные функции и служебные экраны:
+ИИ-сервисы, тест погоды, табло, цвет интерфейса, чужой звук, экран на зарядке, сетевые настройки. В обычных
+«Настройках», подсказках и публичных документах содержимое скрытого меню не описывается.
 
-`INTERNET`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MEDIA_PLAYBACK`, `POST_NOTIFICATIONS` (Android 13+, для уведомления плеера), `WAKE_LOCK`; `BLUETOOTH_CONNECT` — только по включению функции «Моя машина». **Не нужны:** микрофон, геолокация.
+Навигация — `BackStack` в `NavViewModel`: переживает поворот (ViewModel) и смерть процесса (`SavedStateHandle`).
+Страница текста заменяет уже открытую, а не ложится второй (D-122).
 
-HTTP-потоки (например KJLH): в Android разрешить cleartext **только для конкретных доменов** через `res/xml/network_security_config.xml`.
+### 5.9 Страны
 
-### 5.9a Запись треков («как в Nokia 5510», решение D-020)
+До трёх вкладок на главной (`CountryTabs`: не больше 3, не меньше 1, отказ объясняется подсказкой). Станции страны
+скачивает `CountrySync` из Radio Browser (список серверов из API, запасной DNS через DoH, топ-300, не больше трёх
+станций одного бренда) в `synced-<cc>.json`; обновление раз в сутки и вручную. `CatalogRepository` объединяет
+подборку, страны и свои станции; подборка важнее, дубли по адресу пропускаются. Фоновая проверка доступности
+(`StationHealth`) идёт, только пока приложение на экране; станция скрывается после двух неудач подряд.
 
-Цель: кнопка REC сохраняет текущую песню в файл для личного прослушивания; если песня уже идёт, она сохраняется **с начала**.
+### 5.10 Разрешения
 
-Как работает:
-- Между OkHttp и ExoPlayer ставится собственный `DataSource`-«отвод» (`TeeDataSource`), который копирует поток байт без изменений. Сам парсит ICY-метаданные (`icy-metaint` из заголовков ответа, блоки `StreamTitle='Artist - Title'` каждые N байт) и не пускает их в аудио-копию.
-- Постоянный кольцевой буфер последних ~10–15 минут «сырого» звука (MP3/AAC как пришло, без перекодирования; ~1 МБ на минуту при 128 кбит/с) вместе с метками «здесь сменился трек». Работает только пока играет станция.
-- REC в середине песни: берём из буфера байты от последней метки смены трека, дописываем поток до следующей смены и сохраняем файл `Исполнитель - Название.mp3|aac` в `Music/SantaMonicaRadio` (через MediaStore, без лишних разрешений на Android 10+). Для MP3 добавляется ID3-тег с названием и исполнителем.
-- Режимы: «Записать эту песню» (по умолчанию), «Записывать всё подряд с разбивкой по трекам» (опция), ручная запись «пока не нажму стоп» для станций без метаданных.
+| Разрешение | Зачем |
+|-----------|-------|
+| `INTERNET`, `ACCESS_NETWORK_STATE`, `WAKE_LOCK` | потоки, ожидание сети |
+| `FOREGROUND_SERVICE`, `…_MEDIA_PLAYBACK`, `…_DATA_SYNC`, `POST_NOTIFICATIONS` | плеер, запись по расписанию и в фоне |
+| `RECEIVE_BOOT_COMPLETED` | вернуть будильники расписания после перезагрузки (приёмник не экспортирован) |
+| `USE_EXACT_ALARM`, `SCHEDULE_EXACT_ALARM` (до Android 12L) | точное время записи по расписанию (D-134) |
+| `RECORD_AUDIO` | только «подышать на стекло», запрашивается при первом нажатии; звук не сохраняется |
+| `VIBRATE` | отклик кнопок REC и «в эфир» |
 
-Ограничения (честно):
-- Границы по ICY-меткам приблизительные: метка приходит чуть раньше/позже смены звука; между песнями бывают джинглы, ведущие, реклама. Возможен подрез/лишний хвост секунд в 1–3. Позже можно улучшить по паузам тишины.
-- Нужны станции, которые шлют название трека. У многих (особенно американских коммерческих) оно есть, у части новостных/разговорных нет.
-- HLS-потоки (нарезка на сегменты) — отдельная, более сложная реализация; первый этап — обычные потоки Icecast/Shoutcast.
-- Запись «докачкой» ограничена буфером: если песня началась раньше, чем 10–15 минут назад, обрежем с начала буфера.
-- Юридически: запись для себя не равна распространению; правила зависят от страны (в США, Испании, Швеции подходы разные). Сохраняем только для личного прослушивания, функции «поделиться» нет. Это не юридическая консультация.
+HTTP-потоки разрешены (`network_security_config.xml`, D-009): многие станции работают по HTTP или перенаправляют.
 
-Дополнение к 5.9a (2026-11-16): метаданные Triton/StreamTheWorld приходят как `text="Исполнитель - Название" song_spot="M" …`; `M` — музыка, прочее (`F` и др.) — джингл/реклама. Такие отрезки — границы, но не песни: REC на них отказывает с пояснением. HLS-станции определяются по `Content-Type: …mpegurl` / `.m3u8` и честно помечаются как не поддерживаемые.
+### 5.11 Запись песен и эфира
 
-### 5.9c Страны и синхронизация станций (с 2026-11-17)
+- Между OkHttp и ExoPlayer — `IcyTeeDataSource`: копирует байты потока как есть. `IcyDemux` отделяет звук от
+  блоков названий, `StreamBuffer` держит последние минуты эфира с метками «здесь началась песня»
+  (`StreamMark`), `FrameGate` начинает файл с целого кадра (ADTS / MPEG / Ogg).
+- Решение по нажатию REC — `RecPress`: режимы «Один трек», «Целая песня» (ждёт начала следующей),
+  «Эфир» (до СТОП, до 3 ч). Песня, которая уже звучала, пишется с начала, если её начало ещё в буфере;
+  уже скачанная, но не слышная следующая песня — тоже с первого байта (D-059).
+- Метаданные iHeart в двух форматах, `song_spot`: «не песня» — только заставки, рекламные блоки и пустое название
+  (D-058). Названия-мусор (JSON, адрес сайта) отбрасываются (D-087, D-127).
+- Остановка: на следующей метке песни; если станция не присылает названий — когда файл длиннее песни по базе
+  текстов больше чем на 30 с (`Lyrics.durationSec`, D-136); предел 20 мин на песню, 3 ч на эфир.
+- После переключения станции песня дописывается в фоне своим соединением (`TrackRecorder.Background`),
+  процесс держит `BackgroundRecordingService` с уведомлением «● Дописывается песня» (D-067, D-117).
+- После сохранения файл проверяется (`RecVerify`: размер, первые байты, длительность); при запуске
+  `RecordingStore.audit()` проверяет все записи и чинит названия (D-039, D-127).
+- Отправка: .aac перепаковывается в .m4a с тегами без перекодирования (`AacToM4a`, `Mp4Tags`, D-087).
+- **Не поддерживаются:** HLS-станции (кнопка неактивна; план 4б.4 — склейка сегментов AAC). Границы по меткам
+  приблизительны (±1–3 с).
 
-Главный экран показывает до трёх вкладок-стран (выбор в «Страны»). Источники станций: (1) каталог из GitHub Pages (подборки `la`, `es`, `se`, собираются CI), (2) станции стран, которые приложение скачивает само из Radio Browser (`CountrySync`) и кладёт в `filesDir/synced-<cc>.json` (поле `fetchedAt`). `CatalogRepository.compose()` объединяет оба источника; подборка важнее, дубли по адресу потока пропускаются; недостающие жанры берутся из `DEFAULT_GENRES`. Автообновление — при запуске, если с последней синхронизации прошло больше суток; вручную — кнопки на экране «Страны». Идентификаторы станций стабильны (`rb-<cc>-<первые 8 символов uuid>`), поэтому избранное переживает обновления.
+### 5.12 Запись по расписанию
 
-### 5.9b Запись эфира по расписанию
+Станция, время, длительность 30–240 мин, повтор (один раз / каждый день / по будням / раз в неделю). Планы —
+`plans.json` (`ScheduleStore`, `RecPlan`); будильник — `setAlarmClock` (точный, работает в Doze), при запрете —
+неточный с опозданием до нескольких минут. По будильнику — `ScheduledRecordingService` (foreground `dataSync`,
+уведомление «Остановить»), свой поток, переподключение до конца окна. Экран «Расписание»: «● ИДЁТ ЗАПИСЬ … ■ СТОП»
+(`RunningShows`), редактирование записи, «через 1 ч 20 мин» рядом со временем (`PlanTime`). Всё пишется в журнал
+с тегом `Schedule` (D-135). HLS-станции не пишутся; Android 15 ограничивает `dataSync` ~6 ч в сутки.
 
-Пользователь выбирает станцию, время начала, длительность (30–240 мин) и повтор (один раз / каждый день / по будням / раз в неделю).
+### 5.13 Тексты песен, перевод, ИИ
 
-- Планы хранятся в `filesDir/plans.json` (`ScheduleStore`, `RecPlan`). Будильник — `AlarmManager.setAlarmClock()`: точный, работает в Doze, не требует особого разрешения (в статус-баре виден значок будильника). После перезагрузки будильники восстанавливает `ScheduleBootReceiver`; при каждом старте приложения — `armAll()`.
-- По будильнику `ScheduleFireReceiver` запускает foreground-сервис `ScheduledRecordingService` (тип `dataSync`, уведомление с кнопкой «Остановить запись», wake lock на время записи).
-- Сервис сам открывает лучший поток станции через OkHttp (`Icy-MetaData: 0` — чистый звук), пишет байты как есть (MP3/AAC/OGG, без перекодирования) в `Music/SantaMonicaRadio` через `RecSink`. При обрыве переподключается до конца окна, пробуя следующие потоки. Не зависит от плеера и от того, играет ли приложение.
-- Готовый файл попадает в «Записи» с `kind = "show"` (метка «ЭФИР»), теги станция/жанры — как у песен.
-- Ограничения: HLS-станции не пишутся; телефон должен быть включён; Android 15 ограничивает `dataSync`-сервисы ~6 ч в сутки; при смене формата потока в середине эфира запись не склеивается; разряженный/выключенный телефон — запись пропущена.
+- Источник — LRCLIB (открытая база, без ключа): синхронный текст LRC; поиск заранее для каждой новой песни,
+  кэш на телефоне, повтор после неудач 30 с / 2 мин / 10 мин (D-129).
+- Место в песне для эфира — от метки начала песни до слышимого места с учётом буфера; `SmoothClock` убирает скачки;
+  нажатие на звучащую строку и кнопки ±0,5 / ±5 с подгоняют сдвиг для этой песни (D-088, D-089).
+- «Тексты песен»: сохранённые тексты и поиск по базе; перевод по абзацам (`Paragraphs`): офлайн ML Kit или
+  через ИИ по смыслу; абзац из своей записи по нажатию (`ParagraphClip`, `RecordingMatch`).
+- ИИ-сервисы (скрытое меню): OpenRouter, Z.ai, Claude, любой OpenAI-совместимый; ключи только на телефоне.
+  Резерв: сервисы и модели по порядку, ответивший последним — первым (`AiFallback`, `AiRoutes`).
+  «Смысл песни» и «Подробный разбор» (с поиском в сети и ссылками) идут в фоне, ответы хранятся по песне и языку.
+  Экраны работают через интерфейс `SongExplainer` — его можно заменить своим сервером для подписки.
 
-### 5.10 Сборка и установка APK
+### 5.14 Фон, батарея, экран
 
-- Debug: Android Studio → Run на подключённый Pixel (USB-отладка).
-- Release: свой keystore (`release.jks`, хранить вне git, пароли в `keystore.properties` в `.gitignore`), `./gradlew assembleRelease`, R8 minify.
-- Позже: GitHub Actions собирает APK по тегу и прикладывает к Release (keystore в секретах репозитория).
+- `BackgroundPolicy`: проверка станций и поиск текстов только на экране; служебный таймер плеера реже, когда
+  ничего не играет.
+- Циклы экрана (бегущие строки, часы, страница текста, шейдер ЭЛТ, прогресс записи) ждут возвращения
+  приложения на экран без опроса — `awaitOnScreen` / `LocalOnScreen` (D-131).
+- `CpuWatchdog` в свёрнутом виде раз в минуту пишет в журнал потоки, которые тратят процессор (D-129).
 
----
+### 5.15 Журнал и отчёты о падениях
 
-## 6. Веб-версия
+`DebugLog`: кольцевой буфер и файл `filesDir/logs` (до 3 МБ), экран «Журнал» с отправкой за 3/5/15 мин или
+целиком; в шапке — устройство, сеть, настройки. Причина завершения прошлого процесса (`ApplicationExitInfo`)
+пишется при запуске; после падения предлагается отправить отчёт (`CrashReports`). Теги: `Rec`, `Schedule`, `AI`,
+`Screen`, `Cpu`, `UI`, `Settings` и др.
 
-### 6.1 Стек
+### 5.16 Сборка и выпуск
 
-Vite + Svelte 5 + TypeScript, без UI-библиотек. `vite-plugin-pwa` для манифеста и Service Worker. Шрифты локально (без Google Fonts — офлайн).
-
-### 6.2 Структура
-
-```
-web/
-├── public/stations.json        // встроенная копия каталога
-├── src/
-│   ├── main.ts
-│   ├── lib/
-│   │   ├── catalog.ts          // загрузка: remote → cache (IndexedDB/localStorage) → bundled
-│   │   ├── audio/
-│   │   │   ├── AudioEngine.ts  // граф Web Audio, play/stop, фолбэк потоков
-│   │   │   ├── eq.ts           // 5 BiquadFilterNode
-│   │   │   └── spectrum.ts     // AnalyserNode → полосы (та же раскладка, что на Android)
-│   │   ├── relay.ts            // построение URL через relay, проверка доступности
-│   │   ├── mediaSession.ts     // Media Session API: клавиши мультимедиа, метаданные
-│   │   ├── storage.ts          // избранное, настройки (localStorage с try/catch)
-│   │   └── iheart.ts           // экспериментально, через relay (§9)
-│   ├── components/             // SegmentBars.svelte (canvas), FrequencyDisplay, Fader, StationCard…
-│   └── routes/                 // Home, Genre, Player, Eq, Search, Settings
-└── vite.config.ts
-```
-
-### 6.3 Аудио-граф
-
-```
-<audio crossOrigin="anonymous" src="https://relay/s/<stationId>?q=<quality>&t=<token>">
-   → MediaElementAudioSourceNode
-   → Biquad(60, lowshelf) → Biquad(230) → Biquad(910) → Biquad(3600) → Biquad(14000, highshelf)
-   → GainNode (преамп)
-   → DynamicsCompressorNode (как мягкий лимитер)
-   → AnalyserNode (fftSize 2048, smoothing 0.6)
-   → AudioContext.destination
-```
-
-- `AudioContext` создаётся/возобновляется только по жесту пользователя (политика автовоспроизведения).
-- **Критично:** `MediaElementAudioSourceNode` для потока без CORS выдаёт **тишину** без ошибки (это и сломало прототип). Поэтому граф подключается **только** для URL relay. Без relay — прямое `<audio>` без графа, EQ недоступен (UI показывает «EQ доступен через сервер»), визуализатор в режиме `decorative` (псевдо-анимация, помеченная иконкой).
-- Фолбэк потоков: событие `error` или нет `playing` за 8 с → следующий поток.
-- «Что играет»: опрос `GET relay/np/<stationId>` раз в 10 с (или SSE).
-
-### 6.4 PWA и хостинг
-
-- Service Worker кэширует оболочку и шрифты (precache), `stations.json` — stale-while-revalidate, аудио **никогда** не кэшируется.
-- Хостинг: GitHub Pages (`/web` собирается в Actions) или Cloudflare Pages. HTTPS обязателен.
-- Установка на Windows: Chrome/Edge → «Установить приложение».
-- Горячие клавиши: пробел — play/pause, ←/→ — станция, 1–9 — избранное.
+Debug — Run в Android Studio. Release — R8, удаление ресурсов, подпись из `keystore.properties` (вне git),
+тег `v*` → подписанный APK в GitHub Release. Подробно — `docs/RELEASE.md`.
 
 ---
 
-## 7. Ретранслятор (relay)
+## 6. Веб-версия и ретранслятор (отложено)
 
-### 7.1 Зачем
-
-1. Отдать поток браузеру с заголовками CORS → работают EQ и визуализатор.
-2. Отдать HTTP-потоки по HTTPS → не блокируется mixed content.
-3. Читать ICY-метаданные (браузер их не видит) → «что играет».
-4. (Опционально) пережимать поток в низкий битрейт для плохой сети.
-
-Android relay **не использует** (кроме, возможно, функции транскодинга в будущем).
-
-### 7.2 API
-
-| Метод | Путь | Описание |
-|-------|------|----------|
-| GET | `/health` | `{"ok":true,"version":"…"}` |
-| GET | `/s/:stationId?q=high|medium|low&i=<индекс потока>&t=<token>` | Проксирует поток станции из каталога. Upstream-запрос с `Icy-MetaData: 1`; метаданные вырезаются из аудио, клиенту идёт чистый поток. Заголовки ответа: `Access-Control-Allow-Origin: <origin веба>`, `Content-Type` как у источника, `Cache-Control: no-store`. |
-| GET | `/np/:stationId` | `{"title":"Artist - Track","at":"…"}` — последние метаданные (обновляются, пока кто-то слушает; иначе relay коротко подключается сам). |
-| GET | `/t/:stationId?br=48&t=<token>` | (опц.) Транскодинг через ffmpeg в AAC-ADTS/MP3 с заданным битрейтом (32/48/64). |
-| GET | `/iheart/search?q=…` , `/iheart/station/:id` | (экспериментально) серверный вызов неофициального iHeart API, §9. |
-
-### 7.3 Безопасность
-
-- **Только станции из каталога** (allowlist по `stationId` → URL берётся из `stations.json`, клиент URL не передаёт). Пользовательские станции веба — через подписанный параметр или отдельный allowlist в конфиге.
-- Простой токен доступа (`RELAY_TOKEN` в `.env`), передаётся параметром `t` (для `<audio>` нельзя задать заголовок).
-- CORS только для своего домена веба и `localhost` при разработке.
-- Ограничение: не более N одновременных потоков (по умолчанию 4).
-- Логи без IP-адресов слушателей.
-
-### 7.4 Реализация
-
-- Node.js 20+, TypeScript, `undici`/`fetch` для upstream, ручной парсер ICY: читать `icy-metaint`, каждые `metaint` байт идёт байт длины ×16 и блок `StreamTitle='…';`.
-- Разворачивание `.pls/.m3u`, следование редиректам (StreamTheWorld отдаёт 302).
-- Отмена upstream при закрытии клиентом соединения (иначе утечки).
-- Dockerfile (node:20-alpine + ffmpeg опционально), `docker-compose.yml`.
-- Деплой: VPS (любой дешёвый) или домашний ПК + Cloudflare Tunnel (без открытия портов). Ограничение: при хостинге дома трафик идёт через домашний канал.
+Решение пользователя 02.12.2026 (D-111): отдельный плеер для компьютера не нужен — силы на функции Android.
+Если вернёмся: Vite + Svelte + TypeScript (PWA), звук через Web Audio (`BiquadFilterNode`, `AnalyserNode`).
+Браузер не даёт обрабатывать чужие потоки без CORS и играть HTTP на HTTPS-странице, поэтому нужен
+ретранслятор (Node.js + TypeScript, Docker на VPS пользователя): только станции каталога, доступ по токену,
+а не открытый сервис для всех. Без ретранслятора веб играет через `<audio>`, но без EQ и с «декоративным» визуализатором.
 
 ---
 
-## 8. Ретро-дизайн, визуализатор, эквалайзер
+## 7. Ретро-дизайн
 
-### 8.1 Визуальный язык
-
-- Эпоха: середина 80-х — бумбокс, автомагнитола, дека. Санта-Моника: закат, пальмы, пирс — как акцент в шапке, не на каждом экране.
-- **Дисплеи:** VFD/LED — светящиеся сегменты на почти чёрном фоне, лёгкое свечение (glow), еле заметные «погасшие» сегменты.
-- **Цифры частоты:** 7-сегментный шрифт **DSEG7** (лицензия OFL, можно встраивать).
-- **Текст:** моноширинный для служебного (IBM Plex Mono или JetBrains Mono, OFL), гротеск для названий (Inter или системный).
-- **Материалы:** матовый чёрный пластик, тонкие хромированные рамки, прорезиненные кнопки; без излишнего скевоморфизма — плоско, но с узнаваемыми деталями.
-- **Скины:** `green` (по умолчанию, как прототип), `amber` (автомагнитола), `blue` (Hi-Fi дека).
-
-### 8.2 Токены (`design/tokens.json`, черновик)
-
-```json
-{
-  "color": {
-    "bg": "#050907", "panel": "#0b120e", "panel2": "#101a14",
-    "text": "#ecf5ee", "muted": "#a8b7ad", "line": "rgba(255,255,255,0.12)",
-    "sunset": ["#2c3a6b", "#395fb8", "#3fa5d8", "#ffd27d", "#f6b04e", "#c07a33"]
-  },
-  "skins": {
-    "green": { "lit": "#67ff91", "dim": "#1b4c28", "peak": "#eaffef", "hot": "#ffd84d" },
-    "amber": { "lit": "#ffb000", "dim": "#4a3300", "peak": "#fff1cc", "hot": "#ff5a36" },
-    "blue":  { "lit": "#5ad1ff", "dim": "#123a4d", "peak": "#e6f8ff", "hot": "#ff4fd8" }
-  },
-  "visualizer": {
-    "bars": 16, "segments": 12, "minHz": 40, "maxHz": 16000,
-    "attack": 0.6, "releasePerSec": 18, "peakHoldMs": 600, "peakFallPerSec": 10,
-    "hotFromSegment": 10, "fps": 30
-  },
-  "eq": {
-    "bands": [
-      { "hz": 60,    "type": "lowshelf",  "q": 0.707 },
-      { "hz": 230,   "type": "peaking",   "q": 1.0 },
-      { "hz": 910,   "type": "peaking",   "q": 1.0 },
-      { "hz": 3600,  "type": "peaking",   "q": 1.0 },
-      { "hz": 14000, "type": "highshelf", "q": 0.707 }
-    ],
-    "rangeDb": 12, "stepDb": 0.5,
-    "presets": {
-      "flat":      [0, 0, 0, 0, 0],
-      "bassCut":   [-6, -3, 0, 0, 0],
-      "bassBoost": [6, 3, 0, 0, 0],
-      "car":       [-3, 0, 1, 3, 4],
-      "vocal":     [-2, -1, 3, 3, 1],
-      "treble":    [0, 0, 0, 3, 6]
-    }
-  }
-}
-```
-
-### 8.3 Визуализатор (спецификация поведения, одинаковая для обеих платформ)
-
-- **16 столбиков × 12 сегментов** (на узком экране — 12 столбиков). Между сегментами зазор, сегменты прямоугольные со скруглением 1–2 px.
-- Вход: массив уровней 0…1 по логарифмическим полосам 40 Гц–16 кГц (Android — из `FftTapProcessor`, веб — из `AnalyserNode.getByteFrequencyData`).
-- **Динамика как у реальных индикаторов:** быстрый подъём (`level = max(level, input)` с коэффициентом `attack`), медленное падение (`releasePerSec` сегментов в секунду).
-- **Пиковые «шапочки»:** запоминают максимум, держатся `peakHoldMs`, затем падают со скоростью `peakFallPerSec`.
-- Верхние 2 сегмента — цвет `hot` (жёлтый/красный), как на магнитофонах.
-- Погасшие сегменты видны цветом `dim` (эффект реального дисплея).
-- 30 кадров/с; при «уменьшить движение» — 10 кадров/с без пиков.
-- **Режим `decorative`** (нет доступа к PCM — веб без relay): уровни генерирует плавный шум с «пульсом» ~ 95 BPM; показывается маленький значок «≈», чтобы не выдавать за настоящий спектр.
-- Отрисовка: Android — Compose `Canvas` (одна функция `drawRect` на сегмент, без рекомпозиции на каждый кадр: состояние читается внутри `drawBehind`/`Canvas`); веб — `<canvas>` 2D + `requestAnimationFrame`.
-
-### 8.4 UI эквалайзера
-
-- 5 вертикальных фейдеров, ручка как у микшера, шкала −12…+12 с рисками каждые 3 дБ, подписи `60 · 230 · 910 · 3.6k · 14k`.
-- Двойное касание фейдера → 0 дБ.
-- Пресеты — ряд «механических» кнопок, активная утоплена и подсвечена.
-- Тумблер EQ ON/OFF с LED-индикатором.
-- Изменения применяются сразу, сохраняются в настройках.
+- Тёмный фон, светящийся зелёный «люминофор», янтарные акценты; моноширинный шрифт со свечением (D-012).
+- Эффекты ЭЛТ (`CrtFx`): Выкл / Лёгкий (развёртка, свечение, виньетка) / Полный (шейдер AGSL на Android 13+:
+  выпуклое стекло, зерно, рябь, помехи) / Хардкор (монохром в два цвета палитры, «прыжки» кадра) — D-023, D-026, D-127.
+- Цвет интерфейса — зелёный / янтарный / синий / красный (`UiPalette`: контраст текста ≥ 7:1, приглушённого ≥ 4,5:1,
+  акценты отличаются оттенком, D-126). Сейчас в скрытом меню как эксперимент.
+- Табло DSEG7 (SIL OFL 1.1) для частот, часов, буфера и таймера сна со свечением и погасшими «восьмёрками» (D-118).
+- Визуализатор: 16 столбиков × 12 сегментов, быстрый подъём, медленное падение, пиковые «шапочки», верхние
+  сегменты жёлтые; погасшие сегменты видны.
+- Бегущие строки (`MarqueeText`): пауза, медленно до конца, обратно быстрее; строки одной панели — по очереди (D-059, D-063).
+- «Стекло по погоде» (Open-Meteo, без ключа и без геолокации; город выбирается поиском): иней-перья от краёв
+  при морозе, запотевание с каплями и дорожками; протереть пальцем, соскрести с крошками, растопить пятно,
+  «подышать» в микрофон. Картинка считается один раз на изменение, а не шейдером каждый кадр (D-100…D-109).
+- Общие токены — `design/tokens.json` (цвета, полосы EQ, параметры визуализатора).
 
 ---
 
-## 9. iHeartRadio
+## 8. iHeartRadio (план, фаза 7)
 
-### 9.1 Факты
-
-- **Публичного API для сторонних разработчиков у iHeartRadio нет.** Существуют неофициальные адреса, которыми пользуется их собственный сайт; они могут измениться без предупреждения.
-- Вход в аккаунт через неофициальный API = нарушение их условий использования, риск блокировки аккаунта пользователя, и приложению пришлось бы хранить пароль. **Поэтому авторизацию не делаем.**
-- Многие **живые эфиры** iHeart доступны без входа — их поток можно получить по id станции.
-
-### 9.2 Что реализуем (фаза 7, помечено «экспериментально»)
-
-1. **Добавление по ссылке.** Пользователь вставляет ссылку вида `https://www.iheart.com/live/real-923-181/` → извлекаем числовой id (последнее число в slug: `181`).
-2. **Получение потоков:** `GET https://api.iheart.com/api/v2/content/liveStations/<id>` → в ответе (ожидается) объект `streams` с полями вроде `secure_hls_stream`, `secure_shoutcast_stream`, `hls_stream`, `shoutcast_stream`, `pls_stream`. Предпочтение: `secure_hls_stream` → `secure_shoutcast_stream`. **Структуру ответа проверить при реализации** и зафиксировать в PROGRESS.md.
-3. **Поиск по названию:** через неофициальный поиск iHeart (точный адрес выяснить при реализации, посмотрев запросы сайта iheart.com в DevTools) — если не получится, поиск только по ссылке.
-4. Добавленная станция сохраняется как **пользовательская** (`origin = "iheart"`, в Room / localStorage) и попадает в избранное и выбранный жанр.
-5. Ссылки iHeart периодически перепроверяются (при запуске раз в неделю); если поток умер — кнопка «Открыть в iHeartRadio».
-6. Веб: запросы к api.iheart.com делаются через relay (CORS).
-
-### 9.3 Что остаётся за официальным приложением iHeartRadio
-
-Персональные подборки, подкасты, синхронизация избранного с аккаунтом. Официальное приложение iHeart и так работает в Android Auto.
+Публичного API нет; вход по логину через неофициальный API нарушает их условия и требует хранить пароль —
+поэтому авторизации не будет. Живые эфиры iHeart доступны без входа. План: добавление станции по ссылке вида
+`https://www.iheart.com/live/real-923-181/` (id — последнее число), потоки через
+`api.iheart.com/api/v2/content/liveStations/<id>` (структуру ответа проверить при реализации), сохранение как своей
+станции, перепроверка раз в неделю. Сейчас станции iHeart попадают в каталог из Radio Browser и ручных списков.
 
 ---
 
-## 10. Качество потока и плохая сеть
+## 9. Качество потока, буфер, переподключение
 
-### 10.1 Ограничение
+### 9.1 Качество
 
-Битрейт радиопотока задаёт станция. Клиент не может «убавить» его у готового потока — только выбрать другой вариант или получить пережатый поток с сервера.
-
-### 10.2 Механизмы
-
-1. **Варианты в каталоге:** у станции может быть несколько потоков `high/medium/low` (например MP3 128k и HE-AAC 48k у StreamTheWorld).
-2. **HLS:** ExoPlayer сам выбирает вариант по пропускной способности (`DefaultTrackSelector`), при «Экономии» ограничиваем `setMaxAudioBitrate`.
-3. **Транскодинг на relay** (`/t/...`): 32/48/64 кбит/с. Для Android — опция «Через сервер (экономия)» в будущем.
-
-### 10.3 Настройка «Качество» (реализовано в `PlaybackService`)
+Битрейт задаёт станция; клиент выбирает между потоками `high/medium/low` (`StreamSelector`), у HLS — ограничивает
+битрейт.
 
 | Значение | Поведение |
 |----------|-----------|
-| Авто (по умолчанию) | Wi-Fi/Ethernet → high; мобильная сеть с оценкой скорости < 3 Мбит/с → medium; при ≥ 2 буферизациях за 2 минуты — шаг вниз (до low), если у станции есть более лёгкий поток. Сброс «шагов вниз» — при смене станции |
-| Высокое | Всегда лучший поток |
-| Среднее | medium, иначе ближайший |
-| Экономия | low, иначе ближайший |
+| Авто (по умолчанию) | Wi-Fi → high; мобильная сеть < 3 Мбит/с → medium; два зависания за 2 мин — шаг вниз |
+| Высокое / Среднее / Экономия | нужный уровень, иначе ближайший |
 
-### 10.4 Настройка «Буфер» (реализовано, `BufferProfile`)
+### 9.2 Буфер
 
-Прямой эфир приходит со скоростью воспроизведения, поэтому «огромный буфер» сам по себе не копится: запас набирается только в начале (ожидание перед первым звуком) и за счёт всплеска данных при подключении. Основная защита — переподключение.
+| Профиль | Старт / после паузы / макс. | Для чего |
+|---------|----------------------------|----------|
+| Быстрый | 1 с / 2 с / 30 с | хорошая сеть |
+| Обычный (по умолчанию) | 2,5 с / 5 с / 2 мин | обычно |
+| Дорога | 6 с / 8 с / 10 мин | туннели, слабая связь |
 
-| Профиль | Старт / после паузы / макс. буфер | Повторов при обрыве | Перезапуск «зависшего» потока | Для чего |
-|---------|-----------------------------------|---------------------|-------------------------------|----------|
-| Быстрый | 1 с / 2 с / 30 с | 3 | 8 с | Хорошая сеть |
-| Обычный (по умолчанию) | 2.5 с / 5 с / 2 мин | 6 | 12 с | Обычно |
-| Дорога | 6 с / 8 с / 10 мин (до 64 МБ) | 12 | 15 с | Туннели, слабая связь |
+Прямой эфир приходит со скоростью воспроизведения: запас копится в начале и на паузе. Новый профиль применяется
+на паузе или при смене станции, без перезапуска того, что играет (`ProfileChange`, D-072). Если буфер на паузе
+переполнился, плеер говорит, сколько эфира не сохранилось (D-116).
 
-Смена профиля пересоздаёт ExoPlayer с новым `LoadControl` (плейлист и позиция переносятся).
+### 9.3 Переподключение (`RecoveryPolicy`)
 
-### 10.5 Переподключение и офлайн (реализовано)
-
-1. Ошибка потока или нет звука за 8 с + время старта профиля → следующий поток этой станции.
-2. Все потоки не сработали: нет сети → статус «Нет сети — ждём…», опрос каждые 10 с и мгновенный повтор по сигналу `ConnectivityManager` (нужно разрешение `ACCESS_NETWORK_STATE`); есть сеть → повторные раунды с паузами 2/4/8/15 с.
-3. Если станция уже играла в этой сессии — повторы идут бесконечно (дорога); если ни разу не играла — после 3 раундов «Станция недоступна».
-4. Сторожевой таймер: буферизация дольше порога профиля → переподключение того же потока. Смена сети (Wi-Fi ↔ мобильная) во время буферизации → немедленное переподключение.
-5. Нажатие паузы отменяет все повторы.
-
-### 10.6 Таймер сна
-
-15/30/60/90 минут; последние 15 с — плавное затухание громкости; по окончании пауза.
-
-Индикатор качества в плеере: точка-LED (зелёная/жёлтая/красная) + битрейт текущего потока, например `AAC 48k`.
+Запасные потоки станции; круги с паузами 2/4/8/15 с; нет сети — ожидание с опросом раз в 10 с; станция, которая уже
+играла, переподключается бесконечно, не игравшая — «недоступна» после трёх кругов; сторож зависания; пауза отменяет
+повторы. Решения — чистая функция с тестами, сервис их исполняет (D-056).
 
 ---
 
-## 11. Правовые ограничения
+## 10. Правовые ограничения
 
-- Приложение воспроизводит **публично доступные** бесплатные потоки станций, как любой интернет-радиоплеер. Логотипы и названия станций принадлежат владельцам; использовать их только для идентификации станции.
-- **Relay — для личного использования** (доступ по токену). Публичная ретрансляция чужих эфиров может нарушать авторские права и условия станций.
-- Не обходить DRM, не встраивать официальные плееры в чужую обёртку, не подделывать брендинг станций.
-- Шрифты — только с открытой лицензией (OFL). Иконки — свои или с открытой лицензией.
-- Название приложения не должно повторять бренды (iHeart, KIIS и т.п.).
-
----
-
-## 12. Тестирование и критерии качества
-
-### 12.1 Автоматические тесты
-
-- `catalog`: юнит-тесты merge/classify; JSON Schema валидация `stations.json` в CI.
-- Android: юнит-тесты `Biquad` (АЧХ на контрольных частотах ±0.5 дБ), `StreamSelector`, раскладки спектра; инструментальный smoke-тест запуска сервиса.
-- Веб: Vitest для `catalog.ts`, раскладки спектра; Playwright smoke (страница открывается, станция стартует через мок-поток).
-- Relay: тест парсера ICY на записанном фрагменте потока.
-
-### 12.2 Ручной чек-лист перед релизом версии
-
-- [ ] Каждая станция каталога стартует ≤ 3 с (Wi-Fi) на Pixel.
-- [ ] Выключенный экран 30 минут — звук не прерывается.
-- [ ] Bluetooth-наушники: пауза при отключении, кнопки работают.
-- [ ] Android Auto (DHU или машина): дерево жанров, переключение станций, «что играет».
-- [ ] EQ: Bass Cut заметно убирает бас, без щелчков при движении фейдера, без перегруза на +12 дБ.
-- [ ] Визуализатор реагирует на музыку и тишину (на разговорной станции видно отличие).
-- [ ] Режим «Экономия» реально выбирает низкий битрейт (видно в индикаторе).
-- [ ] Офлайн-запуск: каталог виден, понятное сообщение «нет сети».
-- [ ] Веб: Chrome и Edge на Windows; EQ и визуализатор работают через relay; без relay — играет, EQ честно недоступен.
+- Плеер воспроизводит публично доступные бесплатные потоки. Названия и логотипы станций — только для их
+  обозначения; название приложения не повторяет бренды.
+- Записи — для личного прослушивания. Правила записи эфира различаются по странам; это не юридическая консультация.
+- Тексты песен защищены авторским правом: в приложение не встраиваются, только запрос к LRCLIB и кэш на телефоне;
+  сохранённые тексты — для личного чтения.
+- Ответы ИИ помечены как толкование модели; в запрос уходят название, исполнитель и текст песни.
+- Шрифты и картинки — только со свободной лицензией. Фото для будущих скинов — только из источников со свободной
+  лицензией и с указанием автора (Flickr CC, Wikimedia Commons, Unsplash/Pexels), не из Instagram (D-111).
 
 ---
 
-## 13. Риски
+## 11. Тестирование и проверка
+
+### 11.1 Автоматические тесты
+
+- ~525 юнит-тестов на JVM (JUnit 4, `kotlinx-coroutines-test`): модули `:core:*` и ViewModel/логика `:app` с
+  подделками. Тест пишется первым и падает (коммит `test:`), потом код.
+- CI на каждый PR (`.github/workflows/android.yml`): тесты всех модулей, строгий `lintDebug` с базовым файлом
+  `app/lint-baseline.xml`, `assembleDebug`.
+- Ассистент перед коммитом собирает чистые классы локальным компилятором Kotlin и прогоняет их тесты;
+  Android-часть проверяют CI и сборка пользователя.
+- `catalog`: JSON Schema валидация в CI.
+- Нет: Compose UI-тестов и инструментальных тестов (в плане).
+
+### 11.2 Проверка на телефоне
+
+Каждая заметная функция пишет свои шаги в журнал; пользователь присылает журнал, разбор попадает в запись D-xxx.
+
+### 11.3 Ручной чек-лист перед выпуском
+
+- [ ] Станции подборки стартуют ≤ 3 с на Wi-Fi.
+- [ ] 30 мин при выключенном экране — звук не прерывается.
+- [ ] Bluetooth: пауза при отключении, кнопки ⏮ ⏯ ⏭.
+- [ ] Android Auto (DHU или машина): дерево, голосовой поиск, «что играет».
+- [ ] EQ: «Меньше баса» убирает бас, без щелчков и перегруза.
+- [ ] REC посреди песни, «Целая песня», дописывание в фоне после смены станции; файл играет и отправляется.
+- [ ] Запись по расписанию при выключенном экране и после перезагрузки.
+- [ ] Текст песни, перевод абзаца, смысл песни.
+- [ ] Видео и голосовое в мессенджере: приглушение / пауза и продолжение.
+- [ ] Поворот экрана на каждом экране: экран, прокрутка, состояние сохраняются.
+- [ ] Офлайн-запуск: каталог виден, сообщение «нет сети».
+- [ ] Релизный APK: всё выше плюс сетевое ядро, погода и стекло.
+
+---
+
+## 12. Риски
 
 | Риск | Вероятность | Что делаем |
 |------|-------------|-----------|
-| Адреса потоков меняются | высокая | Ежедневная автопроверка каталога, несколько потоков на станцию, кнопка официального плеера |
-| Неофициальный iHeart API ломается | высокая | Фича помечена экспериментальной, изолирована в одном модуле, при ошибке — «Открыть в iHeartRadio» |
-| CORS / mixed content в вебе | гарантирован без relay | Relay; плавная деградация |
-| Собственный DSP грузит процессор старых телефонов | низкая | Biquad дёшев; FFT только при видимом UI; запасной системный Equalizer |
-| Android Auto не видит sideload-приложение | средняя | Инструкция «Неизвестные источники» в настройках разработчика AA |
-| Лимиты/смена ассистента посреди работы | средняя | AGENTS.md + PROGRESS.md, маленькие шаги, обновление журнала в конце каждой сессии |
-| Стоимость relay | низкая | Только личное использование, лимит одновременных потоков, домашний ПК + Cloudflare Tunnel |
+| Адреса потоков меняются | высокая | Ежедневная проверка каталога, несколько потоков, фоновая проверка на телефоне |
+| Станции не присылают названия песен | средняя | Остановка записи по длине песни из базы текстов (D-136) |
+| Система выгружает приложение в фоне | средняя | Foreground-сервисы для воспроизведения и записи, циклы экрана спят, сторож процессора |
+| Бесплатные ИИ-модели перегружены или недоступны | высокая | Несколько сервисов и моделей с резервом; офлайн-перевод ML Kit |
+| Android Auto не видит приложение не из Play Market | средняя | Инструкция «Неизвестные источники» |
+| Устаревают зависимости и SDK | средняя | 52 замечания lint о версиях — обновление отдельной веткой с проверкой на телефоне |
+| Смена ассистента посреди работы | средняя | AGENTS.md, PROGRESS.md с журналом решений, маленькие PR |
 
 ---
 
-## 14. Глоссарий
+## 13. Глоссарий
 
 - **APK** — установочный файл Android-приложения.
-- **PWA** — веб-приложение, которое можно «установить» из браузера, работает офлайн-оболочкой.
-- **Media3 / ExoPlayer** — официальная библиотека Google для воспроизведения медиа на Android.
-- **MediaSession** — механизм Android, через который плеером управляют уведомление, экран блокировки, наушники, руль, Android Auto.
-- **CORS** — правило браузера: страница может обрабатывать данные с чужого сайта, только если тот разрешил это заголовком.
-- **Mixed content** — блокировка HTTP-ресурсов на HTTPS-странице.
-- **ICY-метаданные** — встроенная в поток Shoutcast/Icecast строка «что сейчас играет».
-- **HLS** — потоковый формат из коротких сегментов с несколькими вариантами битрейта.
-- **Biquad** — простой цифровой фильтр второго порядка; из пяти таких состоит эквалайзер.
-- **FFT** — быстрое преобразование Фурье; превращает звук в спектр для столбиков.
-- **Relay** — наш маленький сервер-посредник для веб-версии.
-- **DHU** — Desktop Head Unit, эмулятор экрана Android Auto на компьютере.
-- **VFD** — вакуумно-люминесцентный дисплей, светящиеся сегменты на технике 80-х.
+- **Media3 / ExoPlayer** — библиотека Google для воспроизведения; **MediaSession** — через неё плеером управляют
+  уведомление, гарнитура, руль, Android Auto.
+- **Foreground-сервис** — работа в фоне с уведомлением; система его почти не выгружает.
+- **ICY-метаданные** — строка «что играет» внутри потока Icecast/Shoutcast.
+- **ADTS** — «сырой» AAC без контейнера, как его отдают станции; **M4A** — тот же звук в контейнере MP4.
+- **HLS** — поток из коротких сегментов.
+- **LRC** — текст песни с метками времени строк.
+- **Biquad** — фильтр второго порядка, из пяти таких состоит эквалайзер; **FFT** — преобразование звука в спектр.
+- **AGSL** — язык шейдеров Android 13+, на нём эффект ЭЛТ.
+- **DHU** — эмулятор экрана Android Auto на компьютере.
+- **TDD** — сначала тест, который падает, потом код.
