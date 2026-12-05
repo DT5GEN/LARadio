@@ -34,7 +34,7 @@
 - Запись эфира из «не-целей» стала одной из главных функций (D-020 и дальше).
 - Добавлены тексты песен с переводом и ИИ-разбором, «стекло по погоде», Android Auto, запись по расписанию.
 - Вместо Room — DataStore, SharedPreferences и JSON-файлы в `filesDir` (данных мало, без кодогенерации).
-- Один модуль `:app` превратился в шесть: логика вынесена в модули `:core:*` на чистом Kotlin (D-115, D-119).
+- Один модуль `:app` превратился в семь: логика вынесена в модули `:core:*` на чистом Kotlin (D-115, D-119, D-148).
 - Работа идёт через ветки, PR, CI и TDD (D-055).
 
 Предыстория: прототипы PWA лежат в `legacy/` — только для справки; их ошибки перечислены в PROGRESS.md
@@ -107,7 +107,7 @@ catalog/ (Node.js + TS, GitHub Actions)              Radio Browser API          
 │   ScheduledRecordingService, BackgroundRecordingService (foreground dataSync)              │
 │   AppContainer — ручной DI: создаёт всё и передаёт через конструкторы                      │
 ├────────────────────────────────────────────────────────────────────────────────────────────┤
-│ :core:playback  :core:lyrics  :core:ai  :core:weather   — чистый Kotlin, без android.*     │
+│ :core:playback :core:lyrics :core:ai :core:weather :core:io — чистый Kotlin, без android.* │
 │ :xray           — нативная сетевая библиотека (AAR) и её запуск                            │
 └────────────────────────────────────────────────────────────────────────────────────────────┘
           │ напрямую (OkHttp)

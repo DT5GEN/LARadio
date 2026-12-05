@@ -89,7 +89,7 @@ santa-monica-radio-pwa/
 
 | Что | Команда |
 |-----|---------|
-| Тесты Android | `cd android && ./gradlew testDebugUnitTest :core:weather:test :core:lyrics:test :core:ai:test :core:playback:test` |
+| Тесты Android | `cd android && ./gradlew testDebugUnitTest :core:weather:test :core:lyrics:test :core:ai:test :core:playback:test :core:io:test` |
 | Lint | `cd android && ./gradlew lintDebug` |
 | Debug-APK | `cd android && ./gradlew assembleDebug` или Run в Android Studio |
 | Релиз | тег `v*` → GitHub Actions; см. `docs/RELEASE.md` |

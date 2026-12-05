@@ -108,7 +108,7 @@ flowchart LR
 
 ```bash
 cd android
-./gradlew testDebugUnitTest :core:weather:test :core:lyrics:test :core:ai:test :core:playback:test   # ~525 тестов
+./gradlew testDebugUnitTest :core:weather:test :core:lyrics:test :core:ai:test :core:playback:test :core:io:test   # ~525 тестов
 ./gradlew lintDebug          # строгий lint: новое замечание ломает сборку, старые — в app/lint-baseline.xml
 ./gradlew assembleDebug      # app/build/outputs/apk/debug/app-debug.apk
 ```

@@ -4,4 +4,4 @@
 
 Коротко: откройте эту папку в Android Studio (File → Open), дождитесь синхронизации Gradle и нажмите **Run ▶**
 с подключённым телефоном (USB-отладка). Тесты: `./gradlew testDebugUnitTest :core:weather:test :core:lyrics:test
-:core:ai:test :core:playback:test`. Релиз: [docs/RELEASE.md](../docs/RELEASE.md).
+:core:ai:test :core:playback:test :core:io:test`. Релиз: [docs/RELEASE.md](../docs/RELEASE.md).
