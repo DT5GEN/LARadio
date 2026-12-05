@@ -29,7 +29,6 @@ import app.smradio.ui.AppRoot
 import app.smradio.ui.CountriesViewModel
 import app.smradio.ui.GlassOverlay
 import app.smradio.ui.LocalSegments
-import app.smradio.ui.SegmentStyle
 import app.smradio.ui.ListenViewModel
 import app.smradio.ui.LyricsViewModel
 import app.smradio.ui.PlayerViewModel
@@ -62,9 +61,12 @@ class MainActivity : ComponentActivity() {
         app.smradio.display.ScreenKeeper(
             this,
             playing = { viewModel.ui.value.isPlaying || viewModel.recPlay.value.playing },
-            boost = { getSharedPreferences(app.smradio.display.ScreenKeeper.PREFS, MODE_PRIVATE).getBoolean(app.smradio.display.ScreenKeeper.BOOST_KEY, false) },
+            boost = { displayPrefs.boostOnCharge },
         )
     }
+
+    /** the look settings of the hidden menu: colour, segment display, brighter on the charger */
+    private val displayPrefs by lazy { app.smradio.display.DisplayPrefs(this) }
 
     /** the microphone for "breathe on the glass" (only while listening, a few seconds) */
     private val breathMic by lazy { app.smradio.weather.BreathMic(applicationContext) }
@@ -77,13 +79,12 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         requestNotificationPermissionIfNeeded()
         // the interface colour before the first frame, so the app does not flash green first
-        app.smradio.ui.ThemePalette.current = app.smradio.ui.UiPalette.of(getSharedPreferences("display", MODE_PRIVATE).getString(PALETTE_KEY, null))
+        app.smradio.ui.ThemePalette.current = displayPrefs.palette
         setContent {
             RetroTheme {
                 // the segment display style (experimental, hidden menu): numbers in the DSEG font
-                val display = remember { getSharedPreferences("display", MODE_PRIVATE) }
-                var segments by remember { mutableStateOf(SegmentStyle.of(display.getString("segments", null))) }
-                var boost by remember { mutableStateOf(display.getBoolean(app.smradio.display.ScreenKeeper.BOOST_KEY, false)) }
+                var segments by remember { mutableStateOf(displayPrefs.segments) }
+                var boost by remember { mutableStateOf(displayPrefs.boostOnCharge) }
                 val palette = app.smradio.ui.ThemePalette.current
                 // another app's sound: duck or pause the radio (experimental, hidden menu); the service reads the same prefs
                 val audioPrefs = remember { getSharedPreferences(app.smradio.playback.PlaybackService.AUDIO_PREFS, MODE_PRIVATE) }
@@ -95,19 +96,19 @@ class MainActivity : ComponentActivity() {
                             segments = segments,
                             onSegments = {
                                 segments = it
-                                display.edit { putString("segments", it.name) }
+                                displayPrefs.segments = it
                                 app.smradio.debug.DebugLog.i("Settings", "табло: ${it.name}")
                             },
                             palette = palette,
                             onPalette = {
                                 app.smradio.ui.ThemePalette.current = it
-                                display.edit { putString(PALETTE_KEY, it.name) }
+                                displayPrefs.palette = it
                                 app.smradio.debug.DebugLog.i("Settings", "цвет интерфейса: ${it.name}")
                             },
                             boost = boost,
                             onBoost = {
                                 boost = it
-                                display.edit { putBoolean(app.smradio.display.ScreenKeeper.BOOST_KEY, it) }
+                                displayPrefs.boostOnCharge = it
                                 app.smradio.debug.DebugLog.i("Settings", "ярче на зарядке: $it")
                                 screenKeeper.check()
                             },
@@ -173,10 +174,5 @@ class MainActivity : ComponentActivity() {
         ) {
             notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
-    }
-
-    /** internal: the playback service reads the palette too, for the player cover (D-143) */
-    internal companion object {
-        const val PALETTE_KEY = "palette"
     }
 }

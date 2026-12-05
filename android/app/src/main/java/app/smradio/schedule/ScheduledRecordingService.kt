@@ -128,17 +128,17 @@ class ScheduledRecordingService : Service() {
                             ct.contains("ogg") -> "ogg" to "audio/ogg"
                             else -> throw IOException("unsupported stream: $ct")
                         }
-                        if (sink == null) {
+                        // the file is opened on the first connection; a reconnection must bring the same format
+                        val current = sink ?: run {
                             val label = SimpleDateFormat("d MMM HH:mm", Locale("ru")).format(Date(job.startMs))
                             val base = RecSink.sanitize("${plan.stationName} ${SimpleDateFormat("yyyy-MM-dd HH-mm", Locale.US).format(Date(job.startMs))}")
                             val opened = RecSink.open(this, base, getString(R.string.sched_file_title, plan.stationName, label), null, plan.stationName, ext, mime, ext == "mp3")
                                 ?: throw IllegalStateException("cannot create file")
-                            sink = Sink(opened.first, opened.second, ext)
-                        } else if (sink!!.ext != ext) {
-                            throw IOException("format changed")
+                            Sink(opened.first, opened.second, ext).also { sink = it }
                         }
-                        val src = resp.body!!.byteStream()
-                        val out = sink!!.out
+                        if (current.ext != ext) throw IOException("format changed")
+                        val src = (resp.body ?: throw IOException("empty response")).byteStream()
+                        val out = current.out
                         while (!job.cancelled && System.currentTimeMillis() < job.endMs) {
                             val n = src.read(buf)
                             if (n < 0) break
@@ -267,7 +267,9 @@ class ScheduledRecordingService : Service() {
                 .setAutoCancel(true)
                 .build()
             getSystemService(NotificationManager::class.java).notify((System.currentTimeMillis() % 100000).toInt() + 100, n)
-        } catch (_: Throwable) { }
+        } catch (t: Throwable) {
+            DebugLog.w("Schedule", "уведомление о записи не показано: ${t.message}")
+        }
     }
 
     override fun onDestroy() {

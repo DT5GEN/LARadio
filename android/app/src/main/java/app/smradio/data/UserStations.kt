@@ -28,9 +28,7 @@ class UserStationStore(private val context: Context) {
     }
 
     fun save(list: List<Station>) {
-        val tmp = File(context.filesDir, "user-stations.tmp")
-        tmp.writeText(json.encodeToString(ListSerializer(Station.serializer()), list))
-        if (!tmp.renameTo(file)) { file.writeText(tmp.readText()); tmp.delete() }
+        file.writeTextAtomically(json.encodeToString(ListSerializer(Station.serializer()), list))
     }
 }
 

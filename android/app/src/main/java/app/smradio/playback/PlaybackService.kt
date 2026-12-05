@@ -271,7 +271,8 @@ class PlaybackService : MediaLibraryService() {
     }
 
     /** the colour of the interface (hidden menu): the cover is drawn in it */
-    private fun palette() = app.smradio.ui.UiPalette.of(getSharedPreferences("display", MODE_PRIVATE).getString(app.smradio.MainActivity.PALETTE_KEY, null))
+    private fun palette() = displayPrefs.palette
+    private val displayPrefs by lazy { app.smradio.display.DisplayPrefs(this) }
 
     /** The lines of the notification player: the song and the station, or the station and its frequency (D-144). */
     private fun showNowPlaying() {

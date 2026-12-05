@@ -141,7 +141,7 @@ class ProxyRouter(context: Context) : RoutingControl {
         if ((c.mode == 0 && c.lockedRegions.isEmpty()) || c.profiles.none { XrayLinks.isLink(it.url) }) {
             Thread({ core.stop() }, "xray-stop").apply { isDaemon = true }.start()
         }
-        try { file.writeText(json.encodeToString(ProxyConfig.serializer(), c)) } catch (_: Throwable) { }
+        try { file.writeTextAtomically(json.encodeToString(ProxyConfig.serializer(), c)) } catch (t: Throwable) { DebugLog.w("Route", "настройки не сохранились: ${t.message}") }
     }
 
     override fun setMode(m: Int) {

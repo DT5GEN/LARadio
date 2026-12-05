@@ -547,7 +547,7 @@ class TrackRecorder(
         val name = saved?.first
         DebugLog.i("REC", "файл закрыт: записано ${a.bytes / 1024} КБ, обрезано до начала кадра ${a.skipped} Б, формат .${a.ext}, сохранён=${saved != null}")
         if (saved != null) {
-            val t = a.title ?: name!!.substringBeforeLast('.')
+            val t = a.title ?: saved.first.substringBeforeLast('.')
             val hasArtist = a.title != null && a.title.contains(" - ")
             val recId = "r" + System.currentTimeMillis()
             try {

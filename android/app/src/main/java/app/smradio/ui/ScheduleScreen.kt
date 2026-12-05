@@ -247,9 +247,10 @@ fun ScheduleScreen(
                     Box(
                         Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(if (ok) Lit else Dim)
                             .clickable(enabled = ok) {
+                                val chosen = st ?: return@clickable
                                 val plan = RecPlan(
                                     id = editingId ?: ("p" + System.currentTimeMillis()),
-                                    stationId = st!!.id, stationName = st.name, genres = st.genres,
+                                    stationId = chosen.id, stationName = chosen.name, genres = chosen.genres,
                                     startMs = startMs, durationMin = duration, repeat = repeat,
                                 )
                                 if (editingId != null) onUpdate(plan) else onAdd(plan)

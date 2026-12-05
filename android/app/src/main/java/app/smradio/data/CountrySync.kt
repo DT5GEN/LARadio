@@ -78,9 +78,7 @@ class CountrySync(private val context: Context, private val http: OkHttpClient) 
         val stations = convert(raw, cc, genreIds, MAX_PER_COUNTRY)
         if (stations.isEmpty()) throw UserError(UiText.res(R.string.sync_no_stations), "в базе нет подходящих станций")
         val result = SyncedCountry(cc.lowercase(), System.currentTimeMillis(), stations)
-        val tmp = File(context.filesDir, "synced-${cc.lowercase()}.tmp")
-        tmp.writeText(json.encodeToString(SyncedCountry.serializer(), result))
-        if (!tmp.renameTo(file(cc))) { file(cc).writeText(tmp.readText()); tmp.delete() }
+        file(cc).writeTextAtomically(json.encodeToString(SyncedCountry.serializer(), result))
         result
     }
 
