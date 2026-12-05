@@ -46,6 +46,8 @@ class PlaybackLibraryCallback(private val host: Host) : MediaLibrarySession.Call
         fun playableIds(): Set<String>
         /** REC / TXT in the notification and on the lock screen ([SessionButtonsController]); false: not ours */
         fun sessionButton(action: String): Boolean
+        /** the retro cover of a station for the notification and the lock screen ([RetroArtwork]) */
+        fun artworkOf(stationId: String): android.net.Uri?
     }
 
     private val repo get() = host.container.catalogRepo
@@ -155,7 +157,7 @@ class PlaybackLibraryCallback(private val host: Host) : MediaLibrarySession.Call
         return r.entries.map { e ->
             when (e) {
                 is PlayRequest.Entry.Saved -> e.recording.toMediaItem()
-                is PlayRequest.Entry.Radio -> e.station.toMediaItem(e.url)
+                is PlayRequest.Entry.Radio -> e.station.toMediaItem(e.url, host.artworkOf(e.station.id))
             }
         }.toMutableList()
     }

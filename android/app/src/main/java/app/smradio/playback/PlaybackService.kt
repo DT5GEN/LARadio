@@ -257,6 +257,8 @@ class PlaybackService : MediaLibraryService() {
         session = MediaLibrarySession.Builder(this, player, PlaybackLibraryCallback(libraryHost))
             // a tap on the notification or the lock-screen player brings the app back (D-142)
             .apply { openAppIntent()?.let { setSessionActivity(it) } }
+            // the retro cover is drawn here, not loaded from the network (D-143)
+            .setBitmapLoader(RetroArtworkLoader(this, androidx.media3.datasource.DataSourceBitmapLoader(this)) { findStation(it) })
             .build()
         sessionButtons.start()
         netCallback = container.net.listen(handler) { onNetworkAvailable() }
@@ -265,6 +267,9 @@ class PlaybackService : MediaLibraryService() {
         handler.post(statsTick)
         otherAudio.start()
     }
+
+    /** the colour of the interface (hidden menu): the cover is drawn in it */
+    private fun palette() = app.smradio.ui.UiPalette.of(getSharedPreferences("display", MODE_PRIVATE).getString(app.smradio.MainActivity.PALETTE_KEY, null))
 
     /** The launcher's own intent: brings the running app to the front instead of opening a second copy. */
     private fun openAppIntent(): PendingIntent? {
@@ -285,6 +290,7 @@ class PlaybackService : MediaLibraryService() {
         override fun resetStationState(id: String?) = this@PlaybackService.resetStationState(id)
         override fun playableIds(): Set<String> = this@PlaybackService.playableIds()
         override fun sessionButton(action: String): Boolean = sessionButtons.handle(action)
+        override fun artworkOf(stationId: String): android.net.Uri = RetroArtwork.uriOf(stationId, palette())
     }
 
     /** REC and TXT beside play/pause in the notification and on the lock screen (D-141). */
@@ -461,7 +467,7 @@ class PlaybackService : MediaLibraryService() {
         DebugLog.i("Player", "открываю поток: ${station.id} «${station.name}» ${stream.format} ${stream.bitrate ?: "?"}K → ${stream.url}")
         player.stop()
         if (currentUrl() != stream.url) {
-            player.replaceMediaItem(player.currentMediaItemIndex, station.toMediaItem(stream.url))
+            player.replaceMediaItem(player.currentMediaItemIndex, station.toMediaItem(stream.url, RetroArtwork.uriOf(station.id, palette())))
         }
         player.prepare()
         player.play()
