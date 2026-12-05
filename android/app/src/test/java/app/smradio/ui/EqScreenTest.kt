@@ -4,7 +4,6 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import app.smradio.playback.dsp.EqState
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -18,7 +17,8 @@ import org.robolectric.annotation.Config
  * A plain Application, not the app's own: no services, network or player in a screen test.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], application = android.app.Application::class)
+// a phone-sized screen: on the small default one the presets lie below the edge (D-146)
+@Config(sdk = [34], application = android.app.Application::class, qualifiers = "w411dp-h891dp")
 class EqScreenTest {
     @get:Rule val compose = createComposeRule()
 
@@ -38,7 +38,7 @@ class EqScreenTest {
 
     @Test fun `a preset sets its five gains and turns the equaliser on`() {
         show(EqState(enabled = false))
-        compose.onNodeWithText("Больше баса").performScrollTo().performClick()
+        compose.onNodeWithText("Больше баса").performClick()
         assertEquals(true to listOf(6f, 3f, 0f, 0f, 0f), changed)
     }
 

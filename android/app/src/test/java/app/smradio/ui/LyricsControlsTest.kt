@@ -13,7 +13,8 @@ import org.robolectric.annotation.Config
 
 /** The controls under the lyrics (D-146): the language menu shows short names on the button and full ones in the list. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], application = android.app.Application::class)
+// a phone-sized screen: on the small default one the presets lie below the edge (D-146)
+@Config(sdk = [34], application = android.app.Application::class, qualifiers = "w411dp-h891dp")
 class LyricsControlsTest {
     @get:Rule val compose = createComposeRule()
 
