@@ -173,10 +173,12 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
     private fun sync() {
         val c = controller ?: return
         val md = c.mediaMetadata
-        val station = md.artist?.toString() ?: md.title?.toString()
-        val title = md.title?.toString()?.let { app.smradio.decodeEntities(it) }
         val id = c.currentMediaItem?.mediaId
         val recId = MediaIds.recordingId(id)
+        // the session's metadata carries the song for the notification (D-144); the station's own name is in its item
+        val station = if (recId == null) c.currentMediaItem?.mediaMetadata?.title?.toString() ?: md.title?.toString()
+            else md.artist?.toString() ?: md.title?.toString()
+        val title = md.title?.toString()?.let { app.smradio.decodeEntities(it) }
         _recPlay.value = if (recId == null) RecPlayState() else RecPlayState(
             id = recId,
             playing = c.isPlaying,

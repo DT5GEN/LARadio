@@ -13,7 +13,8 @@ const val ROOT_ID = LibraryTree.ROOT
  * ExoPlayer replaces the title with the current track, so "title != artist" means
  * "now playing info is available".
  */
-fun Station.toMediaItem(streamUrl: String?): MediaItem {
+/** [artwork]: the retro cover ([RetroArtwork]) for items that play; browse lists go without it. */
+fun Station.toMediaItem(streamUrl: String?, artwork: android.net.Uri? = null): MediaItem {
     val metadata = MediaMetadata.Builder()
         .setTitle(name)
         .setArtist(name)
@@ -22,6 +23,7 @@ fun Station.toMediaItem(streamUrl: String?): MediaItem {
         .setIsBrowsable(false)
         .setMediaType(MediaMetadata.MEDIA_TYPE_RADIO_STATION)
         .setExtras(Bundle().apply { putString("stationId", id) })
+        .apply { if (artwork != null) setArtworkUri(artwork) }
         .build()
     val builder = MediaItem.Builder().setMediaId(id).setMediaMetadata(metadata)
     if (streamUrl != null) builder.setUri(streamUrl)

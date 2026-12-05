@@ -402,4 +402,13 @@
     <string name="weather_day">ДЕНЬ</string>
     <string name="weather_evening">ВЕЧЕР</string>
     <string name="weather_source">Погода: Open-Meteo (open-meteo.com)</string>
+    <!-- buttons beside play/pause in the notification and on the lock screen (D-141) -->
+    <string name="session_rec">Записать песню</string>
+    <string name="session_rec_now">Записывать с этого места</string>
+    <string name="session_rec_stop">Остановить запись</string>
+    <string name="session_rec_cancel">Не ждать следующую песню</string>
+    <string name="session_txt">Сохранить текст и смысл песни</string>
+    <string name="session_txt_busy">Ищу текст песни</string>
+    <string name="session_txt_saved">Текст сохранён</string>
+    <string name="session_txt_missing">Текста нет в базе, нажмите, чтобы поискать ещё раз</string>
 </resources>

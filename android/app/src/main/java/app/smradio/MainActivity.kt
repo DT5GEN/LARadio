@@ -175,7 +175,8 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private companion object {
+    /** internal: the playback service reads the palette too, for the player cover (D-143) */
+    internal companion object {
         const val PALETTE_KEY = "palette"
     }
 }
