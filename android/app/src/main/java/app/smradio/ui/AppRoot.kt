@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import app.smradio.data.Genre
 import app.smradio.data.regionOf
+import app.smradio.debug.DebugLog
 import app.smradio.lyrics.RecordingMatch
 import app.smradio.lyrics.Song
 import app.smradio.lyrics.TrackName
@@ -171,7 +172,7 @@ fun AppRoot(
 
     // the car screen handles back itself (its own genre list, then exit)
     BackHandler(enabled = nav.canGoBack && nav.top != Destination.Car) {
-        if (nav.top == Destination.Settings) app.smradio.debug.DebugLog.i("UI", "назад: жест или кнопка системы (настройки)")
+        if (nav.top == Destination.Settings) DebugLog.i("UI", "назад: жест или кнопка системы (настройки)")
         back()
     }
 

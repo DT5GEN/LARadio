@@ -23,6 +23,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import app.smradio.debug.DebugLog
 import app.smradio.playback.dsp.SpectrumBus
 import app.smradio.ui.AiServicesViewModel
 import app.smradio.ui.AppRoot
@@ -97,19 +98,19 @@ class MainActivity : ComponentActivity() {
                             onSegments = {
                                 segments = it
                                 displayPrefs.segments = it
-                                app.smradio.debug.DebugLog.i("Settings", "табло: ${it.name}")
+                                DebugLog.i("Settings", "табло: ${it.name}")
                             },
                             palette = palette,
                             onPalette = {
                                 app.smradio.ui.ThemePalette.current = it
                                 displayPrefs.palette = it
-                                app.smradio.debug.DebugLog.i("Settings", "цвет интерфейса: ${it.name}")
+                                DebugLog.i("Settings", "цвет интерфейса: ${it.name}")
                             },
                             boost = boost,
                             onBoost = {
                                 boost = it
                                 displayPrefs.boostOnCharge = it
-                                app.smradio.debug.DebugLog.i("Settings", "ярче на зарядке: $it")
+                                DebugLog.i("Settings", "ярче на зарядке: $it")
                                 screenKeeper.check()
                             },
                             otherAudio = otherAudio,

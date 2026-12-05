@@ -35,6 +35,7 @@ import app.smradio.R
 import app.smradio.data.BufferProfile
 import app.smradio.data.QualitySetting
 import app.smradio.data.Settings
+import app.smradio.debug.DebugLog
 import kotlinx.coroutines.delay
 
 private val QUALITY_OPTIONS = listOf(
@@ -97,7 +98,7 @@ fun SettingsScreen(
         Text(
             stringResource(R.string.back), color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold,
             modifier = Modifier.fillMaxWidth()
-                .clickable { app.smradio.debug.DebugLog.i("UI", "назад: стрелка (настройки)"); onBack() }
+                .clickable { DebugLog.i("UI", "назад: стрелка (настройки)"); onBack() }
                 .padding(vertical = 12.dp, horizontal = 4.dp),
         )
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 8.dp)) {

@@ -10,6 +10,7 @@ import android.util.Log
 import androidx.core.content.ContextCompat
 import app.smradio.App
 import app.smradio.MainActivity
+import app.smradio.debug.DebugLog
 
 /**
  * Alarms for scheduled recordings. setAlarmClock() is exact even in Doze and needs no special permission
@@ -29,15 +30,15 @@ object Scheduler {
             val show = PendingIntent.getActivity(context, 0, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
             if (Build.VERSION.SDK_INT >= 31 && !am.canScheduleExactAlarms()) {
                 // no exact alarms allowed (should not happen with USE_EXACT_ALARM): start within a few minutes instead
-                app.smradio.debug.DebugLog.w("Schedule", "точный будильник запрещён системой — запись «${plan.stationName}» начнётся с опозданием до нескольких минут")
+                DebugLog.w("Schedule", "точный будильник запрещён системой — запись «${plan.stationName}» начнётся с опозданием до нескольких минут")
                 am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, firePending(context, plan.id))
             } else {
                 am.setAlarmClock(AlarmManager.AlarmClockInfo(at, show), firePending(context, plan.id))
             }
-            app.smradio.debug.DebugLog.i("Schedule", "будильник поставлен: ${plan.stationName} на ${java.text.SimpleDateFormat("EEE d MMM HH:mm:ss", java.util.Locale("ru")).format(java.util.Date(at))}")
+            DebugLog.i("Schedule", "будильник поставлен: ${plan.stationName} на ${java.text.SimpleDateFormat("EEE d MMM HH:mm:ss", java.util.Locale("ru")).format(java.util.Date(at))}")
         } catch (t: Throwable) {
             Log.w("Scheduler", "arm failed", t)
-            app.smradio.debug.DebugLog.e("Schedule", "запись по расписанию не поставлена: ${t.message}")
+            DebugLog.e("Schedule", "запись по расписанию не поставлена: ${t.message}")
         }
     }
 
@@ -56,14 +57,14 @@ object Scheduler {
 class ScheduleFireReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val id = intent.getStringExtra(Scheduler.EXTRA_ID) ?: return
-        app.smradio.debug.DebugLog.i("Schedule", "будильник сработал: план $id — запускаю запись")
+        DebugLog.i("Schedule", "будильник сработал: план $id — запускаю запись")
         try {
             ContextCompat.startForegroundService(
                 context, Intent(context, ScheduledRecordingService::class.java).putExtra(Scheduler.EXTRA_ID, id)
             )
         } catch (t: Throwable) {
             Log.w("ScheduleFire", "cannot start service", t)
-            app.smradio.debug.DebugLog.e("Schedule", "не удалось запустить сервис записи: ${t.message}")
+            DebugLog.e("Schedule", "не удалось запустить сервис записи: ${t.message}")
         }
     }
 }

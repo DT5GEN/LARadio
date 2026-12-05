@@ -2,6 +2,7 @@ package app.smradio.schedule
 
 import android.content.Context
 import android.util.Log
+import app.smradio.debug.DebugLog
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.builtins.ListSerializer
@@ -42,7 +43,7 @@ class ScheduleStore(private val context: Context) : PlanStore {
     @Synchronized
     override fun add(plan: RecPlan) {
         save(_items.value + plan)
-        app.smradio.debug.DebugLog.i("Schedule", "новая запись: ${describe(plan)}")
+        DebugLog.i("Schedule", "новая запись: ${describe(plan)}")
         Scheduler.arm(context, plan)
     }
 
@@ -50,14 +51,14 @@ class ScheduleStore(private val context: Context) : PlanStore {
     override fun update(plan: RecPlan) {
         if (_items.value.none { it.id == plan.id }) return add(plan)
         save(_items.value.map { if (it.id == plan.id) plan else it })
-        app.smradio.debug.DebugLog.i("Schedule", "запись изменена: ${describe(plan)}")
+        DebugLog.i("Schedule", "запись изменена: ${describe(plan)}")
         if (plan.enabled) Scheduler.arm(context, plan) else Scheduler.cancel(context, plan.id)
     }
 
     @Synchronized
     override fun remove(id: String) {
         Scheduler.cancel(context, id)
-        _items.value.find { it.id == id }?.let { app.smradio.debug.DebugLog.i("Schedule", "запись удалена из расписания: ${describe(it)}") }
+        _items.value.find { it.id == id }?.let { DebugLog.i("Schedule", "запись удалена из расписания: ${describe(it)}") }
         save(_items.value.filter { it.id != id })
     }
 
