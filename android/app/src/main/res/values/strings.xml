@@ -87,6 +87,16 @@
     <string name="settings_crt_light_hint">Строки развёртки, свечение текста, затемнённые углы. Почти не тратит заряд.</string>
     <string name="settings_crt_full_hint">Выпуклый экран, шум плёнки, лёгкая рябь и раз в 15–20 секунд телевизионная помеха. Нужен Android 13+, заметнее разряжает батарею.</string>
     <string name="settings_crt_hardcore_hint">Старый монитор: только зелёный и янтарный, крупное зерно, сильные строки, редкие «прыжки» картинки по вертикали и частые помехи. Нужен Android 13+, расходует заряд.</string>
+    <string name="settings_section_header">ШАПКА</string>
+    <string name="header_skin_polaroid">Полароиды</string>
+    <string name="header_skin_collage">Коллаж</string>
+    <string name="header_skin_off_hint">Обычная шапка без фото.</string>
+    <string name="header_skin_hint">Фото мест Лос-Анджелеса со свободной лицензией; каждые три часа — другие.</string>
+    <string name="header_skin_loading">Загружаю фото…</string>
+    <string name="header_skin_no_photos">Фото пока не загрузились — нужна сеть. Шапка покажет их, когда появится интернет.</string>
+    <string name="header_skin_authors">Авторы фото (%1$d) ▸</string>
+    <string name="header_skin_authors_hide">Авторы фото (%1$d) ▾</string>
+    <string name="header_skin_authors_note">Фото с Wikimedia Commons. Нажмите на строку, чтобы открыть страницу фото с полной лицензией.</string>
     <string name="settings_crt_car_note">Эффекты работают и в режиме «Машина».</string>
     <string name="settings_section_scan">ПРОВЕРКА СТАНЦИЙ</string>
     <string name="settings_on">Вкл</string>

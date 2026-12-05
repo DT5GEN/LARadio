@@ -74,6 +74,10 @@ fun AppRoot(
     /** what the radio does when another app plays sound (hidden menu, experimental) */
     otherAudio: app.smradio.playback.OtherAudio.Mode = app.smradio.playback.OtherAudio.Mode.DUCK,
     onOtherAudio: (app.smradio.playback.OtherAudio.Mode) -> Unit = {},
+    /** the header look with its photos (D-151) */
+    header: HeaderSkinUi = HeaderSkinUi(),
+    onHeaderSkin: (app.smradio.skins.HeaderSkin) -> Unit = {},
+    onHeaderRotate: () -> Unit = {},
 ) {
     val catalog by vm.catalog.collectAsState()
     val favorites by vm.favorites.collectAsState(initial = emptySet())
@@ -389,6 +393,7 @@ fun AppRoot(
                     onCountries = { open(Destination.Countries) },
                     onAdmin = { open(Destination.Proxy) },
                     onBack = back,
+                    header = { HeaderSkinSettings(header, onHeaderSkin) },
                     weather = {
                         WeatherSettings(weather, weatherVm::setEnabled, weatherVm::search, weatherVm::pickCity, weatherVm::stepInterval, weatherVm::setGlass)
                     },
@@ -414,6 +419,8 @@ fun AppRoot(
                     onPlay = { station, list -> vm.play(station, list) },
                     onFavorite = vm::toggleFavorite,
                     onOfficial = ::openOfficial,
+                    header = header,
+                    onHeaderRotate = onHeaderRotate,
                 )
             } else {
                 GenreScreen(

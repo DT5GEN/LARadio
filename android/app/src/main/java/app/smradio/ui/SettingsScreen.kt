@@ -92,6 +92,8 @@ fun SettingsScreen(
     onBack: () -> Unit,
     /** the WEATHER section (its own view model) */
     weather: @Composable () -> Unit = {},
+    /** the HEADER section: the look of the home header (its own view model, D-151) */
+    header: @Composable () -> Unit = {},
 ) {
     Column(Modifier.fillMaxSize().topInset().padding(horizontal = 16.dp)) {
         // pinned: stays in place while the settings scroll; same action as the system back gesture
@@ -156,6 +158,10 @@ fun SettingsScreen(
         )
         Hint(stringResource(R.string.settings_crt_car_note), dim = true)
         CrtPreview()
+        Spacer(Modifier.height(22.dp))
+
+        Section(stringResource(R.string.settings_section_header))
+        header()
         Spacer(Modifier.height(22.dp))
         Section(stringResource(R.string.settings_section_scan))
         Chips(listOf(stringResource(R.string.settings_on) to true, stringResource(R.string.settings_off) to false), settings.healthScan, onHealthScan)

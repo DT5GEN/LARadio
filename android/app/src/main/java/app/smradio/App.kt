@@ -46,6 +46,9 @@ class AppContainer(context: Context) {
         r.onComposed = { proxy.indexStations(it) }
     }
     val prefs = Prefs(context.applicationContext)
+    val displayPrefs = app.smradio.display.DisplayPrefs(context.applicationContext)
+    /** free photos of Los Angeles for the header (D-151), loaded only once a look with photos is chosen */
+    val headerPhotos = app.smradio.skins.CommonsPhotoRepository(context.applicationContext, http)
     /** Defaults until [appScope] has read the saved values (a few ms after start); observers react to the change. */
     val eq = EqController()
     val settings = SettingsController(app.smradio.data.Settings())
