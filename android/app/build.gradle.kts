@@ -81,6 +81,7 @@ dependencies {
     implementation(project(":core:lyrics"))
     implementation(project(":core:ai"))
     implementation(project(":core:playback"))
+    implementation(project(":core:io"))
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)

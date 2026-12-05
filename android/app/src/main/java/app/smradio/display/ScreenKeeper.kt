@@ -79,7 +79,5 @@ class ScreenKeeper(
 
     companion object {
         const val CHECK_MS = 10_000L
-        const val PREFS = "display"
-        const val BOOST_KEY = "boost_on_charge"
     }
 }

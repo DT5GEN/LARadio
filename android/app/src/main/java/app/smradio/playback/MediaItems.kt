@@ -60,7 +60,7 @@ private fun folder(id: String, title: String, type: Int): MediaItem = MediaItem.
 
 /** A node of [LibraryTree] as a Media3 item; [favorites] and [recordings] are the folder titles. */
 fun LibraryTree.Node.toMediaItem(favorites: String, recordings: String): MediaItem = when (kind) {
-    LibraryTree.Kind.STATION -> station!!.toMediaItem(null)
+    LibraryTree.Kind.STATION -> requireNotNull(station) { "a station node without a station: $id" }.toMediaItem(null)
     LibraryTree.Kind.GENRE -> folder(id, title, MediaMetadata.MEDIA_TYPE_FOLDER_RADIO_STATIONS)
     LibraryTree.Kind.FAVORITES -> folder(id, favorites, MediaMetadata.MEDIA_TYPE_FOLDER_RADIO_STATIONS)
     LibraryTree.Kind.RECORDINGS -> folder(id, recordings, MediaMetadata.MEDIA_TYPE_FOLDER_MIXED)

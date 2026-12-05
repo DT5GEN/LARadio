@@ -2,6 +2,7 @@ package app.smradio.data
 
 import android.content.Context
 import app.smradio.debug.DebugLog
+import app.smradio.io.writeTextAtomically
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -38,10 +39,9 @@ class HealthStore(context: Context) {
 
     fun save(m: Map<String, Health>) {
         try {
-            val tmp = File(file.parentFile, "station-health.tmp")
-            tmp.writeText(json.encodeToString(ser, m))
-            if (!tmp.renameTo(file)) { file.writeText(tmp.readText()); tmp.delete() }
-        } catch (_: Throwable) {
+            file.writeTextAtomically(json.encodeToString(ser, m))
+        } catch (t: Throwable) {
+            DebugLog.w("Health", "результаты проверки не сохранились: ${t.message}")
         }
     }
 }
@@ -152,7 +152,7 @@ class HealthScanner(
                     DebugLog.w("Health", "✗ ${st.name}: $msg (подряд ${prev + 1})")
                 }
             }
-            repo.setHealth(st.id, verdict!!)
+            verdict?.let { repo.setHealth(st.id, it) }
             done++
             _state.value = _state.value.copy(done = done, dead = repo.deadCount())
             delay(INTERVAL_MS)

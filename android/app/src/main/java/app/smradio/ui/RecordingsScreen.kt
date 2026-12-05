@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.smradio.R
 import app.smradio.data.Genre
+import app.smradio.debug.DebugLog
 import app.smradio.playback.rec.RecPlayState
 import app.smradio.playback.rec.Recording
 import app.smradio.text.asString
@@ -163,7 +164,7 @@ fun RecordingsScreen(
                     listState.scrollToItem(target)
                     seen = listState.layoutInfo.visibleItemsInfo.map { it.index }
                 }
-                app.smradio.debug.DebugLog.i("UI", "записи: список к ${playingIndex + 1}-й из ${shown.size}, видно ${seen.firstOrNull()?.plus(1)}–${seen.lastOrNull()?.plus(1)}")
+                DebugLog.i("UI", "записи: список к ${playingIndex + 1}-й из ${shown.size}, видно ${seen.firstOrNull()?.plus(1)}–${seen.lastOrNull()?.plus(1)}")
             }
             LazyColumn(
                 Modifier.weight(1f).fillMaxWidth(),

@@ -3,6 +3,7 @@ package app.smradio.data
 import android.content.Context
 import android.util.Log
 import app.smradio.R
+import app.smradio.debug.DebugLog
 import app.smradio.text.UiText
 import java.io.File
 import kotlinx.coroutines.Dispatchers
@@ -68,7 +69,7 @@ class CatalogRepository(private val context: Context, private val http: OkHttpCl
         health = health + (id to h)
         if (++healthDirty >= 10) flushHealth()
         if (wasDead != h.dead && hideDead) {
-            app.smradio.debug.DebugLog.i("Catalog", "станция $id ${if (h.dead) "скрыта (недоступна)" else "снова доступна"}")
+            DebugLog.i("Catalog", "станция $id ${if (h.dead) "скрыта (недоступна)" else "снова доступна"}")
             _catalog.value = visible(full)
         }
     }
