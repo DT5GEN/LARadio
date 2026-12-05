@@ -2,47 +2,23 @@ package app.smradio.ui
 
 import androidx.core.content.edit
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -57,15 +33,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.Shadow
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -73,17 +43,14 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.smradio.R
 import app.smradio.ai.SongPrompts
 import app.smradio.lyrics.LrcLine
-import app.smradio.lyrics.LyricsSync
 import app.smradio.lyrics.ParagraphClip
 import app.smradio.lyrics.Paragraphs
 import app.smradio.lyrics.SmoothClock
@@ -412,205 +379,7 @@ fun LyricsScreen(
 /** a hint over the text is shown until the user has done what it says this many times */
 private const val HINT_USES = 2
 
-private enum class Gem { IDLE, BUSY, READY, FAILED }
-
-/** the glow of a ready "meaning of the song" */
-private val Ruby = Color(0xFFFF4F7B)
-
-/**
- * "The meaning" / "the analysis": the gem in front tells the state — it turns and bounces while the request runs in
- * the background, glows (ruby / green) when the answer is ready, is red when it failed, plain amber otherwise.
- */
-@Composable
-private fun NoteButton(text: String, gem: Gem, glow: Color, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(16.dp)
-    var turn = 0f
-    var scale = 1f
-    if (gem == Gem.BUSY) {
-        val t = rememberInfiniteTransition(label = "gem")
-        turn = t.animateFloat(0f, 360f, infiniteRepeatable(tween(1500, easing = FastOutSlowInEasing)), label = "gem-turn").value
-        scale = t.animateFloat(1f, 1.3f, infiniteRepeatable(tween(750), RepeatMode.Reverse), label = "gem-bounce").value
-    }
-    val color = when (gem) {
-        Gem.READY -> glow
-        Gem.FAILED -> ErrorRed
-        else -> Hot
-    }
-    Row(
-        Modifier.clip(shape).border(BorderStroke(1.dp, color.copy(alpha = if (gem == Gem.READY) 0.9f else 0.5f)), shape)
-            .clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            "✦", color = color, fontSize = 15.sp,
-            style = if (gem == Gem.READY) TextStyle(shadow = Shadow(glow, Offset.Zero, 18f)) else TextStyle.Default,
-            modifier = Modifier.graphicsLayer { rotationZ = turn; scaleX = scale; scaleY = scale },
-        )
-        Text(" $text", color = Hot, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1)
-    }
-}
-
-/** A control under the text: all the same low height (caps text plus a few pixels), lit when on. */
-@Composable
-private fun ControlChip(text: String, on: Boolean = false, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(8.dp)
-    Text(
-        text, color = if (on) Bg else Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1,
-        textAlign = androidx.compose.ui.text.style.TextAlign.Center, overflow = TextOverflow.Clip,
-        modifier = modifier
-            .clip(shape)
-            .background(if (on) Sand else Bg)
-            .border(BorderStroke(1.dp, Sand.copy(alpha = if (on) 1f else 0.5f)), shape)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 4.dp, vertical = 4.dp),
-    )
-}
-
-@Composable
-private fun LanguageChip(language: String, onLanguage: (String) -> Unit, modifier: Modifier = Modifier) {
-    var open by remember { mutableStateOf(false) }
-    Box(modifier) {
-        // short on the button ("РУС ▾"), the full names in the list
-        ControlChip((SHORT[language] ?: language.uppercase()) + " ▾", modifier = Modifier.fillMaxWidth()) { open = true }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }, containerColor = Panel) {
-            for ((code, name) in LANGUAGES) {
-                DropdownMenuItem(
-                    text = { Text(name, color = if (code == language) Sand else TextMain) },
-                    onClick = { open = false; if (code != language) onLanguage(code) },
-                )
-            }
-        }
-    }
-}
-
-/** The lines, the current one large and lit, its neighbours bright, the rest dim. [positionMs] null = no highlight. */
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-private fun SyncedLines(
-    lines: List<LrcLine>,
-    positionMs: Long?,
-    now: Long,
-    modifier: Modifier,
-    /** translated text per line index, shown instead of the original */
-    overrides: Map<Int, String>,
-    /** lines whose paragraph is being translated */
-    busy: Set<Int>,
-    /** text without timing: blank lines are gaps, not "♪" */
-    plain: Boolean,
-    /** a long press on a line; null: none */
-    onLineHold: ((Int) -> Unit)? = null,
-    /** scroll to the current line (off on pause and while translating: the reader moves on his own) */
-    follow: Boolean = true,
-    /** room under the last line for the controls lying over the text */
-    bottomPad: androidx.compose.ui.unit.Dp = 0.dp,
-    onLineTap: (Int) -> Unit,
-) {
-    val current = positionMs?.let { LyricsSync.indexAt(lines, it) } ?: -1
-    val listState = rememberLazyListState()
-    val dragged by listState.interactionSource.collectIsDraggedAsState()
-    var touchedAt by remember { mutableLongStateOf(0L) }
-    LaunchedEffect(dragged) { if (dragged) touchedAt = System.currentTimeMillis() }
-    val following = follow && !dragged && now - touchedAt > PAUSE_AFTER_TOUCH_MS
-    LaunchedEffect(current, following) {
-        // keep two lines of context above the current one
-        if (following && current >= 0) listState.animateScrollToItem((current - 2).coerceAtLeast(0))
-    }
-    LazyColumn(modifier.fillMaxWidth(), state = listState, contentPadding = PaddingValues(top = 8.dp, bottom = 8.dp + bottomPad)) {
-        itemsIndexed(lines) { i, line ->
-            val near = current >= 0 && kotlin.math.abs(i - current) <= 2
-            val translating = i in busy
-            val translatedLine = overrides[i]
-            // a translated paragraph spread over fewer lines leaves the rest empty
-            if (translatedLine != null && translatedLine.isEmpty()) return@itemsIndexed
-            Box(Modifier.fillMaxWidth()) {
-            // a line being translated: a slow oscilloscope wave deep under it
-            if (translating) TranslatingWave(Modifier.matchParentSize())
-            Text(
-                translatedLine ?: line.text.ifEmpty { if (plain) "" else "♪" },
-                color = when {
-                    translatedLine != null -> if (i == current) Star else Sand
-                    i == current -> Lit
-                    near -> TextMain
-                    current < 0 -> TextMain
-                    else -> Muted
-                },
-                fontSize = if (i == current) 21.sp else 17.sp,
-                lineHeight = if (i == current) 28.sp else 24.sp,
-                fontWeight = if (i == current) FontWeight.Bold else FontWeight.Normal,
-                modifier = Modifier.fillMaxWidth()
-                    .combinedClickable(onLongClick = onLineHold?.let { hold -> { hold(i) } }) { onLineTap(i) }.padding(vertical = if (plain && line.text.isEmpty()) 2.dp else 5.dp),
-            )
-            }
-        }
-    }
-}
-
-/**
- * Three thin green sine waves, like a sound wave slowed down on an oscilloscope, drifting slowly under a line while
- * it is translated; soft (blurred where the system can) and faint, so the text stays readable on top.
- */
-@Composable
-private fun TranslatingWave(modifier: Modifier) {
-    val t = rememberInfiniteTransition(label = "wave")
-    val phase by t.animateFloat(0f, (2 * Math.PI).toFloat(), infiniteRepeatable(tween(2600, easing = LinearEasing)), label = "wave-phase")
-    val breath by t.animateFloat(0.55f, 1f, infiniteRepeatable(tween(1300), RepeatMode.Reverse), label = "wave-breath")
-    Canvas(modifier.blur(1.5.dp)) {
-        val mid = size.height / 2
-        val stroke = Stroke(width = 1.4.dp.toPx())
-        val waves = listOf(Triple(0.22f, 1.0f, 0f), Triple(0.15f, 1.7f, 1.3f), Triple(0.10f, 2.6f, 2.4f))
-        for ((k, w) in waves.withIndex()) {
-            val (amp, cycles, shift) = w
-            val path = Path()
-            var x = 0f
-            while (x <= size.width) {
-                val a = (x / size.width) * cycles * 2 * Math.PI.toFloat() + phase * (1 + k * 0.35f) + shift
-                val y = mid + kotlin.math.sin(a) * size.height * amp * breath
-                if (x == 0f) path.moveTo(x, y) else path.lineTo(x, y)
-                x += 6f
-            }
-            drawPath(path, Lit.copy(alpha = 0.26f - k * 0.06f), style = stroke)
-        }
-    }
-}
-
-private val SHORT = mapOf(
-    "ru" to "РУС", "en" to "ENG", "uk" to "УКР", "es" to "ESP", "de" to "DEU", "fr" to "FRA", "it" to "ITA",
-    "pt" to "POR", "pl" to "POL", "tr" to "TUR", "zh" to "中文", "ja" to "日本", "ko" to "한국",
-)
-
-/** Languages offered for translation (ML Kit codes); names in their own language. */
-private val LANGUAGES = listOf(
-    "ru" to "Русский", "en" to "English", "uk" to "Українська", "es" to "Español", "de" to "Deutsch", "fr" to "Français",
-    "it" to "Italiano", "pt" to "Português", "pl" to "Polski", "tr" to "Türkçe", "zh" to "中文", "ja" to "日本語", "ko" to "한국어",
-)
-
-/** The whole text for the clipboard: "Artist — Title", then the lines (or the plain text). */
-private fun lyricsText(song: app.smradio.lyrics.Song?, l: app.smradio.lyrics.Lyrics): String {
-    val body = if (l.lines.isNotEmpty()) l.lines.joinToString("\n") { it.text } else l.plain.orEmpty()
-    return listOfNotNull(song?.let { "${it.artist} — ${it.title}" }, body).joinToString("\n\n")
-}
-
-/** One step of the timing shift: compact, so four fit beside the value on a phone. */
-@Composable
-private fun ShiftButton(text: String, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(10.dp)
-    Text(
-        text, color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 13.sp,
-        modifier = Modifier
-            .clip(shape)
-            .border(BorderStroke(1.dp, Sand.copy(alpha = 0.5f)), shape)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 9.dp),
-    )
-}
-
-@Composable
-private fun Note(text: String) {
-    Text(text, color = Muted, fontFamily = FontFamily.Monospace, fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(bottom = 8.dp))
-}
-
 private const val TICK_MS = 200L
 private const val SMALL_STEP_MS = 500L
 private const val BIG_STEP_MS = 5_000L
-private const val PAUSE_AFTER_TOUCH_MS = 5_000L
 private val CLOSE_DRAG = 96.dp
