@@ -10,7 +10,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -23,15 +22,12 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import app.smradio.data.Genre
@@ -151,33 +147,8 @@ fun AppRoot(
     val doGoLive: (() -> Unit)? = if (recMode) null else vm::goLive
     val doPrev: () -> Unit = if (recMode) vm::previousRec else vm::previous
     val doNext: () -> Unit = if (recMode) vm::nextRec else vm::next
-    val appContext = LocalContext.current
-    var crash by remember { mutableStateOf(app.smradio.debug.CrashReports.pending(appContext)) }
-    crash?.let { report ->
-        androidx.compose.material3.AlertDialog(
-            onDismissRequest = {},
-            containerColor = Panel,
-            title = { Text(T.CRASH_TITLE, color = TextMain) },
-            text = {
-                Text(
-                    report.lineSequence().firstOrNull().orEmpty() + "\n\n" + T.CRASH_TEXT,
-                    color = Muted,
-                )
-            },
-            confirmButton = {
-                Text(
-                    T.SEND_REPORT, color = Lit, fontWeight = FontWeight.Bold,
-                    modifier = Modifier.clickable { try { app.smradio.debug.CrashReports.share(appContext, report) } catch (_: Throwable) { } }.padding(12.dp),
-                )
-            },
-            dismissButton = {
-                Text(
-                    T.CLOSE, color = Sand, fontWeight = FontWeight.Bold,
-                    modifier = Modifier.clickable { app.smradio.debug.CrashReports.dismiss(appContext); crash = null }.padding(12.dp),
-                )
-            },
-        )
-    }
+    // the previous run crashed: offer to send the report
+    CrashDialog()
     val settings by settingsVm.settings.collectAsState()
     val sleepEnd by settingsVm.sleepEnd.collectAsState()
     val context = LocalContext.current
