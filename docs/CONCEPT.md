@@ -147,7 +147,7 @@ catalog/ (Node.js + TS, GitHub Actions)              Radio Browser API          
 | Навигация | Свой `BackStack` (неизменяемый стек) в `NavViewModel` + `SavedStateHandle` | Экраны — слои поверх главного, без глубоких ссылок; стек тестируется на JVM (D-061, D-125) |
 | Перевод на телефоне | ML Kit Translation + Language ID | Бесплатно, офлайн после загрузки модели языка |
 | Каталог | Node.js 20 + TypeScript (`tsx`, `yaml`, `ajv`), GitHub Actions по расписанию | Без своего сервера |
-| Сборка | AGP 8.9, Gradle 8.11 (wrapper), version catalog, `compileSdk`/`targetSdk` 35, `minSdk` 26 | |
+| Сборка | AGP 9.5 (режим совместимости, D-147), Gradle 9.6 (wrapper), Kotlin 2.2, version catalog, `compileSdk`/`targetSdk` 35, `minSdk` 26 | |
 
 ### 3.2 Рассмотрено и отклонено
 
