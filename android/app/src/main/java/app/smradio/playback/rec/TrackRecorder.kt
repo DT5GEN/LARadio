@@ -128,7 +128,14 @@ class TrackRecorder(
     private var icyName: String? = null
     private var currentTitle: String? = null
     private var currentRaw: String? = null
+    /** the station plays over HLS: audio comes from segments ([HlsSegmentDemux]), titles from their ID3 tags */
     private var hlsMode = false
+    /** HLS: a segment the player loads twice is recorded once */
+    private val seenSegments = SeenSegments(SEGMENTS_REMEMBERED)
+    /** HLS: the bitrate from AAC frame headers (segments arrive in bursts, not in real time) */
+    private val hlsClock = AdtsClock()
+    /** HLS: bumped when the station or its stream changes, so a segment still loading from before is ignored */
+    private var hlsGeneration = 0
     private var sawTitle = false
     private var active: Active? = null
     private var message: UiText? = null
@@ -230,6 +237,9 @@ class TrackRecorder(
                 currentTitle = null
                 currentRaw = null
                 hlsMode = false
+                hlsGeneration++
+                seenSegments.clear()
+                hlsClock.reset()
                 sawTitle = false
                 publish(force = true)
             }
@@ -240,45 +250,134 @@ class TrackRecorder(
 
     // ------------------------------------------------------------------ tap (loader thread)
 
+    /**
+     * Sees every connection the player opens ([IcyTeeDataSource]). HLS loads its playlist and segments on several
+     * connections at once, so each connection gets its own [Connection] that knows what its bytes are.
+     */
     inner class Tap {
-        fun onOpen(headers: Map<String, List<String>>, url: String) = guard {
+        /** What one open connection carries; bytes and the close come from the loader thread of that connection. */
+        abstract inner class Connection {
+            open fun onBytes(b: ByteArray, off: Int, n: Int) = Unit
+            open fun onClose() = Unit
+        }
+
+        /** a playlist, a repeated segment or a failure: nothing to record */
+        private val nothing = object : Connection() {}
+
+        /** [position]: where in the file the read starts (segments cut out of one file by byte ranges). */
+        fun onOpen(headers: Map<String, List<String>>, url: String, position: Long = 0): Connection = try {
             synchronized(lock) {
-                // reconnect of the same live stream: keep recording, a short gap in MP3/AAC is harmless
                 fun h(name: String) = headers.entries.firstOrNull { it.key.equals(name, true) }?.value?.firstOrNull()
                 val ct = (h("content-type") ?: "").lowercase()
-                // HLS: a manifest plus many short segments through the same data source; not supported yet
-                if (hlsMode || ct.contains("mpegurl") || url.substringBefore('?').lowercase().endsWith(".m3u8")) {
-                    if (!hlsMode) {
-                        hlsMode = true
-                        if (active != null) finish()
-                        buf.clear(); fmt = null
-                        publish(force = true)
-                    }
-                    return@synchronized
+                val icy = headers.keys.any { it.startsWith("icy-", ignoreCase = true) }
+                when (HlsRoute.of(ct, url, hlsMode, icy)) {
+                    HlsRoute.Kind.MANIFEST -> { if (!hlsMode) startHls(); nothing }
+                    HlsRoute.Kind.SEGMENT -> if (seenSegments.add("$url#$position")) Segment() else nothing
+                    HlsRoute.Kind.STREAM -> openStream(h("icy-metaint"), h("icy-br"), h("icy-name"), ct, url)
                 }
-                fmt = when {
-                    ct.contains("mpeg") || ct.contains("mp3") -> Fmt.MP3
-                    ct.contains("aac") -> Fmt.AAC
-                    ct.contains("ogg") -> Fmt.OGG
-                    else -> null // playlists, HLS manifests, video segments...
-                }
-                if (fmt != null) streamUrl = url
-                metaint = h("icy-metaint")?.toIntOrNull() ?: 0
-                icyBitrate = h("icy-br")?.substringBefore(',')?.trim()?.toIntOrNull() ?: 0
-                icyName = h("icy-name")?.trim()?.takeIf { it.isNotEmpty() }
-                demux.reset(metaint)
-                publish(force = true)
+            }
+        } catch (t: Throwable) {
+            Log.w(TAG, "tap error", t)
+            nothing
+        }
+
+        /** Icecast / Shoutcast: a reconnect of the same live stream keeps recording, a short gap is harmless. */
+        private fun openStream(metaintHeader: String?, br: String?, name: String?, ct: String, url: String): Connection {
+            if (hlsMode) {
+                DebugLog.i("REC", "станция перешла с HLS на обычный поток")
+                hlsMode = false
+                if (active != null) finish()
+                buf.clear()
+            }
+            fmt = when {
+                ct.contains("mpeg") || ct.contains("mp3") -> Fmt.MP3
+                ct.contains("aac") -> Fmt.AAC
+                ct.contains("ogg") -> Fmt.OGG
+                else -> null // playlists, video...
+            }
+            if (fmt != null) streamUrl = url
+            metaint = metaintHeader?.toIntOrNull() ?: 0
+            icyBitrate = br?.substringBefore(',')?.trim()?.toIntOrNull() ?: 0
+            icyName = name?.trim()?.takeIf { it.isNotEmpty() }
+            demux.reset(metaint)
+            publish(force = true)
+            return Stream()
+        }
+
+        private inner class Stream : Connection() {
+            override fun onBytes(b: ByteArray, off: Int, n: Int) = guard {
+                if (fmt == null) return@guard
+                synchronized(lock) { consume(b, off, n) }
             }
         }
 
-        fun onBytes(b: ByteArray, off: Int, n: Int) = guard {
-            if (fmt == null) return@guard
-            synchronized(lock) { consume(b, off, n) }
+        /** A few seconds of an HLS station: audio into the buffer, ID3 titles as marks. */
+        private inner class Segment : Connection() {
+            private val segment = HlsSegmentDemux()
+            private val generation = hlsGeneration
+            /** the station changed while this segment was loading */
+            private val stale get() = !hlsMode || generation != hlsGeneration
+
+            override fun onBytes(b: ByteArray, off: Int, n: Int) = guard {
+                synchronized(lock) {
+                    if (stale) return@synchronized
+                    segment.feed(b, off, n, { x, o, len -> hlsAudio(segment.format, x, o, len) }, ::onId3)
+                    publish(force = false)
+                }
+            }
+
+            override fun onClose() = guard { synchronized(lock) { if (!stale) segment.finish(::onId3) } }
         }
 
-        private inline fun guard(block: () -> Unit) {
+        private fun guard(block: () -> Unit) {
             try { block() } catch (t: Throwable) { Log.w(TAG, "tap error", t) }
         }
+    }
+
+    // ------------------------------------------------------------------ HLS (under lock)
+
+    /** The station's playlist arrived: from now on its audio comes in segments. */
+    private fun startHls() {
+        DebugLog.i("REC", "станция вещает по HLS: запись из сегментов, названия из ID3")
+        hlsMode = true
+        hlsGeneration++
+        if (active != null) finish()
+        buf.clear()
+        fmt = null
+        metaint = 0
+        icyBitrate = 0
+        streamUrl = null
+        icyName = null
+        currentTitle = null
+        currentRaw = null
+        sawTitle = false
+        seenSegments.clear()
+        hlsClock.reset()
+        publish(force = true)
+    }
+
+    private fun hlsAudio(format: HlsSegmentDemux.Format?, b: ByteArray, off: Int, n: Int) {
+        val f = when (format) {
+            HlsSegmentDemux.Format.AAC -> Fmt.AAC
+            HlsSegmentDemux.Format.MP3 -> Fmt.MP3
+            null -> return
+        }
+        if (fmt != f) {
+            if (fmt != null) {
+                // a quality switch to another codec: the buffer and the file cannot mix the two
+                DebugLog.i("REC", "HLS: формат сменился ${fmt?.ext} → ${f.ext}")
+                if (active != null) finish()
+                buf.clear()
+                hlsClock.reset()
+            }
+            fmt = f
+        }
+        if (f == Fmt.AAC) hlsClock.feed(b, off, n)
+        appendAudio(b, off, n)
+    }
+
+    private fun onId3(frames: Map<String, String>) {
+        IcyMetadata.id3Track(frames["TIT2"], frames["TPE1"])?.let(::onTitle)
     }
 
     // ------------------------------------------------------------------ stream parsing (under lock)
@@ -289,8 +388,12 @@ class TrackRecorder(
     }
 
     private fun onMetadata(raw: ByteArray) {
-        val title = IcyMetadata.streamTitle(raw)
-        if (title.isNullOrEmpty() || title == currentRaw) return
+        IcyMetadata.streamTitle(raw)?.let(::onTitle)
+    }
+
+    /** A title from the station (ICY StreamTitle, or ID3 of an HLS segment): a mark in the buffer. */
+    private fun onTitle(title: String) {
+        if (title.isEmpty() || title == currentRaw) return
         currentRaw = title
         val parsed = IcyMetadata.classify(title, icyName)
         val music = parsed.music
@@ -344,7 +447,8 @@ class TrackRecorder(
     // ------------------------------------------------------------------ recording (under lock)
 
     private fun bytesPerSec(): Double =
-        buf.bytesPerSec(SystemClock.elapsedRealtime(), if (icyBitrate > 0) icyBitrate * 125.0 else 16_000.0)
+        (if (hlsMode) hlsClock.bytesPerSec() else null)
+            ?: buf.bytesPerSec(SystemClock.elapsedRealtime(), if (icyBitrate > 0) icyBitrate * 125.0 else 16_000.0)
 
     private fun begin(meta: RecMeta?, confirmed: Boolean = false) {
         val station = meta?.stationName ?: icyName
@@ -356,12 +460,11 @@ class TrackRecorder(
         var next = if (cont) null else buf.marks.firstOrNull { it.absPos > playAbs }
         val decision = RecPress.decide(
             RecPress.Input(
-                hls = hlsMode,
                 formatSupported = fmt != null,
                 hasAudio = !buf.isEmpty,
                 continuous = cont,
                 wholeOnly = meta?.wholeOnly == true,
-                titles = metaint > 0 && buf.marks.isNotEmpty(),
+                titles = (metaint > 0 || hlsMode) && buf.marks.isNotEmpty(),
                 current = cur?.let { RecPress.Mark(it.music, it.fromStart) },
                 confirmed = confirmed,
                 upcoming = next?.let { RecPress.Mark(it.music, it.fromStart) },
@@ -369,7 +472,6 @@ class TrackRecorder(
         )
         val f = fmt
         when (decision) {
-            RecPress.Decision.HLS -> return say(UiText.res(R.string.rec_hls))
             RecPress.Decision.UNSUPPORTED -> return say(UiText.res(R.string.rec_station_format_unsupported))
             RecPress.Decision.NOT_READY -> return say(UiText.res(R.string.rec_not_ready))
             RecPress.Decision.ARM -> {
@@ -463,6 +565,7 @@ class TrackRecorder(
     private fun handOver(a: Active) {
         val budget = RecPress.afterSwitch(a.kind, background != null, SystemClock.elapsedRealtime() - a.startedAt)
         val url = streamUrl
+        // an HLS song is not finished on a connection of its own: that would need a second playlist reader
         if (budget == null || url == null || hlsMode) {
             if (budget == null && background != null) say(UiText.res(R.string.rec_background_busy))
             finish()
@@ -635,5 +738,7 @@ class TrackRecorder(
         private const val ARM_TIMEOUT_MS = 15 * 60 * 1000L
         private const val MAX_BYTES = 40L * 1024 * 1024
         private const val MIN_BYTES = 150_000L
+        /** a minute and more of 6-second segments */
+        private const val SEGMENTS_REMEMBERED = 32
     }
 }

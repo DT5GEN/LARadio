@@ -265,7 +265,6 @@
     <string name="rec_format_unsupported">Формат потока не поддерживается для записи</string>
     <string name="rec_started" formatted="true">● ПОШЛА ЗАПИСЬ: %1$s</string>
     <string name="rec_arm_timeout">Новая песня не началась за 15 минут — ожидание снято</string>
-    <string name="rec_hls">Станция вещает по HLS — запись таких станций пока не поддерживается</string>
     <string name="rec_station_format_unsupported">Формат потока этой станции не поддерживается для записи</string>
     <string name="rec_not_ready">Подождите: поток ещё подключается</string>
     <string name="rec_arm_after_jingle">Сейчас заставка или реклама — жду следующую песню (REC ещё раз — писать сразу)</string>
