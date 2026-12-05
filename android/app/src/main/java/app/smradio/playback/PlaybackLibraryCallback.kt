@@ -44,6 +44,8 @@ class PlaybackLibraryCallback(private val host: Host) : MediaLibrarySession.Call
         fun goLive()
         fun resetStationState(id: String?)
         fun playableIds(): Set<String>
+        /** REC / TXT in the notification and on the lock screen ([SessionButtonsController]); false: not ours */
+        fun sessionButton(action: String): Boolean
     }
 
     private val repo get() = host.container.catalogRepo
@@ -53,6 +55,7 @@ class PlaybackLibraryCallback(private val host: Host) : MediaLibrarySession.Call
     override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo): MediaSession.ConnectionResult {
         val commands = MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.buildUpon()
             .add(SessionCommand(PlaybackService.CMD_GO_LIVE, Bundle.EMPTY))
+            .apply { SessionButtonsController.COMMANDS.forEach { add(SessionCommand(it, Bundle.EMPTY)) } }
             .build()
         return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
             .setAvailableSessionCommands(commands)
@@ -65,11 +68,12 @@ class PlaybackLibraryCallback(private val host: Host) : MediaLibrarySession.Call
         customCommand: SessionCommand,
         args: Bundle,
     ): ListenableFuture<SessionResult> {
-        if (customCommand.customAction != PlaybackService.CMD_GO_LIVE) {
-            return Futures.immediateFuture(SessionResult(SessionError.ERROR_NOT_SUPPORTED))
+        if (customCommand.customAction == PlaybackService.CMD_GO_LIVE) {
+            host.goLive()
+            return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
         }
-        host.goLive()
-        return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+        if (host.sessionButton(customCommand.customAction)) return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+        return Futures.immediateFuture(SessionResult(SessionError.ERROR_NOT_SUPPORTED))
     }
 
     override fun onGetLibraryRoot(

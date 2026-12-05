@@ -254,6 +254,7 @@ class PlaybackService : MediaLibraryService() {
         appliedQuality = settings.quality
         player = buildPlayer(builtBuffer)
         session = MediaLibrarySession.Builder(this, player, PlaybackLibraryCallback(libraryHost)).build()
+        sessionButtons.start()
         netCallback = container.net.listen(handler) { onNetworkAvailable() }
         scope.launch { container.settings.state.collect { onSettingsChanged(it) } }
         scope.launch { container.sleep.endAtMs.collectLatest { end -> if (end != null) runSleepTimer(end) } }
@@ -273,7 +274,11 @@ class PlaybackService : MediaLibraryService() {
         override fun goLive() = this@PlaybackService.goLive()
         override fun resetStationState(id: String?) = this@PlaybackService.resetStationState(id)
         override fun playableIds(): Set<String> = this@PlaybackService.playableIds()
+        override fun sessionButton(action: String): Boolean = sessionButtons.handle(action)
     }
+
+    /** REC and TXT beside play/pause in the notification and on the lock screen (D-141). */
+    private val sessionButtons by lazy { SessionButtonsController(this, container, scope) { session } }
 
     /** Another app plays sound without asking for audio focus: duck or pause (hidden menu, D-122). */
     private val otherAudio by lazy {
@@ -479,6 +484,7 @@ class PlaybackService : MediaLibraryService() {
             putString(EXTRA_QUALITY, infoQuality)
             putString(EXTRA_TRACK, liveTrack)
         })
+        sessionButtons.onSong(player.currentMediaItem?.mediaId, liveTrack)
     }
 
     private fun resetStationState(stationId: String? = null) {

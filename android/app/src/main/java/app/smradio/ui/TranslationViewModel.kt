@@ -177,8 +177,8 @@ class TranslationViewModel(
     }
 }
 
-/** The target language in the app's private preferences; Russian until chosen. */
-private class PrefsLanguage(context: Context) : TranslationViewModel.LanguagePref {
+/** The target language in the app's private preferences; Russian until chosen (also read by the notification's TXT). */
+internal class PrefsLanguage(context: Context) : TranslationViewModel.LanguagePref {
     private val prefs = context.applicationContext.getSharedPreferences("translation", Context.MODE_PRIVATE)
     override fun get(): String = prefs.getString("language", null) ?: "ru"
     override fun set(code: String) { prefs.edit { putString("language", code) } }

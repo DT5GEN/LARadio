@@ -14,7 +14,6 @@ import app.smradio.ai.SongNotesStore
 import app.smradio.ai.SongPrompts
 import app.smradio.data.userText
 import app.smradio.debug.DebugLog
-import app.smradio.lyrics.SavedLyrics
 import app.smradio.lyrics.Song
 import app.smradio.text.UiText
 import kotlinx.coroutines.CoroutineDispatcher
@@ -140,7 +139,8 @@ class SongNotesViewModel(
     }
 
     companion object {
-        fun keyOf(kind: SongPrompts.Kind, song: Song, language: String) = "${SavedLyrics.keyOf(song.artist, song.title)}|${kind.id}|$language"
+        /** the same key the notification button uses ([app.smradio.ai.SongNoteKey]) */
+        fun keyOf(kind: SongPrompts.Kind, song: Song, language: String) = app.smradio.ai.SongNoteKey.of(kind, song, language)
 
         fun factory(container: AppContainer): ViewModelProvider.Factory = viewModelFactory {
             initializer { SongNotesViewModel(container.songExplainer, container.songNotes, autoOpen = { container.aiConfig.config.value.autoOpen }) }
