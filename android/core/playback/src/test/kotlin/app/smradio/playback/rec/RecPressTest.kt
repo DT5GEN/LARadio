@@ -16,7 +16,6 @@ class RecPressTest {
 
     private fun decide(
         current: Mark? = song,
-        hls: Boolean = false,
         format: Boolean = true,
         audio: Boolean = true,
         continuous: Boolean = false,
@@ -24,11 +23,9 @@ class RecPressTest {
         icy: Boolean = true,
         confirmed: Boolean = false,
         upcoming: Mark? = null,
-    ) = RecPress.decide(Input(hls, format, audio, continuous, wholeOnly, icy, current, confirmed, upcoming))
+    ) = RecPress.decide(Input(format, audio, continuous, wholeOnly, icy, current, confirmed, upcoming))
 
     @Test fun `a song that is playing is recorded`() = assertEquals(Decision.RECORD, decide())
-
-    @Test fun `hls stations cannot be recorded`() = assertEquals(Decision.HLS, decide(hls = true))
 
     @Test fun `unknown stream formats cannot be recorded`() = assertEquals(Decision.UNSUPPORTED, decide(format = false))
 

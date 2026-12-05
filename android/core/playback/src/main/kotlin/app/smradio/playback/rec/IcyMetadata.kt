@@ -10,13 +10,26 @@ object IcyMetadata {
     private val tritonText = Regex("text=\"(.*?)\"")
     private val tritonSpot = Regex("song_spot=\"(.*?)\"")
 
-    /** The StreamTitle of one metadata block (UTF-8, or Latin-1 when the bytes are not valid UTF-8), null if empty. */
+    /**
+     * The StreamTitle of one metadata block, null if empty. UTF-8; when the bytes are not valid UTF-8, a title whose
+     * letters are mostly bytes 0xC0–0xFF is Windows-1251 (Cyrillic stations, «Айсын FM» 06.12), otherwise Latin-1.
+     */
     fun streamTitle(raw: ByteArray): String? {
-        var text = String(raw, Charsets.UTF_8)
-        if (text.contains('�')) text = String(raw, Charsets.ISO_8859_1)
-        text = text.trimEnd('\u0000')
-        val title = (closed.find(text) ?: open.find(text))?.groupValues?.get(1)?.trim()
-        return title?.takeIf { it.isNotEmpty() }
+        val utf8 = String(raw, Charsets.UTF_8)
+        val validUtf8 = !utf8.contains('\ufffd')
+        val text = (if (validUtf8) utf8 else String(raw, Charsets.ISO_8859_1)).trimEnd('\u0000')
+        var title = (closed.find(text) ?: open.find(text))?.groupValues?.get(1)?.trim() ?: return null
+        if (!validUtf8 && mostlyHigh(title)) title = String(title.toByteArray(Charsets.ISO_8859_1), WINDOWS_1251)
+        return title.takeIf { it.isNotEmpty() }
+    }
+
+    private val WINDOWS_1251 = charset("windows-1251")
+
+    /** More than half of the letters are 0xC0–0xFF: single-byte Cyrillic, not Latin with a few accents. */
+    private fun mostlyHigh(latin1: String): Boolean {
+        val high = latin1.count { it.code >= 0xC0 }
+        val letters = high + latin1.count { it.code < 0x80 && it.isLetter() }
+        return letters > 0 && high * 2 > letters
     }
 
     private val iheartTitle = Regex("title=\"(.*?)\"")

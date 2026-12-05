@@ -6,8 +6,7 @@ object RecPress {
     data class Mark(val music: Boolean, val fromStart: Boolean)
 
     data class Input(
-        val hls: Boolean,
-        /** the stream is MP3/AAC/OGG */
+        /** the stream is MP3/AAC/OGG (an HLS station: its segments are understood, D-149) */
         val formatSupported: Boolean,
         /** some audio is already in the rolling buffer */
         val hasAudio: Boolean,
@@ -15,7 +14,7 @@ object RecPress {
         val continuous: Boolean,
         /** "whole songs only" mode */
         val wholeOnly: Boolean,
-        /** the station sends titles and at least one arrived */
+        /** the station sends titles (ICY or ID3) and at least one arrived */
         val titles: Boolean,
         /** the title mark at the listening position, null before the first mark */
         val current: Mark?,
@@ -26,7 +25,6 @@ object RecPress {
     )
 
     enum class Decision {
-        HLS,
         UNSUPPORTED,
         NOT_READY,
         /** wait for the next song and record it whole */
@@ -99,7 +97,6 @@ object RecPress {
         !recordingHere && currentStation != null && currentStation == backgroundStation
 
     fun decide(i: Input): Decision {
-        if (i.hls) return Decision.HLS
         if (!i.formatSupported) return Decision.UNSUPPORTED
         if (!i.hasAudio) return Decision.NOT_READY
         if (i.continuous) return Decision.RECORD

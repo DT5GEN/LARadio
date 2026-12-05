@@ -18,6 +18,9 @@ import app.smradio.AppContainer
 import app.smradio.MainActivity
 import app.smradio.R
 import app.smradio.debug.DebugLog
+import app.smradio.playback.rec.HlsLiveReader
+import app.smradio.playback.rec.HlsRoute
+import app.smradio.playback.rec.HlsSegmentDemux
 import app.smradio.playback.rec.RecSink
 import app.smradio.playback.rec.Recording
 import java.io.IOException
@@ -109,49 +112,69 @@ class ScheduledRecordingService : Service() {
             var failures = 0
             var si = 0
             var lastReport = 0L
+            fun running() = !job.cancelled && System.currentTimeMillis() < job.endMs
+
+            /** The file is opened on the first connection; a reconnection must bring the same format. */
+            fun sinkFor(ext: String, mime: String): Sink {
+                val current = sink ?: run {
+                    val label = SimpleDateFormat("d MMM HH:mm", Locale("ru")).format(Date(job.startMs))
+                    val base = RecSink.sanitize("${plan.stationName} ${SimpleDateFormat("yyyy-MM-dd HH-mm", Locale.US).format(Date(job.startMs))}")
+                    val opened = RecSink.open(this, base, getString(R.string.sched_file_title, plan.stationName, label), null, plan.stationName, ext, mime, ext == "mp3")
+                        ?: throw IllegalStateException("cannot create file")
+                    Sink(opened.first, opened.second, ext).also { sink = it }
+                }
+                if (current.ext != ext) throw IOException("format changed")
+                return current
+            }
+
+            fun wrote(n: Int) {
+                bytes += n
+                failures = 0
+                val t = System.currentTimeMillis()
+                if (t - lastReport > 5_000) { lastReport = t; container.runningShows.progress(plan.id, bytes) }
+            }
+
             if (streams.isEmpty()) DebugLog.e("Schedule", "${plan.stationName}: у станции нет потоков в каталоге")
-            while (!job.cancelled && System.currentTimeMillis() < job.endMs && streams.isNotEmpty() && failures < 40) {
+            while (running() && streams.isNotEmpty() && failures < 40) {
                 val stream = streams[si % streams.size]
                 try {
-                    val req = Request.Builder().url(stream.url)
-                        .header("User-Agent", AppContainer.USER_AGENT)
-                        .header("Icy-MetaData", "0")
-                        .build()
-                    val call = container.http.newCall(req)
-                    job.call = call
-                    call.execute().use { resp ->
-                        if (!resp.isSuccessful) throw IOException("HTTP ${resp.code}")
-                        DebugLog.i("Schedule", "${plan.stationName}: поток открыт · ${resp.header("Content-Type")} · ${stream.url}")
-                        val ct = (resp.header("Content-Type") ?: "").lowercase()
-                        val (ext, mime) = when {
-                            ct.contains("mpeg") || ct.contains("mp3") -> "mp3" to "audio/mpeg"
-                            ct.contains("aac") -> "aac" to "audio/aac"
-                            ct.contains("ogg") -> "ogg" to "audio/ogg"
-                            else -> throw IOException("unsupported stream: $ct")
+                    if (stream.format == "hls" || HlsRoute.of("", stream.url, hls = false, icy = false) == HlsRoute.Kind.MANIFEST) {
+                        // segments one after another, the playlist reloaded every few seconds (D-150)
+                        DebugLog.i("Schedule", "${plan.stationName}: поток HLS · ${stream.url}")
+                        HlsLiveReader(fetch = { url -> fetch(container, job, url) }).run(stream.url, ::running) { f, b, off, n ->
+                            val file = if (f == HlsSegmentDemux.Format.AAC) sinkFor("aac", "audio/aac") else sinkFor("mp3", "audio/mpeg")
+                            file.out.write(b, off, n)
+                            wrote(n)
                         }
-                        // the file is opened on the first connection; a reconnection must bring the same format
-                        val current = sink ?: run {
-                            val label = SimpleDateFormat("d MMM HH:mm", Locale("ru")).format(Date(job.startMs))
-                            val base = RecSink.sanitize("${plan.stationName} ${SimpleDateFormat("yyyy-MM-dd HH-mm", Locale.US).format(Date(job.startMs))}")
-                            val opened = RecSink.open(this, base, getString(R.string.sched_file_title, plan.stationName, label), null, plan.stationName, ext, mime, ext == "mp3")
-                                ?: throw IllegalStateException("cannot create file")
-                            Sink(opened.first, opened.second, ext).also { sink = it }
-                        }
-                        if (current.ext != ext) throw IOException("format changed")
-                        val src = (resp.body ?: throw IOException("empty response")).byteStream()
-                        val out = current.out
-                        while (!job.cancelled && System.currentTimeMillis() < job.endMs) {
-                            val n = src.read(buf)
-                            if (n < 0) break
-                            out.write(buf, 0, n)
-                            bytes += n
-                            failures = 0
-                            val t = System.currentTimeMillis()
-                            if (t - lastReport > 5_000) { lastReport = t; container.runningShows.progress(plan.id, bytes) }
+                    } else {
+                        val req = Request.Builder().url(stream.url)
+                            .header("User-Agent", AppContainer.USER_AGENT)
+                            .header("Icy-MetaData", "0")
+                            .build()
+                        val call = container.http.newCall(req)
+                        job.call = call
+                        call.execute().use { resp ->
+                            if (!resp.isSuccessful) throw IOException("HTTP ${resp.code}")
+                            DebugLog.i("Schedule", "${plan.stationName}: поток открыт · ${resp.header("Content-Type")} · ${stream.url}")
+                            val ct = (resp.header("Content-Type") ?: "").lowercase()
+                            val (ext, mime) = when {
+                                ct.contains("mpeg") || ct.contains("mp3") -> "mp3" to "audio/mpeg"
+                                ct.contains("aac") -> "aac" to "audio/aac"
+                                ct.contains("ogg") -> "ogg" to "audio/ogg"
+                                else -> throw IOException("unsupported stream: $ct")
+                            }
+                            val out = sinkFor(ext, mime).out
+                            val src = (resp.body ?: throw IOException("empty response")).byteStream()
+                            while (running()) {
+                                val n = src.read(buf)
+                                if (n < 0) break
+                                out.write(buf, 0, n)
+                                wrote(n)
+                            }
                         }
                     }
-                    if (!job.cancelled && System.currentTimeMillis() < job.endMs) {
-                        failures++ // server closed the stream: reconnect
+                    if (running()) {
+                        failures++ // the server closed the stream or the playlist ended: reconnect
                         Thread.sleep(1_000)
                     }
                 } catch (e: IllegalStateException) {
@@ -201,6 +224,17 @@ class ScheduledRecordingService : Service() {
         container.runningShows.finished(plan.id)
         updateNotification()
         finishIfIdle()
+    }
+
+    /** One HLS playlist or segment; the call is kept on [job] so that STOP cancels it. */
+    private fun fetch(container: AppContainer, job: Job, url: String): ByteArray {
+        val req = Request.Builder().url(url).header("User-Agent", AppContainer.USER_AGENT).build()
+        val call = container.http.newCall(req)
+        job.call = call
+        call.execute().use { resp ->
+            if (!resp.isSuccessful) throw IOException("HTTP ${resp.code}")
+            return (resp.body ?: throw IOException("empty response")).bytes()
+        }
     }
 
     private fun finishIfIdle() {

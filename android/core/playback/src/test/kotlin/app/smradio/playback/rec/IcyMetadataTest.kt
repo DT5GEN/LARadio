@@ -121,4 +121,11 @@ class IcyMetadataTest {
         assertTrue(IcyMetadata.isJunk(" - "))
         assertFalse(IcyMetadata.isJunk("Ice Cube - Check Yo Self"))
     }
+
+    // «Айсын FM» 06.12: the title came as «îòàíûì ñåí» — Windows-1251 read as Latin-1
+    @Test fun `windows-1251 cyrillic titles are decoded when the bytes are not utf-8`() =
+        assertEquals("Кино - Группа крови", IcyMetadata.streamTitle(block("StreamTitle='Кино - Группа крови';", charset("windows-1251"))))
+
+    @Test fun `a short windows-1251 title is decoded too`() =
+        assertEquals("Кино", IcyMetadata.streamTitle(block("StreamTitle='Кино';", charset("windows-1251"))))
 }
