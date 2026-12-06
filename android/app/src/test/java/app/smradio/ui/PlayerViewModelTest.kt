@@ -10,6 +10,7 @@ import app.smradio.data.Stream
 import app.smradio.lyrics.Song
 import app.smradio.playback.LastStation
 import app.smradio.playback.RadioPlayer
+import app.smradio.playback.SessionExtras
 import app.smradio.playback.RadioPlayer.State
 import app.smradio.playback.dsp.EqState
 import app.smradio.playback.dsp.Equalizer

@@ -72,43 +72,6 @@ class TrackRecorder(
     private val likedAgain: (title: String) -> Unit = {},
 ) : SongRecorder {
 
-    private enum class Fmt(val ext: String, val mime: String) {
-        MP3("mp3", "audio/mpeg"), AAC("aac", "audio/aac"), OGG("ogg", "audio/ogg")
-    }
-
-
-    private inner class Active(
-        val out: OutputStream,
-        val title: String?,
-        val partial: Boolean,
-        val kind: RecPress.Kind,
-        val startedAt: Long,
-        val meta: RecMeta?,
-        /** returns (file name, uri) when kept */
-        val close: (keep: Boolean) -> Pair<String, String>?,
-        val ext: String,
-        /** the ICY title heard when the recording started (the file title can be "Запись с 21:05") */
-        val song: String? = title,
-    ) {
-        var bytes = 0L
-        /** the song's length from the lyrics database: past it (and a margin) without a new title, the song is over */
-        @Volatile var expectedMs: Long? = null
-        private val gate = FrameGate(ext)
-        /** bytes dropped in front of the first whole audio frame */
-        val skipped: Int get() = gate.skipped
-
-        /** The first bytes are held back until a clean frame start is found, so the file begins with a whole frame. */
-        fun write(b: ByteArray, off: Int, n: Int) = gate.write(b, off, n, ::emit)
-
-        /** Called before closing: whatever is still held back goes to the file as it is. */
-        fun flushPending() = gate.flush(::emit)
-
-        private fun emit(b: ByteArray, off: Int, n: Int) {
-            out.write(b, off, n)
-            bytes += n
-        }
-    }
-
     override val state: StateFlow<RecState> get() = _state
     private val _state = MutableStateFlow(RecState())
 
@@ -124,7 +87,7 @@ class TrackRecorder(
 
     /** the last minutes of the station's audio with title marks ([StreamBuffer], plain Kotlin) */
     private val buf = StreamBuffer(CHUNK, BUFFER_MS, MAX_BYTES)
-    private var fmt: Fmt? = null
+    private var fmt: RecFormat? = null
     private var metaint = 0
     private var icyBitrate = 0
     private var icyName: String? = null
@@ -139,7 +102,7 @@ class TrackRecorder(
     /** HLS: bumped when the station or its stream changes, so a segment still loading from before is ignored */
     private var hlsGeneration = 0
     private var sawTitle = false
-    private var active: Active? = null
+    private var active: ActiveTake? = null
     private var message: UiText? = null
     private var armed: RecMeta? = null
     private var armedAt = 0L
@@ -291,12 +254,7 @@ class TrackRecorder(
                 if (active != null) finish()
                 buf.clear()
             }
-            fmt = when {
-                ct.contains("mpeg") || ct.contains("mp3") -> Fmt.MP3
-                ct.contains("aac") -> Fmt.AAC
-                ct.contains("ogg") -> Fmt.OGG
-                else -> null // playlists, video...
-            }
+            fmt = RecFormat.ofContentType(ct) // null: playlists, video...
             if (fmt != null) streamUrl = url
             metaint = metaintHeader?.toIntOrNull() ?: 0
             icyBitrate = br?.substringBefore(',')?.trim()?.toIntOrNull() ?: 0
@@ -359,11 +317,7 @@ class TrackRecorder(
     }
 
     private fun hlsAudio(format: HlsSegmentDemux.Format?, b: ByteArray, off: Int, n: Int) {
-        val f = when (format) {
-            HlsSegmentDemux.Format.AAC -> Fmt.AAC
-            HlsSegmentDemux.Format.MP3 -> Fmt.MP3
-            null -> return
-        }
+        val f = RecFormat.of(format) ?: return
         if (fmt != f) {
             if (fmt != null) {
                 // a quality switch to another codec: the buffer and the file cannot mix the two
@@ -374,7 +328,7 @@ class TrackRecorder(
             }
             fmt = f
         }
-        if (f == Fmt.AAC) hlsClock.feed(b, off, n)
+        if (f == RecFormat.AAC) hlsClock.feed(b, off, n)
         appendAudio(b, off, n)
     }
 
@@ -416,7 +370,7 @@ class TrackRecorder(
         armed = null
         val f = fmt ?: return say(UiText.res(R.string.rec_format_unsupported))
         val sink = openSink(m.title, meta.stationName ?: icyName, f) ?: return say(UiText.res(R.string.rec_file_failed))
-        active = Active(sink.first, m.title, partial = false, kind = RecPress.Kind.SONG, startedAt = SystemClock.elapsedRealtime(), meta = meta, close = sink.second, ext = f.ext)
+        active = ActiveTake(sink.first, m.title, partial = false, kind = RecPress.Kind.SONG, startedAt = SystemClock.elapsedRealtime(), meta = meta, close = sink.second, ext = f.ext)
         active?.let(::onSongStarted)
         buzz(150)
         say(UiText.res(R.string.rec_started, m.title))
@@ -513,7 +467,7 @@ class TrackRecorder(
         if (cont) say(UiText.res(R.string.rec_air_running))
 
         val sink = openSink(title, station, f) ?: return say(UiText.res(R.string.rec_file_failed))
-        val a = Active(sink.first, title, partial,
+        val a = ActiveTake(sink.first, title, partial,
             kind = when {
                 cont -> RecPress.Kind.AIR
                 cur != null -> RecPress.Kind.SONG
@@ -526,11 +480,11 @@ class TrackRecorder(
     }
 
     /** The user hears a song the metadata calls a jingle: record from the listening position until STOP. */
-    private fun startForced(meta: RecMeta?, station: String?, f: Fmt, playAbs: Long, cur: StreamMark?) {
+    private fun startForced(meta: RecMeta?, station: String?, f: RecFormat, playAbs: Long, cur: StreamMark?) {
         DebugLog.i("REC", "запись по решению пользователя: метка «${cur?.title}» считалась не песней")
         val title = context.getString(R.string.rec_title_from, clockNow())
         val sink = openSink(title, station, f) ?: return say(UiText.res(R.string.rec_file_failed))
-        val a = Active(sink.first, title, partial = true, kind = RecPress.Kind.UNTIL_NEXT_SONG, startedAt = SystemClock.elapsedRealtime(), meta = meta, close = sink.second, ext = f.ext, song = cur?.title)
+        val a = ActiveTake(sink.first, title, partial = true, kind = RecPress.Kind.UNTIL_NEXT_SONG, startedAt = SystemClock.elapsedRealtime(), meta = meta, close = sink.second, ext = f.ext, song = cur?.title)
         backfill(a, playAbs, buf.total)
         active = a
         say(UiText.res(R.string.rec_forced))
@@ -538,7 +492,7 @@ class TrackRecorder(
     }
 
     /** A song recording has started: ask its length; a song recorded again keeps its text by itself (D-154). */
-    private fun onSongStarted(a: Active) {
+    private fun onSongStarted(a: ActiveTake) {
         askLength(a)
         val title = a.song ?: return
         if (a.kind == RecPress.Kind.SONG && store.hasSong(title)) {
@@ -548,7 +502,7 @@ class TrackRecorder(
     }
 
     /** A song recording asks for the song's length, to end near it if the station sends no next title (D-136). */
-    private fun askLength(a: Active) {
+    private fun askLength(a: ActiveTake) {
         val title = a.song ?: return
         if (a.kind != RecPress.Kind.SONG) return
         try {
@@ -566,7 +520,7 @@ class TrackRecorder(
     }
 
     /** Copies [startAbs, stop) of the rolling buffer into the new file. */
-    private fun backfill(a: Active, startAbs: Long, stop: Long) = buf.copy(startAbs, stop, a::write)
+    private fun backfill(a: ActiveTake, startAbs: Long, stop: Long) = buf.copy(startAbs, stop, a::write)
 
     /** The same song recorded before: only the most complete take stays, the listener is told which (D-154). */
     private fun keepBestTake(recId: String) {
@@ -584,7 +538,7 @@ class TrackRecorder(
      * The listener switched away while recording (another station or a saved recording). The song is finished on a
      * connection of its own, so it does not end in the middle; at most one such recording runs at a time.
      */
-    private fun handOver(a: Active) {
+    private fun handOver(a: ActiveTake) {
         val budget = RecPress.afterSwitch(a.kind, background != null, SystemClock.elapsedRealtime() - a.startedAt)
         val url = streamUrl
         // an HLS song is not finished on a connection of its own: that would need a second playlist reader
@@ -602,7 +556,7 @@ class TrackRecorder(
     }
 
     /** Reads the old station on its own connection and keeps writing [a] until the song ends or [deadline]. */
-    private inner class Background(val a: Active, private val url: String, private val deadline: Long) : Runnable {
+    private inner class Background(val a: ActiveTake, private val url: String, private val deadline: Long) : Runnable {
         /** set by the user (stop button, or REC back on this station); checked after every read */
         @Volatile var stopRequested = false
 
@@ -616,7 +570,10 @@ class TrackRecorder(
                 http.newCall(request).execute().use { resp ->
                     val body = resp.body
                     if (!resp.isSuccessful || body == null) { reason = "станция ответила ${resp.code}"; return@use }
-                    reason = pump(body.byteStream(), resp.header("icy-metaint")?.toIntOrNull() ?: 0, resp.header("icy-name"))
+                    val pump = TailPump(a.ext, a.kind, a.song, resp.header("icy-name")) { app.smradio.decodeEntities(it) }
+                    reason = pump.pump(body.byteStream(), resp.header("icy-metaint")?.toIntOrNull() ?: 0, a::write, { stopRequested }) {
+                        SystemClock.elapsedRealtime() > deadline
+                    }
                 }
             } catch (t: Throwable) {
                 reason = "обрыв: ${t.message ?: t.javaClass.simpleName}"
@@ -625,35 +582,6 @@ class TrackRecorder(
                 DebugLog.i("REC", "фоновая запись «${a.title ?: "без названия"}» завершена: $reason")
                 if (background === this) background = null
                 save(a)
-            }
-        }
-
-        /** Copies audio into the file, skipping ICY metadata ([IcyDemux]); returns why it stopped. */
-        private fun pump(input: java.io.InputStream, metaint: Int, stationName: String?): String {
-            val chunk = ByteArray(16 * 1024)
-            // the new connection does not start on a frame boundary: join at the first whole frame
-            val seam = FrameGate(a.ext)
-            val icy = IcyDemux(metaint)
-            var first = true
-            var lastRaw: String? = null
-            var stop: String? = null
-            while (true) {
-                if (stopRequested) return "остановлено пользователем"
-                if (SystemClock.elapsedRealtime() > deadline) return "предел длительности"
-                val n = input.read(chunk)
-                if (n < 0) return "поток закончился"
-                icy.feed(chunk, 0, n, { b, o, len -> seam.write(b, o, len, a::write) }) { meta ->
-                    val raw = IcyMetadata.streamTitle(meta)
-                    if (raw != null && raw != lastRaw) {
-                        lastRaw = raw
-                        val t = IcyMetadata.classify(raw, stationName)
-                        val same = app.smradio.decodeEntities(t.text) == a.song
-                        if (RecPress.backgroundStops(a.kind, t.music, first, same)) stop = "новая метка эфира: «${t.text}»"
-                        first = false
-                    }
-                    stop == null
-                }
-                stop?.let { return it }
             }
         }
     }
@@ -665,15 +593,14 @@ class TrackRecorder(
     }
 
     /** Closes [a]'s file, indexes and verifies it. Under [lock]. */
-    private fun save(a: Active) {
+    private fun save(a: ActiveTake) {
         try { a.flushPending() } catch (t: Throwable) { DebugLog.e("REC", "запись хвоста не удалась", t) }
         val tooShort = a.bytes < MIN_BYTES
         val saved = try { a.close(!tooShort) } catch (t: Throwable) { DebugLog.e("REC", "закрытие файла не удалось", t); null }
         val name = saved?.first
         DebugLog.i("REC", "файл закрыт: записано ${a.bytes / 1024} КБ, обрезано до начала кадра ${a.skipped} Б, формат .${a.ext}, сохранён=${saved != null}")
         if (saved != null) {
-            val t = a.title ?: saved.first.substringBeforeLast('.')
-            val hasArtist = a.title != null && a.title.contains(" - ")
+            val parts = TakeTitle.split(a.title)
             val recId = "r" + System.currentTimeMillis()
             try {
                 store.add(
@@ -681,8 +608,8 @@ class TrackRecorder(
                         id = recId,
                         uri = saved.second,
                         fileName = saved.first,
-                        title = if (hasArtist) t.substringAfter(" - ") else t,
-                        artist = if (hasArtist) t.substringBefore(" - ") else null,
+                        title = parts.song ?: saved.first.substringBeforeLast('.'),
+                        artist = parts.artist,
                         stationId = a.meta?.stationId,
                         stationName = a.meta?.stationName ?: icyName ?: "",
                         genres = a.meta?.genres ?: emptyList(),
@@ -746,12 +673,10 @@ class TrackRecorder(
 
     // ------------------------------------------------------------------ output file
 
-    private fun openSink(title: String?, station: String?, f: Fmt): Pair<OutputStream, (Boolean) -> Pair<String, String>?>? {
-        val hasArtist = title != null && title.contains(" - ")
-        val artist = if (hasArtist) title!!.substringBefore(" - ").takeIf { it.isNotEmpty() } else null
-        val song = if (hasArtist) title!!.substringAfter(" - ") else title
+    private fun openSink(title: String?, station: String?, f: RecFormat): Pair<OutputStream, (Boolean) -> Pair<String, String>?>? {
+        val (artist, song) = TakeTitle.split(title)
         val base = RecSink.sanitize(title ?: "${station ?: "Radio"} ${SimpleDateFormat("yyyy-MM-dd HH-mm", Locale.US).format(Date())}")
-        return RecSink.open(context, base, song ?: base, artist, station, f.ext, f.mime, f == Fmt.MP3)
+        return RecSink.open(context, base, song ?: base, artist, station, f.ext, f.mime, f == RecFormat.MP3)
     }
 
     companion object {

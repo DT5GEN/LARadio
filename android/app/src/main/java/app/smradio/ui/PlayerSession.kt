@@ -1,6 +1,6 @@
 package app.smradio.ui
 
-import app.smradio.playback.PlaybackService
+import app.smradio.playback.SessionExtras
 
 /**
  * The connection to the playback service as the player screen sees it ([MediaSessionLink] over a Media3
@@ -33,16 +33,4 @@ data class SessionSnapshot(
     val durationMs: Long? = null,
     /** the player's error code name, null without an error */
     val error: String? = null,
-)
-
-/** What the service publishes beside the player ([PlaybackService] extras). */
-data class SessionExtras(
-    val errorStationId: String? = null,
-    val status: String = PlaybackService.STATUS_OK,
-    val kbps: Int = 0,
-    val format: String = "",
-    /** "high" / "medium" / "low" */
-    val quality: String = "",
-    /** the song from the stream metadata */
-    val track: String? = null,
 )

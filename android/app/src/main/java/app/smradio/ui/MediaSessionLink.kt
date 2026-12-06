@@ -9,6 +9,7 @@ import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import app.smradio.playback.PlaybackService
+import app.smradio.playback.SessionExtras
 import com.google.common.util.concurrent.ListenableFuture
 
 /** [PlayerSession] over a Media3 MediaController bound to [PlaybackService]. */
@@ -22,7 +23,7 @@ class MediaSessionLink(context: Context) : PlayerSession {
     override fun connect(onChange: () -> Unit, onExtras: (SessionExtras) -> Unit, onReady: (PlaybackActions) -> Unit) {
         val token = SessionToken(context, ComponentName(context, PlaybackService::class.java))
         val sessionListener = object : MediaController.Listener {
-            override fun onExtrasChanged(controller: MediaController, extras: Bundle) = onExtras(extrasOf(extras))
+            override fun onExtrasChanged(controller: MediaController, extras: Bundle) = onExtras(SessionExtras.from(extras))
         }
         val f = MediaController.Builder(context, token).setListener(sessionListener).buildAsync()
         future = f
@@ -60,13 +61,4 @@ class MediaSessionLink(context: Context) : PlayerSession {
         future?.let { MediaController.releaseFuture(it) }
         controller = null
     }
-
-    private fun extrasOf(b: Bundle) = SessionExtras(
-        errorStationId = b.getString(PlaybackService.EXTRA_ERROR_STATION),
-        status = b.getString(PlaybackService.EXTRA_STATUS) ?: PlaybackService.STATUS_OK,
-        kbps = b.getInt(PlaybackService.EXTRA_KBPS, 0),
-        format = b.getString(PlaybackService.EXTRA_FORMAT) ?: "",
-        quality = b.getString(PlaybackService.EXTRA_QUALITY) ?: "",
-        track = b.getString(PlaybackService.EXTRA_TRACK),
-    )
 }

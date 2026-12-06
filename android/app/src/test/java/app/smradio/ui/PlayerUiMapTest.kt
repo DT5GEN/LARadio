@@ -2,6 +2,7 @@ package app.smradio.ui
 
 import app.smradio.R
 import app.smradio.playback.PlaybackService
+import app.smradio.playback.SessionExtras
 import app.smradio.text.UiText
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

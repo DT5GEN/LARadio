@@ -84,24 +84,28 @@ flowchart LR
     CL[":core:lyrics<br/>LRC, синхронизация, абзацы"]
     CA[":core:ai<br/>запросы и резерв ИИ-сервисов"]
     CW[":core:weather<br/>погода, иней, протирание"]
+    CS[":core:skins<br/>фото шапки, раскладка"]
+    CI[":core:io<br/>атомарная запись файлов"]
   end
-  app --> CP & CL & CA & CW
+  app --> CP & CL & CA & CW & CS & CI
   app --> X[":xray<br/>сетевое ядро (AAR)"]
 ```
 
 Правило: логика, которую можно проверить без телефона, живёт в модулях `:core:*` (плагин `kotlin-jvm`, без
 `android.*` — сборка сама этого не допустит), а `:app` только соединяет её с Android: сервисы, экраны, файлы, сеть.
-Экраны получают зависимости через конструкторы ViewModel и интерфейсы (`RadioPlayer`, `PlanStore`,
-`RecordingLibrary`, `LyricsRepository`…), поэтому ViewModel тоже тестируются на JVM с подделками.
+Экраны получают зависимости через конструкторы ViewModel и интерфейсы (`PlayerSession`, `RadioPlayer`, `PlanStore`,
+`RecordingLibrary`, `LyricsRepository`…), поэтому все ViewModel, включая плеер, тестируются на JVM с подделками.
 
 | Модуль | Что внутри | Строк кода |
 |---|---|---|
-| `:app` | экраны Compose, ViewModel, `PlaybackService`, запись, хранилища | ~14 700 |
-| `:core:playback` | модель каталога, `RecoveryPolicy`, `StreamBuffer`, `IcyDemux`, `FrameGate`, `RecPress`, `RecPlan` | ~1 500 |
+| `:app` | экраны Compose, ViewModel, `PlaybackService`, запись, хранилища | ~16 700 |
+| `:core:playback` | модель каталога, `RecoveryPolicy`, `StreamBuffer`, `IcyDemux`, `FrameGate`, `RecPress`, `RecPlan`, HLS, `TailPump` | ~2 300 |
 | `:core:weather` | Open-Meteo, сила инея и запотевания, кристаллы, протирание, дыхание | ~900 |
 | `:core:ai` | тела запросов и разбор ответов трёх API, резерв, пути | ~500 |
 | `:core:lyrics` | LRCLIB, разбор LRC, синхронизация, абзацы, длина песни | ~400 |
-| `:xray` | нативная сетевая библиотека и её запуск | ~500 |
+| `:core:skins` | фото шапки с Wikimedia Commons, лицензии, раскладка полароидов и коллажа | ~300 |
+| `:core:io` | атомарная запись файлов | ~20 |
+| `:xray` | нативная сетевая библиотека, её запуск и разбор ссылок (с тестами) | ~550 |
 
 Ключевые решения с причинами — в журнале [docs/PROGRESS.md](docs/PROGRESS.md) (записи D-001…),
 концепция — [docs/CONCEPT.md](docs/CONCEPT.md).
@@ -112,7 +116,7 @@ flowchart LR
 
 ```bash
 cd android
-./gradlew testDebugUnitTest :core:weather:test :core:lyrics:test :core:ai:test :core:playback:test :core:io:test :core:skins:test   # ~525 тестов
+./gradlew testDebugUnitTest :core:weather:test :core:lyrics:test :core:ai:test :core:playback:test :core:io:test :core:skins:test   # ~750 тестов
 ./gradlew lintDebug          # строгий lint: новое замечание ломает сборку, старые — в app/lint-baseline.xml
 ./gradlew assembleDebug      # app/build/outputs/apk/debug/app-debug.apk
 ```
