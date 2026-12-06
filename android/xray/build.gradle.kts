@@ -31,4 +31,7 @@ dependencies {
     // downloaded into a local Maven repository by settings.gradle.kts
     implementation(libs.libv2ray)
     api(libs.kotlinx.serialization.json)
+
+    // the link parsing is plain Kotlin: its tests run on the JVM (./gradlew :xray:testDebugUnitTest)
+    testImplementation(libs.junit)
 }
