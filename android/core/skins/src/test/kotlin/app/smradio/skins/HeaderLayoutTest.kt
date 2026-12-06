@@ -52,4 +52,29 @@ class HeaderLayoutTest {
         assertEquals(HeaderSkin.POLAROID, HeaderSkin.of("POLAROID"))
         assertEquals(HeaderSkin.OFF, HeaderSkin.of("something else"))
     }
+
+    @Test fun `three polaroids are 15 percent larger than before`() =
+        assertEquals(1.25f / 3 * 1.15f, PolaroidLayout.frames(3, 1).first().size, 0.005f)
+
+    @Test fun `a wide low area makes the polaroids smaller so they fit its height`() {
+        for (f in PolaroidLayout.frames(3, 9, aspect = 2.5f)) assertTrue(f.top + f.size * PolaroidLayout.HEIGHT_RATIO * 2.5f <= 1.0001f)
+    }
+
+    private val quads = CollageLayout.quads(listOf(0.3f, 0.3f, 0.4f), width = 400f, height = 100f, gap = 6f)
+    private val dx = Math.tan(Math.toRadians(CollageLayout.SLANT_DEG.toDouble())).toFloat() * 50f
+
+    @Test fun `neighbouring collage photos are a gap apart at the top and the bottom`() {
+        for (i in 0 until quads.lastIndex) {
+            assertEquals(6f, quads[i + 1].topLeft - quads[i].topRight, 0.001f)
+            assertEquals(6f, quads[i + 1].bottomLeft - quads[i].bottomRight, 0.001f)
+        }
+    }
+
+    @Test fun `the gaps lean with the top further right`() =
+        assertEquals(2 * dx, quads[0].topRight - quads[0].bottomRight, 0.001f)
+
+    @Test fun `the collage covers the whole width`() {
+        assertTrue(quads.first().topLeft <= 0f && quads.first().bottomLeft <= 0f)
+        assertTrue(quads.last().topRight >= 400f && quads.last().bottomRight >= 400f)
+    }
 }
