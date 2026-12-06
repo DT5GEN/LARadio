@@ -30,6 +30,7 @@ import androidx.media3.session.MediaLibraryService.MediaLibrarySession
 import androidx.media3.session.MediaSession
 import app.smradio.App
 import app.smradio.AppContainer
+import app.smradio.R
 import app.smradio.data.BufferProfile
 import app.smradio.data.QualitySetting
 import app.smradio.data.Settings
@@ -119,8 +120,14 @@ class PlaybackService : MediaLibraryService() {
     }
 
     private val retryRunnable = Runnable {
-        execute(recovery.onRetryTimer(player.playWhenReady, streamCount(), isOnline()))
+        execute(recovery.onRetryTimer(player.playWhenReady, streamCount(), isOnline(), background = !container.visibility.visible.value))
     }
+
+    /**
+     * Paused because the network was gone for long in the background, or because Android refused the foreground
+     * (06.12 crash): playback goes on by itself when the app is opened again and the network is there.
+     */
+    private var pausedForNetwork = false
 
     private val statsTick = object : Runnable {
         override fun run() {
@@ -231,6 +238,7 @@ class PlaybackService : MediaLibraryService() {
             lastPlayWhenReady = playWhenReady
             val now = android.os.SystemClock.elapsedRealtime()
             if (playWhenReady) liveDelay.onResume(now) else liveDelay.onPause(now)
+            if (playWhenReady) pausedForNetwork = false
             if (!playWhenReady) {
                 // a voice message took the focus: play again when it ends (OtherAudio)
                 if (reason == Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS) otherAudio.focusLost(wasPlayWhenReady)
@@ -268,6 +276,29 @@ class PlaybackService : MediaLibraryService() {
         scope.launch { container.sleep.endAtMs.collectLatest { end -> if (end != null) runSleepTimer(end) } }
         handler.post(statsTick)
         otherAudio.start()
+        // Android 12+ refuses to bring a service back to the foreground from the background: pause instead of crashing
+        setListener(object : androidx.media3.session.MediaSessionService.Listener {
+            override fun onForegroundServiceStartNotAllowedException() {
+                DebugLog.e("Service", "система не дала вернуть воспроизведение на передний план из фона — пауза до открытия приложения")
+                pauseForNetwork()
+            }
+        })
+        scope.launch { container.visibility.visible.collect { if (it) resumeAfterNetworkPause() } }
+        scope.launch { container.runningShows.running.collect { handler.post { showNowPlaying() } } }
+    }
+
+    private fun pauseForNetwork() {
+        pausedForNetwork = true
+        player.pause()
+    }
+
+    /** The app is on screen again: what was paused for the network plays on (the foreground is allowed now). */
+    private fun resumeAfterNetworkPause() {
+        if (!pausedForNetwork || !isOnline() || player.currentMediaItem == null) return
+        pausedForNetwork = false
+        DebugLog.i("Player", "приложение открыто и сеть есть — продолжаю ${nameOf(currentId)}")
+        player.prepare()
+        player.play()
     }
 
     /** the colour of the interface (hidden menu): the cover is drawn in it */
@@ -280,7 +311,14 @@ class PlaybackService : MediaLibraryService() {
         val id = item?.mediaId
         if (id == null || MediaIds.isRecording(id)) { shown?.show(null); return }
         val name = findStation(id)?.name ?: item.mediaMetadata.title?.toString().orEmpty()
-        shown?.show(NowPlayingText.of(liveTrack, name, item.mediaMetadata.albumTitle?.toString()))
+        shown?.show(NowPlayingText.of(liveTrack, name, item.mediaMetadata.albumTitle?.toString()).withStatus(scheduledStatus()))
+    }
+
+    /** "● ЗАПИСЬ · station до 19:32" while a scheduled recording runs: the notification says what the app is busy with. */
+    private fun scheduledStatus(): String? {
+        val show = container.runningShows.running.value.firstOrNull() ?: return null
+        val until = java.text.SimpleDateFormat("HH:mm", java.util.Locale.US).format(java.util.Date(show.endMs))
+        return getString(R.string.notification_scheduled_recording, show.stationName, until)
     }
 
     /** The launcher's own intent: brings the running app to the front instead of opening a second copy. */
@@ -378,6 +416,7 @@ class PlaybackService : MediaLibraryService() {
 
     override fun onDestroy() {
         DebugLog.w("Service", "сервис воспроизведения уничтожен")
+        clearListener()
         handler.removeCallbacksAndMessages(null)
         otherAudio.stop()
         netCallback?.let { container.net.stopListening(it) }
@@ -581,6 +620,10 @@ class PlaybackService : MediaLibraryService() {
                 handler.postDelayed(timerOf(a.timer), a.delayMs)
             }
             is RecoveryAction.Disarm -> handler.removeCallbacks(timerOf(a.timer))
+            RecoveryAction.GiveUp -> {
+                DebugLog.w("Player", "сети нет ${RecoveryPolicy.OFFLINE_POLLS_IN_BACKGROUND * RecoveryPolicy.OFFLINE_POLL_MS / 60_000} мин, приложение свёрнуто — пауза; продолжу, когда приложение откроют (${nameOf(currentId)})")
+                pauseForNetwork()
+            }
             RecoveryAction.LowerQuality -> {
                 DebugLog.w("Player", "частые зависания: авто-качество снижено (cap=${recovery.autoCap})")
                 handler.post { applyBest() }

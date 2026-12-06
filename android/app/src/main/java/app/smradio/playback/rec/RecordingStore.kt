@@ -7,6 +7,7 @@ import android.provider.MediaStore
 import android.util.Log
 import app.smradio.debug.DebugLog
 import app.smradio.text.UiText
+import app.smradio.io.writeTextAtomically
 import java.io.File
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -36,6 +37,9 @@ data class Recording(
     val broken: Boolean = false,
 )
 
+/** How [SongTakes] compares this recording with other takes of the same song. */
+fun Recording.take() = SongTake(id, artist, title, durationSec, sizeBytes, partial, kind, broken, timeMs)
+
 /** Index of recordings (filesDir/recordings.json); the audio files themselves live in Music/SantaMonicaRadio. */
 /** Saved recordings as the screens see them ([RecordingStore] in the app, a fake in tests). */
 interface RecordingLibrary {
@@ -61,7 +65,7 @@ class RecordingStore(private val context: Context) : RecordingLibrary {
     @Synchronized
     private fun save(list: List<Recording>) {
         _items.value = list
-        try { file.writeText(json.encodeToString(serializer, list)) } catch (t: Throwable) { Log.w(TAG, "save failed", t) }
+        try { file.writeTextAtomically(json.encodeToString(serializer, list)) } catch (t: Throwable) { Log.w(TAG, "save failed", t) }
     }
 
     @Synchronized
@@ -123,6 +127,23 @@ class RecordingStore(private val context: Context) : RecordingLibrary {
         save(_items.value.filter { it.id != id })
     }
 
+    /**
+     * The song of [id] recorded more than once (D-154): the best take stays ([SongTakes]), the others are deleted.
+     * A file the system will not let the app delete (made before a reinstall) stays, with its entry. Returns what
+     * was deleted. Call off the main thread.
+     */
+    @Synchronized
+    fun keepBestTake(id: String): List<Recording> {
+        val doomed = SongTakes.losers(_items.value.map { it.take() }, id).toSet()
+        if (doomed.isEmpty()) return emptyList()
+        val deleted = _items.value.filter { it.id in doomed && deleteFile(it) }
+        if (deleted.isNotEmpty()) save(_items.value.filter { r -> deleted.none { it.id == r.id } })
+        return deleted
+    }
+
+    /** Is the song of this station title already among the recordings (D-154). */
+    fun hasSong(icyTitle: String): Boolean = SongTakes.inLibrary(_items.value.map { it.take() }, icyTitle)
+
     /** Drops entries whose file was deleted outside the app. Call off the main thread. */
     @Synchronized
     fun prune() {
@@ -139,13 +160,13 @@ class RecordingStore(private val context: Context) : RecordingLibrary {
         }
     } catch (t: Throwable) { false }
 
-    private fun deleteFile(r: Recording) {
-        try {
-            val uri = r.uri.toUri()
-            if (uri.scheme == "content") context.contentResolver.delete(uri, null, null) else File(uri.path ?: "").delete()
-        } catch (t: Throwable) {
-            Log.w(TAG, "delete failed", t)
-        }
+    /** False when the file could not be deleted. */
+    private fun deleteFile(r: Recording): Boolean = try {
+        val uri = r.uri.toUri()
+        if (uri.scheme == "content") context.contentResolver.delete(uri, null, null) > 0 else File(uri.path ?: "").delete()
+    } catch (t: Throwable) {
+        Log.w(TAG, "delete failed", t)
+        false
     }
 
     private companion object { const val TAG = "RecordingStore" }

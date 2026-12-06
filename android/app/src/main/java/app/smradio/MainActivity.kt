@@ -56,6 +56,7 @@ class MainActivity : ComponentActivity() {
     private val aiServicesViewModel: AiServicesViewModel by viewModels { AiServicesViewModel.factory((application as App).container) }
     private val weatherViewModel: WeatherViewModel by viewModels { WeatherViewModel.factory((application as App).container, application) }
     private val navViewModel: app.smradio.ui.nav.NavViewModel by viewModels()
+    private val headerSkinViewModel: app.smradio.ui.HeaderSkinViewModel by viewModels { app.smradio.ui.HeaderSkinViewModel.factory((application as App).container) }
 
     /** keeps the screen on while playing on the charger or in landscape, brighter on the charger (D-125) */
     private val screenKeeper by lazy {
@@ -113,6 +114,9 @@ class MainActivity : ComponentActivity() {
                                 DebugLog.i("Settings", "ярче на зарядке: $it")
                                 screenKeeper.check()
                             },
+                            header = headerSkinViewModel.state.collectAsState().value,
+                            onHeaderSkin = headerSkinViewModel::setSkin,
+                            onHeaderRotate = headerSkinViewModel::rotate,
                             otherAudio = otherAudio,
                             onOtherAudio = { otherAudio = it; audioPrefs.edit { putString(app.smradio.playback.PlaybackService.OTHER_AUDIO_KEY, it.name) } })
                         // the weather glass lies over every screen, the settings and the weather test included

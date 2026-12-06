@@ -78,7 +78,7 @@
 santa-monica-radio-pwa/
 ├── AGENTS.md, README.md
 ├── docs/            CONCEPT.md, PROGRESS.md, RELEASE.md, REVIEW.md, screenshots/
-├── android/         Gradle-проект: app, core/{playback,lyrics,ai,weather,io}, xray
+├── android/         Gradle-проект: app, core/{playback,lyrics,ai,weather,io,skins}, xray
 ├── catalog/         сборка и проверка каталога станций (Node.js + TypeScript), dist/stations.json
 ├── design/          tokens.json — цвета, полосы EQ, параметры визуализатора
 ├── legacy/          старые прототипы PWA — только для справки
@@ -89,7 +89,7 @@ santa-monica-radio-pwa/
 
 | Что | Команда |
 |-----|---------|
-| Тесты Android | `cd android && ./gradlew testDebugUnitTest :core:weather:test :core:lyrics:test :core:ai:test :core:playback:test :core:io:test` |
+| Тесты Android | `cd android && ./gradlew testDebugUnitTest :core:weather:test :core:lyrics:test :core:ai:test :core:playback:test :core:io:test :core:skins:test` |
 | Lint | `cd android && ./gradlew lintDebug` |
 | Debug-APK | `cd android && ./gradlew assembleDebug` или Run в Android Studio |
 | Релиз | тег `v*` → GitHub Actions; см. `docs/RELEASE.md` |

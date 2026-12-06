@@ -18,7 +18,7 @@ import app.smradio.R
 val LocalSegments = compositionLocalOf { SegmentStyle.OFF }
 
 /** DSEG7 Classic Bold by keshikan (SIL Open Font License 1.1, assets/licenses/DSEG-LICENSE.txt) */
-private val Dseg7 = FontFamily(Font(R.font.dseg7_classic_bold))
+internal val Dseg7 = FontFamily(Font(R.font.dseg7_classic_bold))
 
 /**
  * [text] on the segment display — the unlit "8"s faintly behind, the lit segments glowing — when the style is on

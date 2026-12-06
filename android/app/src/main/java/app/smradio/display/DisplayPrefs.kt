@@ -2,15 +2,17 @@ package app.smradio.display
 
 import android.content.Context
 import androidx.core.content.edit
+import app.smradio.skins.HeaderSkin
+import app.smradio.skins.HeaderSkinStore
 import app.smradio.ui.SegmentStyle
 import app.smradio.ui.UiPalette
 
 /**
  * The look settings of the hidden menu in one place (the interface colour, the segment display, brighter on the
- * charger): the activity, the playback service (the player cover is drawn in the interface colour) and the screen
- * keeper read the same keys.
+ * charger) and the header look of the settings (D-151): the activity, the playback service (the player cover is drawn
+ * in the interface colour) and the screen keeper read the same keys.
  */
-class DisplayPrefs(context: Context) {
+class DisplayPrefs(context: Context) : HeaderSkinStore {
     private val prefs = context.applicationContext.getSharedPreferences("display", Context.MODE_PRIVATE)
 
     var palette: UiPalette
@@ -21,6 +23,10 @@ class DisplayPrefs(context: Context) {
         get() = SegmentStyle.of(prefs.getString(SEGMENTS, null))
         set(v) = prefs.edit { putString(SEGMENTS, v.name) }
 
+    override var headerSkin: HeaderSkin
+        get() = HeaderSkin.of(prefs.getString(HEADER_SKIN, null))
+        set(v) = prefs.edit { putString(HEADER_SKIN, v.name) }
+
     var boostOnCharge: Boolean
         get() = prefs.getBoolean(BOOST, false)
         set(v) = prefs.edit { putBoolean(BOOST, v) }
@@ -29,5 +35,6 @@ class DisplayPrefs(context: Context) {
         const val PALETTE = "palette"
         const val SEGMENTS = "segments"
         const val BOOST = "boost_on_charge"
+        const val HEADER_SKIN = "header_skin"
     }
 }

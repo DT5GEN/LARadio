@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -33,6 +34,8 @@ import app.smradio.data.Catalog
 import app.smradio.data.Genre
 import app.smradio.data.Region
 import app.smradio.data.Station
+import app.smradio.skins.HeaderSkin
+import kotlinx.coroutines.delay
 
 @Composable
 internal fun HomeScreen(
@@ -51,11 +54,14 @@ internal fun HomeScreen(
     onPlay: (Station, List<Station>) -> Unit,
     onFavorite: (String) -> Unit,
     onOfficial: (String) -> Unit,
+    /** the header look with its photos (D-151) */
+    header: HeaderSkinUi = HeaderSkinUi(),
+    onHeaderRotate: () -> Unit = {},
 ) {
     val favStations = catalog.stations.filter { it.id in favorites }
     Column(Modifier.fillMaxSize()) {
     // pinned: title and buttons stay in place, only the lists below scroll
-    if (!landscape) HomeHeader(onRecs, onCountries, onCar, onSettings)
+    if (!landscape) HomeHeader(onRecs, onCountries, onCar, onSettings, header, onHeaderRotate)
     LazyColumn(
         modifier = Modifier.weight(1f).fillMaxWidth(),
         contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 8.dp),
@@ -93,37 +99,84 @@ internal fun HomeScreen(
 }
 
 @Composable
-internal fun HomeHeader(onRecs: () -> Unit, onCountries: () -> Unit, onCar: () -> Unit, onSettings: () -> Unit) {
+internal fun HomeHeader(
+    onRecs: () -> Unit,
+    onCountries: () -> Unit,
+    onCar: () -> Unit,
+    onSettings: () -> Unit,
+    header: HeaderSkinUi = HeaderSkinUi(),
+    onHeaderRotate: () -> Unit = {},
+) {
+    // the photos change every few hours: look again now and then while the screen is seen (asleep in the background)
+    val onScreen = LocalOnScreen.current
+    LaunchedEffect(header.skin) {
+        while (header.skin != HeaderSkin.OFF) {
+            onScreen.awaitOnScreen()
+            onHeaderRotate()
+            delay(ROTATE_CHECK_MS)
+        }
+    }
     // the first line (tagline left, clock and battery right) is allowed into the camera cut-out band: the camera sits
     // in the middle and both texts stay at the sides; the title and the buttons start below the cut-out
     val band = topBandHeight()
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+    val photos = header.shown
+    val art = header.skin != HeaderSkin.OFF && photos.isNotEmpty()
+    Column(Modifier.fillMaxWidth()) {
         // tagline, clock and battery stand on one baseline: the segment font sits higher in its box than the
-        // monospace one, so centring them put the clock above the line (D-126)
-        Row(Modifier.fillMaxWidth().padding(top = 4.dp)) {
+        // monospace one, so centring them put the clock above the line (D-126); always on the plain background (D-153)
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 4.dp)) {
             Text(T.TAGLINE, color = Sand, fontFamily = FontFamily.Monospace, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f).alignByBaseline())
             RetroStatus(Modifier.alignByBaseline())
         }
         Spacer(Modifier.height(maxOf(band - 20.dp, 2.dp)))
-        Text("Santa Monica Radio", color = Sand, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
-        // three equal tiles, edge to edge: the same side margins as the lists below, the same gap as the country tabs
-        Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            for ((label, action) in listOf(T.RECORDINGS to onRecs, T.CAR to onCar, T.SETTINGS to onSettings)) {
-                Box(
-                    Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(10.dp))
-                        .border(BorderStroke(1.dp, Line), RoundedCornerShape(10.dp))
-                        .clickable(onClick = action)
-                        .padding(vertical = 12.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(label, color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 11.sp, maxLines = 1, softWrap = false)
+        Box(Modifier.fillMaxWidth()) {
+            // the collage fills the art band and reaches half-way down the buttons, which lie on its edge (D-153)
+            if (art && header.skin == HeaderSkin.COLLAGE) HeaderCollage(photos, Modifier.matchParentSize().padding(bottom = COLLAGE_UNDER_BUTTONS))
+            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                when {
+                    !art -> Text("Santa Monica Radio", color = Sand, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
+                    // both looks are exactly as high, so the buttons never move when the look changes (D-153)
+                    header.skin == HeaderSkin.POLAROID -> Row(Modifier.fillMaxWidth().height(ART_HEIGHT), verticalAlignment = Alignment.CenterVertically) {
+                        // the title in three lines on the left, the polaroids lie to the right of it
+                        Text("Santa Monica\nRadio", color = Sand, fontSize = 30.sp, lineHeight = 32.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(0.45f))
+                        HeaderPolaroids(photos, Modifier.weight(0.55f).height(ART_HEIGHT).padding(vertical = 4.dp))
+                    }
+                    else -> Box(Modifier.fillMaxWidth().height(ART_HEIGHT)) {
+                        Text("Santa Monica Radio", color = Sand, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(top = 4.dp))
+                    }
+                }
+                // three equal tiles, edge to edge: the same side margins as the lists below, the same gap as the country tabs
+                Row(Modifier.fillMaxWidth().padding(top = if (art) 4.dp else 8.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for ((label, action) in listOf(T.RECORDINGS to onRecs, T.CAR to onCar, T.SETTINGS to onSettings)) {
+                        Box(
+                            Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(10.dp))
+                                // an opaque tile: the collage must not show through the buttons
+                                .background(Bg)
+                                .border(BorderStroke(1.dp, Line), RoundedCornerShape(10.dp))
+                                .clickable(onClick = action)
+                                .padding(vertical = 12.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(label, color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 11.sp, maxLines = 1, softWrap = false)
+                        }
+                    }
                 }
             }
         }
     }
 }
+
+/** the band of the photos: the polaroids with the three-line title, or the collage with the title on top */
+private val ART_HEIGHT = 116.dp
+
+/** the bottom padding of the button row and half a button: the collage ends in the middle of the buttons */
+private val COLLAGE_UNDER_BUTTONS = 27.dp
+
+
+/** how often the header checks whether the next photos are due (they change every few hours) */
+private const val ROTATE_CHECK_MS = 10 * 60 * 1000L
 
 @Composable
 internal fun GenreScreen(

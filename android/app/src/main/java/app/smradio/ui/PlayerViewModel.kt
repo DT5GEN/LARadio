@@ -53,6 +53,8 @@ data class PlayerUi(
     val missedSec: Int = 0,
     /** the controls currently belong to a saved recording, not to the radio */
     val fromRecording: Boolean = false,
+    /** the radio is switched off (play held long, D-153): nothing plays or loads */
+    val off: Boolean = false,
 )
 
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
@@ -199,6 +201,7 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
             info = streamInfo(),
             behindSec = LiveStats.behindSec.value,
             missedSec = LiveStats.missedSec.value,
+            off = recId == null && actions?.isOff() == true,
         )
     }
 
@@ -273,6 +276,15 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
         DebugLog.i("UI", "удержание ▶: в прямой эфир (отставание ${_ui.value.behindSec} с)")
         errorStationId = null
         a.goLive()
+    }
+
+    /** Play held long: the radio is switched off; a song being recorded is saved first. */
+    fun powerOff() {
+        val a = actions ?: return
+        DebugLog.i("UI", "долгое удержание ▶: радио выключено")
+        if (container.recorder.state.value.recording) container.recorder.toggle(null)
+        errorStationId = null
+        a.powerOff()
     }
 
     fun next() { DebugLog.i("UI", "нажато ⏭"); actions?.next() }

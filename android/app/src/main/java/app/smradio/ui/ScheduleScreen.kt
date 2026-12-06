@@ -1,7 +1,5 @@
 package app.smradio.ui
 
-import android.app.DatePickerDialog
-import android.app.TimePickerDialog
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -36,7 +34,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -100,205 +97,196 @@ fun ScheduleScreen(
     var editingId by rememberSaveable { mutableStateOf<String?>(null) }
     var station by remember { mutableStateOf<Station?>(null) }
     var startMs by remember { mutableLongStateOf(defaultStart()) }
+    var pickStart by remember { mutableStateOf(false) }
     var duration by rememberSaveable { mutableIntStateOf(60) }
     var repeat by rememberSaveable { mutableStateOf(Repeat.NONE) }
     var pickRegion by rememberSaveable { mutableStateOf<String?>(null) }
     var query by rememberSaveable { mutableStateOf("") }
 
-    Column(Modifier.fillMaxSize().background(Bg)) {
-        if (!landscape) {
-            Text(
-                if (mode == "list") stringResource(R.string.back_caps) else stringResource(R.string.cancel_back), color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 14.sp,
-                modifier = Modifier
-                    .topInset()
-                    .padding(horizontal = 8.dp, vertical = 6.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .clickable { if (mode == "list") onBack() else mode = "list" }
-                    .padding(horizontal = 10.dp, vertical = 12.dp),
-            )
-        }
-        Text(
-            when (mode) {
-                "pick" -> stringResource(R.string.schedule_pick_title)
-                "form" -> stringResource(if (editingId != null) R.string.schedule_edit_title else R.string.schedule_form_title)
-                else -> stringResource(R.string.schedule_title)
-            },
-            color = TextMain, fontSize = if (landscape) 22.sp else 28.sp, fontWeight = FontWeight.ExtraBold,
-            modifier = Modifier.padding(horizontal = 16.dp),
-        )
-
-        when (mode) {
-            "pick" -> {
-                val region = pickRegion ?: StationPicker.startRegion(tabs.map { it.id }, playingRegion)
-                val sections = remember(catalog, region, query, favorites) {
-                    StationPicker.sections(catalog.stations, catalog.genres, region, query, favorites)
-                }
-                val genreName = remember(catalog) { catalog.genres.associate { it.id to it.nameRu } }
-                val flagOf = remember(catalog, tabs) { (catalog.regions + tabs).associate { it.id to it.flag } }
-                Row(
-                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    for (t in tabs) FilterChip("${t.flag} ${t.nameRu.ifEmpty { t.name }}".trim(), region == t.id, Lit) { pickRegion = t.id }
-                    FilterChip(stringResource(R.string.schedule_all_countries), region == StationPicker.ALL, Sand) { pickRegion = StationPicker.ALL }
-                }
-                OutlinedTextField(
-                    query, { query = it }, singleLine = true,
-                    label = { Text(stringResource(R.string.schedule_search)) },
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedTextColor = TextMain, unfocusedTextColor = TextMain,
-                        focusedBorderColor = Lit, unfocusedBorderColor = Line,
-                        focusedLabelColor = Lit, unfocusedLabelColor = Muted, cursorColor = Lit,
-                    ),
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+    Box(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize().background(Bg)) {
+            if (!landscape) {
+                Text(
+                    if (mode == "list") stringResource(R.string.back_caps) else stringResource(R.string.cancel_back), color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 14.sp,
+                    modifier = Modifier
+                        .topInset()
+                        .padding(horizontal = 8.dp, vertical = 6.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable { if (mode == "list") onBack() else mode = "list" }
+                        .padding(horizontal = 10.dp, vertical = 12.dp),
                 )
-                LazyColumn(
-                    Modifier.weight(1f).fillMaxWidth(),
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    if (sections.isEmpty()) {
-                        item { Text(stringResource(R.string.schedule_nothing_found), color = Muted, fontSize = 14.sp, modifier = Modifier.padding(top = 12.dp)) }
-                    }
-                    for (sec in sections) {
-                        val key = "${sec.kind}-${sec.genreId}"
-                        item(key = "h-$key") {
-                            val title = when (sec.kind) {
-                                StationPicker.Kind.FAVORITES -> stringResource(R.string.schedule_favorites)
-                                StationPicker.Kind.GENRE -> genreName[sec.genreId].orEmpty().uppercase()
-                                StationPicker.Kind.OTHER -> stringResource(R.string.schedule_other)
-                                StationPicker.Kind.RESULTS -> stringResource(R.string.schedule_found, sec.stations.size)
-                            }
-                            Text(title, color = Muted, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
-                        }
-                        items(sec.stations, key = { "$key-${it.id}" }) { st ->
-                            Row(
-                                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Panel2)
-                                    .clickable { station = st; mode = "form" }.padding(horizontal = 14.dp, vertical = 14.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                val flag = if (region == StationPicker.ALL) flagOf[st.region].orEmpty() else ""
-                                Text("$flag ${st.name}".trim(), color = TextMain, fontWeight = FontWeight.Bold, fontSize = 15.sp, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text(st.frequency, color = Muted, fontFamily = FontFamily.Monospace, fontSize = 12.sp)
-                            }
-                        }
-                    }
-                }
             }
-            "form" -> {
-                val ctx = LocalContext.current
-                val st = station
-                Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp)) {
-                    Label(stringResource(R.string.schedule_label_station))
-                    Field(st?.name ?: stringResource(R.string.schedule_pick)) { mode = "pick" }
-                    Spacer(Modifier.height(16.dp))
+            Text(
+                when (mode) {
+                    "pick" -> stringResource(R.string.schedule_pick_title)
+                    "form" -> stringResource(if (editingId != null) R.string.schedule_edit_title else R.string.schedule_form_title)
+                    else -> stringResource(R.string.schedule_title)
+                },
+                color = TextMain, fontSize = if (landscape) 22.sp else 28.sp, fontWeight = FontWeight.ExtraBold,
+                modifier = Modifier.padding(horizontal = 16.dp),
+            )
 
-                    Label(stringResource(R.string.schedule_label_start))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Box(Modifier.weight(1f)) {
-                            Field(SimpleDateFormat("EEE d MMM", Locale("ru")).format(Date(startMs))) {
-                                val c = Calendar.getInstance().apply { timeInMillis = startMs }
-                                DatePickerDialog(ctx, { _, y, m, d ->
-                                    startMs = Calendar.getInstance().apply { timeInMillis = startMs; set(y, m, d) }.timeInMillis
-                                }, c.get(Calendar.YEAR), c.get(Calendar.MONTH), c.get(Calendar.DAY_OF_MONTH)).show()
-                            }
-                        }
-                        Box(Modifier.weight(1f)) {
-                            Field(SimpleDateFormat("HH:mm", Locale.US).format(Date(startMs))) {
-                                val c = Calendar.getInstance().apply { timeInMillis = startMs }
-                                TimePickerDialog(ctx, { _, h, mi ->
-                                    startMs = Calendar.getInstance().apply {
-                                        timeInMillis = startMs; set(Calendar.HOUR_OF_DAY, h); set(Calendar.MINUTE, mi)
-                                        set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
-                                    }.timeInMillis
-                                }, c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE), true).show()
-                            }
-                        }
+            when (mode) {
+                "pick" -> {
+                    val region = pickRegion ?: StationPicker.startRegion(tabs.map { it.id }, playingRegion)
+                    val sections = remember(catalog, region, query, favorites) {
+                        StationPicker.sections(catalog.stations, catalog.genres, region, query, favorites)
                     }
-                    Spacer(Modifier.height(16.dp))
-
-                    Label(stringResource(R.string.schedule_label_duration))
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        for (d in DURATIONS) FilterChip("$d", duration == d, Lit) { duration = d }
-                    }
-                    Spacer(Modifier.height(16.dp))
-
-                    Label(stringResource(R.string.schedule_label_repeat))
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            for ((name, v) in REPEATS.take(2)) FilterChip(stringResource(name), repeat == v, Sand) { repeat = v }
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            for ((name, v) in REPEATS.drop(2)) FilterChip(stringResource(name), repeat == v, Sand) { repeat = v }
-                        }
-                    }
-                    Spacer(Modifier.height(16.dp))
-
-                    val kbps = st?.streams?.maxOfOrNull { it.bitrate ?: 0 }?.takeIf { it > 0 } ?: 128
-                    val mb = kbps * 60L * duration / 8 / 1000
-                    val past = repeat == Repeat.NONE && startMs + duration * 60_000L < System.currentTimeMillis()
-                    Text(
-                        stringResource(R.string.schedule_size_note, mb),
-                        color = Muted, fontSize = 12.sp, fontFamily = FontFamily.Monospace,
-                    )
-                    if (past) Text(stringResource(R.string.schedule_past), color = ErrorRed, fontSize = 12.sp, fontFamily = FontFamily.Monospace, modifier = Modifier.padding(top = 6.dp))
-                    Spacer(Modifier.height(16.dp))
-                    val ok = st != null && !past
-                    Box(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(if (ok) Lit else Dim)
-                            .clickable(enabled = ok) {
-                                val chosen = st ?: return@clickable
-                                val plan = RecPlan(
-                                    id = editingId ?: ("p" + System.currentTimeMillis()),
-                                    stationId = chosen.id, stationName = chosen.name, genres = chosen.genres,
-                                    startMs = startMs, durationMin = duration, repeat = repeat,
-                                )
-                                if (editingId != null) onUpdate(plan) else onAdd(plan)
-                                editingId = null
-                                mode = "list"
-                            }
-                            .padding(vertical = 14.dp),
-                        contentAlignment = Alignment.Center,
+                    val genreName = remember(catalog) { catalog.genres.associate { it.id to it.nameRu } }
+                    val flagOf = remember(catalog, tabs) { (catalog.regions + tabs).associate { it.id to it.flag } }
+                    Row(
+                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Text(stringResource(R.string.save), color = Bg, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
+                        for (t in tabs) FilterChip("${t.flag} ${t.nameRu.ifEmpty { t.name }}".trim(), region == t.id, Lit) { pickRegion = t.id }
+                        FilterChip(stringResource(R.string.schedule_all_countries), region == StationPicker.ALL, Sand) { pickRegion = StationPicker.ALL }
                     }
-                }
-            }
-            else -> {
-                Box(
-                    Modifier.padding(horizontal = 16.dp, vertical = 10.dp).clip(RoundedCornerShape(12.dp)).background(Lit)
-                        .clickable { editingId = null; startMs = defaultStart(); mode = if (station == null) "pick" else "form" }
-                        .padding(horizontal = 18.dp, vertical = 12.dp),
-                ) {
-                    Text(stringResource(R.string.schedule_new), color = Bg, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
-                }
-                for (show in running) RunningRow(show, onStopRunning)
-                if (plans.isEmpty() && running.isEmpty()) {
-                    Text(
-                        stringResource(R.string.schedule_empty),
-                        color = Muted, fontFamily = FontFamily.Monospace, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 16.dp),
+                    OutlinedTextField(
+                        query, { query = it }, singleLine = true,
+                        label = { Text(stringResource(R.string.schedule_search)) },
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = TextMain, unfocusedTextColor = TextMain,
+                            focusedBorderColor = Lit, unfocusedBorderColor = Line,
+                            focusedLabelColor = Lit, unfocusedLabelColor = Muted, cursorColor = Lit,
+                        ),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
                     )
-                } else {
                     LazyColumn(
                         Modifier.weight(1f).fillMaxWidth(),
-                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        items(plans, key = { it.id }) { p ->
-                            PlanRow(p, onToggle = { onToggle(p) }, onDelete = { onDelete(p) }, onEdit = {
-                                // open the form with this plan's values (D-135)
-                                editingId = p.id
-                                station = catalog.stations.find { it.id == p.stationId } ?: Station(p.stationId, p.stationName, genres = p.genres)
-                                startMs = p.nextStart(System.currentTimeMillis()) ?: p.startMs
-                                duration = p.durationMin
-                                repeat = p.repeat
-                                mode = "form"
-                            })
+                        if (sections.isEmpty()) {
+                            item { Text(stringResource(R.string.schedule_nothing_found), color = Muted, fontSize = 14.sp, modifier = Modifier.padding(top = 12.dp)) }
+                        }
+                        for (sec in sections) {
+                            val key = "${sec.kind}-${sec.genreId}"
+                            item(key = "h-$key") {
+                                val title = when (sec.kind) {
+                                    StationPicker.Kind.FAVORITES -> stringResource(R.string.schedule_favorites)
+                                    StationPicker.Kind.GENRE -> genreName[sec.genreId].orEmpty().uppercase()
+                                    StationPicker.Kind.OTHER -> stringResource(R.string.schedule_other)
+                                    StationPicker.Kind.RESULTS -> stringResource(R.string.schedule_found, sec.stations.size)
+                                }
+                                Text(title, color = Muted, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
+                            }
+                            items(sec.stations, key = { "$key-${it.id}" }) { st ->
+                                Row(
+                                    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Panel2)
+                                        .clickable { station = st; mode = "form" }.padding(horizontal = 14.dp, vertical = 14.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    val flag = if (region == StationPicker.ALL) flagOf[st.region].orEmpty() else ""
+                                    Text("$flag ${st.name}".trim(), color = TextMain, fontWeight = FontWeight.Bold, fontSize = 15.sp, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(st.frequency, color = Muted, fontFamily = FontFamily.Monospace, fontSize = 12.sp)
+                                }
+                            }
+                        }
+                    }
+                }
+                "form" -> {
+                    val st = station
+                    Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp)) {
+                        Label(stringResource(R.string.schedule_label_station))
+                        Field(st?.name ?: stringResource(R.string.schedule_pick)) { mode = "pick" }
+                        Spacer(Modifier.height(16.dp))
+
+                        Label(stringResource(R.string.schedule_label_start))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Box(Modifier.weight(1f)) {
+                                Field(SimpleDateFormat("EEE d MMM", Locale("ru")).format(Date(startMs))) { pickStart = true }
+                            }
+                            Box(Modifier.weight(1f)) {
+                                Field(SimpleDateFormat("HH:mm", Locale.US).format(Date(startMs))) { pickStart = true }
+                            }
+                        }
+                        Spacer(Modifier.height(16.dp))
+
+                        Label(stringResource(R.string.schedule_label_duration))
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            for (d in DURATIONS) FilterChip("$d", duration == d, Lit) { duration = d }
+                        }
+                        Spacer(Modifier.height(16.dp))
+
+                        Label(stringResource(R.string.schedule_label_repeat))
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                for ((name, v) in REPEATS.take(2)) FilterChip(stringResource(name), repeat == v, Sand) { repeat = v }
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                for ((name, v) in REPEATS.drop(2)) FilterChip(stringResource(name), repeat == v, Sand) { repeat = v }
+                            }
+                        }
+                        Spacer(Modifier.height(16.dp))
+
+                        val kbps = st?.streams?.maxOfOrNull { it.bitrate ?: 0 }?.takeIf { it > 0 } ?: 128
+                        val mb = kbps * 60L * duration / 8 / 1000
+                        val past = repeat == Repeat.NONE && startMs + duration * 60_000L < System.currentTimeMillis()
+                        if (past) Text(stringResource(R.string.schedule_past), color = ErrorRed, fontSize = 12.sp, fontFamily = FontFamily.Monospace, modifier = Modifier.padding(bottom = 8.dp))
+                        val ok = st != null && !past
+                        Box(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(if (ok) Lit else Dim)
+                                .clickable(enabled = ok) {
+                                    val chosen = st ?: return@clickable
+                                    val plan = RecPlan(
+                                        id = editingId ?: ("p" + System.currentTimeMillis()),
+                                        stationId = chosen.id, stationName = chosen.name, genres = chosen.genres,
+                                        startMs = startMs, durationMin = duration, repeat = repeat,
+                                    )
+                                    if (editingId != null) onUpdate(plan) else onAdd(plan)
+                                    editingId = null
+                                    mode = "list"
+                                }
+                                .padding(vertical = 14.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(stringResource(R.string.save), color = Bg, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
+                        }
+                        // the size under the button: the button is what a first-time user must see (user 06.12)
+                        Text(
+                            stringResource(R.string.schedule_size_note, mb),
+                            color = Muted, fontSize = 12.sp, fontFamily = FontFamily.Monospace, modifier = Modifier.padding(top = 8.dp),
+                        )
+                    }
+                }
+                else -> {
+                    Box(
+                        Modifier.padding(horizontal = 16.dp, vertical = 10.dp).clip(RoundedCornerShape(12.dp)).background(Lit)
+                            .clickable { editingId = null; startMs = defaultStart(); mode = if (station == null) "pick" else "form" }
+                            .padding(horizontal = 18.dp, vertical = 12.dp),
+                    ) {
+                        Text(stringResource(R.string.schedule_new), color = Bg, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
+                    }
+                    for (show in running) RunningRow(show, onStopRunning)
+                    if (plans.isEmpty() && running.isEmpty()) {
+                        Text(
+                            stringResource(R.string.schedule_empty),
+                            color = Muted, fontFamily = FontFamily.Monospace, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 16.dp),
+                        )
+                    } else {
+                        LazyColumn(
+                            Modifier.weight(1f).fillMaxWidth(),
+                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            items(plans, key = { it.id }) { p ->
+                                PlanRow(p, onToggle = { onToggle(p) }, onDelete = { onDelete(p) }, onEdit = {
+                                    // open the form with this plan's values (D-135)
+                                    editingId = p.id
+                                    station = catalog.stations.find { it.id == p.stationId } ?: Station(p.stationId, p.stationName, genres = p.genres)
+                                    startMs = p.nextStart(System.currentTimeMillis()) ?: p.startMs
+                                    duration = p.durationMin
+                                    repeat = p.repeat
+                                    mode = "form"
+                                })
+                            }
                         }
                     }
                 }
             }
         }
+        // the day and the time on counter drums in the app's style, under the CRT effect like the rest (D-152, D-153)
+        if (pickStart) StartTimeOverlay(startMs, onDone = { startMs = it; pickStart = false }, onDismiss = { pickStart = false })
     }
 }
 

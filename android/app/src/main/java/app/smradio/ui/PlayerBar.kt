@@ -60,6 +60,8 @@ internal fun MiniPlayer(
     onRecStop: () -> Unit,
     onToggle: () -> Unit,
     onGoLive: (() -> Unit)?,
+    /** play held 2.5 s: the radio is switched off (D-153) */
+    onPowerOff: (() -> Unit)? = null,
     onPrev: () -> Unit,
     onNext: () -> Unit,
     onOfficial: () -> Unit,
@@ -136,7 +138,7 @@ internal fun MiniPlayer(
                 )
             }
             PlayerButton("⏮", onPrev)
-            PlayerButton(if (ui.isPlaying || ui.buffering || ui.reconnecting || ui.offline) "⏸" else "▶", onToggle, big = true, onLongClick = onGoLive)
+            PlayButton(ui, onToggle, onGoLive, onPowerOff)
             PlayerButton("⏭", onNext)
         }
         if (ui.failed) {
@@ -275,6 +277,31 @@ internal fun PlayerButton(label: String, onClick: () -> Unit, big: Boolean = fal
         contentAlignment = Alignment.Center,
     ) {
         Text(label, color = if (big) Bg else TextMain, fontSize = if (big) 22.sp else 20.sp)
+    }
+}
+
+/**
+ * ▶/⏸ of the radio. Hold 1 s: back to the live broadcast; hold on to 2.5 s: switch the radio off (D-153) — the
+ * button goes dark with OFF on it, a tap switches the radio on again.
+ */
+@Composable
+internal fun PlayButton(ui: PlayerUi, onToggle: () -> Unit, onGoLive: (() -> Unit)?, onPowerOff: (() -> Unit)?) {
+    if (!ui.off) {
+        val label = if (ui.isPlaying || ui.buffering || ui.reconnecting || ui.offline) "⏸" else "▶"
+        Box(
+            Modifier.size(52.dp).clip(CircleShape).background(Lit)
+                .then(if (onGoLive != null) Modifier.tapOrHold(onGoLive, onLongHold = onPowerOff, onTap = onToggle) else Modifier.clickable(onClick = onToggle)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(label, color = Bg, fontSize = 22.sp)
+        }
+        return
+    }
+    Box(
+        Modifier.size(52.dp).clip(CircleShape).background(Panel2).border(BorderStroke(1.dp, Line), CircleShape).clickable(onClick = onToggle),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text("OFF", color = Muted, fontSize = 13.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace)
     }
 }
 

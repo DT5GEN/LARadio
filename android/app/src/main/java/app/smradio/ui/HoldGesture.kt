@@ -23,14 +23,25 @@ import app.smradio.R
 /** How long a button has to be held for [tapOrHold] to treat the press as a hold. */
 const val HOLD_MS = 1_000L
 
+/** Holding on past this runs the second action of [tapOrHold] (the play button: switch the radio off, D-153). */
+const val LONG_HOLD_MS = 2_500L
+
 /**
  * A tap runs [onTap]; holding for [holdMs] without lifting the finger runs [onHold] once (with a haptic tick) and the
- * release afterwards does nothing. [onHold] = null makes the button a plain tap target.
+ * release afterwards does nothing. Holding on to [longHoldMs] runs [onLongHold] as well (a second tick).
+ * [onHold] = null makes the button a plain tap target.
  */
-fun Modifier.tapOrHold(onHold: (() -> Unit)?, holdMs: Long = HOLD_MS, onTap: () -> Unit): Modifier = composed {
+fun Modifier.tapOrHold(
+    onHold: (() -> Unit)?,
+    holdMs: Long = HOLD_MS,
+    onLongHold: (() -> Unit)? = null,
+    longHoldMs: Long = LONG_HOLD_MS,
+    onTap: () -> Unit,
+): Modifier = composed {
     val haptic = LocalHapticFeedback.current
     val tap by rememberUpdatedState(onTap)
     val hold by rememberUpdatedState(onHold)
+    val longHold by rememberUpdatedState(onLongHold)
     var pressed by remember { mutableStateOf(false) }
     val goLiveLabel = stringResource(R.string.hold_go_live)
     this
@@ -52,7 +63,15 @@ fun Modifier.tapOrHold(onHold: (() -> Unit)?, holdMs: Long = HOLD_MS, onTap: () 
                         hold != null -> {
                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                             hold?.invoke()
-                            waitForUpOrCancellation()?.consume()
+                            var released = longHold == null
+                            if (!released) {
+                                withTimeoutOrNull(longHoldMs - holdMs) { waitForUpOrCancellation()?.consume(); released = true }
+                            }
+                            if (!released) {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                longHold?.invoke()
+                                waitForUpOrCancellation()?.consume()
+                            }
                         }
                         else -> waitForUpOrCancellation()?.let { it.consume(); tap() }
                     }

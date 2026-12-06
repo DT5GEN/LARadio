@@ -18,6 +18,12 @@ sealed interface RecoveryAction {
 
     /** Automatic quality stepped down ([RecoveryPolicy.autoCap] grew): pick a lighter stream. */
     data object LowerQuality : RecoveryAction
+
+    /**
+     * No network for long while the app is in the background: pause. Media3 leaves the foreground 10 minutes after
+     * playback stops, and Android refuses to bring a service back to the foreground from the background (06.12 crash).
+     */
+    data object GiveUp : RecoveryAction
 }
 
 /**
@@ -28,7 +34,8 @@ sealed interface RecoveryAction {
  *  - when every stream failed, the round ends: wait for the network or retry with growing pauses;
  *  - a station that never played is marked unavailable after [MAX_ROUNDS_NEVER_PLAYED] rounds, one that already played
  *    is retried forever (tunnels, dead zones);
- *  - a stream stuck in buffering is reopened ([Timer.STALL]); two stalls within [STALL_WINDOW_MS] step AUTO quality down.
+ *  - a stream stuck in buffering is reopened ([Timer.STALL]); two stalls within [STALL_WINDOW_MS] step AUTO quality down;
+ *  - offline in the background for [OFFLINE_POLLS_IN_BACKGROUND] polls in a row, the player pauses ([RecoveryAction.GiveUp]).
  */
 class RecoveryPolicy(
     var startTimeoutMs: Long,
@@ -54,6 +61,8 @@ class RecoveryPolicy(
     private var ready = false
     private var playedOnce = false
     private var retryPending = false
+    /** offline polls in a row; on screen they do not count towards [OFFLINE_POLLS_IN_BACKGROUND] */
+    private var offlinePolls = 0
     private val stalls = ArrayDeque<Long>()
 
     /** Another station was chosen. */
@@ -64,6 +73,7 @@ class RecoveryPolicy(
         ready = false
         playedOnce = false
         retryPending = false
+        offlinePolls = 0
         stalls.clear()
         status = Status.OK
         failed = false
@@ -97,6 +107,7 @@ class RecoveryPolicy(
         ready = true
         playedOnce = true
         round = 0
+        offlinePolls = 0
         status = Status.OK
         failed = false
         return listOf(RecoveryAction.Disarm(Timer.START), RecoveryAction.Disarm(Timer.STALL))
@@ -117,6 +128,7 @@ class RecoveryPolicy(
     /** The user paused (or the sleep timer did): all recovery work stops. */
     fun onPaused(): List<RecoveryAction> {
         retryPending = false
+        offlinePolls = 0
         status = Status.OK
         return Timer.values().map { RecoveryAction.Disarm(it) }
     }
@@ -155,10 +167,19 @@ class RecoveryPolicy(
     fun onStartTimeout(playing: Boolean, ready: Boolean, streamCount: Int?, online: Boolean): List<RecoveryAction> =
         if (playing && !ready) onStreamFailed(playing, streamCount, online) else emptyList()
 
-    fun onRetryTimer(playing: Boolean, streamCount: Int?, online: Boolean): List<RecoveryAction> {
+    /** [background]: the app is not on screen (only then does a long wait end in [RecoveryAction.GiveUp]). */
+    fun onRetryTimer(playing: Boolean, streamCount: Int?, online: Boolean, background: Boolean = false): List<RecoveryAction> {
         retryPending = false
         if (!playing || streamCount == null) return emptyList()
-        if (!online) return listOf(retry(OFFLINE_POLL_MS))
+        if (!online) {
+            offlinePolls++
+            if (background && offlinePolls >= OFFLINE_POLLS_IN_BACKGROUND) {
+                offlinePolls = 0
+                return listOf(RecoveryAction.GiveUp)
+            }
+            return listOf(retry(OFFLINE_POLL_MS))
+        }
+        offlinePolls = 0
         return if (streamCount > 0) listOf(RecoveryAction.Open(0)) else emptyList()
     }
 
@@ -215,6 +236,8 @@ class RecoveryPolicy(
         const val MAX_ROUNDS_NEVER_PLAYED = 3
         val BACKOFF_MS = longArrayOf(2_000L, 4_000L, 8_000L, 15_000L)
         const val OFFLINE_POLL_MS = 10_000L
+        /** 45 polls of 10 s = 7.5 minutes, under the 10 minutes Media3 keeps the foreground after playback stops */
+        const val OFFLINE_POLLS_IN_BACKGROUND = 45
         const val STALL_WINDOW_MS = 120_000L
     }
 }

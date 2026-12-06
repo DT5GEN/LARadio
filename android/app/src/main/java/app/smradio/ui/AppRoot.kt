@@ -74,6 +74,10 @@ fun AppRoot(
     /** what the radio does when another app plays sound (hidden menu, experimental) */
     otherAudio: app.smradio.playback.OtherAudio.Mode = app.smradio.playback.OtherAudio.Mode.DUCK,
     onOtherAudio: (app.smradio.playback.OtherAudio.Mode) -> Unit = {},
+    /** the header look with its photos (D-151) */
+    header: HeaderSkinUi = HeaderSkinUi(),
+    onHeaderSkin: (app.smradio.skins.HeaderSkin) -> Unit = {},
+    onHeaderRotate: () -> Unit = {},
 ) {
     val catalog by vm.catalog.collectAsState()
     val favorites by vm.favorites.collectAsState(initial = emptySet())
@@ -146,6 +150,7 @@ fun AppRoot(
     val deleteRecording: (Recording) -> Unit = { vm.leaveIfPlaying(it); recordingsVm.delete(it) }
     val doToggle: () -> Unit = if (recMode) vm::toggleRecPlay else vm::togglePlay
     val doGoLive: (() -> Unit)? = if (recMode) null else vm::goLive
+    val doPowerOff: (() -> Unit)? = if (recMode) null else vm::powerOff
     val doPrev: () -> Unit = if (recMode) vm::previousRec else vm::previous
     val doNext: () -> Unit = if (recMode) vm::nextRec else vm::next
     // the previous run crashed: offer to send the report
@@ -389,6 +394,7 @@ fun AppRoot(
                     onCountries = { open(Destination.Countries) },
                     onAdmin = { open(Destination.Proxy) },
                     onBack = back,
+                    header = { HeaderSkinSettings(header, onHeaderSkin) },
                     weather = {
                         WeatherSettings(weather, weatherVm::setEnabled, weatherVm::search, weatherVm::pickCity, weatherVm::stepInterval, weatherVm::setGlass)
                     },
@@ -414,6 +420,8 @@ fun AppRoot(
                     onPlay = { station, list -> vm.play(station, list) },
                     onFavorite = vm::toggleFavorite,
                     onOfficial = ::openOfficial,
+                    header = header,
+                    onHeaderRotate = onHeaderRotate,
                 )
             } else {
                 GenreScreen(
@@ -485,6 +493,7 @@ fun AppRoot(
                 onBack = back,
                 onToggle = doToggle,
                 onGoLive = doGoLive,
+                onPowerOff = doPowerOff,
                 onPrev = doPrev,
                 onNext = doNext,
                 onEq = { open(Destination.Eq) },
@@ -510,6 +519,7 @@ fun AppRoot(
                     onRecStop = vm::stopRec,
                     onToggle = doToggle,
                     onGoLive = doGoLive,
+                    onPowerOff = doPowerOff,
                     onPrev = doPrev,
                     onNext = doNext,
                     onOfficial = { openOfficial(ui.stationId) },

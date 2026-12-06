@@ -87,6 +87,16 @@
     <string name="settings_crt_light_hint">Строки развёртки, свечение текста, затемнённые углы. Почти не тратит заряд.</string>
     <string name="settings_crt_full_hint">Выпуклый экран, шум плёнки, лёгкая рябь и раз в 15–20 секунд телевизионная помеха. Нужен Android 13+, заметнее разряжает батарею.</string>
     <string name="settings_crt_hardcore_hint">Старый монитор: только зелёный и янтарный, крупное зерно, сильные строки, редкие «прыжки» картинки по вертикали и частые помехи. Нужен Android 13+, расходует заряд.</string>
+    <string name="settings_section_header">ШАПКА</string>
+    <string name="header_skin_polaroid">Полароиды</string>
+    <string name="header_skin_collage">Коллаж</string>
+    <string name="header_skin_off_hint">Обычная шапка без фото.</string>
+    <string name="header_skin_hint">Фото мест Лос-Анджелеса со свободной лицензией; каждые три часа — другие.</string>
+    <string name="header_skin_loading">Загружаю фото…</string>
+    <string name="header_skin_no_photos">Фото пока не загрузились — нужна сеть. Шапка покажет их, когда появится интернет.</string>
+    <string name="header_skin_authors">Авторы фото (%1$d) ▸</string>
+    <string name="header_skin_authors_hide">Авторы фото (%1$d) ▾</string>
+    <string name="header_skin_authors_note">Фото с Wikimedia Commons. Нажмите на строку, чтобы открыть страницу фото с полной лицензией.</string>
     <string name="settings_crt_car_note">Эффекты работают и в режиме «Машина».</string>
     <string name="settings_section_scan">ПРОВЕРКА СТАНЦИЙ</string>
     <string name="settings_on">Вкл</string>
@@ -130,6 +140,7 @@
     <string name="countries_add_station">＋ СТАНЦИЯ</string>
     <string name="countries_import_file">⇩ ИМПОРТ ФАЙЛА</string>
     <string name="cancel">ОТМЕНА</string>
+    <string name="done">ГОТОВО</string>
     <string name="station_country_pick">Страна станции</string>
     <string name="station_new_title">Новая станция</string>
     <string name="station_country" formatted="true">"Страна: %1$s %2$s  ▾"</string>
@@ -184,7 +195,7 @@
     <string name="schedule_label_start">НАЧАЛО</string>
     <string name="schedule_label_duration">ДЛИТЕЛЬНОСТЬ, МИН</string>
     <string name="schedule_label_repeat">ПОВТОР</string>
-    <string name="schedule_size_note" formatted="true">Займёт примерно %1$s МБ. Запись идёт сама, экран может быть выключен; на время записи в статус-баре будет значок будильника. Не выключайте телефон.</string>
+    <string name="schedule_size_note" formatted="true">≈ %1$s МБ. Запишется само, даже с выключенным экраном.</string>
     <string name="schedule_past">Это время уже прошло.</string>
     <string name="schedule_new">＋ НОВАЯ ЗАПИСЬ</string>
     <string name="schedule_empty">Здесь будут записи эфиров по времени: выбираешь станцию, время и сколько писать. Готовая запись появится в списке «Записи».</string>
@@ -276,6 +287,8 @@
     <string name="rec_title_from" formatted="true">Запись с %1$s</string>
     <string name="rec_forced">Пишу по вашему решению — остановлюсь, когда начнётся следующая песня (или нажмите СТОП)</string>
     <string name="rec_background_busy">Одна песня уже дописывается в фоне — эта сохранена до текущего места</string>
+    <string name="rec_take_kept_old">Эта песня уже есть в записях полнее или в лучшем качестве — новая запись удалена</string>
+    <string name="rec_take_replaced">Заменила прежнюю запись этой песни — новая полнее или лучше</string>
     <string name="rec_unreadable">Файл сохранён, но система его не читает — пришлите журнал</string>
     <string name="rec_too_short">Слишком коротко — не сохранено</string>
     <string name="rec_save_failed">Не удалось сохранить</string>
@@ -292,6 +305,7 @@
     <string name="sched_done_details" formatted="true">%1$d МБ · %2$d мин</string>
     <string name="sched_failed">Запись эфира не удалась</string>
     <string name="sched_running" formatted="true">Запись эфира: %1$s</string>
+    <string name="notification_scheduled_recording">● ЗАПИСЬ · %1$s до %2$s</string>
     <string name="sched_channel">Запись эфира по расписанию</string>
     <string name="sched_stop">Остановить запись</string>
     <string name="auto_favorites">★ Избранное</string>

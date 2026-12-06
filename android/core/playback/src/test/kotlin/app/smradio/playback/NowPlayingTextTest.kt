@@ -16,4 +16,14 @@ class NowPlayingTextTest {
 
     @Test fun `a title without an artist stays as it came`() =
         assertEquals(NowPlayingText("Volgodonsk", "Маруся ФМ"), NowPlayingText.of("Volgodonsk", "Маруся ФМ", null))
+
+    // user 06.12: a scheduled recording ran and the notification still showed the paused station only
+    @Test fun `a running scheduled recording takes the second line`() =
+        assertEquals(
+            NowPlayingText("Женский Stand Up", "● ЗАПИСЬ · GTA Radio до 19:32"),
+            NowPlayingText.of(null, "Женский Stand Up", "WEB").withStatus("● ЗАПИСЬ · GTA Radio до 19:32"),
+        )
+
+    @Test fun `no status leaves the lines as they are`() =
+        assertEquals(NowPlayingText("REAL 92.3", "ON AIR"), NowPlayingText.of(null, "REAL 92.3", null).withStatus(null))
 }
