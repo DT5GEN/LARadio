@@ -23,8 +23,11 @@ object PolaroidLayout {
     /** a polaroid is taller than wide: the white strip under the photo carries the caption */
     const val HEIGHT_RATIO = 1.18f
 
-    /** how much of the width the polaroids cover together (they overlap a little); 06.12: 15 % larger than before */
-    const val COVER = 1.44f
+    /**
+     * How much of the width the polaroids cover together (they overlap). 06.12: 15 % larger cards; later that day
+     * spread wider in a wider area, so the card below shows about two thirds.
+     */
+    const val COVER = 1.3f
 
     /** [aspect]: the area's width divided by its height; a polaroid is never taller than the area. */
     fun frames(count: Int, seed: Long, aspect: Float = 1f): List<PolaroidFrame> {
@@ -37,7 +40,7 @@ object PolaroidLayout {
         return (0 until count).map { i ->
             val left = if (count == 1) (1f - size) / 2 else (1f - size) * i / (count - 1)
             val sign = if (i % 2 == 0) firstSign else -firstSign
-            PolaroidFrame(left, maxTop * r.nextFloat(), size, sign * (4f + 6f * r.nextFloat()))
+            PolaroidFrame(left, maxTop * r.nextFloat(), size, sign * (4f + 2f * r.nextFloat()))
         }
     }
 }

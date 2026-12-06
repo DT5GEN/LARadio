@@ -120,41 +120,47 @@ internal fun HomeHeader(
     // in the middle and both texts stay at the sides; the title and the buttons start below the cut-out
     val band = topBandHeight()
     val photos = header.shown
-    Box(Modifier.fillMaxWidth()) {
-        // the collage lies under the whole header, the text and buttons on top of it (D-151)
-        if (header.skin == HeaderSkin.COLLAGE && photos.isNotEmpty()) HeaderCollage(photos, Modifier.matchParentSize())
-        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-            // tagline, clock and battery stand on one baseline: the segment font sits higher in its box than the
-            // monospace one, so centring them put the clock above the line (D-126)
-            Row(Modifier.fillMaxWidth().padding(top = 4.dp)) {
-                Text(T.TAGLINE, color = Sand, fontFamily = FontFamily.Monospace, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f).alignByBaseline())
-                RetroStatus(Modifier.alignByBaseline())
-            }
-            Spacer(Modifier.height(maxOf(band - 20.dp, 2.dp)))
-            if (header.skin == HeaderSkin.POLAROID && photos.isNotEmpty()) {
-                // the title in two lines on the left, the polaroids lie to the right of it
-                Row(Modifier.fillMaxWidth().height(POLAROID_ROW_HEIGHT), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Santa Monica\nRadio", color = Sand, fontSize = 30.sp, lineHeight = 32.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(0.52f))
-                    HeaderPolaroids(photos, Modifier.weight(0.48f).height(POLAROID_ROW_HEIGHT).padding(vertical = 6.dp))
+    val art = header.skin != HeaderSkin.OFF && photos.isNotEmpty()
+    Column(Modifier.fillMaxWidth()) {
+        // tagline, clock and battery stand on one baseline: the segment font sits higher in its box than the
+        // monospace one, so centring them put the clock above the line (D-126); always on the plain background (D-153)
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 4.dp)) {
+            Text(T.TAGLINE, color = Sand, fontFamily = FontFamily.Monospace, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f).alignByBaseline())
+            RetroStatus(Modifier.alignByBaseline())
+        }
+        Spacer(Modifier.height(maxOf(band - 20.dp, 2.dp)))
+        Box(Modifier.fillMaxWidth()) {
+            // the collage fills the art band and reaches half-way down the buttons, which lie on its edge (D-153)
+            if (art && header.skin == HeaderSkin.COLLAGE) HeaderCollage(photos, Modifier.matchParentSize().padding(bottom = COLLAGE_UNDER_BUTTONS))
+            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                when {
+                    !art -> Text("Santa Monica Radio", color = Sand, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
+                    // both looks are exactly as high, so the buttons never move when the look changes (D-153)
+                    header.skin == HeaderSkin.POLAROID -> Row(Modifier.fillMaxWidth().height(ART_HEIGHT), verticalAlignment = Alignment.CenterVertically) {
+                        // the title in three lines on the left, the polaroids lie to the right of it
+                        Text("Santa Monica\nRadio", color = Sand, fontSize = 30.sp, lineHeight = 32.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(0.45f))
+                        HeaderPolaroids(photos, Modifier.weight(0.55f).height(ART_HEIGHT).padding(vertical = 4.dp))
+                    }
+                    else -> Box(Modifier.fillMaxWidth().height(ART_HEIGHT)) {
+                        Text("Santa Monica Radio", color = Sand, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(top = 4.dp))
+                    }
                 }
-            } else {
-                Text("Santa Monica Radio", color = Sand, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
-            }
-            // three equal tiles, edge to edge: the same side margins as the lists below, the same gap as the country tabs
-            Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                for ((label, action) in listOf(T.RECORDINGS to onRecs, T.CAR to onCar, T.SETTINGS to onSettings)) {
-                    Box(
-                        Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(10.dp))
-                            // an opaque tile: the collage must not show through the buttons
-                            .background(Bg)
-                            .border(BorderStroke(1.dp, Line), RoundedCornerShape(10.dp))
-                            .clickable(onClick = action)
-                            .padding(vertical = 12.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(label, color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 11.sp, maxLines = 1, softWrap = false)
+                // three equal tiles, edge to edge: the same side margins as the lists below, the same gap as the country tabs
+                Row(Modifier.fillMaxWidth().padding(top = if (art) 4.dp else 8.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for ((label, action) in listOf(T.RECORDINGS to onRecs, T.CAR to onCar, T.SETTINGS to onSettings)) {
+                        Box(
+                            Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(10.dp))
+                                // an opaque tile: the collage must not show through the buttons
+                                .background(Bg)
+                                .border(BorderStroke(1.dp, Line), RoundedCornerShape(10.dp))
+                                .clickable(onClick = action)
+                                .padding(vertical = 12.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(label, color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 11.sp, maxLines = 1, softWrap = false)
+                        }
                     }
                 }
             }
@@ -162,7 +168,12 @@ internal fun HomeHeader(
     }
 }
 
-private val POLAROID_ROW_HEIGHT = 128.dp
+/** the band of the photos: the polaroids with the three-line title, or the collage with the title on top */
+private val ART_HEIGHT = 116.dp
+
+/** the bottom padding of the button row and half a button: the collage ends in the middle of the buttons */
+private val COLLAGE_UNDER_BUTTONS = 27.dp
+
 
 /** how often the header checks whether the next photos are due (they change every few hours) */
 private const val ROTATE_CHECK_MS = 10 * 60 * 1000L

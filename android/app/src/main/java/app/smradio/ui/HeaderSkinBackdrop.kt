@@ -106,7 +106,7 @@ internal fun HeaderCollage(photos: List<LoadedPhoto>, modifier: Modifier = Modif
                 y += 3.dp.toPx()
             }
         }
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.55f to Color.Transparent, 1f to bg)))
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.7f to Color.Transparent, 1f to bg.copy(alpha = 0.7f))))
     }
 }
 
