@@ -222,12 +222,7 @@ fun ScheduleScreen(
                         val kbps = st?.streams?.maxOfOrNull { it.bitrate ?: 0 }?.takeIf { it > 0 } ?: 128
                         val mb = kbps * 60L * duration / 8 / 1000
                         val past = repeat == Repeat.NONE && startMs + duration * 60_000L < System.currentTimeMillis()
-                        Text(
-                            stringResource(R.string.schedule_size_note, mb),
-                            color = Muted, fontSize = 12.sp, fontFamily = FontFamily.Monospace,
-                        )
-                        if (past) Text(stringResource(R.string.schedule_past), color = ErrorRed, fontSize = 12.sp, fontFamily = FontFamily.Monospace, modifier = Modifier.padding(top = 6.dp))
-                        Spacer(Modifier.height(16.dp))
+                        if (past) Text(stringResource(R.string.schedule_past), color = ErrorRed, fontSize = 12.sp, fontFamily = FontFamily.Monospace, modifier = Modifier.padding(bottom = 8.dp))
                         val ok = st != null && !past
                         Box(
                             Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(if (ok) Lit else Dim)
@@ -247,6 +242,11 @@ fun ScheduleScreen(
                         ) {
                             Text(stringResource(R.string.save), color = Bg, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
                         }
+                        // the size under the button: the button is what a first-time user must see (user 06.12)
+                        Text(
+                            stringResource(R.string.schedule_size_note, mb),
+                            color = Muted, fontSize = 12.sp, fontFamily = FontFamily.Monospace, modifier = Modifier.padding(top = 8.dp),
+                        )
                     }
                 }
                 else -> {
