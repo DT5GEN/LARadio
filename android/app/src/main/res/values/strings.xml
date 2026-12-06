@@ -140,6 +140,7 @@
     <string name="countries_add_station">＋ СТАНЦИЯ</string>
     <string name="countries_import_file">⇩ ИМПОРТ ФАЙЛА</string>
     <string name="cancel">ОТМЕНА</string>
+    <string name="done">ГОТОВО</string>
     <string name="station_country_pick">Страна станции</string>
     <string name="station_new_title">Новая станция</string>
     <string name="station_country" formatted="true">"Страна: %1$s %2$s  ▾"</string>

@@ -1,7 +1,5 @@
 package app.smradio.ui
 
-import android.app.DatePickerDialog
-import android.app.TimePickerDialog
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -36,7 +34,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -100,6 +97,7 @@ fun ScheduleScreen(
     var editingId by rememberSaveable { mutableStateOf<String?>(null) }
     var station by remember { mutableStateOf<Station?>(null) }
     var startMs by remember { mutableLongStateOf(defaultStart()) }
+    var pickStart by remember { mutableStateOf(false) }
     var duration by rememberSaveable { mutableIntStateOf(60) }
     var repeat by rememberSaveable { mutableStateOf(Repeat.NONE) }
     var pickRegion by rememberSaveable { mutableStateOf<String?>(null) }
@@ -186,7 +184,6 @@ fun ScheduleScreen(
                 }
             }
             "form" -> {
-                val ctx = LocalContext.current
                 val st = station
                 Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp)) {
                     Label(stringResource(R.string.schedule_label_station))
@@ -196,25 +193,14 @@ fun ScheduleScreen(
                     Label(stringResource(R.string.schedule_label_start))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Box(Modifier.weight(1f)) {
-                            Field(SimpleDateFormat("EEE d MMM", Locale("ru")).format(Date(startMs))) {
-                                val c = Calendar.getInstance().apply { timeInMillis = startMs }
-                                DatePickerDialog(ctx, { _, y, m, d ->
-                                    startMs = Calendar.getInstance().apply { timeInMillis = startMs; set(y, m, d) }.timeInMillis
-                                }, c.get(Calendar.YEAR), c.get(Calendar.MONTH), c.get(Calendar.DAY_OF_MONTH)).show()
-                            }
+                            Field(SimpleDateFormat("EEE d MMM", Locale("ru")).format(Date(startMs))) { pickStart = true }
                         }
                         Box(Modifier.weight(1f)) {
-                            Field(SimpleDateFormat("HH:mm", Locale.US).format(Date(startMs))) {
-                                val c = Calendar.getInstance().apply { timeInMillis = startMs }
-                                TimePickerDialog(ctx, { _, h, mi ->
-                                    startMs = Calendar.getInstance().apply {
-                                        timeInMillis = startMs; set(Calendar.HOUR_OF_DAY, h); set(Calendar.MINUTE, mi)
-                                        set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
-                                    }.timeInMillis
-                                }, c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE), true).show()
-                            }
+                            Field(SimpleDateFormat("HH:mm", Locale.US).format(Date(startMs))) { pickStart = true }
                         }
                     }
+                    // the day and the time on counter drums in the app's style (D-152), not the system clock dial
+                    if (pickStart) StartTimeDialog(startMs, onDone = { startMs = it; pickStart = false }, onDismiss = { pickStart = false })
                     Spacer(Modifier.height(16.dp))
 
                     Label(stringResource(R.string.schedule_label_duration))
