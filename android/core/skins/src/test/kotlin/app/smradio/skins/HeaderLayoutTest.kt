@@ -87,4 +87,28 @@ class HeaderLayoutTest {
         assertTrue(quads.first().topLeft <= 0f && quads.first().bottomLeft <= 0f)
         assertTrue(quads.last().topRight >= 400f && quads.last().bottomRight >= 400f)
     }
+
+    // ---- holding a photo opens it big (user 06.12: «I lived on Olive Street and want to see what is on it»)
+
+    @Test fun `a finger on the collage finds the photo under it, along the slanted gaps`() {
+        val q = CollageLayout.quads(listOf(0.25f, 0.25f, 0.25f, 0.25f), width = 400f, height = 100f, gap = 4f)
+        assertEquals(0, CollageLayout.indexAt(q, 20f, 50f, 100f))
+        assertEquals(3, CollageLayout.indexAt(q, 390f, 50f, 100f))
+        // at the top the gap between the first two lies further right than at the bottom
+        val gapTop = (q[0].topRight + q[1].topLeft) / 2
+        assertEquals(0, CollageLayout.indexAt(q, gapTop - 5f, 1f, 100f))
+        assertEquals(1, CollageLayout.indexAt(q, gapTop - 5f, 99f, 100f))
+    }
+
+    @Test fun `a finger in a gap finds no photo`() {
+        val q = CollageLayout.quads(listOf(0.5f, 0.5f), width = 400f, height = 100f, gap = 10f)
+        assertEquals(null, CollageLayout.indexAt(q, (q[0].topRight + q[1].topLeft) / 2, 0f, 100f))
+    }
+
+    @Test fun `a finger on overlapping polaroids finds the one on top`() {
+        val f = listOf(PolaroidFrame(0f, 0f, 0.5f, 5f), PolaroidFrame(0.3f, 0f, 0.5f, -5f))
+        assertEquals(1, PolaroidLayout.indexAt(f, 0.4f, 0.2f))
+        assertEquals(0, PolaroidLayout.indexAt(f, 0.1f, 0.2f))
+        assertEquals(null, PolaroidLayout.indexAt(f, 0.95f, 0.2f))
+    }
 }

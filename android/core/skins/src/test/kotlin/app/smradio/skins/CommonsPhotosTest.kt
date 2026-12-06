@@ -78,4 +78,13 @@ class CommonsPhotosTest {
 
     @Test fun `credits name the place, author and license`() =
         assertEquals("Колесо на пирсе — Dwaynewilbert, CC BY-SA 4.0", PhotoCredits.line(photos[0]))
+
+    @Test fun `a bigger copy of a photo is asked from the same thumbnail address`() =
+        assertEquals(
+            "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Santa_Monica_Ferris_Wheel.jpg/1280px-Santa_Monica_Ferris_Wheel.jpg",
+            CommonsPhotos.sizedUrl(photos[0].imageUrl, 1280),
+        )
+
+    @Test fun `an address that is not a thumbnail stays as it is`() =
+        assertEquals("https://upload.wikimedia.org/x/full.jpg", CommonsPhotos.sizedUrl("https://upload.wikimedia.org/x/full.jpg", 1280))
 }
