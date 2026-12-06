@@ -195,7 +195,7 @@
     <string name="schedule_label_start">НАЧАЛО</string>
     <string name="schedule_label_duration">ДЛИТЕЛЬНОСТЬ, МИН</string>
     <string name="schedule_label_repeat">ПОВТОР</string>
-    <string name="schedule_size_note" formatted="true">Займёт примерно %1$s МБ. Запись идёт сама, экран может быть выключен; на время записи в статус-баре будет значок будильника. Не выключайте телефон.</string>
+    <string name="schedule_size_note" formatted="true">≈ %1$s МБ. Запишется само, даже с выключенным экраном.</string>
     <string name="schedule_past">Это время уже прошло.</string>
     <string name="schedule_new">＋ НОВАЯ ЗАПИСЬ</string>
     <string name="schedule_empty">Здесь будут записи эфиров по времени: выбираешь станцию, время и сколько писать. Готовая запись появится в списке «Записи».</string>
