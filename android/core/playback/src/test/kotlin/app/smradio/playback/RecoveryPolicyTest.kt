@@ -198,4 +198,43 @@ class RecoveryPolicyTest {
         assertEquals(0, policy.autoCap)
         assertTrue(Open(1) in fail())
     }
+
+    // ---- long offline in the background (06.12: after 50 minutes without network Android refused to bring the
+    // service back to the foreground and the app crashed; Media3 leaves the foreground 10 minutes after playback stops)
+
+    private fun offlinePolls(n: Int, background: Boolean): List<RecoveryAction> {
+        var last = emptyList<RecoveryAction>()
+        repeat(n) { last = policy.onRetryTimer(playing = true, streamCount = 1, online = false, background = background) }
+        return last
+    }
+
+    @Test fun `offline in the background for long the player stops waiting`() {
+        fail(streams = 1, online = false)
+        val last = offlinePolls(RecoveryPolicy.OFFLINE_POLLS_IN_BACKGROUND, background = true)
+        assertTrue(RecoveryAction.GiveUp in last)
+        assertFalse(last.any { it is Arm })
+    }
+
+    @Test fun `just under the limit the player still waits`() {
+        fail(streams = 1, online = false)
+        val last = offlinePolls(RecoveryPolicy.OFFLINE_POLLS_IN_BACKGROUND - 1, background = true)
+        assertFalse(RecoveryAction.GiveUp in last)
+        assertEquals(10_000L, retryDelay(last))
+    }
+
+    @Test fun `on screen the player keeps waiting`() {
+        fail(streams = 1, online = false)
+        assertFalse(RecoveryAction.GiveUp in offlinePolls(RecoveryPolicy.OFFLINE_POLLS_IN_BACKGROUND + 5, background = false))
+    }
+
+    @Test fun `a moment online starts the count again`() {
+        fail(streams = 1, online = false)
+        offlinePolls(RecoveryPolicy.OFFLINE_POLLS_IN_BACKGROUND - 1, background = true)
+        policy.onRetryTimer(playing = true, streamCount = 1, online = true)
+        fail(streams = 1, online = false)
+        assertFalse(RecoveryAction.GiveUp in offlinePolls(RecoveryPolicy.OFFLINE_POLLS_IN_BACKGROUND - 1, background = true))
+    }
+
+    @Test fun `the player gives up before the system leaves the foreground`() =
+        assertTrue(RecoveryPolicy.OFFLINE_POLLS_IN_BACKGROUND * RecoveryPolicy.OFFLINE_POLL_MS < 10 * 60_000L)
 }
