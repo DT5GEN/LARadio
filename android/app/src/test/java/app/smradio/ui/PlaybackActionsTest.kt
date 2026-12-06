@@ -28,6 +28,7 @@ class PlaybackActionsTest {
         override fun previous() { calls += "previous" }
         override fun clear() { calls += "clear"; itemCount = 0; currentId = null }
         override fun goLive() { calls += "live" }
+        override fun stop() { calls += "stop"; state = State.IDLE }
         var shuffled = false
         override fun setShuffle(on: Boolean) { shuffled = on }
     }
@@ -154,5 +155,34 @@ class PlaybackActionsTest {
         assertFalse(player.shuffled)
         actions.shuffleRecordings(on = true, playingRecording = true)
         assertTrue(player.shuffled)
+    }
+
+    // ---- the play button held long: the radio is switched off (user 06.12: a paused station keeps buffering)
+
+    @Test fun `switching off pauses and stops so nothing loads any more`() {
+        player.currentId = "a"; player.itemCount = 1; player.playWhenReady = true; player.state = State.READY
+        assertTrue(actions.powerOff())
+        assertEquals(listOf("pause", "stop"), player.calls)
+    }
+
+    @Test fun `with nothing loaded there is nothing to switch off`() {
+        assertFalse(actions.powerOff())
+        assertTrue(player.calls.isEmpty())
+    }
+
+    @Test fun `a stopped station shows as off`() {
+        player.currentId = "a"; player.itemCount = 1; player.playWhenReady = false; player.state = State.IDLE
+        assertTrue(actions.isOff())
+        player.state = State.READY
+        assertFalse(actions.isOff())
+    }
+
+    @Test fun `play on a switched off station loads it again`() {
+        player.currentId = "a"; player.itemCount = 1; player.playWhenReady = true; player.state = State.READY
+        actions.powerOff()
+        player.playWhenReady = false
+        player.calls.clear()
+        actions.toggleRadio(reconnecting = false, offline = false)
+        assertEquals(listOf("prepare", "play"), player.calls)
     }
 }
