@@ -4,7 +4,6 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.net.ConnectivityManager
-import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import androidx.media3.common.AudioAttributes
@@ -85,13 +84,15 @@ class PlaybackService : MediaLibraryService() {
 
     // per-station playback state (reset by resetStationState)
     private var currentId: String? = null
-    private var errorStationId: String? = null
-    private var pushedStatus = STATUS_OK
-    private var infoKbps = 0
-    private var infoFmt = ""
-    private var infoQuality = ""
-    /** the song heard now (stream metadata), pushed to the screens */
-    private var liveTrack: String? = null
+    /** what the screens are told beside the player: status, stream, the song heard now ([SessionExtras]) */
+    private var extras = SessionExtras()
+    /** which stream of a station plays for the quality setting ([StreamChooser], plain decisions) */
+    private val chooser = StreamChooser(
+        stations = { repo.full.stations },
+        setting = { settings.quality },
+        slowLink = { container.net.let { it.isCellular && it.downKbps in 1..2_999 } },
+        autoCap = { recovery.autoCap },
+    )
 
     private fun stateName(s: Int) = PlayerNames.state(s)
 
@@ -142,7 +143,7 @@ class PlaybackService : MediaLibraryService() {
                 lastStat = nowMs
                 DebugLog.i(
                     "Stat",
-                    "${nameOf(currentId)} · ${stateName(player.playbackState)} · буфер ${player.totalBufferedDuration / 1000} с · ${infoKbps} кбит/с ${infoFmt} · ${container.net.describe()}"
+                    "${nameOf(currentId)} · ${stateName(player.playbackState)} · буфер ${player.totalBufferedDuration / 1000} с · ${extras.kbps} кбит/с ${extras.format} · ${container.net.describe()}"
                 )
             }
             if (SpectrumBus.appForeground) {
@@ -207,8 +208,8 @@ class PlaybackService : MediaLibraryService() {
             val station = findStation(currentId ?: return)?.name
             val track = (icy?.let { IcyMetadata.liveTrack(it, station) } ?: IcyMetadata.id3Track(id3Title, id3Artist))
                 ?.let { app.smradio.decodeEntities(it) }
-            if (track == liveTrack) return
-            liveTrack = track
+            if (track == extras.track) return
+            extras = extras.copy(track = track)
             DebugLog.i("Track", if (track != null) "название трека: $track" else "не песня: ${(icy ?: id3Title).orEmpty().take(80)}")
             pushExtras()
         }
@@ -311,7 +312,7 @@ class PlaybackService : MediaLibraryService() {
         val id = item?.mediaId
         if (id == null || MediaIds.isRecording(id)) { shown?.show(null); return }
         val name = findStation(id)?.name ?: item.mediaMetadata.title?.toString().orEmpty()
-        shown?.show(NowPlayingText.of(liveTrack, name, item.mediaMetadata.albumTitle?.toString()).withStatus(scheduledStatus()))
+        shown?.show(NowPlayingText.of(extras.track, name, item.mediaMetadata.albumTitle?.toString()).withStatus(scheduledStatus()))
     }
 
     /** "● ЗАПИСЬ · station до 19:32" while a scheduled recording runs: the notification says what the app is busy with. */
@@ -334,7 +335,7 @@ class PlaybackService : MediaLibraryService() {
         override val scope: CoroutineScope get() = this@PlaybackService.scope
         override val handler: Handler get() = this@PlaybackService.handler
         override fun player(): Player = player
-        override fun quality(): QualityPref = effectiveQuality()
+        override fun quality(): QualityPref = chooser.quality()
         override fun nameOf(id: String?): String = this@PlaybackService.nameOf(id)
         override fun goLive() = this@PlaybackService.goLive()
         override fun resetStationState(id: String?) = this@PlaybackService.resetStationState(id)
@@ -485,21 +486,9 @@ class PlaybackService : MediaLibraryService() {
 
     // ---------------------------------------------------------------- stream choice
 
-    private fun effectiveQuality(): QualityPref = when (settings.quality) {
-        QualitySetting.HIGH -> QualityPref.HIGH
-        QualitySetting.MEDIUM -> QualityPref.MEDIUM
-        QualitySetting.LOW -> QualityPref.LOW
-        QualitySetting.AUTO -> {
-            val net = container.net
-            // slow mobile link -> start one step lower; stalls push further down (autoCap)
-            val base = if (net.isCellular && net.downKbps in 1..2_999) 1 else 0
-            QualityPref.values()[(base + recovery.autoCap).coerceAtMost(2)]
-        }
-    }
+    private fun streamsFor(station: Station): List<Stream> = chooser.streams(station)
 
-    private fun streamsFor(station: Station): List<Stream> = StreamSelector.order(station, effectiveQuality())
-
-    private fun findStation(id: String?): Station? = repo.full.stations.find { it.id == id }
+    private fun findStation(id: String?): Station? = chooser.station(id)
 
     private fun currentUrl(): String? = player.currentMediaItem?.localConfiguration?.uri?.toString()
 
@@ -528,9 +517,7 @@ class PlaybackService : MediaLibraryService() {
     }
 
     private fun publish(station: Station, stream: Stream) {
-        infoKbps = stream.bitrate ?: 0
-        infoFmt = stream.format
-        infoQuality = stream.quality
+        extras = extras.copy(kbps = stream.bitrate ?: 0, format = stream.format, quality = stream.quality)
         pushExtras()
     }
 
@@ -541,17 +528,10 @@ class PlaybackService : MediaLibraryService() {
     }
 
     private fun pushExtras() {
-        errorStationId = if (recovery.failed) errorStationId ?: player.currentMediaItem?.mediaId else null
-        pushedStatus = statusName()
-        session?.setSessionExtras(Bundle().apply {
-            putString(EXTRA_ERROR_STATION, errorStationId)
-            putString(EXTRA_STATUS, pushedStatus)
-            putInt(EXTRA_KBPS, infoKbps)
-            putString(EXTRA_FORMAT, infoFmt)
-            putString(EXTRA_QUALITY, infoQuality)
-            putString(EXTRA_TRACK, liveTrack)
-        })
-        sessionButtons.onSong(player.currentMediaItem?.mediaId, liveTrack)
+        val failedId = if (recovery.failed) extras.errorStationId ?: player.currentMediaItem?.mediaId else null
+        extras = extras.copy(errorStationId = failedId, status = statusName())
+        session?.setSessionExtras(extras.toBundle())
+        sessionButtons.onSong(player.currentMediaItem?.mediaId, extras.track)
         showNowPlaying()
     }
 
@@ -559,11 +539,7 @@ class PlaybackService : MediaLibraryService() {
         container.recorder.onStationChanged(stationId)
         execute(recovery.onReset())
         liveDelay.onLive(android.os.SystemClock.elapsedRealtime(), player.playWhenReady)
-        errorStationId = null
-        infoKbps = 0
-        infoFmt = ""
-        infoQuality = ""
-        liveTrack = null
+        extras = SessionExtras()
         pushExtras()
     }
 
@@ -629,9 +605,9 @@ class PlaybackService : MediaLibraryService() {
                 handler.post { applyBest() }
             }
         }
-        val failedNow = recovery.failed && errorStationId == null
+        val failedNow = recovery.failed && extras.errorStationId == null
         if (failedNow) DebugLog.e("Player", "все потоки станции не работают: ${nameOf(currentId)} — помечена как недоступная")
-        if (statusName() != pushedStatus || failedNow || (!recovery.failed && errorStationId != null)) {
+        if (statusName() != extras.status || failedNow || (!recovery.failed && extras.errorStationId != null)) {
             if (recovery.status == RecoveryPolicy.Status.OFFLINE) DebugLog.w("Player", "нет сети — жду (${nameOf(currentId)})")
             pushExtras()
         }
