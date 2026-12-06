@@ -22,12 +22,20 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** [shown]: the photos in the header now; [credits]: every photo found, for the settings (their licenses ask for it). */
+/** A header photo opened big (D-155): the small copy at once, [largePath] when the big one has arrived. */
+data class PhotoView(val photo: LoadedPhoto, val largePath: String? = null)
+
+/**
+ * [shown]: the photos in the header now; [credits]: every photo found, for the settings (their licenses ask for it);
+ * [viewing]: the photo held open big; [liked]: titles of the liked photos.
+ */
 data class HeaderSkinUi(
     val skin: HeaderSkin = HeaderSkin.OFF,
     val shown: List<LoadedPhoto> = emptyList(),
     val credits: List<HeaderPhoto> = emptyList(),
     val loading: Boolean = false,
+    val viewing: PhotoView? = null,
+    val liked: Set<String> = emptySet(),
 )
 
 /** The header look (docs/PROGRESS.md D-151): photos are loaded only once a look with photos is chosen. */
@@ -37,11 +45,12 @@ class HeaderSkinViewModel(
     private val io: CoroutineDispatcher = Dispatchers.IO,
     private val clock: () -> Long = System::currentTimeMillis,
 ) : ViewModel() {
-    private val _state = MutableStateFlow(HeaderSkinUi(store.headerSkin))
+    private val _state = MutableStateFlow(HeaderSkinUi(store.headerSkin, liked = store.likedPhotos))
     val state: StateFlow<HeaderSkinUi> = _state.asStateFlow()
 
     private var photos: List<LoadedPhoto> = emptyList()
     private var loading: Job? = null
+    private var bigCopy: Job? = null
 
     init {
         if (store.headerSkin != HeaderSkin.OFF) load()
@@ -59,6 +68,35 @@ class HeaderSkinViewModel(
         val skin = _state.value.skin
         val shown = if (skin == HeaderSkin.OFF) emptyList() else PhotoRotation.pick(photos, countFor(skin), clock(), PERIOD_MS)
         _state.update { it.copy(shown = shown) }
+    }
+
+    /** A photo held in the header opens big (D-155): the small copy at once, the big one when it arrives. */
+    fun open(photo: LoadedPhoto) {
+        DebugLog.i("Skin", "фото крупно: ${photo.photo.caption}")
+        _state.update { it.copy(viewing = PhotoView(photo)) }
+        bigCopy?.cancel()
+        bigCopy = viewModelScope.launch {
+            val path = try {
+                withContext(io) { source.large(photo.photo) }
+            } catch (e: Exception) {
+                DebugLog.w("Skin", "крупное фото не загрузилось: ${e.message}")
+                null
+            }
+            _state.update { s -> if (s.viewing?.photo == photo) s.copy(viewing = PhotoView(photo, path)) else s }
+        }
+    }
+
+    fun close() {
+        bigCopy?.cancel()
+        _state.update { it.copy(viewing = null) }
+    }
+
+    /** ♥ on the open photo, for fun; kept between launches. */
+    fun toggleLike() {
+        val title = _state.value.viewing?.photo?.photo?.title ?: return
+        val liked = _state.value.liked.let { if (title in it) it - title else it + title }
+        store.likedPhotos = liked
+        _state.update { it.copy(liked = liked) }
     }
 
     private fun load() {

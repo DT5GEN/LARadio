@@ -48,6 +48,12 @@ object CommonsPhotos {
         }
     }
 
+    private val thumbWidth = Regex("/(\\d+)px-([^/]+)$")
+
+    /** The same photo [widthPx] wide: Commons makes any width from the thumbnail address (for the big view, D-155). */
+    fun sizedUrl(url: String, widthPx: Int): String =
+        if (url.contains("/thumb/") && thumbWidth.containsMatchIn(url)) url.replace(thumbWidth, "/${widthPx}px-$2") else url
+
     /** "File:Santa_Monica Ferris.jpg" and "File:Santa Monica_Ferris.jpg" are the same file. */
     private fun key(title: String) = title.replace('_', ' ').trim().lowercase()
 

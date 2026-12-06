@@ -57,11 +57,12 @@ internal fun HomeScreen(
     /** the header look with its photos (D-151) */
     header: HeaderSkinUi = HeaderSkinUi(),
     onHeaderRotate: () -> Unit = {},
+    onHeaderPhoto: (app.smradio.skins.LoadedPhoto) -> Unit = {},
 ) {
     val favStations = catalog.stations.filter { it.id in favorites }
     Column(Modifier.fillMaxSize()) {
     // pinned: title and buttons stay in place, only the lists below scroll
-    if (!landscape) HomeHeader(onRecs, onCountries, onCar, onSettings, header, onHeaderRotate)
+    if (!landscape) HomeHeader(onRecs, onCountries, onCar, onSettings, header, onHeaderRotate, onHeaderPhoto)
     LazyColumn(
         modifier = Modifier.weight(1f).fillMaxWidth(),
         contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 8.dp),
@@ -106,6 +107,8 @@ internal fun HomeHeader(
     onSettings: () -> Unit,
     header: HeaderSkinUi = HeaderSkinUi(),
     onHeaderRotate: () -> Unit = {},
+    /** a photo held in the header opens big (D-155) */
+    onHeaderPhoto: (app.smradio.skins.LoadedPhoto) -> Unit = {},
 ) {
     // the photos change every few hours: look again now and then while the screen is seen (asleep in the background)
     val onScreen = LocalOnScreen.current
@@ -131,7 +134,7 @@ internal fun HomeHeader(
         Spacer(Modifier.height(maxOf(band - 20.dp, 2.dp)))
         Box(Modifier.fillMaxWidth()) {
             // the collage fills the art band and reaches half-way down the buttons, which lie on its edge (D-153)
-            if (art && header.skin == HeaderSkin.COLLAGE) HeaderCollage(photos, Modifier.matchParentSize().padding(bottom = COLLAGE_UNDER_BUTTONS))
+            if (art && header.skin == HeaderSkin.COLLAGE) HeaderCollage(photos, Modifier.matchParentSize().padding(bottom = COLLAGE_UNDER_BUTTONS), onOpen = onHeaderPhoto)
             Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
                 when {
                     !art -> Text("Santa Monica Radio", color = Sand, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
@@ -139,7 +142,7 @@ internal fun HomeHeader(
                     header.skin == HeaderSkin.POLAROID -> Row(Modifier.fillMaxWidth().height(ART_HEIGHT), verticalAlignment = Alignment.CenterVertically) {
                         // the title in three lines on the left, the polaroids lie to the right of it
                         Text("Santa Monica\nRadio", color = Sand, fontSize = 30.sp, lineHeight = 32.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(0.45f))
-                        HeaderPolaroids(photos, Modifier.weight(0.55f).height(ART_HEIGHT).padding(vertical = 4.dp))
+                        HeaderPolaroids(photos, Modifier.weight(0.55f).height(ART_HEIGHT).padding(vertical = 4.dp), liked = header.liked, onOpen = onHeaderPhoto)
                     }
                     else -> Box(Modifier.fillMaxWidth().height(ART_HEIGHT)) {
                         Text("Santa Monica Radio", color = Sand, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(top = 4.dp))

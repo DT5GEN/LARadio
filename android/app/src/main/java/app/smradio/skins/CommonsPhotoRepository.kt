@@ -38,16 +38,22 @@ class CommonsPhotoRepository(
     }
 
     /** The small copy on the phone, downloaded the first time. */
-    private fun image(p: HeaderPhoto): File? {
-        val file = File(imageDir, "photo-" + Integer.toHexString(p.imageUrl.hashCode()) + ".jpg")
+    /** A big copy for the full-screen view (D-155), downloaded the first time it is opened. */
+    override suspend fun large(photo: HeaderPhoto): String? = download(CommonsPhotos.sizedUrl(photo.imageUrl, LARGE_PX), "large", photo.caption)?.path
+
+    private fun image(p: HeaderPhoto): File? = download(p.imageUrl, "photo", p.caption)
+
+    /** The file of [url] in the cache, downloaded the first time. */
+    private fun download(url: String, prefix: String, caption: String): File? {
+        val file = File(imageDir, prefix + "-" + Integer.toHexString(url.hashCode()) + ".jpg")
         if (file.isFile && file.length() > 0) return file
         return try {
             val tmp = File(imageDir, file.name + ".tmp")
-            tmp.writeBytes(get(p.imageUrl))
+            tmp.writeBytes(get(url))
             if (!tmp.renameTo(file)) { file.writeBytes(tmp.readBytes()); tmp.delete() }
             file
         } catch (e: IOException) {
-            DebugLog.w("Skin", "фото «${p.caption}» не загрузилось: ${e.message}")
+            DebugLog.w("Skin", "фото «$caption» не загрузилось: ${e.message}")
             null
         }
     }
@@ -63,6 +69,7 @@ class CommonsPhotoRepository(
 
     private companion object {
         const val WIDTH_PX = 400
+        const val LARGE_PX = 1280
         const val LIST_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000L
         const val USER_AGENT = "SantaMonicaRadio/0.1 (https://github.com/DT5GEN/LARadio)"
     }
