@@ -1,5 +1,6 @@
 package app.smradio.ai
 
+import app.smradio.lyrics.Lyrics
 import app.smradio.lyrics.LyricsRepository
 import app.smradio.lyrics.SavedLyrics
 import app.smradio.lyrics.SavedLyricsLibrary
@@ -30,22 +31,31 @@ class LyricsQuickSave(
 
     fun isSaved(song: Song): Boolean = saved.items.value.any { it.key == SavedLyrics.keyOf(song.artist, song.title) }
 
-    suspend fun save(song: Song, language: String): Result {
+    /** Only the text, no AI (D-154: a song recorded again is liked, its text is kept by itself). */
+    suspend fun saveText(song: Song): Text = keepText(song).text
+
+    private class Kept(val text: Text, val lyrics: Lyrics?, val error: String? = null)
+
+    /** The lyrics into the saved ones, unless they are there already. */
+    private suspend fun keepText(song: Song): Kept {
         val key = SavedLyrics.keyOf(song.artist, song.title)
-        val kept = saved.items.value.find { it.key == key }
-        val lyrics = if (kept != null) kept.lyrics else {
-            val found = try {
-                repo.find(song)
-            } catch (e: kotlinx.coroutines.CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                return Result(Text.FAILED, null, e.message)
-            }
-            if (found == null || found.instrumental || (found.lines.isEmpty() && found.plain.isNullOrBlank())) return Result(Text.NOT_FOUND, null)
-            saved.save(SavedLyrics.of(song, found, now()))
-            found
+        saved.items.value.find { it.key == key }?.let { return Kept(Text.ALREADY, it.lyrics) }
+        val found = try {
+            repo.find(song)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            return Kept(Text.FAILED, null, e.message)
         }
-        val text = if (kept != null) Text.ALREADY else Text.SAVED
+        if (found == null || found.instrumental || (found.lines.isEmpty() && found.plain.isNullOrBlank())) return Kept(Text.NOT_FOUND, null)
+        saved.save(SavedLyrics.of(song, found, now()))
+        return Kept(Text.SAVED, found)
+    }
+
+    suspend fun save(song: Song, language: String): Result {
+        val kept = keepText(song)
+        val lyrics = kept.lyrics ?: return Result(kept.text, null, kept.error)
+        val text = kept.text
         val noteKey = SongNoteKey.of(SongPrompts.Kind.GIST, song, language)
         if (notes.get(noteKey) != null) return Result(text, Meaning.KEPT)
         if (!explainer.ready) return Result(text, Meaning.NO_SERVICE)

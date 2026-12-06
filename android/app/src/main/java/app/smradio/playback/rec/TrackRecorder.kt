@@ -68,6 +68,8 @@ class TrackRecorder(
     private val http: OkHttpClient,
     /** how long the song [title] is (lyrics database), answered asynchronously; null = unknown (D-136) */
     private val songLength: (title: String, done: (Long?) -> Unit) -> Unit = { _, done -> done(null) },
+    /** a song already among the recordings is being recorded again: the listener likes it (D-154) */
+    private val likedAgain: (title: String) -> Unit = {},
 ) {
 
     private enum class Fmt(val ext: String, val mime: String) {
@@ -415,7 +417,7 @@ class TrackRecorder(
         val f = fmt ?: return say(UiText.res(R.string.rec_format_unsupported))
         val sink = openSink(m.title, meta.stationName ?: icyName, f) ?: return say(UiText.res(R.string.rec_file_failed))
         active = Active(sink.first, m.title, partial = false, kind = RecPress.Kind.SONG, startedAt = SystemClock.elapsedRealtime(), meta = meta, close = sink.second, ext = f.ext)
-        active?.let(::askLength)
+        active?.let(::onSongStarted)
         buzz(150)
         say(UiText.res(R.string.rec_started, m.title))
         publish(force = true)
@@ -519,7 +521,7 @@ class TrackRecorder(
             }, startedAt = SystemClock.elapsedRealtime(), meta = meta, close = sink.second, ext = f.ext)
         backfill(a, startAbs, endAbs ?: buf.total)
         active = a
-        askLength(a)
+        onSongStarted(a)
         if (endAbs != null) finish() else publish(force = true)
     }
 
@@ -533,6 +535,16 @@ class TrackRecorder(
         active = a
         say(UiText.res(R.string.rec_forced))
         publish(force = true)
+    }
+
+    /** A song recording has started: ask its length; a song recorded again keeps its text by itself (D-154). */
+    private fun onSongStarted(a: Active) {
+        askLength(a)
+        val title = a.song ?: return
+        if (a.kind == RecPress.Kind.SONG && store.hasSong(title)) {
+            DebugLog.i("REC", "«$title» уже есть в записях — песню записывают снова, сохраняю её текст")
+            try { likedAgain(title) } catch (t: Throwable) { Log.w(TAG, "liked again failed", t) }
+        }
     }
 
     /** A song recording asks for the song's length, to end near it if the station sends no next title (D-136). */
@@ -555,6 +567,16 @@ class TrackRecorder(
 
     /** Copies [startAbs, stop) of the rolling buffer into the new file. */
     private fun backfill(a: Active, startAbs: Long, stop: Long) = buf.copy(startAbs, stop, a::write)
+
+    /** The same song recorded before: only the most complete take stays, the listener is told which (D-154). */
+    private fun keepBestTake(recId: String) {
+        val deleted = try { store.keepBestTake(recId) } catch (t: Throwable) { Log.w(TAG, "best take failed", t); return }
+        if (deleted.isEmpty()) return
+        val newLost = deleted.any { it.id == recId }
+        DebugLog.i("REC", "та же песня записана не раз — оставлена самая полная запись; удалено: " +
+            deleted.joinToString { "${it.fileName} (${it.durationSec} с, ${it.sizeBytes / 1024} КБ)" })
+        synchronized(lock) { say(UiText.res(if (newLost) R.string.rec_take_kept_old else R.string.rec_take_replaced)) }
+    }
 
     private fun clockNow(): String = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
 
@@ -679,6 +701,7 @@ class TrackRecorder(
                 if (r.ok) {
                     DebugLog.i("REC", "проверка файла ✓ $name · ${r.describe()}")
                     store.update(recId) { it.copy(sizeBytes = r.diskBytes, durationSec = (r.durationMs / 1000).toInt(), broken = false) }
+                    keepBestTake(recId)
                 } else {
                     DebugLog.e("REC", "проверка файла ✗ $name · ${r.describe()}")
                     store.update(recId) { it.copy(broken = true) }

@@ -57,11 +57,22 @@ class AppContainer(context: Context) {
     val recordings = RecordingStore(context.applicationContext)
     // a whole-song recording asks the lyrics database how long the song is, to stop near its end when the station
     // sends no next title (D-136); the answer is usually already cached by the lyrics look-ahead
-    val recorder = TrackRecorder(context.applicationContext, recordings, http) { title, done ->
-        appScope.launch(kotlinx.coroutines.Dispatchers.IO) {
-            done(try { app.smradio.lyrics.TrackName.parse(title)?.let { lyrics.find(it) }?.songLengthMs() } catch (_: Throwable) { null })
-        }
-    }
+    val recorder = TrackRecorder(
+        context.applicationContext, recordings, http,
+        songLength = { title, done ->
+            appScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                done(try { app.smradio.lyrics.TrackName.parse(title)?.let { lyrics.find(it) }?.songLengthMs() } catch (_: Throwable) { null })
+            }
+        },
+        // a song recorded again is liked: its text goes to the saved lyrics, no AI request (D-154)
+        likedAgain = { title ->
+            appScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                val song = app.smradio.lyrics.TrackName.parse(title) ?: return@launch
+                val result = try { lyricsQuickSave.saveText(song) } catch (t: Throwable) { null }
+                app.smradio.debug.DebugLog.i("Lyrics", "текст песни, записанной снова: ${result ?: "ошибка"} · ${song.artist} — ${song.title}")
+            }
+        },
+    )
     val schedule = ScheduleStore(context.applicationContext)
     /** scheduled recordings running now, for the screens (D-135) */
     val runningShows = app.smradio.schedule.RunningShows()
@@ -92,6 +103,8 @@ class AppContainer(context: Context) {
     /** lyrics translated by meaning by the same services (the choice "✦ ИИ" on the lyrics page) */
     val aiTranslator: app.smradio.lyrics.Translator by lazy { app.smradio.ai.AiTranslator({ aiConfig.config.value.profiles }, aiAsk) }
     val songExplainer: app.smradio.ai.SongExplainer by lazy { app.smradio.ai.AiSongExplainer({ aiConfig.config.value.profiles }, aiAsk) }
+    /** TXT in the notification and a song recorded again: the text to the saved lyrics (D-141, D-154) */
+    val lyricsQuickSave by lazy { app.smradio.ai.LyricsQuickSave(lyrics, savedLyrics, songExplainer, songNotes) }
     val songNotes: app.smradio.ai.SongNotesStore by lazy {
         app.smradio.ai.FileSongNotes(java.io.File(context.applicationContext.filesDir, "song-notes.json"))
     }

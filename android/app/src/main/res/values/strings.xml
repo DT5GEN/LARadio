@@ -287,6 +287,8 @@
     <string name="rec_title_from" formatted="true">Запись с %1$s</string>
     <string name="rec_forced">Пишу по вашему решению — остановлюсь, когда начнётся следующая песня (или нажмите СТОП)</string>
     <string name="rec_background_busy">Одна песня уже дописывается в фоне — эта сохранена до текущего места</string>
+    <string name="rec_take_kept_old">Эта песня уже есть в записях полнее или в лучшем качестве — новая запись удалена</string>
+    <string name="rec_take_replaced">Заменила прежнюю запись этой песни — новая полнее или лучше</string>
     <string name="rec_unreadable">Файл сохранён, но система его не читает — пришлите журнал</string>
     <string name="rec_too_short">Слишком коротко — не сохранено</string>
     <string name="rec_save_failed">Не удалось сохранить</string>

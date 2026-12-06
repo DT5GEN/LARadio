@@ -43,7 +43,7 @@ class SessionButtonsController(
     private val busy = MutableStateFlow<String?>(null)
     private val missing = MutableStateFlow<Set<String>>(emptySet())
 
-    private val quick by lazy { LyricsQuickSave(container.lyrics, container.savedLyrics, container.songExplainer, container.songNotes) }
+    private val quick get() = container.lyricsQuickSave
 
     fun start() {
         scope.launch {
