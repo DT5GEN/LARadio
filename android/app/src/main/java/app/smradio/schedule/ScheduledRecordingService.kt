@@ -281,8 +281,9 @@ class ScheduledRecordingService : Service() {
         )
         return NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(android.R.drawable.ic_btn_speak_now)
-            .setContentTitle("Santa Monica Radio")
-            .setContentText(text)
+            // the recording itself is the title: Samsung shows low-importance notifications folded to one line
+            .setContentTitle(text)
+            .setContentText("Santa Monica Radio")
             .setContentIntent(open)
             .addAction(0, getString(R.string.sched_stop), stop)
             .setOngoing(true)

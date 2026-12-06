@@ -30,6 +30,7 @@ import androidx.media3.session.MediaLibraryService.MediaLibrarySession
 import androidx.media3.session.MediaSession
 import app.smradio.App
 import app.smradio.AppContainer
+import app.smradio.R
 import app.smradio.data.BufferProfile
 import app.smradio.data.QualitySetting
 import app.smradio.data.Settings
@@ -283,6 +284,7 @@ class PlaybackService : MediaLibraryService() {
             }
         })
         scope.launch { container.visibility.visible.collect { if (it) resumeAfterNetworkPause() } }
+        scope.launch { container.runningShows.running.collect { handler.post { showNowPlaying() } } }
     }
 
     private fun pauseForNetwork() {
@@ -309,7 +311,14 @@ class PlaybackService : MediaLibraryService() {
         val id = item?.mediaId
         if (id == null || MediaIds.isRecording(id)) { shown?.show(null); return }
         val name = findStation(id)?.name ?: item.mediaMetadata.title?.toString().orEmpty()
-        shown?.show(NowPlayingText.of(liveTrack, name, item.mediaMetadata.albumTitle?.toString()))
+        shown?.show(NowPlayingText.of(liveTrack, name, item.mediaMetadata.albumTitle?.toString()).withStatus(scheduledStatus()))
+    }
+
+    /** "● ЗАПИСЬ · station до 19:32" while a scheduled recording runs: the notification says what the app is busy with. */
+    private fun scheduledStatus(): String? {
+        val show = container.runningShows.running.value.firstOrNull() ?: return null
+        val until = java.text.SimpleDateFormat("HH:mm", java.util.Locale.US).format(java.util.Date(show.endMs))
+        return getString(R.string.notification_scheduled_recording, show.stationName, until)
     }
 
     /** The launcher's own intent: brings the running app to the front instead of opening a second copy. */

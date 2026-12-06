@@ -303,6 +303,7 @@
     <string name="sched_done_details" formatted="true">%1$d МБ · %2$d мин</string>
     <string name="sched_failed">Запись эфира не удалась</string>
     <string name="sched_running" formatted="true">Запись эфира: %1$s</string>
+    <string name="notification_scheduled_recording">● ЗАПИСЬ · %1$s до %2$s</string>
     <string name="sched_channel">Запись эфира по расписанию</string>
     <string name="sched_stop">Остановить запись</string>
     <string name="auto_favorites">★ Избранное</string>

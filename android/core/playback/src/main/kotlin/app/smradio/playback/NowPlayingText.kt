@@ -5,6 +5,9 @@ package app.smradio.playback
  * names the song, otherwise the station and its frequency and genre — never the station name twice.
  */
 data class NowPlayingText(val title: String, val subtitle: String) {
+    /** A status that matters more than the second line, e.g. a scheduled recording running now (D-153). */
+    fun withStatus(status: String?): NowPlayingText = if (status.isNullOrBlank()) this else copy(subtitle = status)
+
     companion object {
         fun of(track: String?, station: String, about: String?): NowPlayingText {
             val song = track?.trim()?.takeIf { it.isNotEmpty() }
