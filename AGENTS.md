@@ -62,6 +62,10 @@
 - Пользователь любит крупные шаги без лишних согласований: делать задачу целиком, а не спрашивать по каждой мелочи.
 - После работы давать точные команды: перейти в ветку, Gradle Sync / Run в Android Studio, что проверить на
   телефоне, `git push -u origin <ветка>`, шаги PR на GitHub, затем `git checkout main` и `git pull`.
+- Команды — для PowerShell в Windows, пошагово и полностью («как для одноядерного процессора»): каждая команда
+  в своём блоке кода, по одной; всегда с `cd` в нужную папку; Gradle — `cd E:\santa-monica-radio-pwa\android`, затем
+  `.\gradlew.bat …` (не `./gradlew` из корня); длинные списки — `git --no-pager …`. Если веток несколько — сказать,
+  какую проверять и почему, и дать команды для каждой; PR — со ссылкой `…/compare/main...<ветка>` и заголовком.
 - Проверка на телефоне идёт по журналу приложения: «Журнал» → «Отправить». Каждая новая функция пишет свои шаги
   в журнал (`DebugLog`, со своим тегом), чтобы по присланному файлу было видно, что произошло.
 
@@ -69,7 +73,7 @@
 
 - Windows, папка проекта `E:\santa-monica-radio-pwa`, репозиторий `https://github.com/DT5GEN/LARadio`.
 - Android Studio, Gradle JDK 17 или 21 (JDK 25 несовместима).
-- Телефон для проверки: Samsung SM-S928U, Android 14. APK ставится напрямую, без Play Market.
+- Телефоны для проверки: Samsung SM-S928U (Android 14) и Pixel (Android 17 бета). APK ставится напрямую, без Play Market.
 - В машине: китайский блок с CarLife (Bluetooth: звук и кнопки ⏮ ⏯ ⏭).
 
 ## Структура репозитория
@@ -89,7 +93,7 @@ santa-monica-radio-pwa/
 
 | Что | Команда |
 |-----|---------|
-| Тесты Android | `cd android && ./gradlew testDebugUnitTest :core:weather:test :core:lyrics:test :core:ai:test :core:playback:test :core:io:test :core:skins:test` |
+| Тесты Android | `cd android && ./gradlew testDebugUnitTest :core:weather:test :core:lyrics:test :core:ai:test :core:playback:test :core:io:test :core:skins:test` (в PowerShell: `cd E:\santa-monica-radio-pwa\android`, затем `.\gradlew.bat …`) |
 | Lint | `cd android && ./gradlew lintDebug` |
 | Debug-APK | `cd android && ./gradlew assembleDebug` или Run в Android Studio |
 | Релиз | тег `v*` → GitHub Actions; см. `docs/RELEASE.md` |
