@@ -53,8 +53,18 @@ class HeaderLayoutTest {
         assertEquals(HeaderSkin.OFF, HeaderSkin.of("something else"))
     }
 
-    @Test fun `three polaroids are 15 percent larger than before`() =
-        assertEquals(1.25f / 3 * 1.15f, PolaroidLayout.frames(3, 1).first().size, 0.005f)
+    // user 06.12: the cards lay half on each other; spread them so the one below shows more
+    @Test fun `neighbouring polaroids show well over half of the card below`() {
+        val f = PolaroidLayout.frames(3, 1, aspect = 1.9f)
+        assertTrue((f[1].left - f[0].left) / f[0].size >= 0.6f)
+    }
+
+    @Test fun `polaroids keep about the size they had`() =
+        assertEquals(0.43f, PolaroidLayout.frames(3, 1, aspect = 1.9f).first().size, 0.01f)
+
+    @Test fun `polaroids lean only a little, four to six degrees`() {
+        for (seed in 0L until 20L) for (f in PolaroidLayout.frames(3, seed)) assertTrue(kotlin.math.abs(f.angle) in 4f..6f)
+    }
 
     @Test fun `a wide low area makes the polaroids smaller so they fit its height`() {
         for (f in PolaroidLayout.frames(3, 9, aspect = 2.5f)) assertTrue(f.top + f.size * PolaroidLayout.HEIGHT_RATIO * 2.5f <= 1.0001f)
