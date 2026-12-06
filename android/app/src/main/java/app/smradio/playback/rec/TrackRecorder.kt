@@ -70,7 +70,7 @@ class TrackRecorder(
     private val songLength: (title: String, done: (Long?) -> Unit) -> Unit = { _, done -> done(null) },
     /** a song already among the recordings is being recorded again: the listener likes it (D-154) */
     private val likedAgain: (title: String) -> Unit = {},
-) {
+) : SongRecorder {
 
     private enum class Fmt(val ext: String, val mime: String) {
         MP3("mp3", "audio/mpeg"), AAC("aac", "audio/aac"), OGG("ogg", "audio/ogg")
@@ -109,7 +109,7 @@ class TrackRecorder(
         }
     }
 
-    val state: StateFlow<RecState> get() = _state
+    override val state: StateFlow<RecState> get() = _state
     private val _state = MutableStateFlow(RecState())
 
     /** Seconds of audio the player has buffered ahead (set by PlaybackService every second). */
@@ -158,7 +158,7 @@ class TrackRecorder(
 
     // ------------------------------------------------------------------ public API
 
-    fun toggle(meta: RecMeta?) {
+    override fun toggle(meta: RecMeta?) {
         io.execute {
             try {
                 synchronized(lock) {
@@ -187,7 +187,7 @@ class TrackRecorder(
     }
 
     /** Stop the song that is finishing in the background and save it up to this moment. */
-    fun stopBackground() {
+    override fun stopBackground() {
         io.execute { synchronized(lock) { stopBackgroundLocked() } }
     }
 
@@ -198,7 +198,7 @@ class TrackRecorder(
     }
 
     /** For the lyrics screen: the song at the listening position and how far into it the listener is. */
-    fun songClock(): SongClock? {
+    override fun songClock(): SongClock? {
         synchronized(lock) {
             if (buf.isEmpty) return null
             val playAbs = (buf.total - (aheadMs / 1000.0 * bytesPerSec()).toLong()).coerceIn(buf.start, buf.total)
@@ -209,7 +209,7 @@ class TrackRecorder(
     }
 
     /** Cancel the "wait for the next song" state without recording. */
-    fun disarm() {
+    override fun disarm() {
         io.execute {
             synchronized(lock) {
                 if (armed != null) { armed = null; say(UiText.res(R.string.rec_arm_cancelled)); publish(force = true) }

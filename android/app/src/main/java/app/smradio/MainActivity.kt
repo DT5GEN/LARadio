@@ -43,12 +43,13 @@ import app.smradio.ui.TranslationViewModel
 import app.smradio.ui.WeatherViewModel
 
 class MainActivity : ComponentActivity() {
-    private val viewModel: PlayerViewModel by viewModels()
+    private val viewModel: PlayerViewModel by viewModels { PlayerViewModel.factory((application as App).container, application) }
+    private val diagnosticsViewModel: app.smradio.ui.DiagnosticsViewModel by viewModels { app.smradio.ui.DiagnosticsViewModel.factory((application as App).container, application) }
     private val settingsViewModel: SettingsViewModel by viewModels { SettingsViewModel.factory((application as App).container) }
     private val routingViewModel: RoutingViewModel by viewModels { RoutingViewModel.factory((application as App).container) }
     private val recordingsViewModel: RecordingsViewModel by viewModels { RecordingsViewModel.factory((application as App).container) }
     private val countriesViewModel: CountriesViewModel by viewModels { CountriesViewModel.factory((application as App).container, application) }
-    private val lyricsViewModel: LyricsViewModel by viewModels { LyricsViewModel.factory((application as App).container) }
+    private val lyricsViewModel: LyricsViewModel by viewModels { LyricsViewModel.factory((application as App).container, application) }
     private val savedLyricsViewModel: SavedLyricsViewModel by viewModels { SavedLyricsViewModel.factory((application as App).container) }
     private val translationViewModel: TranslationViewModel by viewModels { TranslationViewModel.factory((application as App).container, application) }
     private val listenViewModel: ListenViewModel by viewModels { ListenViewModel.factory(application) }
@@ -94,7 +95,7 @@ class MainActivity : ComponentActivity() {
                 val header by headerSkinViewModel.state.collectAsState()
                 CompositionLocalProvider(LocalSegments provides segments, app.smradio.ui.LocalOnScreen provides (application as App).container.visibility.visible) {
                     Box(Modifier.fillMaxSize()) {
-                        AppRoot(viewModel, settingsViewModel, routingViewModel, recordingsViewModel, countriesViewModel, lyricsViewModel, savedLyricsViewModel, translationViewModel, listenViewModel, songNotesViewModel, aiServicesViewModel, weatherViewModel, navViewModel,
+                        AppRoot(viewModel, settingsViewModel, routingViewModel, recordingsViewModel, countriesViewModel, lyricsViewModel, savedLyricsViewModel, translationViewModel, listenViewModel, songNotesViewModel, aiServicesViewModel, weatherViewModel, navViewModel, diagnosticsViewModel,
                             isVisible = { (application as App).container.visibility.visible.value },
                             segments = segments,
                             onSegments = {

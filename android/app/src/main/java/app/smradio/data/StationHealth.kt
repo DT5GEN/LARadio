@@ -70,14 +70,14 @@ class HealthScanner(
     private val isLocked: (String) -> Boolean = { false },
     /** the app is on screen: the check pauses while it is folded away ([BackgroundPolicy]) */
     private val visible: kotlinx.coroutines.flow.StateFlow<Boolean> = kotlinx.coroutines.flow.MutableStateFlow(true),
-) {
+) : StationScan {
     private val _state = MutableStateFlow(ScanState())
-    val state: StateFlow<ScanState> = _state
+    override val state: StateFlow<ScanState> = _state
     private var job: Job? = null
 
-    val running: Boolean get() = job?.isActive == true
+    override val running: Boolean get() = job?.isActive == true
 
-    fun stop() {
+    override fun stop() {
         job?.cancel()
         job = null
         _state.value = _state.value.copy(running = false, current = "")
@@ -85,7 +85,7 @@ class HealthScanner(
     }
 
     /** [regions] = country tabs that matter; [force] re-checks everything, not only what is older than 12 hours. */
-    fun start(regions: Set<String>, force: Boolean) {
+    override fun start(regions: Set<String>, force: Boolean) {
         if (running) return
         job = scope.launch {
             try {

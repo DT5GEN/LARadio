@@ -60,6 +60,8 @@ fun AppRoot(
     weatherVm: WeatherViewModel,
     /** the back stack: kept in a ViewModel so a rotation does not lose the open screen (D-125) */
     navVm: NavViewModel,
+    /** the station check and the log */
+    diagVm: DiagnosticsViewModel,
     /** is the app on screen (lookups ahead stop in the background, [BackgroundPolicy]) */
     isVisible: () -> Boolean = { true },
     /** the segment display style (hidden menu, experimental) */
@@ -91,7 +93,8 @@ fun AppRoot(
     val back: () -> Unit = navVm::back
     val proxyConfig by routingVm.config.collectAsState()
     val proxyTests by routingVm.tests.collectAsState()
-    val scan by vm.scan.collectAsState()
+    val scan by diagVm.scan.collectAsState()
+    val lyricsHints by lyricsVm.hints.collectAsState()
     val selectedIds by vm.selectedRegions.collectAsState(initial = listOf("la", "es", "se"))
     val syncInfo by countriesVm.syncInfo.collectAsState()
     val syncState by countriesVm.syncState.collectAsState()
@@ -315,6 +318,8 @@ fun AppRoot(
                         onRetry = {},
                         onBack = back,
                         reader = true,
+                        hints = lyricsHints,
+                        onHintUsed = lyricsVm::hintUsed,
                         listenFrom = rec?.let { recordingLabel(it) },
                         listenDurationMs = rec?.durationSec?.takeIf { it > 0 }?.let { it * 1000L },
                         onPlayClip = { range -> rec?.let { vm.playClip(it.id, range.startMs, range.endMs) } },
@@ -337,7 +342,7 @@ fun AppRoot(
                 }
             }
             Destination.Log -> {
-                DebugScreen(scan = scan, landscape = landscape, onBack = back, onShare = vm::shareLog)
+                DebugScreen(scan = scan, landscape = landscape, onBack = back, onShare = diagVm::shareLog)
             }
             Destination.Forecast -> ForecastScreen(weather, onBack = back)
             Destination.WeatherTest -> WeatherTestScreen(weather, onSet = weatherVm::setTest, onStyle = weatherVm::setFrostStyle, onBack = back)
@@ -385,13 +390,13 @@ fun AppRoot(
                     onCrt = settingsVm::setCrt,
                     onRecMode = settingsVm::setRecMode,
                     scan = scan,
-                    onHealthScan = vm::setHealthScan,
-                    onHideDead = vm::setHideDead,
-                    onScanNow = vm::scanNow,
-                    onStopScan = vm::stopScan,
+                    onHealthScan = diagVm::setHealthScan,
+                    onHideDead = diagVm::setHideDead,
+                    onScanNow = diagVm::scanNow,
+                    onStopScan = diagVm::stopScan,
                     onDebug = settingsVm::setDebug,
                     onOpenLog = { open(Destination.Log) },
-                    onShareLog = vm::shareLog,
+                    onShareLog = diagVm::shareLog,
                     onCountries = { open(Destination.Countries) },
                     onAdmin = { open(Destination.Proxy) },
                     onBack = back,
@@ -457,6 +462,8 @@ fun AppRoot(
                 onSetOffset = { v -> if (playingNow != null) listenVm.set(playingNow.id, v) else lyricsVm.setOffset(v) },
                 onRetry = { lyricsVm.load(songNow()) },
                 onBack = back,
+                hints = lyricsHints,
+                onHintUsed = lyricsVm::hintUsed,
                 listenFrom = playingNow?.let { recordingLabel(it) },
                 listenDurationMs = playingNow?.durationSec?.takeIf { it > 0 }?.let { it * 1000L },
                 onPlayClip = { range -> playingNow?.let { vm.playClip(it.id, range.startMs, range.endMs) } },

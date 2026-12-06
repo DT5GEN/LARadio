@@ -1,7 +1,5 @@
 package app.smradio.xray
 
-import android.net.Uri
-import android.util.Base64
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -15,7 +13,7 @@ import kotlinx.serialization.json.putJsonObject
 
 /**
  * Share links of the V2Ray family (vless://, vmess://, trojan://, ss://) -> an Xray outbound.
- * Everything here is pure parsing; the core itself is started by [XrayCore].
+ * Everything here is pure parsing in plain Kotlin (tested on the JVM); the core itself is started by [XrayCore].
  */
 object XrayLinks {
     class Link(val name: String, val outbound: JsonObject, val label: String, val target: String)
@@ -57,12 +55,34 @@ object XrayLinks {
 
     // ---- helpers
 
+    /**
+     * %XX escapes as UTF-8, like android.net.Uri.decode: "+" stays "+", a broken escape is kept as it is.
+     */
+    internal fun percentDecode(s: String): String {
+        if ('%' !in s) return s
+        val out = java.io.ByteArrayOutputStream(s.length)
+        var i = 0
+        while (i < s.length) {
+            val c = s[i]
+            val hi = if (c == '%' && i + 2 < s.length) Character.digit(s[i + 1], 16) else -1
+            val lo = if (hi >= 0) Character.digit(s[i + 2], 16) else -1
+            if (lo >= 0) {
+                out.write(hi * 16 + lo); i += 3
+            } else {
+                // a whole character, so a surrogate pair is not cut in two
+                val end = if (c.isHighSurrogate() && i + 1 < s.length) i + 2 else i + 1
+                out.write(s.substring(i, end).toByteArray(Charsets.UTF_8)); i = end
+            }
+        }
+        return out.toString(Charsets.UTF_8.name())
+    }
+
     private fun fail(msg: String): Nothing = throw IllegalArgumentException(msg)
 
     private fun b64(s: String): String {
         val clean = s.trim().replace('-', '+').replace('_', '/').replace(Regex("\\s"), "").trimEnd('=')
         val padded = clean + "=".repeat((4 - clean.length % 4) % 4)
-        return String(Base64.decode(padded, Base64.DEFAULT), Charsets.UTF_8)
+        return String(java.util.Base64.getDecoder().decode(padded), Charsets.UTF_8)
     }
 
     private class Parts(val user: String?, val host: String, val port: Int, val q: Map<String, String>, val frag: String)
@@ -78,7 +98,7 @@ object XrayLinks {
 
     private fun split(link: String): Parts {
         var rest = link.trim().substringAfter("://")
-        val frag = if ('#' in rest) Uri.decode(rest.substringAfter('#')) else ""
+        val frag = if ('#' in rest) percentDecode(rest.substringAfter('#')) else ""
         rest = rest.substringBefore('#')
         val query = if ('?' in rest) rest.substringAfter('?') else ""
         rest = rest.substringBefore('?')
@@ -90,9 +110,9 @@ object XrayLinks {
         val q = HashMap<String, String>()
         for (kv in query.split('&')) {
             if (kv.isEmpty()) continue
-            q[kv.substringBefore('=').lowercase()] = Uri.decode(kv.substringAfter('=', ""))
+            q[kv.substringBefore('=').lowercase()] = percentDecode(kv.substringAfter('=', ""))
         }
-        return Parts(user?.let { Uri.decode(it) }, host, port, q, frag)
+        return Parts(user?.let { percentDecode(it) }, host, port, q, frag)
     }
 
     /** transport + security options shared by all protocols */
@@ -275,23 +295,23 @@ object XrayLinks {
             }
             put("streamSettings", stream(o))
         }
-        val frag = Uri.decode(link.substringAfter('#', ""))
+        val frag = percentDecode(link.substringAfter('#', ""))
         return Link(s("ps").ifEmpty { frag }.ifEmpty { "vmess $host" }, ob, describe("vmess", o), "$host:$port")
     }
 
     private fun ss(link: String): Link {
         var body = link.trim().substringAfter("://")
-        val frag = if ('#' in body) Uri.decode(body.substringAfter('#')) else ""
+        val frag = if ('#' in body) percentDecode(body.substringAfter('#')) else ""
         body = body.substringBefore('#')
         val query = if ('?' in body) body.substringAfter('?') else ""
         body = body.substringBefore('?').trimEnd('/')
-        val q = query.split('&').filter { it.isNotEmpty() }.associate { it.substringBefore('=').lowercase() to Uri.decode(it.substringAfter('=', "")) }
+        val q = query.split('&').filter { it.isNotEmpty() }.associate { it.substringBefore('=').lowercase() to percentDecode(it.substringAfter('=', "")) }
         q["plugin"]?.takeIf { it.isNotBlank() }?.let { fail("плагин Shadowsocks «${it.substringBefore(';')}» не поддерживается") }
 
         val cred: String
         val hp: String
         if ('@' in body) {
-            val ui = Uri.decode(body.substringBeforeLast('@'))
+            val ui = percentDecode(body.substringBeforeLast('@'))
             cred = if (':' in ui) ui else try { b64(ui) } catch (_: Throwable) { fail("ss: не читается логин (${ui.take(6)}…)") }
             hp = body.substringAfterLast('@')
         } else {

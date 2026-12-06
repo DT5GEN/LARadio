@@ -18,7 +18,7 @@ import okhttp3.Request
  * Catalog loading order: newest of (downloaded cache, copy bundled in assets).
  * [refresh] downloads the latest catalog published by GitHub Actions.
  */
-class CatalogRepository(private val context: Context, private val http: OkHttpClient) {
+class CatalogRepository(private val context: Context, private val http: OkHttpClient) : StationCatalog {
     private val json = Json { ignoreUnknownKeys = true; coerceInputValues = true }
     private val cacheFile = File(context.filesDir, "stations-cache.json")
 
@@ -37,15 +37,15 @@ class CatalogRepository(private val context: Context, private val http: OkHttpCl
     // availability checks (HealthScanner): stations that failed the last checks can be hidden from the lists
     private val healthStore = HealthStore(context)
     @Volatile private var health: Map<String, Health> = healthStore.load()
-    @Volatile var hideDead: Boolean = true
+    @Volatile override var hideDead: Boolean = true
         set(v) { if (field != v) { field = v; rebuild() } }
 
     /** Everything we know, nothing hidden (the player service looks stations up here). */
-    @Volatile var full: Catalog = compose()
+    @Volatile override var full: Catalog = compose()
         private set
 
     private val _catalog = MutableStateFlow(visible(full))
-    val catalog: StateFlow<Catalog> = _catalog
+    override val catalog: StateFlow<Catalog> = _catalog
     val current: Catalog get() = _catalog.value
 
     private fun visible(c: Catalog): Catalog =
@@ -162,7 +162,7 @@ class CatalogRepository(private val context: Context, private val http: OkHttpCl
         return if (cached != null && cached.generatedAt > bundled.generatedAt) cached else bundled
     }
 
-    suspend fun refresh() = withContext(Dispatchers.IO) {
+    override suspend fun refresh(): Unit = withContext(Dispatchers.IO) {
         try {
             val request = Request.Builder().url(CATALOG_URL).header("User-Agent", "SantaMonicaRadio/0.1").build()
             http.newCall(request).execute().use { response ->

@@ -124,8 +124,10 @@ catalog/ (Node.js + TS, GitHub Actions)              Radio Browser API          
    Плагин `kotlin-jvm` не даёт этим модулям использовать `android.*`.
 3. **`:app` соединяет логику с Android:** сервисы, экраны, файлы, сеть, разрешения.
 4. **Зависимости через конструкторы и интерфейсы** (`RadioPlayer`, `SettingsRepository`, `PlanStore`,
-   `RecordingLibrary`, `CountryStations`, `RoutingControl`, `SongExplainer`, `BreathListener`…). ViewModel
-   тестируются с подделками.
+   `RecordingLibrary`, `CountryStations`, `RoutingControl`, `SongExplainer`, `BreathListener`…). Все ViewModel
+   тестируются с подделками; у плеера медиасессия скрыта за `PlayerSession` (`MediaSessionLink` над
+   MediaController), каталог, настройки слушателя, запись и эквалайзер — за `StationCatalog`, `ListenerPrefs`,
+   `SongRecorder`, `Equalizer` (D-156). Ни один ViewModel не берёт `Application` и не открывает настройки сам.
 5. **Один плеер на всё:** станции и сохранённые записи играют через одну медиасессию — гарнитура, машина,
    уведомление, эквалайзер работают одинаково (D-066).
 6. **Всё заметное пишется в журнал приложения** (§5.15): так проверяется поведение на телефоне.

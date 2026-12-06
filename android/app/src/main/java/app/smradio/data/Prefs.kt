@@ -14,10 +14,10 @@ import kotlinx.coroutines.flow.map
 
 private val Context.settingsStore by preferencesDataStore(name = "settings")
 
-class Prefs(private val context: Context) : CountrySelection {
+class Prefs(private val context: Context) : CountrySelection, ListenerPrefs {
     private val favoritesKey = stringSetPreferencesKey("favorites")
 
-    val favorites: Flow<Set<String>> = context.settingsStore.data.map { it[favoritesKey] ?: emptySet() }
+    override val favorites: Flow<Set<String>> = context.settingsStore.data.map { it[favoritesKey] ?: emptySet() }
 
     private val eqEnabledKey = booleanPreferencesKey("eq_enabled")
     private val eqGainsKey = stringPreferencesKey("eq_gains")
@@ -28,7 +28,7 @@ class Prefs(private val context: Context) : CountrySelection {
         EqState(prefs[eqEnabledKey] ?: true, gains)
     }
 
-    suspend fun saveEq(state: EqState) {
+    override suspend fun saveEq(state: EqState) {
         context.settingsStore.edit { prefs ->
             prefs[eqEnabledKey] = state.enabled
             prefs[eqGainsKey] = state.gains.joinToString(",")
@@ -45,7 +45,7 @@ class Prefs(private val context: Context) : CountrySelection {
     }
 
     private val regionKey = stringPreferencesKey("region")
-    val region: Flow<String> = context.settingsStore.data.map { it[regionKey] ?: "la" }
+    override val region: Flow<String> = context.settingsStore.data.map { it[regionKey] ?: "la" }
     override suspend fun saveRegion(id: String) {
         context.settingsStore.edit { it[regionKey] = id }
     }
@@ -85,7 +85,7 @@ class Prefs(private val context: Context) : CountrySelection {
     private val lastStationKey = stringPreferencesKey("last_station")
 
     /** The station that played last, to bring it back after the process was killed. */
-    val lastStation: Flow<LastStation?> = context.settingsStore.data.map { LastStation.decode(it[lastStationKey]) }
+    override val lastStation: Flow<LastStation?> = context.settingsStore.data.map { LastStation.decode(it[lastStationKey]) }
 
     suspend fun saveLastStation(last: LastStation) {
         context.settingsStore.edit { it[lastStationKey] = last.trimmed().encode() }
@@ -95,7 +95,7 @@ class Prefs(private val context: Context) : CountrySelection {
     private val lastSourceKey = stringPreferencesKey("last_source")
 
     /** What played last: the saved recording (with its position) or the radio station. */
-    val lastPlayed: Flow<LastStation?> = context.settingsStore.data.map {
+    override val lastPlayed: Flow<LastStation?> = context.settingsStore.data.map {
         if (it[lastSourceKey] == SOURCE_RECORDING) LastStation.decode(it[lastRecordingKey]) else LastStation.decode(it[lastStationKey])
     }
 
@@ -116,7 +116,7 @@ class Prefs(private val context: Context) : CountrySelection {
         const val SOURCE_RADIO = "radio"
     }
 
-    suspend fun toggleFavorite(stationId: String) {
+    override suspend fun toggleFavorite(stationId: String) {
         context.settingsStore.edit { prefs ->
             val current = prefs[favoritesKey] ?: emptySet()
             prefs[favoritesKey] = if (stationId in current) current - stationId else current + stationId

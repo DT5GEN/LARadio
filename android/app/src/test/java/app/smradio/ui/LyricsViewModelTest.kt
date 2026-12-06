@@ -137,4 +137,28 @@ class LyricsViewModelTest {
         vm.loadAhead(Song("Drake", "Nokia"))
         assertEquals(2, repo.asked.size)
     }
+    private class MemoryHints : HintCounter {
+        val saved = mutableMapOf<LyricsHint, Int>()
+        override fun get(hint: LyricsHint) = saved[hint] ?: 0
+        override fun set(hint: LyricsHint, uses: Int) { saved[hint] = uses }
+    }
+
+    @Test fun `a hint goes away after it was acted on twice and the count is kept`() {
+        val hints = MemoryHints()
+        val vm = LyricsViewModel(repo, io = dispatcher, hintCounter = hints)
+        assertTrue(vm.hints.value.shows(LyricsHint.TAP))
+        vm.hintUsed(LyricsHint.TAP)
+        vm.hintUsed(LyricsHint.TAP)
+        vm.hintUsed(LyricsHint.TAP)
+        assertFalse(vm.hints.value.shows(LyricsHint.TAP))
+        assertTrue(vm.hints.value.shows(LyricsHint.LISTEN))
+        assertEquals(mapOf(LyricsHint.TAP to LyricsHints.USES), hints.saved)
+    }
+
+    @Test fun `the hint counts come back after a restart`() {
+        val hints = MemoryHints().apply { saved[LyricsHint.LISTEN] = 2 }
+        val vm = LyricsViewModel(repo, io = dispatcher, hintCounter = hints)
+        assertFalse(vm.hints.value.shows(LyricsHint.LISTEN))
+        assertTrue(vm.hints.value.shows(LyricsHint.TAP))
+    }
 }
