@@ -1,6 +1,23 @@
 package app.smradio.ui
 
 import android.graphics.BitmapFactory
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Row
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -51,10 +68,25 @@ private val PolaroidInk = Color(0xFF5A4A33)
 
 /** The photos of the header lying side by side as polaroids, each leaning its own way (D-151). */
 @Composable
-internal fun HeaderPolaroids(photos: List<LoadedPhoto>, modifier: Modifier = Modifier) {
+internal fun HeaderPolaroids(
+    photos: List<LoadedPhoto>,
+    modifier: Modifier = Modifier,
+    liked: Set<String> = emptySet(),
+    onOpen: (LoadedPhoto) -> Unit = {},
+) {
+    val haptic = LocalHapticFeedback.current
     BoxWithConstraints(modifier) {
         val aspect = if (maxHeight.value > 0f) maxWidth.value / maxHeight.value else 1f
         val frames = remember(photos, aspect) { PolaroidLayout.frames(photos.size, seedOf(photos), aspect) }
+        // holding a card opens it big (D-155, a small surprise: not described anywhere)
+        Box(Modifier.matchParentSize().pointerInput(frames) {
+            detectTapGestures(onLongPress = { at ->
+                PolaroidLayout.indexAt(frames, at.x / size.width, at.y / size.height, aspect)?.let {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    onOpen(photos[it])
+                }
+            })
+        })
         for ((photo, frame) in photos.zip(frames)) {
             Column(
                 Modifier
@@ -66,7 +98,8 @@ internal fun HeaderPolaroids(photos: List<LoadedPhoto>, modifier: Modifier = Mod
             ) {
                 PhotoImage(photo, Modifier.fillMaxWidth().aspectRatio(1f))
                 Text(
-                    photo.photo.caption, color = PolaroidInk, fontFamily = FontFamily.Monospace, fontSize = 7.sp, lineHeight = 9.sp,
+                    (if (photo.photo.title in liked) "♥ " else "") + photo.photo.caption,
+                    color = PolaroidInk, fontFamily = FontFamily.Monospace, fontSize = 7.sp, lineHeight = 9.sp,
                     maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 1.dp),
                 )
             }
@@ -79,11 +112,21 @@ internal fun HeaderPolaroids(photos: List<LoadedPhoto>, modifier: Modifier = Mod
  * read as one picture), with scan lines; the bottom fades into the list.
  */
 @Composable
-internal fun HeaderCollage(photos: List<LoadedPhoto>, modifier: Modifier = Modifier) {
+internal fun HeaderCollage(photos: List<LoadedPhoto>, modifier: Modifier = Modifier, onOpen: (LoadedPhoto) -> Unit = {}) {
     val slices = remember(photos) { CollageLayout.slices(photos.size, seedOf(photos)) }
     val images = photos.map { rememberPhoto(it.path) }
     val bg = Bg
-    Box(modifier) {
+    val haptic = LocalHapticFeedback.current
+    // holding one of the photos opens it big (D-155)
+    Box(modifier.pointerInput(slices) {
+        detectTapGestures(onLongPress = { at ->
+            val quads = CollageLayout.quads(slices, size.width.toFloat(), size.height.toFloat(), gap = COLLAGE_GAP.toPx())
+            CollageLayout.indexAt(quads, at.x, at.y, size.height.toFloat())?.let {
+                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                onOpen(photos[it])
+            }
+        })
+    }) {
         Canvas(Modifier.fillMaxSize()) {
             val quads = CollageLayout.quads(slices, size.width, size.height, gap = COLLAGE_GAP.toPx())
             for ((q, image) in quads.zip(images)) {
@@ -157,3 +200,59 @@ private fun decode(path: String): ImageBitmap? = try {
 
 /** The same photos are laid out the same way every time (no jumping on recomposition or rotation). */
 private fun seedOf(photos: List<LoadedPhoto>): Long = photos.joinToString("|") { it.photo.title }.hashCode().toLong()
+
+/**
+ * A header photo held open big (D-155): a polaroid in the middle of the screen with the photo in its own colours, the
+ * place, ♥ and who took it. A tap anywhere (or back) puts it away; the heart takes its own taps. Drawn inside the
+ * screen, so the CRT effect lies over it too.
+ */
+@Composable
+internal fun PhotoViewer(view: PhotoView?, liked: Set<String>, onLike: () -> Unit, onClose: () -> Unit) {
+    // the last photo stays drawn while the card shrinks away
+    var last by remember { mutableStateOf(view) }
+    if (view != null) last = view
+    AnimatedVisibility(
+        visible = view != null,
+        enter = fadeIn() + scaleIn(initialScale = 0.5f),
+        exit = fadeOut() + scaleOut(targetScale = 0.5f),
+    ) {
+        val shown = last ?: return@AnimatedVisibility
+        BackHandler(enabled = view != null, onBack = onClose)
+        Box(
+            Modifier.fillMaxSize().background(Bg.copy(alpha = 0.92f))
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClose),
+            contentAlignment = Alignment.Center,
+        ) {
+            Column(
+                Modifier.padding(20.dp).rotate(-1.5f).background(PolaroidPaper)
+                    .padding(start = 10.dp, end = 10.dp, top = 10.dp, bottom = 8.dp),
+            ) {
+                val small = rememberPhoto(shown.photo.path)
+                val big = shown.largePath?.let { rememberPhoto(it) }
+                val image = big ?: small
+                if (image != null) {
+                    Image(
+                        image, contentDescription = shown.photo.photo.caption, contentScale = ContentScale.Fit,
+                        modifier = Modifier.fillMaxWidth().aspectRatio(image.width.toFloat() / image.height.coerceAtLeast(1)),
+                    )
+                } else {
+                    Box(Modifier.fillMaxWidth().aspectRatio(1.4f).background(EmptyPhoto))
+                }
+                Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(shown.photo.photo.caption, color = PolaroidInk, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                    val on = shown.photo.photo.title in liked
+                    Text(
+                        if (on) "♥" else "♡", color = if (on) LikeRed else PolaroidInk, fontSize = 28.sp,
+                        modifier = Modifier.clickable(onClick = onLike).padding(horizontal = 6.dp),
+                    )
+                }
+                Text(
+                    "${shown.photo.photo.author} · ${shown.photo.photo.license}", color = PolaroidInk.copy(alpha = 0.7f),
+                    fontFamily = FontFamily.Monospace, fontSize = 10.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+private val LikeRed = Color(0xFFD64545)

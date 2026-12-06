@@ -78,6 +78,7 @@ fun AppRoot(
     header: HeaderSkinUi = HeaderSkinUi(),
     onHeaderSkin: (app.smradio.skins.HeaderSkin) -> Unit = {},
     onHeaderRotate: () -> Unit = {},
+    onHeaderPhoto: (app.smradio.skins.LoadedPhoto) -> Unit = {},
 ) {
     val catalog by vm.catalog.collectAsState()
     val favorites by vm.favorites.collectAsState(initial = emptySet())
@@ -422,6 +423,7 @@ fun AppRoot(
                     onOfficial = ::openOfficial,
                     header = header,
                     onHeaderRotate = onHeaderRotate,
+                    onHeaderPhoto = onHeaderPhoto,
                 )
             } else {
                 GenreScreen(

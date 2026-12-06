@@ -91,6 +91,7 @@ class MainActivity : ComponentActivity() {
                 // another app's sound: duck or pause the radio (experimental, hidden menu); the service reads the same prefs
                 val audioPrefs = remember { getSharedPreferences(app.smradio.playback.PlaybackService.AUDIO_PREFS, MODE_PRIVATE) }
                 var otherAudio by remember { mutableStateOf(app.smradio.playback.OtherAudio.Mode.of(audioPrefs.getString(app.smradio.playback.PlaybackService.OTHER_AUDIO_KEY, null))) }
+                val header by headerSkinViewModel.state.collectAsState()
                 CompositionLocalProvider(LocalSegments provides segments, app.smradio.ui.LocalOnScreen provides (application as App).container.visibility.visible) {
                     Box(Modifier.fillMaxSize()) {
                         AppRoot(viewModel, settingsViewModel, routingViewModel, recordingsViewModel, countriesViewModel, lyricsViewModel, savedLyricsViewModel, translationViewModel, listenViewModel, songNotesViewModel, aiServicesViewModel, weatherViewModel, navViewModel,
@@ -114,11 +115,14 @@ class MainActivity : ComponentActivity() {
                                 DebugLog.i("Settings", "ярче на зарядке: $it")
                                 screenKeeper.check()
                             },
-                            header = headerSkinViewModel.state.collectAsState().value,
+                            header = header,
                             onHeaderSkin = headerSkinViewModel::setSkin,
                             onHeaderRotate = headerSkinViewModel::rotate,
+                            onHeaderPhoto = headerSkinViewModel::open,
                             otherAudio = otherAudio,
                             onOtherAudio = { otherAudio = it; audioPrefs.edit { putString(app.smradio.playback.PlaybackService.OTHER_AUDIO_KEY, it.name) } })
+                        // a header photo held open big, over everything but the weather glass (D-155)
+                        app.smradio.ui.PhotoViewer(header.viewing, header.liked, headerSkinViewModel::toggleLike, headerSkinViewModel::close)
                         // the weather glass lies over every screen, the settings and the weather test included
                         val weather by weatherViewModel.state.collectAsState()
                         GlassOverlay(weather.shownGlass, weather.frostStyle, weather.wiping, weatherViewModel::stopWiping, breathMic)

@@ -43,6 +43,16 @@ object PolaroidLayout {
             PolaroidFrame(left, maxTop * r.nextFloat(), size, sign * (4f + 2f * r.nextFloat()))
         }
     }
+
+    /**
+     * The polaroid under a finger at [x], [y] (fractions of the area); the later cards lie on top. The small tilt is
+     * left out: a finger is wider than what it changes.
+     */
+    fun indexAt(frames: List<PolaroidFrame>, x: Float, y: Float, aspect: Float = 1f): Int? =
+        frames.indices.reversed().firstOrNull { i ->
+            val f = frames[i]
+            x >= f.left && x <= f.left + f.size && y >= f.top && y <= f.top + f.size * HEIGHT_RATIO * aspect
+        }
 }
 
 /** One photo of the collage: x of its four corners; the top is at y = 0, the bottom at the area's height. */
@@ -65,6 +75,16 @@ object CollageLayout {
      * The photos' outlines in pixels: inner edges lean by [slantDeg] (the top further right), neighbours are [gap]
      * apart at every height, the outer edges reach past the area so no corner is left empty.
      */
+    /** The photo under a finger at [x], [y] in pixels of an area [height] high; null in a gap. */
+    fun indexAt(quads: List<CollageQuad>, x: Float, y: Float, height: Float): Int? {
+        val t = if (height > 0f) (y / height).coerceIn(0f, 1f) else 0f
+        return quads.indexOfFirst { q ->
+            val left = q.topLeft + (q.bottomLeft - q.topLeft) * t
+            val right = q.topRight + (q.bottomRight - q.topRight) * t
+            x >= left && x <= right
+        }.takeIf { it >= 0 }
+    }
+
     fun quads(slices: List<Float>, width: Float, height: Float, gap: Float, slantDeg: Float = SLANT_DEG): List<CollageQuad> {
         val dx = Math.tan(Math.toRadians(slantDeg.toDouble())).toFloat() * height / 2
         val last = slices.lastIndex
