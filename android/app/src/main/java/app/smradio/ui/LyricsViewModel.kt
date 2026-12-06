@@ -1,5 +1,7 @@
 package app.smradio.ui
 
+import android.content.Context
+import androidx.core.content.edit
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -40,9 +42,22 @@ class LyricsViewModel(
     private val repo: LyricsRepository,
     private val io: CoroutineDispatcher = Dispatchers.IO,
     private val now: () -> Long = { System.currentTimeMillis() },
+    /** how often each hint over the text was acted on, kept between launches */
+    private val hintCounter: HintCounter = HintCounter.None,
 ) : ViewModel() {
     private val _state = MutableStateFlow(LyricsState())
     val state: StateFlow<LyricsState> = _state.asStateFlow()
+
+    private val _hints = MutableStateFlow(LyricsHints(hintCounter.get(LyricsHint.TAP), hintCounter.get(LyricsHint.LISTEN)))
+    /** the hints over the text: each goes away after it was acted on [LyricsHints.USES] times */
+    val hints: StateFlow<LyricsHints> = _hints.asStateFlow()
+
+    fun hintUsed(hint: LyricsHint) {
+        val uses = _hints.value.uses(hint)
+        if (uses >= LyricsHints.USES) return
+        _hints.value = _hints.value.with(hint, uses + 1)
+        hintCounter.set(hint, uses + 1)
+    }
 
     private val _offset = MutableStateFlow(0L)
     /** added to the song position: positive shows the lines earlier */
@@ -116,8 +131,46 @@ class LyricsViewModel(
             else -> 600_000L
         }
 
-        fun factory(container: AppContainer): ViewModelProvider.Factory = viewModelFactory {
-            initializer { LyricsViewModel(container.lyrics) }
+        fun factory(container: AppContainer, context: Context): ViewModelProvider.Factory = viewModelFactory {
+            initializer { LyricsViewModel(container.lyrics, hintCounter = PrefsHints(context)) }
         }
     }
+}
+
+/** The hints over the lyrics: tap a line you hear (timing), tap a paragraph to listen to it in the recording. */
+enum class LyricsHint(val key: String) { TAP("tap"), LISTEN("listen") }
+
+data class LyricsHints(val tap: Int = 0, val listen: Int = 0) {
+    fun uses(hint: LyricsHint): Int = when (hint) {
+        LyricsHint.TAP -> tap
+        LyricsHint.LISTEN -> listen
+    }
+    fun shows(hint: LyricsHint): Boolean = uses(hint) < USES
+    fun with(hint: LyricsHint, uses: Int): LyricsHints = when (hint) {
+        LyricsHint.TAP -> copy(tap = uses)
+        LyricsHint.LISTEN -> copy(listen = uses)
+    }
+
+    companion object {
+        /** a hint goes away once the user has done what it says this many times */
+        const val USES = 2
+    }
+}
+
+/** Where the hint counts are kept. */
+interface HintCounter {
+    fun get(hint: LyricsHint): Int
+    fun set(hint: LyricsHint, uses: Int)
+
+    object None : HintCounter {
+        override fun get(hint: LyricsHint) = 0
+        override fun set(hint: LyricsHint, uses: Int) = Unit
+    }
+}
+
+/** The hint counts in the app's private preferences (the same file and keys the screen used before). */
+internal class PrefsHints(context: Context) : HintCounter {
+    private val prefs = context.applicationContext.getSharedPreferences("lyrics-hints", Context.MODE_PRIVATE)
+    override fun get(hint: LyricsHint): Int = prefs.getInt(hint.key, 0)
+    override fun set(hint: LyricsHint, uses: Int) { prefs.edit { putInt(hint.key, uses) } }
 }

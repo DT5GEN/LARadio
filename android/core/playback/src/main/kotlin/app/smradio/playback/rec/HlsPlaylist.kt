@@ -45,7 +45,7 @@ sealed class HlsPlaylist {
             for (l in lines) when {
                 l.startsWith("#EXT-X-STREAM-INF") -> bw = bandwidth.find(l)?.groupValues?.get(1)?.toIntOrNull() ?: 0
                 l.startsWith("#") -> Unit
-                bw != null -> { variants += Variant(resolve(baseUrl, l), bw!!); bw = null }
+                else -> bw?.let { b -> variants += Variant(resolve(baseUrl, l), b); bw = null }
             }
             return Master(variants)
         }

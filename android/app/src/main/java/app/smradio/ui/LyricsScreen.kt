@@ -105,6 +105,9 @@ fun LyricsScreen(
     aiTranslate: Boolean = false,
     onEngine: (String) -> Unit = {},
     onHintShown: () -> Unit = {},
+    /** the hints over the text go away once the user has done what they say a couple of times (they take space) */
+    hints: LyricsHints = LyricsHints(),
+    onHintUsed: (LyricsHint) -> Unit = {},
 ) {
     val currentPosition by rememberUpdatedState(position)
     val isPlaying by rememberUpdatedState(playing)
@@ -249,10 +252,6 @@ fun LyricsScreen(
         // the text runs under the controls: they lie on dark glass, 60 % dark at the top edge to solid at the bottom,
         // so the next lines show through a little (the same idea as the glass header of the countries screen)
         var footerH by remember { mutableIntStateOf(0) }
-        // the hints over the text go away once the user has done what they say a couple of times (they take space)
-        val hintPrefs = LocalContext.current.let { c -> remember { c.getSharedPreferences("lyrics-hints", android.content.Context.MODE_PRIVATE) } }
-        var tapUses by remember { mutableIntStateOf(hintPrefs.getInt("tap", 0)) }
-        var listenUses by remember { mutableIntStateOf(hintPrefs.getInt("listen", 0)) }
         val footerDp = with(LocalDensity.current) { footerH.toDp() }
         Box(Modifier.weight(1f).fillMaxWidth()) {
             Column(Modifier.fillMaxSize().padding(top = 10.dp)) {
@@ -281,10 +280,10 @@ fun LyricsScreen(
                             else -> null
                         }
                         when {
-                            listening -> if (listenUses < HINT_USES) Note(stringResource(R.string.lyrics_listen_hint, listenFrom.orEmpty()))
+                            listening -> if (hints.shows(LyricsHint.LISTEN)) Note(stringResource(R.string.lyrics_listen_hint, listenFrom.orEmpty()))
                             reader || translateMode -> Unit
                             heard == null && tapped == null -> Note(stringResource(R.string.lyrics_no_position))
-                            tapUses < HINT_USES -> Note(stringResource(R.string.lyrics_tap_hint))
+                            hints.shows(LyricsHint.TAP) -> Note(stringResource(R.string.lyrics_tap_hint))
                         }
                         val holdSung: (Int) -> Unit = { i -> heard?.let { onSetOffset(lines[i].timeMs - it) } }
                         val onHold = if (listening) holdSung else null
@@ -294,12 +293,12 @@ fun LyricsScreen(
                                 translateMode -> paragraphOf[i]?.let(onToggleParagraph)
                                 listening -> paragraphOf[i]?.let { p ->
                                     ParagraphClip.of(lines, paragraphs[p], offsetMs, listenDurationMs)?.let(onPlayClip)
-                                    if (listenUses < HINT_USES) { listenUses++; hintPrefs.edit { putInt("listen", listenUses) } }
+                                    onHintUsed(LyricsHint.LISTEN)
                                 }
                                 reader -> Unit
                                 heard != null -> {
                                     onSetOffset(lineAt - heard)
-                                    if (tapUses < HINT_USES) { tapUses++; hintPrefs.edit { putInt("tap", tapUses) } }
+                                    onHintUsed(LyricsHint.TAP)
                                 }
                                 else -> manual = lineAt to System.currentTimeMillis()
                             }
@@ -377,7 +376,6 @@ fun LyricsScreen(
 }
 
 /** a hint over the text is shown until the user has done what it says this many times */
-private const val HINT_USES = 2
 
 private const val TICK_MS = 200L
 private const val SMALL_STEP_MS = 500L
