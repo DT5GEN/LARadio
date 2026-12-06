@@ -101,4 +101,20 @@ class LyricsQuickSaveTest {
         assertEquals(LyricsQuickSave.Meaning.FAILED, r.meaning)
         assertEquals(1, saved.items.value.size)
     }
+
+    // user 06.12: a song recorded again is liked — its text is kept by itself, without asking the AI
+    @Test fun `saving only the text asks no AI`() = runBlocking {
+        val saved = FakeSaved(); val ai = FakeExplainer()
+        val quick = LyricsQuickSave(FakeRepo(text), saved, ai, FakeNotes())
+        assertEquals(LyricsQuickSave.Text.SAVED, quick.saveText(song))
+        assertEquals(LyricsQuickSave.Text.ALREADY, quick.saveText(song))
+        assertEquals(1, saved.items.value.size)
+        assertTrue(ai.asked.isEmpty())
+    }
+
+    @Test fun `no text in the base means nothing to keep`() = runBlocking {
+        val saved = FakeSaved()
+        assertEquals(LyricsQuickSave.Text.NOT_FOUND, LyricsQuickSave(FakeRepo(null), saved, FakeExplainer(), FakeNotes()).saveText(song))
+        assertTrue(saved.items.value.isEmpty())
+    }
 }
