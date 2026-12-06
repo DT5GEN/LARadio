@@ -150,6 +150,7 @@ fun AppRoot(
     val deleteRecording: (Recording) -> Unit = { vm.leaveIfPlaying(it); recordingsVm.delete(it) }
     val doToggle: () -> Unit = if (recMode) vm::toggleRecPlay else vm::togglePlay
     val doGoLive: (() -> Unit)? = if (recMode) null else vm::goLive
+    val doPowerOff: (() -> Unit)? = if (recMode) null else vm::powerOff
     val doPrev: () -> Unit = if (recMode) vm::previousRec else vm::previous
     val doNext: () -> Unit = if (recMode) vm::nextRec else vm::next
     // the previous run crashed: offer to send the report
@@ -492,6 +493,7 @@ fun AppRoot(
                 onBack = back,
                 onToggle = doToggle,
                 onGoLive = doGoLive,
+                onPowerOff = doPowerOff,
                 onPrev = doPrev,
                 onNext = doNext,
                 onEq = { open(Destination.Eq) },
@@ -517,6 +519,7 @@ fun AppRoot(
                     onRecStop = vm::stopRec,
                     onToggle = doToggle,
                     onGoLive = doGoLive,
+                    onPowerOff = doPowerOff,
                     onPrev = doPrev,
                     onNext = doNext,
                     onOfficial = { openOfficial(ui.stationId) },

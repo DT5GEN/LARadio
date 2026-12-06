@@ -26,6 +26,8 @@ interface RadioPlayer {
     fun next()
     fun previous()
     fun clear()
+    /** Stop loading and drop the buffer; the item stays, a later prepare() loads it again. */
+    fun stop()
     /** Drop the buffer and continue from the live broadcast (session command of PlaybackService). */
     fun goLive()
     /** Saved songs in a random order (the radio never shuffles) — D-126. */

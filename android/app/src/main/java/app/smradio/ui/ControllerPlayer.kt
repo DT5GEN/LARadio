@@ -37,6 +37,8 @@ class ControllerPlayer(private val c: MediaController) : RadioPlayer {
     override fun clear() = c.clearMediaItems()
     override fun setShuffle(on: Boolean) { c.shuffleModeEnabled = on }
 
+    override fun stop() = c.stop()
+
     override fun goLive() {
         c.sendCustomCommand(SessionCommand(PlaybackService.CMD_GO_LIVE, Bundle.EMPTY), Bundle.EMPTY)
     }

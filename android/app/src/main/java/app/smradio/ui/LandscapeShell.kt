@@ -43,6 +43,7 @@ internal fun LandscapeShell(
     onBack: () -> Unit,
     onToggle: () -> Unit,
     onGoLive: (() -> Unit)?,
+    onPowerOff: (() -> Unit)? = null,
     onPrev: () -> Unit,
     onNext: () -> Unit,
     onEq: () -> Unit,
@@ -77,7 +78,7 @@ internal fun LandscapeShell(
                 }
                 Row(Modifier.fillMaxWidth().padding(bottom = 2.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
                     PlayerButton("⏮", onPrev)
-                    PlayerButton(if (ui.isPlaying || ui.buffering || ui.reconnecting || ui.offline) "⏸" else "▶", onToggle, big = true, onLongClick = onGoLive)
+                    PlayButton(ui, onToggle, onGoLive, onPowerOff)
                     PlayerButton("⏭", onNext)
                 }
             }

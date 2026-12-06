@@ -49,6 +49,20 @@ class PlaybackActions(private val player: RadioPlayer) {
     fun next() = player.next()
     fun previous() = player.previous()
 
+    /**
+     * The play button held long (D-153): the radio is switched off — paused and stopped, so nothing loads or fills
+     * the buffer in the background. Play loads it again. False when nothing is loaded.
+     */
+    fun powerOff(): Boolean {
+        if (player.currentId == null) return false
+        player.pause()
+        player.stop()
+        return true
+    }
+
+    /** Switched off: a station is set but nothing plays or loads. */
+    fun isOff(): Boolean = player.currentId != null && !player.playWhenReady && player.state == RadioPlayer.State.IDLE
+
     /** False when nothing is loaded. */
     fun goLive(): Boolean {
         if (player.currentId == null) return false
