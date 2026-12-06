@@ -162,7 +162,7 @@ internal fun HomeHeader(
     }
 }
 
-private val POLAROID_ROW_HEIGHT = 112.dp
+private val POLAROID_ROW_HEIGHT = 128.dp
 
 /** how often the header checks whether the next photos are due (they change every few hours) */
 private const val ROTATE_CHECK_MS = 10 * 60 * 1000L
