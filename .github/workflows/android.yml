@@ -1,8 +1,8 @@
 name: Android
 
 on:
+  # every PR, docs-only ones too: the check is required, and a PR it never starts on waits forever
   pull_request:
-    paths: ["android/**", ".github/workflows/android.yml"]
   push:
     branches: [main]
     paths: ["android/**", ".github/workflows/android.yml"]
