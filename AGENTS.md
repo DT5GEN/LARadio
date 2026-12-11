@@ -72,7 +72,7 @@
 ## Среда
 
 - Windows, папка проекта `E:\santa-monica-radio-pwa`, репозиторий `https://github.com/DT5GEN/LARadio`.
-- Android Studio, Gradle JDK 17 или 21 (JDK 25 несовместима).
+- Android Studio Rabbit 2 (2026.2.2) или новее — проект на AGP 9.5.3, Studio старше его не открывает; Gradle JDK 17 или 21 (JDK 25 несовместима). Повышая AGP, обновлять минимальную версию Studio в README.
 - Телефоны для проверки: Samsung SM-S928U (Android 14) и Pixel (Android 17 бета). APK ставится напрямую, без Play Market.
 - В машине: китайский блок с CarLife (Bluetooth: звук и кнопки ⏮ ⏯ ⏭).
 

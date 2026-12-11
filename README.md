@@ -4,6 +4,12 @@
 монитора 80-х (ЭЛТ-эффекты, сегментное табло, столбики эквалайзера), с записью песен из эфира, текстами песен для
 изучения языка и «стеклом по погоде».
 
+> **Как собрать.** Откройте в Android Studio папку **`android`**, а не корень репозитория. Нужна
+> **Android Studio Rabbit 2 (2026.2.2) или новее**: проект на AGP 9.5.3, более старые версии Studio (Quail и раньше,
+> Canary до AGP 9.5) его не открывают и пишут *«The project is using an incompatible version (AGP 9.5.3)»*.
+> Без Studio: в папке `android` выполните `./gradlew assembleDebug` (Windows: `.\gradlew.bat assembleDebug`),
+> нужна JDK 17 или 21. Подробнее — [Сборка и проверка](#сборка-и-проверка).
+
 | Главный экран | Текст песни | Записи | Машина |
 |---|---|---|---|
 | ![](docs/screenshots/home.jpg) | ![](docs/screenshots/lyrics.jpg) | ![](docs/screenshots/recordings.jpg) | ![](docs/screenshots/car.jpg) |
@@ -112,7 +118,15 @@ flowchart LR
 
 ## Сборка и проверка
 
-Требуется Android Studio (стабильная), JDK 17 или 21. Откройте папку `android/`.
+- **Android Studio Rabbit 2 | 2026.2.2 или новее** (лучше последний патч). Studio открывает только проекты с AGP не новее
+  своей версии: проект на AGP 9.5.3 (`android/gradle/libs.versions.toml`), Quail 2 знает AGP до 9.3, Quail 4 — до 9.4.
+  Ошибка синхронизации *«incompatible version (AGP 9.5.3) … Latest supported version is …»* значит «обновите Studio».
+- Открывать папку **`android/`** — Gradle-проект лежит там; корень репозитория — это ещё каталог станций и документы.
+- **JDK 17 или 21** для Gradle (в Studio: Settings → Build Tools → Gradle → Gradle JDK; JDK 25 не подходит).
+  Из командной строки Gradle берёт `JAVA_HOME`; подойдёт Java, встроенная в Android Studio (папка `jbr`).
+- Командная строка от версии Studio не зависит: Gradle 9.6 и AGP скачиваются сами.
+- При первой синхронизации сборка сама скачивает библиотеку сетевого ядра (`libv2ray.aar`, ~60 МБ, с GitHub,
+  с проверкой SHA-256) — нужен доступ к `github.com`.
 
 ```bash
 cd android
