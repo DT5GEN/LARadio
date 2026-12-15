@@ -14,6 +14,8 @@ junit = "4.13.2"
 # Compose screens in JVM unit tests (D-146)
 robolectric = "4.14.1"
 libv2ray = "26.11.9"
+# test coverage of unit tests, merged over all modules (D-159)
+kover = "0.9.11"
 
 [libraries]
 # lyrics translation on the phone (models ~30 MB per language are downloaded on first use)
@@ -51,3 +53,4 @@ kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
 kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
+kover = { id = "org.jetbrains.kotlinx.kover", version.ref = "kover" }

@@ -2,6 +2,7 @@ plugins {
     alias(libs.plugins.android.library)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.kover)
 }
 
 /**
@@ -34,4 +35,10 @@ dependencies {
 
     // the link parsing is plain Kotlin: its tests run on the JVM (./gradlew :xray:testDebugUnitTest)
     testImplementation(libs.junit)
+}
+
+kover {
+    currentProject {
+        createVariant("coverage") { add("debug") }
+    }
 }
