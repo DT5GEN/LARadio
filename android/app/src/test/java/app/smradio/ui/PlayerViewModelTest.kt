@@ -9,12 +9,15 @@ import app.smradio.data.StationCatalog
 import app.smradio.data.Stream
 import app.smradio.lyrics.Song
 import app.smradio.playback.LastStation
+import app.smradio.playback.LiveStats
+import app.smradio.playback.MediaIds
 import app.smradio.playback.RadioPlayer
 import app.smradio.playback.SessionExtras
 import app.smradio.playback.RadioPlayer.State
 import app.smradio.playback.dsp.EqState
 import app.smradio.playback.dsp.Equalizer
 import app.smradio.playback.rec.RecMeta
+import app.smradio.playback.rec.RecPlayState
 import app.smradio.playback.rec.RecState
 import app.smradio.playback.rec.Recording
 import app.smradio.playback.rec.RecordingLibrary
@@ -24,6 +27,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelStore
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
@@ -46,7 +52,11 @@ class PlayerViewModelTest {
         override var state = State.IDLE
         override var durationMs: Long? = null
         override var positionMs = 0L
-        override fun setItems(ids: List<String>, index: Int, startMs: Long?) { calls += "set ${ids.joinToString(",")} @$index"; itemCount = ids.size; currentId = ids[index] }
+        var shuffled = false
+        var startMs: Long? = null
+        override fun setItems(ids: List<String>, index: Int, startMs: Long?) {
+            calls += "set ${ids.joinToString(",")} @$index"; itemCount = ids.size; currentId = ids[index]; this.startMs = startMs
+        }
         override fun prepare() { calls += "prepare" }
         override fun play() { calls += "play"; playWhenReady = true; state = State.READY }
         override fun pause() { calls += "pause"; playWhenReady = false }
@@ -57,7 +67,7 @@ class PlayerViewModelTest {
         override fun clear() { calls += "clear"; itemCount = 0; currentId = null }
         override fun goLive() { calls += "live" }
         override fun stop() { calls += "stop"; playWhenReady = false; state = State.IDLE }
-        override fun setShuffle(on: Boolean) = Unit
+        override fun setShuffle(on: Boolean) { shuffled = on }
     }
 
     private class FakeSession : PlayerSession {
@@ -65,12 +75,13 @@ class PlayerViewModelTest {
         var snap = SessionSnapshot()
         var change: () -> Unit = {}
         var extras: (SessionExtras) -> Unit = {}
+        var released = false
         override fun connect(onChange: () -> Unit, onExtras: (SessionExtras) -> Unit, onReady: (PlaybackActions) -> Unit) {
             change = onChange; extras = onExtras
             onReady(PlaybackActions(player))
         }
         override fun snapshot() = snap
-        override fun release() = Unit
+        override fun release() { released = true }
     }
 
     private class FakeCatalog(stations: List<Station>) : StationCatalog {
@@ -100,10 +111,11 @@ class PlayerViewModelTest {
         val toggles = mutableListOf<RecMeta?>()
         var clock: SongClock? = null
         var disarmed = 0
+        var stoppedBackground = 0
         override fun toggle(meta: RecMeta?) { toggles += meta }
         override fun songClock() = clock
         override fun disarm() { disarmed++ }
-        override fun stopBackground() = Unit
+        override fun stopBackground() { stoppedBackground++ }
     }
 
     private class FakeEq : Equalizer {
@@ -116,8 +128,8 @@ class PlayerViewModelTest {
         override fun update(block: (Settings) -> Settings) { settings.value = block(settings.value) }
     }
 
-    private class FakeLibrary : RecordingLibrary {
-        override val items: StateFlow<List<Recording>> = MutableStateFlow(emptyList())
+    private class FakeLibrary(list: List<Recording> = emptyList()) : RecordingLibrary {
+        override val items: StateFlow<List<Recording>> = MutableStateFlow(list)
         override fun remove(id: String) = Unit
     }
 
@@ -140,13 +152,28 @@ class PlayerViewModelTest {
     private val flag = MemoryFlag()
     private var housekeeping = 0
 
-    private fun vm() = PlayerViewModel(
-        session, catalog, prefs, recorder, eq, settings, FakeLibrary(), flag, MutableStateFlow(true),
+    private fun recording(id: String) = Recording(id, "content://$id", "$id.m4a", "Song $id", timeMs = 0, sizeBytes = 1, durationSec = 200)
+    private val r1 = recording("r1")
+    private val r2 = recording("r2")
+    private val library = FakeLibrary(listOf(r1, r2))
+
+    private fun vm(visible: StateFlow<Boolean> = MutableStateFlow(true)) = PlayerViewModel(
+        session, catalog, prefs, recorder, eq, settings, library, flag, visible,
         io = dispatcher, housekeeping = { housekeeping++ },
     )
 
+    /** the session now plays saved recording [id] */
+    private fun playingRecording(id: String, positionMs: Long = 0) {
+        session.snap = SessionSnapshot(mediaId = MediaIds.recording(id), isPlaying = true, playWhenReady = true, positionMs = positionMs, durationMs = 200_000)
+        session.change()
+    }
+
     @Before fun setUp() = Dispatchers.setMain(dispatcher)
-    @After fun tearDown() = Dispatchers.resetMain()
+    @After fun tearDown() {
+        LiveStats.behindSec.value = 0
+        LiveStats.missedSec.value = 0
+        Dispatchers.resetMain()
+    }
 
     @Test fun `the catalog is refreshed and the recordings are checked once at start`() {
         vm()
@@ -255,5 +282,270 @@ class PlayerViewModelTest {
         vm.play(a, listOf(a))
         vm.togglePlay()
         assertNull(vm.ui.value.stationId)
+    }
+
+    // ---- the radio
+
+    @Test fun `holding play goes back to the live broadcast and drops the station error`() {
+        val vm = vm()
+        vm.play(b, listOf(b))
+        session.snap = SessionSnapshot(mediaId = "b")
+        session.extras(SessionExtras(errorStationId = "b"))
+        vm.goLive()
+        session.change()
+        assertEquals("live", session.player.calls.last())
+        assertFalse(vm.ui.value.failed)
+    }
+
+    @Test fun `next and previous go along the list`() {
+        val vm = vm()
+        vm.next()
+        vm.previous()
+        assertEquals(listOf("next", "previous"), session.player.calls)
+    }
+
+    @Test fun `a station missing from its own list is not sent to the player`() {
+        vm().play(a, listOf(b, c))
+        assertTrue(session.player.calls.isEmpty())
+    }
+
+    @Test fun `a station that cannot play is left out of the list`() {
+        val silent = Station("s", "Silent", streams = emptyList())
+        vm().play(b, listOf(silent, a, b))
+        assertEquals("set a,b @1", session.player.calls.first())
+    }
+
+    @Test fun `an empty voice request resumes the radio, a request with no match does nothing`() {
+        val vm = vm()
+        vm.playFromSearch("zzzz qqqq")
+        assertTrue(session.player.calls.isEmpty())
+        vm.playFromSearch(" ")
+        assertEquals(listOf("play"), session.player.calls)
+    }
+
+    @Test fun `an empty voice request does not pause what already plays`() {
+        val vm = vm()
+        session.snap = SessionSnapshot(mediaId = "b", isPlaying = true, playWhenReady = true)
+        session.change()
+        vm.playFromSearch("")
+        assertTrue(session.player.calls.isEmpty())
+    }
+
+    @Test fun `the voice assistant keeps a station without genres in its own region`() {
+        vm().playFromSearch("charlie")
+        assertEquals("set a,b,c @2", session.player.calls.first())
+    }
+
+    @Test fun `a switched off radio shows as off`() {
+        val vm = vm()
+        vm.play(b, listOf(b))
+        vm.powerOff()
+        session.snap = SessionSnapshot(mediaId = "b")
+        session.change()
+        assertTrue(vm.ui.value.off)
+        assertTrue(recorder.toggles.isEmpty())
+    }
+
+    @Test fun `the time behind the broadcast and the missed part come from the player`() {
+        val vm = vm()
+        LiveStats.behindSec.value = 135
+        LiveStats.missedSec.value = 20
+        assertEquals(135, vm.ui.value.behindSec)
+        assertEquals(20, vm.ui.value.missedSec)
+    }
+
+    @Test fun `without the recorder clock the radio song is the title the station sends`() {
+        val vm = vm()
+        session.snap = SessionSnapshot(mediaId = "b", itemTitle = "Bravo")
+        session.extras(SessionExtras(track = "Queen - Bohemian Rhapsody"))
+        assertEquals(Song("Queen", "Bohemian Rhapsody") to null, vm.radioSong())
+    }
+
+    @Test fun `without any title there is no song for the lyrics`() = assertEquals(null to null, vm().radioSong())
+
+    // ---- REC
+
+    @Test fun `waiting for the next song and the background recording are cancelled on request`() {
+        val vm = vm()
+        vm.cancelArm()
+        vm.stopBackground()
+        assertEquals(1, recorder.disarmed)
+        assertEquals(1, recorder.stoppedBackground)
+    }
+
+    @Test fun `REC on a station outside the catalog takes the name the session shows`() {
+        settings.settings.value = Settings(recMode = 1)
+        val vm = vm()
+        session.snap = SessionSnapshot(mediaId = "x", itemTitle = "Xray FM")
+        session.change()
+        vm.toggleRecord()
+        assertEquals(RecMeta("x", "Xray FM", emptyList(), continuous = true, wholeOnly = false), recorder.toggles.single())
+    }
+
+    // ---- saved recordings
+
+    @Test fun `a saved recording plays inside its list from the start`() {
+        vm().playRecording(r2, listOf(r1, r2))
+        assertEquals("set ${MediaIds.recording("r1")},${MediaIds.recording("r2")} @1", session.player.calls.first())
+        assertEquals(0L, session.player.startMs)
+        assertFalse(session.player.shuffled)
+    }
+
+    @Test fun `with the shuffle switch on the recordings play in a random order`() {
+        val vm = vm()
+        vm.setRecShuffle(true)
+        vm.playRecording(r1, listOf(r1, r2))
+        assertTrue(session.player.shuffled)
+    }
+
+    @Test fun `the shuffle switch applies at once only while recordings play`() {
+        val vm = vm()
+        vm.setRecShuffle(true)
+        assertFalse(session.player.shuffled)
+        playingRecording("r1")
+        vm.setRecShuffle(true)
+        assertTrue(session.player.shuffled)
+    }
+
+    @Test fun `a recording is paused, moved by the progress bar and switched`() {
+        val vm = vm()
+        vm.playRecording(r1, listOf(r1, r2))
+        session.player.durationMs = 200_000
+        vm.toggleRecPlay()
+        vm.seekRec(0.25f)
+        vm.nextRec()
+        vm.previousRec()
+        assertEquals(listOf("pause", "seek 50000", "next", "previous"), session.player.calls.drop(3))
+    }
+
+    @Test fun `the progress bar of a playing recording moves only while the app is on screen`() {
+        val visible = MutableStateFlow(true)
+        val vm = vm(visible)
+        playingRecording("r1", positionMs = 1_000)
+        session.snap = session.snap!!.copy(positionMs = 5_000)
+        dispatcher.scheduler.advanceTimeBy(600)
+        assertEquals(5_000, vm.recPlay.value.posMs)
+
+        visible.value = false
+        // the tick already waiting ends, then the loop sleeps until the app is back
+        dispatcher.scheduler.advanceTimeBy(600)
+        session.snap = session.snap!!.copy(positionMs = 9_000)
+        dispatcher.scheduler.advanceTimeBy(5_000)
+        assertEquals(5_000, vm.recPlay.value.posMs)
+
+        visible.value = true
+        dispatcher.scheduler.advanceTimeBy(600)
+        assertEquals(9_000, vm.recPlay.value.posMs)
+    }
+
+    @Test fun `a paused recording does not move the progress bar`() {
+        val vm = vm()
+        playingRecording("r1", positionMs = 1_000)
+        session.snap = session.snap!!.copy(isPlaying = false, positionMs = 7_000)
+        session.change()
+        session.snap = session.snap!!.copy(positionMs = 9_000)
+        dispatcher.scheduler.advanceTimeBy(2_000)
+        assertEquals(7_000, vm.recPlay.value.posMs)
+    }
+
+    @Test fun `a lyrics paragraph from a recording pauses at its end`() {
+        val vm = vm()
+        vm.playClip("r1", startMs = 10_000, endMs = 20_000)
+        assertEquals(listOf("set ${MediaIds.recording("r1")} @0", "prepare", "play"), session.player.calls)
+        assertEquals(10_000L, session.player.startMs)
+
+        session.player.positionMs = 15_000
+        dispatcher.scheduler.advanceTimeBy(200)
+        assertFalse("pause" in session.player.calls)
+
+        session.player.positionMs = 20_000
+        dispatcher.scheduler.advanceTimeBy(100)
+        assertEquals("pause", session.player.calls.last())
+
+        val after = session.player.calls.size
+        dispatcher.scheduler.advanceTimeBy(1_000)
+        assertEquals(after, session.player.calls.size)
+    }
+
+    @Test fun `the next paragraph of the same recording only moves the position`() {
+        val vm = vm()
+        vm.playClip("r1", startMs = 10_000, endMs = 20_000)
+        vm.playClip("r1", startMs = 30_000, endMs = 40_000)
+        assertEquals(listOf("seek 30000", "play"), session.player.calls.drop(3))
+        session.player.positionMs = 25_000
+        dispatcher.scheduler.advanceTimeBy(500)
+        assertFalse("pause" in session.player.calls)
+    }
+
+    @Test fun `leaving the recordings puts the last station back paused`() {
+        prefs.lastStation.value = LastStation("b", listOf("a", "b"))
+        vm().stopRec()
+        assertEquals(listOf("pause", "set a,b @1"), session.player.calls)
+    }
+
+    @Test fun `leaving the recordings without a last station empties the player`() {
+        vm().stopRec()
+        assertEquals(listOf("pause", "clear"), session.player.calls)
+    }
+
+    @Test fun `a recording deleted while it plays is left first, another one is not`() {
+        val vm = vm()
+        playingRecording("r1")
+        vm.leaveIfPlaying(r2)
+        assertTrue(session.player.calls.isEmpty())
+        vm.leaveIfPlaying(r1)
+        assertEquals(listOf("pause", "clear"), session.player.calls)
+    }
+
+    @Test fun `a recording comes back after process death where it was paused`() {
+        prefs.lastPlayed.value = LastStation(MediaIds.recording("r2"), listOf(MediaIds.recording("r1"), MediaIds.recording("r2")), positionMs = 42_000)
+        vm()
+        assertEquals("set ${MediaIds.recording("r1")},${MediaIds.recording("r2")} @1", session.player.calls.single())
+        assertEquals(42_000L, session.player.startMs)
+    }
+
+    @Test fun `a station comes back from its start, not from an old position`() {
+        prefs.lastPlayed.value = LastStation("b", listOf("a", "b"), positionMs = 42_000)
+        vm()
+        assertNull(session.player.startMs)
+    }
+
+    @Test fun `a recording stopped at its very start comes back without a position`() {
+        prefs.lastPlayed.value = LastStation(MediaIds.recording("r1"), listOf(MediaIds.recording("r1")))
+        vm()
+        assertNull(session.player.startMs)
+    }
+
+    // ---- the session
+
+    @Test fun `the session is let go when the player screen is gone for good`() {
+        val store = ViewModelStore()
+        ViewModelProvider(
+            store,
+            object : ViewModelProvider.Factory {
+                @Suppress("UNCHECKED_CAST")
+                override fun <T : ViewModel> create(modelClass: Class<T>): T = vm() as T
+            },
+        )[PlayerViewModel::class.java]
+        assertFalse(session.released)
+        store.clear()
+        assertTrue(session.released)
+    }
+
+    @Test fun `every control waits for the session`() {
+        val idle = object : PlayerSession {
+            // the controller reports a change before it has read the player
+            override fun connect(onChange: () -> Unit, onExtras: (SessionExtras) -> Unit, onReady: (PlaybackActions) -> Unit) = onChange()
+            override fun snapshot(): SessionSnapshot? = null
+            override fun release() = Unit
+        }
+        recorder.state.value = RecState(recording = true)
+        val vm = PlayerViewModel(idle, catalog, prefs, recorder, eq, settings, library, flag, MutableStateFlow(true), io = dispatcher)
+        vm.goLive(); vm.powerOff(); vm.next(); vm.previous()
+        vm.playRecording(r1, listOf(r1)); vm.playClip("r1", 0, 1_000); vm.toggleRecPlay(); vm.seekRec(0.5f)
+        vm.nextRec(); vm.previousRec(); vm.stopRec(); vm.setRecShuffle(true)
+        assertTrue(recorder.toggles.isEmpty())
+        assertEquals(PlayerUi(), vm.ui.value)
+        assertEquals(RecPlayState(), vm.recPlay.value)
     }
 }
