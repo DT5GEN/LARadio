@@ -47,4 +47,19 @@ class WeatherTest {
         assertEquals(60, WeatherInterval.step(60, +5))
         assertEquals(15, WeatherInterval.DEFAULT_MIN)
     }
+
+    @Test fun `every weather code Open-Meteo sends has its picture`() {
+        val expected = mapOf(
+            Sky.CLEAR to listOf(0), Sky.PARTLY to listOf(1, 2), Sky.CLOUDY to listOf(3), Sky.FOG to listOf(45, 48),
+            Sky.DRIZZLE to listOf(51, 53, 55), Sky.SLEET to listOf(56, 57, 66, 67), Sky.RAIN to listOf(61, 63, 65, 80, 81, 82),
+            Sky.SNOW to listOf(71, 73, 75, 77, 85, 86), Sky.STORM to listOf(95, 96, 99),
+        )
+        for ((sky, codes) in expected) for (c in codes) assertEquals("code $c", sky, WeatherCodes.sky(c))
+    }
+
+    @Test fun `the glass follows the weather now and the hand-set test weather the same way`() {
+        assertEquals(Glass.of(-5.0, 90, Sky.SNOW, true), Glass.of(WeatherNow(-5.0, 90, 71, isDay = true, wetLately = true)))
+        assertEquals(Glass.of(2.0, 60, Sky.FOG, false), Glass.of(TestWeather(2.0, 60, fog = true)))
+        assertEquals(Glass.of(2.0, 60, Sky.CLOUDY, false), Glass.of(TestWeather(2.0, 60, fog = false)))
+    }
 }

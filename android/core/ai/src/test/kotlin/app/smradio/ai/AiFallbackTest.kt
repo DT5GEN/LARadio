@@ -39,4 +39,14 @@ class AiFallbackTest {
             assertTrue(e.message!!.contains("no b"))
         }
     }
+
+    @Test fun `with no services connected the error says so`() = runBlocking {
+        try {
+            fallback.first(emptyList()) { "never" }
+            fail()
+        } catch (e: AiFallback.AllFailed) {
+            assertTrue(e.errors.isEmpty())
+            assertEquals("no AI services", e.message)
+        }
+    }
 }

@@ -53,4 +53,29 @@ class LrclibJsonTest {
     @Test fun `a broken answer gives no results`() = assertTrue(LrclibJson.hits("oops").isEmpty())
 
     @Test fun `the record tells the song length`() = assertEquals(275, LrclibJson.record(record)!!.durationSec)
+
+    @Test fun `a record without an id is not lyrics`() = assertNull(LrclibJson.record("""{"plainLyrics":"x"}"""))
+
+    @Test fun `the search takes synced lyrics first, otherwise plain text`() {
+        val plain = """{"id":3,"plainLyrics":"plain only","syncedLyrics":null}"""
+        assertEquals("You have my heart", LrclibJson.search("""[$plain,$record]""")!!.plain)
+        assertNull(LrclibJson.search("""[{"id":4,"instrumental":true}, 5, "x"]"""))
+    }
+
+    @Test fun `a hit may name its title as name and may have no length or album`() {
+        val hit = LrclibJson.hits("""[{"id":5,"name":"Nokia","artistName":"Drake","duration":0,"albumName":" ","plainLyrics":"Pick up"}]""").single()
+        assertEquals(Song("Drake", "Nokia"), hit.song)
+        assertNull(hit.album)
+    }
+
+    @Test fun `hits without artist or title, or not objects at all, are left out`() = assertTrue(
+        LrclibJson.hits("""[{"id":6,"trackName":"Song","plainLyrics":"x"},{"id":7,"artistName":"X","trackName":" ","plainLyrics":"x"},1,{"artistName":"Y","trackName":"Z","plainLyrics":"x"}]""").isEmpty(),
+    )
+
+    @Test fun `a length or flag of the wrong type is ignored`() {
+        val l = LrclibJson.record("""{"id":8,"duration":"long","instrumental":"yes","plainLyrics":"x","syncedLyrics":5}""")!!
+        assertNull(l.durationSec)
+        assertEquals(false, l.instrumental)
+        assertTrue(l.lines.isEmpty())
+    }
 }

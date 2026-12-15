@@ -237,4 +237,37 @@ class RecoveryPolicyTest {
 
     @Test fun `the player gives up before the system leaves the foreground`() =
         assertTrue(RecoveryPolicy.OFFLINE_POLLS_IN_BACKGROUND * RecoveryPolicy.OFFLINE_POLL_MS < 10 * 60_000L)
+
+    // ---- the rest of the events
+
+    @Test fun `a rebuilt player drops every timer and starts the stream order again`() {
+        policy.onOpened()
+        fail()
+        assertEquals(Timer.values().map { Disarm(it) }, policy.onPlayerRebuilt())
+        assertTrue(Open(1) in fail())
+    }
+
+    @Test fun `quality chosen again lets the automatic one start from the top`() {
+        policy.onReady()
+        var t = 0L
+        repeat(4) { policy.onBuffering(playing = true, autoQuality = true, now = t); t += 1_000 }
+        policy.onQualityChanged()
+        assertEquals(0, policy.autoCap)
+    }
+
+    @Test fun `a stopped player needs no stall watchdog`() = assertEquals(listOf(Disarm(Timer.STALL)), policy.onIdle())
+
+    @Test fun `a retry is not run when nothing should play or nothing is left to open`() {
+        assertTrue(policy.onRetryTimer(playing = false, streamCount = 3, online = true).isEmpty())
+        assertTrue(policy.onRetryTimer(playing = true, streamCount = null, online = true).isEmpty())
+        assertTrue(policy.onRetryTimer(playing = true, streamCount = 0, online = true).isEmpty())
+    }
+
+    @Test fun `a stall watchdog that fires after the sound came back does nothing`() =
+        assertTrue(policy.onStallTimeout(playing = true, buffering = false, online = true).isEmpty())
+
+    @Test fun `network coming back while the sound plays changes nothing`() {
+        policy.onReady()
+        assertTrue(policy.onNetworkAvailable(playing = true, hasItem = true, buffering = false, streamCount = 3).isEmpty())
+    }
 }

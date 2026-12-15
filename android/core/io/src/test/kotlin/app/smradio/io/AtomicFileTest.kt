@@ -2,6 +2,7 @@ package app.smradio.io
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.fail
 import org.junit.Test
 import java.nio.file.Files
 
@@ -20,5 +21,14 @@ class AtomicFileTest {
         f.writeTextAtomically("new")
         assertEquals("new", f.readText())
         assertFalse(java.io.File(dir, "b.json.tmp").exists())
+    }
+
+    @Test fun `when the file cannot be replaced at all the caller gets the error`() {
+        val f = java.io.File(dir, "c.json").apply { mkdirs(); java.io.File(this, "inside").writeText("x") }
+        try {
+            f.writeTextAtomically("new")
+            fail("an error was expected")
+        } catch (_: java.io.IOException) {
+        }
     }
 }
