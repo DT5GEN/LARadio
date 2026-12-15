@@ -32,7 +32,9 @@
    без `android.*`). `:app` соединяет логику с Android. Зависимости — через конструкторы и интерфейсы
    (`AppContainer` — ручной DI), чтобы ViewModel тестировались с подделками.
 4. **CI должен быть зелёным** (`.github/workflows/android.yml`): тесты всех модулей, строгий lint (новое
-   замечание ломает сборку; старые — в `app/lint-baseline.xml`), сборка debug-APK.
+   замечание ломает сборку; старые — в `app/lint-baseline.xml`), сборка debug-APK, покрытие юнит-тестами
+   не ниже порогов (Kover, D-159). Пороги — в `kover { … }` каждого `build.gradle.kts` и в корневом для общего
+   отчёта; после веток с тестами их поднимают по новому замеру, опускать нельзя.
 5. **Журнал решений.** Каждое заметное решение или разбор журнала с телефона — запись `D-xxx` в конце
    `docs/PROGRESS.md` (дата, ветка, что и почему, тесты). Если решение меняет устройство приложения —
    поправить `docs/CONCEPT.md`. В конце сессии — обновить «Следующий шаг».
@@ -95,6 +97,7 @@ santa-monica-radio-pwa/
 |-----|---------|
 | Тесты Android | `cd android && ./gradlew testDebugUnitTest :core:weather:test :core:lyrics:test :core:ai:test :core:playback:test :core:io:test :core:skins:test` (в PowerShell: `cd E:\santa-monica-radio-pwa\android`, затем `.\gradlew.bat …`) |
 | Lint | `cd android && ./gradlew lintDebug` |
+| Покрытие | `cd android && ./gradlew koverHtmlReportCoverage` → `build/reports/kover/htmlCoverage/index.html`; `koverLogCoverage` — цифры в консоли; `koverVerifyCoverage` — проверка порогов |
 | Debug-APK | `cd android && ./gradlew assembleDebug` или Run в Android Studio |
 | Релиз | тег `v*` → GitHub Actions; см. `docs/RELEASE.md` |
 | Каталог | `cd catalog && npm i && npm run build` (также `import`, `check`, `discover`, `probe`) |
