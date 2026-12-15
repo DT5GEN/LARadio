@@ -39,7 +39,14 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          ./gradlew --no-daemon --stacktrace testDebugUnitTest :core:weather:test :core:lyrics:test :core:ai:test :core:playback:test :core:io:test :core:skins:test lintDebug assembleDebug 2>&1 | tee build.log
+          ./gradlew --no-daemon --stacktrace testDebugUnitTest :core:weather:test :core:lyrics:test :core:ai:test :core:playback:test :core:io:test :core:skins:test koverXmlReportCoverage koverHtmlReportCoverage lintDebug assembleDebug 2>&1 | tee build.log
+
+      # Coverage of the unit tests (Kover, D-159): per module, Compose screens apart from the rest, and the classes
+      # with the most uncovered lines, on the run page. The HTML report is in the "coverage" artifact.
+      - name: Coverage summary
+        if: always()
+        shell: bash
+        run: python3 ../.github/scripts/coverage-summary.py . >> "$GITHUB_STEP_SUMMARY" || true
 
       # Compiler errors and failed tests become annotations on the run page, readable without opening the raw log.
       - name: Summarize failures
@@ -66,6 +73,14 @@ jobs:
             android/app/build/test-results/
             android/core/*/build/reports/
             android/core/*/build/test-results/
+          if-no-files-found: ignore
+
+      - name: Coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage
+          path: android/build/reports/kover/htmlCoverage/
           if-no-files-found: ignore
 
       - name: Debug APK

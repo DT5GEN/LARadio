@@ -8,6 +8,7 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
  */
 plugins {
     alias(libs.plugins.kotlin.jvm)
+    alias(libs.plugins.kover)
 }
 
 java {
@@ -24,4 +25,10 @@ dependencies {
     implementation(libs.kotlinx.coroutines.core)
     implementation(libs.okhttp)
     testImplementation(libs.junit)
+}
+
+kover {
+    currentProject {
+        createVariant("coverage") { add("jvm") }
+    }
 }
