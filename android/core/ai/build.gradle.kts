@@ -1,3 +1,4 @@
+import kotlinx.kover.gradle.plugin.dsl.CoverageUnit
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 /*
@@ -30,5 +31,16 @@ dependencies {
 kover {
     currentProject {
         createVariant("coverage") { add("jvm") }
+    }
+    reports {
+        variant("coverage") {
+            // coverage floor (D-159), percent of lines and of branches: raised as tests are added, never lowered
+            verify {
+                rule {
+                    minBound(67)
+                    minBound(48, CoverageUnit.BRANCH)
+                }
+            }
+        }
     }
 }
