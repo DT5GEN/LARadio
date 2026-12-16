@@ -35,11 +35,13 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
+      # koverVerifyCoverage goes last: below a coverage floor (android/**/build.gradle.kts, D-159) the check fails,
+      # after the tests, the lint and the APK have already been built.
       - name: Build and check
         shell: bash
         run: |
           set -o pipefail
-          ./gradlew --no-daemon --stacktrace testDebugUnitTest :core:weather:test :core:lyrics:test :core:ai:test :core:playback:test :core:io:test :core:skins:test koverXmlReportCoverage koverHtmlReportCoverage lintDebug assembleDebug 2>&1 | tee build.log
+          ./gradlew --no-daemon --stacktrace testDebugUnitTest :core:weather:test :core:lyrics:test :core:ai:test :core:playback:test :core:io:test :core:skins:test koverXmlReportCoverage koverHtmlReportCoverage lintDebug assembleDebug koverVerifyCoverage 2>&1 | tee build.log
 
       # Coverage of the unit tests (Kover, D-159): per module, Compose screens apart from the rest, and the classes
       # with the most uncovered lines, on the run page. The HTML report is in the "coverage" artifact.

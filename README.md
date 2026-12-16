@@ -133,6 +133,8 @@ cd android
 ./gradlew testDebugUnitTest :core:weather:test :core:lyrics:test :core:ai:test :core:playback:test :core:io:test :core:skins:test   # ~750 тестов
 ./gradlew lintDebug          # строгий lint: новое замечание ломает сборку, старые — в app/lint-baseline.xml
 ./gradlew assembleDebug      # app/build/outputs/apk/debug/app-debug.apk
+./gradlew koverHtmlReportCoverage   # покрытие тестами: build/reports/kover/htmlCoverage/index.html
+./gradlew koverVerifyCoverage       # падает, если покрытие модуля ниже его порога
 ```
 
 Подписанная релизная сборка (R8, ключ из `keystore.properties`, который не хранится в git) и выпуск APK по тегу —
@@ -141,7 +143,7 @@ cd android
 ## Как ведётся работа
 
 - Каждая задача — ветка и pull request; в `main` только через PR с зелёным CI
-  (`.github/workflows/android.yml`: тесты всех модулей, lint, debug-APK).
+  (`.github/workflows/android.yml`: тесты всех модулей, покрытие с порогами по модулям, lint, debug-APK).
 - TDD: сначала коммит `test:` с падающим тестом, потом `feat:`/`fix:`/`refactor:`, затем `docs: D-xxx` —
   запись в журнале решений. Если тест меняется после падения, причина пишется в сообщении коммита.
 - Проверка на телефоне — по журналу приложения (экран «Журнал» → «Отправить»): каждая заметная функция пишет в
