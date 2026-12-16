@@ -74,4 +74,52 @@ class AiWireTest {
         assertEquals("bad", AiWire.error("""{"error":"bad"}"""))
         assertNull(AiWire.error("<html>"))
     }
+
+    private fun refused(parse: () -> AiAnswer): String? = try {
+        parse()
+        null
+    } catch (e: IllegalArgumentException) {
+        e.message
+    }
+
+    @Test fun `an answer without a message says why, or that there is no answer`() {
+        assertEquals("Rate limited", refused { AiWire.parseOpenAi("""{"error":{"message":"Rate limited"}}""") })
+        assertEquals("no answer", refused { AiWire.parseOpenAi("""{"choices":[]}""") })
+        assertEquals("not JSON", refused { AiWire.parseOpenAi("[1]") })
+        assertEquals("Overloaded", refused { AiWire.parseAnthropic("""{"error":"Overloaded"}""") })
+        assertEquals("no answer", refused { AiWire.parseAnthropic("""{"id":"x"}""") })
+        assertEquals("not JSON", refused { AiWire.parseAnthropic("\"text\"") })
+    }
+
+    @Test fun `content sent as parts is joined, missing content is empty`() {
+        val parts = AiWire.parseOpenAi("""{"choices":[{"message":{"content":[{"type":"text","text":"One "},{"type":"image"},5,{"text":"two"}]}}]}""")
+        assertEquals("One two", parts.text)
+        assertEquals("", AiWire.parseOpenAi("""{"choices":[{"message":{"content":{"x":1}}}]}""").text)
+        assertEquals("", AiWire.parseOpenAi("""{"choices":[{"message":{"content":null}}]}""").text)
+    }
+
+    @Test fun `citations without a link and odd entries are skipped`() {
+        val open = AiWire.parseOpenAi(
+            """{"choices":[{"message":{"content":"x","annotations":[1,{"type":"url_citation"},{"url":"https://flat.com"}]}}],
+               "web_search":[2,{"title":"no link"},{"link":"https://z.com"}]}""",
+        )
+        assertEquals(listOf(AiSource("", "https://flat.com"), AiSource("", "https://z.com")), open.sources)
+        val claude = AiWire.parseAnthropic(
+            """{"content":[3,{"type":"text"},{"type":"text","text":"y","citations":[4,{"title":"none"}]},
+               {"type":"web_search_tool_result","content":{"error":"too many"}},
+               {"type":"web_search_tool_result","content":[5,{"title":"no url"}]}]}""",
+        )
+        assertEquals("y", claude.text)
+        assertTrue(claude.sources.isEmpty())
+    }
+
+    @Test fun `Claude without the search gets no tools`() =
+        assertFalse("tools" in obj(AiWire.anthropicBody("m", "s", "u", search = false)))
+
+    @Test fun `an error without a message is shown whole, an empty one is no error`() {
+        assertEquals("""{"code":500}""", AiWire.error("""{"error":{"code":500}}"""))
+        assertNull(AiWire.error("""{"error":null}"""))
+        assertNull(AiWire.error("""{"error":[1]}"""))
+        assertNull(AiWire.error("[1]"))
+    }
 }

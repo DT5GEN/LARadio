@@ -59,4 +59,17 @@ class IcyDemuxTest {
         // the audio after the block (the next song) is not written
         assertArrayEquals(byteArrayOf(1, 2, 3, 4), audio.toByteArray())
     }
+
+    @Test fun `a new connection counts from its own start, half a block of the old one is dropped`() {
+        val d = IcyDemux(metaint = 4)
+        val audio = ByteArrayOutputStream()
+        val metas = mutableListOf<String>()
+        // the old connection broke inside its metadata block
+        d.feed(stream, 0, 7, { b, o, n -> audio.write(b, o, n) }) { metas += "old"; true }
+        d.reset(metaint = 4)
+        audio.reset()
+        d.feed(stream, 0, stream.size, { b, o, n -> audio.write(b, o, n) }) { raw -> metas += String(raw).trimEnd('\u0000'); true }
+        assertArrayEquals(byteArrayOf(1, 2, 3, 4, 5, 6, 7, 8, 9, 10), audio.toByteArray())
+        assertEquals(listOf("StreamTitle='A - B';"), metas)
+    }
 }

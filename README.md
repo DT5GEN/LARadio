@@ -130,7 +130,7 @@ flowchart LR
 
 ```bash
 cd android
-./gradlew testDebugUnitTest :core:weather:test :core:lyrics:test :core:ai:test :core:playback:test :core:io:test :core:skins:test   # ~750 тестов
+./gradlew testDebugUnitTest :core:weather:test :core:lyrics:test :core:ai:test :core:playback:test :core:io:test :core:skins:test   # ~890 тестов
 ./gradlew lintDebug          # строгий lint: новое замечание ломает сборку, старые — в app/lint-baseline.xml
 ./gradlew assembleDebug      # app/build/outputs/apk/debug/app-debug.apk
 ./gradlew koverHtmlReportCoverage   # покрытие тестами: build/reports/kover/htmlCoverage/index.html

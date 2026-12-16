@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -116,5 +117,23 @@ class LyricsQuickSaveTest {
         val saved = FakeSaved()
         assertEquals(LyricsQuickSave.Text.NOT_FOUND, LyricsQuickSave(FakeRepo(null), saved, FakeExplainer(), FakeNotes()).saveText(song))
         assertTrue(saved.items.value.isEmpty())
+    }
+
+    @Test fun `the heart on the lyrics page shows a song already kept`() = runBlocking {
+        val quick = LyricsQuickSave(FakeRepo(text), FakeSaved(), FakeExplainer(), FakeNotes())
+        assertFalse(quick.isSaved(song))
+        quick.saveText(song)
+        assertTrue(quick.isSaved(Song("ja rule", "always on time ")))
+    }
+
+    @Test fun `plain text without timing is kept and explained too`() = runBlocking {
+        val saved = FakeSaved()
+        val r = LyricsQuickSave(FakeRepo(Lyrics(emptyList(), "Girl, I'm always on time", false)), saved, FakeExplainer(), FakeNotes()).save(song, "ru")
+        assertEquals(LyricsQuickSave.Result(LyricsQuickSave.Text.SAVED, LyricsQuickSave.Meaning.READY), r)
+        assertEquals("Girl, I'm always on time", saved.items.value.single().plain)
+    }
+
+    @Test fun `an answer with neither lines nor text is not kept`() = runBlocking {
+        assertEquals(LyricsQuickSave.Text.NOT_FOUND, LyricsQuickSave(FakeRepo(Lyrics(emptyList(), " ", false)), FakeSaved(), FakeExplainer(), FakeNotes()).saveText(song))
     }
 }
