@@ -193,11 +193,12 @@ class PlaybackService : MediaLibraryService() {
         // name of the MediaItem as the title (MediaItem metadata wins over stream metadata in Media3).
         override fun onMetadata(metadata: androidx.media3.common.Metadata) {
             var icy: String? = null
+            var icyRaw: ByteArray? = null
             var id3Title: String? = null
             var id3Artist: String? = null
             for (i in 0 until metadata.length()) {
                 when (val e = metadata.get(i)) {
-                    is androidx.media3.extractor.metadata.icy.IcyInfo -> icy = e.title
+                    is androidx.media3.extractor.metadata.icy.IcyInfo -> { icy = e.title; icyRaw = e.rawMetadata }
                     is androidx.media3.extractor.metadata.id3.TextInformationFrame -> when (e.id) {
                         "TIT2" -> id3Title = e.values.firstOrNull()
                         "TPE1" -> id3Artist = e.values.firstOrNull()
@@ -205,6 +206,8 @@ class PlaybackService : MediaLibraryService() {
                 }
             }
             if (icy == null && id3Title == null) return
+            // the recorder reads the title the way it read it from the stream, so it finds its own mark
+            (icyRaw?.let { IcyMetadata.streamTitle(it) } ?: IcyMetadata.id3Track(id3Title, id3Artist))?.let(container.recorder::onHeard)
             val station = findStation(currentId ?: return)?.name
             val track = (icy?.let { IcyMetadata.liveTrack(it, station) } ?: IcyMetadata.id3Track(id3Title, id3Artist))
                 ?.let { app.smradio.decodeEntities(it) }
@@ -220,6 +223,7 @@ class PlaybackService : MediaLibraryService() {
                 liveDelay.onLive(android.os.SystemClock.elapsedRealtime(), player.playWhenReady)
             }
             lastState = playbackState
+            if (playbackState == Player.STATE_IDLE) container.recorder.onPlayerEmptied()
             execute(
                 when (playbackState) {
                     Player.STATE_READY -> recovery.onReady()
@@ -478,6 +482,7 @@ class PlaybackService : MediaLibraryService() {
             fresh.playWhenReady = play
         }
         player = fresh
+        container.recorder.onPlayerEmptied()
         session?.player = TrackMetadataPlayer(fresh).also { shown = it }
         old.release()
         lastState = Player.STATE_IDLE

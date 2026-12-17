@@ -68,26 +68,34 @@ object FrameSync {
     )
 
     /** Length of the MPEG audio frame that starts at i, or -1. */
-    private fun mp3Len(b: ByteArray, i: Int, n: Int): Int {
-        if (i + 4 > n) return -1
+    private fun mp3Len(b: ByteArray, i: Int, n: Int): Int = if (i + MPEG_HEADER > n) -1 else mpegFrame(b, i)?.bytes ?: -1
+
+    /** Bytes of an MPEG audio frame header. */
+    const val MPEG_HEADER = 4
+
+    /** One MPEG audio frame: its length in [bytes] with the header, and how much sound it holds. */
+    class MpegFrame(val bytes: Int, val samples: Int, val sampleRate: Int)
+
+    /** The MPEG audio frame whose [MPEG_HEADER] bytes are at [i], or null when it is not a header. */
+    fun mpegFrame(b: ByteArray, i: Int): MpegFrame? {
         val b1 = b[i + 1].toInt() and 0xFF
         val b2 = b[i + 2].toInt() and 0xFF
-        if ((b[i].toInt() and 0xFF) != 0xFF || (b1 and 0xE0) != 0xE0) return -1
+        if ((b[i].toInt() and 0xFF) != 0xFF || (b1 and 0xE0) != 0xE0) return null
         val ver = (b1 shr 3) and 3 // 3 = MPEG1, 2 = MPEG2, 0 = MPEG2.5, 1 = reserved
         val layer = (b1 shr 1) and 3 // 3 = I, 2 = II, 1 = III, 0 = reserved
-        if (ver == 1 || layer == 0) return -1
+        if (ver == 1 || layer == 0) return null
         val bi = b2 shr 4
         val si = (b2 shr 2) and 3
         val pad = (b2 shr 1) and 1
-        if (bi == 0 || bi == 15 || si == 3) return -1
+        if (bi == 0 || bi == 15 || si == 3) return null
         val v1 = ver == 3
         val row = if (v1) 3 - layer else if (layer == 3) 3 else 4
         val br = BITRATE[row][bi] * 1000
         val sr = SAMPLE_RATE[if (v1) 0 else if (ver == 2) 1 else 2][si]
         return when {
-            layer == 3 -> (12 * br / sr + pad) * 4
-            layer == 2 || v1 -> 144 * br / sr + pad
-            else -> 72 * br / sr + pad
+            layer == 3 -> MpegFrame((12 * br / sr + pad) * 4, 384, sr)
+            layer == 2 || v1 -> MpegFrame(144 * br / sr + pad, 1152, sr)
+            else -> MpegFrame(72 * br / sr + pad, 576, sr)
         }
     }
 }
