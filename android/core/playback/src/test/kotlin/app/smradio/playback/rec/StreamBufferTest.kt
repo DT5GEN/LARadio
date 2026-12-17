@@ -40,6 +40,16 @@ class StreamBufferTest {
         assertEquals(16L, b.total)
     }
 
+    @Test fun `audio from keepFrom on stays, however old or big it is`() {
+        val b = StreamBuffer(chunkSize = 4, keepMs = 1_000, maxBytes = 8)
+        repeat(5) { b.append(bytes(4), 0, 4, now = it.toLong(), keepFrom = 9) }
+        // an hour later the player still has not played the byte 9
+        b.append(bytes(4), 0, 4, now = 3_600_000, keepFrom = 9)
+        assertEquals("the piece with the byte 9 stays whole", 8L, b.start)
+        b.append(bytes(4), 0, 4, now = 3_600_001, keepFrom = 20)
+        assertEquals("heard audio goes as before", 20L, b.start)
+    }
+
     @Test fun `the byte rate is measured over 30 seconds or more, otherwise the fallback`() {
         val b = StreamBuffer(chunkSize = 1_000, keepMs = 600_000, maxBytes = 10_000_000)
         assertEquals(16_000.0, b.bytesPerSec(now = 0, fallback = 16_000.0), 0.1)
