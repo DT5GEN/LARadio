@@ -16,3 +16,4 @@ captures/
 .externalNativeBuild/
 .cxx/
 catalog/auto.yaml
+ai-sync/
