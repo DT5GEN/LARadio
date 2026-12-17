@@ -14,6 +14,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -83,7 +84,7 @@ fun DebugScreen(
 ) {
     var onlyProblems by remember { mutableStateOf(false) }
     val entries = rememberLogEntries(500, onlyProblems)
-    val errors by DebugLog.errors.let { f -> androidx.compose.runtime.produceState(f.value, f) { f.collect { value = it } } }
+    val errors by DebugLog.errors.collectAsState()
     Column(Modifier.fillMaxSize().background(Bg)) {
         if (!landscape) {
             Text(

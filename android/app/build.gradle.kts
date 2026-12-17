@@ -11,7 +11,9 @@ plugins {
 
 android {
     namespace = "app.smradio"
-    compileSdk = 35
+    // Compose 1.13 and core 1.19 are built against Android 17.1 (API 37.1); the app still targets 35 (D-161)
+    compileSdk = 37
+    compileSdkMinor = 1
 
     defaultConfig {
         applicationId = "app.smradio"
