@@ -1,5 +1,6 @@
 package app.smradio.ui
 
+import android.os.BatteryManager
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -23,19 +24,26 @@ import app.smradio.data.Region
 import app.smradio.data.Station
 import app.smradio.data.Stream
 import app.smradio.playback.rec.RecState
+import app.smradio.weather.City
+import app.smradio.weather.TestWeather
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /**
  * The landscape home screen is read from 80-90 cm in the car: centred tiles, bigger names, a clock over the side
  * buttons. The portrait screen stays as it was.
  */
 @RunWith(RobolectricTestRunner::class)
+// real fonts: the default stand-in measures every text wrong
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], application = android.app.Application::class, qualifiers = "w832dp-h384dp-land")
 class LandscapeHomeTest {
     @get:Rule val compose = createComposeRule()
@@ -58,12 +66,13 @@ class LandscapeHomeTest {
     private fun showHome(catalog: Catalog) = compose.setContent { Home(catalog) }
 
     /** The whole landscape screen at the scale [AppRoot] gives it. */
-    private fun showShell() = compose.setContent {
+    private fun showShell(clockWeather: (@Composable () -> Unit)? = null) = compose.setContent {
         val d = LocalDensity.current
         CompositionLocalProvider(LocalDensity provides Density(d.density * 0.85f, d.fontScale)) {
             LandscapeShell(
                 ui = PlayerUi(stationId = "s", stationName = "Хіт ФМ"), eqOn = false, rec = RecState(), onRec = {}, canBack = canBack, onBack = {},
                 onToggle = {}, onGoLive = null, onPrev = {}, onNext = {}, onEq = {}, onSettings = {}, onCar = {}, onRecs = {}, onOfficial = {},
+                clockWeather = clockWeather,
             ) { Home(catalog(5)) }
         }
     }
@@ -129,6 +138,20 @@ class LandscapeHomeTest {
         near("in the middle of the panel", box("EQ").center, c.center)
     }
 
+    @Config(qualifiers = "w640dp-h360dp-land")
+    @Test fun `the battery and the weather fit side by side under the clock of a small phone`() {
+        val context = RuntimeEnvironment.getApplication()
+        shadowOf(context.getSystemService(BatteryManager::class.java)).setIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY, 100)
+        val cold = WeatherUi(true, City("Kyiv", "UA", 50.0, 30.0), 30, test = TestWeather(-17.0, 80, false))
+        showShell(clockWeather = { WeatherCorner(cold, {}, {}, WeatherSize.CAR) })
+        val battery = text("BAT 100%")
+        val temperature = text(" −17°")
+        assertTrue("inside the panel", battery.left >= box("REC").left && temperature.right <= box("REC").right)
+        assertTrue("side by side", battery.right < temperature.left)
+        assertTrue("under the clock", battery.top >= clock.getUnclippedBoundsInRoot().bottom - 1.dp)
+        assertTrue("above REC", battery.bottom <= box("REC").top)
+    }
+
     @Test fun `back takes the place of the clock and nothing moves`() {
         showShell()
         val rec = box("REC")
@@ -144,7 +167,8 @@ class LandscapeHomeTest {
     @Test fun `on a small phone the buttons keep their height and nothing overlaps`() {
         showShell()
         val column = listOf("REC", "EQ", "ЗАПИСИ", "МАШИНА", "НАСТРОЙКИ").map(::box)
-        for (b in column) near("height", column[0].height, b.height)
+        // REC is a little higher than the rest: its "●" comes from another font
+        for (b in column) assertTrue("not squeezed", b.height >= column[1].height - 0.5.dp)
         for ((a, b) in column.zipWithNext()) assertTrue(a.bottom <= b.top)
         assertTrue("the buttons end above ▶", column.last().bottom <= box("▶").top)
         val c = clock.getUnclippedBoundsInRoot()

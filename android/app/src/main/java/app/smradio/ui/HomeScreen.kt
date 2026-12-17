@@ -6,6 +6,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -27,7 +28,9 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.smradio.data.Catalog
@@ -68,11 +71,11 @@ internal fun HomeScreen(
         contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        if (regions.size > 1) item { RegionTabs(regions, regionId, onRegion) }
+        if (regions.size > 1) item { RegionTabs(regions, regionId, onRegion, textSize = if (landscape) 15.5.sp else 12.sp) }
         if (favStations.isNotEmpty()) {
             item { SectionTitle(T.FAVORITES) }
             items(favStations, key = { "fav-" + it.id }) { station ->
-                StationRow(station, station.id == currentId, true, { onPlay(station, favStations) }, { onFavorite(station.id) }, { onOfficial(station.id) })
+                StationRow(station, station.id == currentId, true, { onPlay(station, favStations) }, { onFavorite(station.id) }, { onOfficial(station.id) }, far = landscape)
             }
         }
         if (catalog.genres.isEmpty()) item {
@@ -82,7 +85,18 @@ internal fun HomeScreen(
             )
         }
         item { SectionTitle(T.GENRES) }
-        items(catalog.genres.sortedBy { it.order }.chunked(if (landscape) 3 else 2), key = { row -> row.first().id }) { row ->
+        val genres = catalog.genres.sortedBy { it.order }
+        if (landscape) items(genres.chunked(GENRES_IN_ROW), key = { row -> row.first().id }) { row ->
+            // a short last row keeps the width of the tiles and stands in the middle
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val tile = (maxWidth - TILE_GAP * (GENRES_IN_ROW - 1)) / GENRES_IN_ROW
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(TILE_GAP, Alignment.CenterHorizontally)) {
+                    for (genre in row) {
+                        GenreTile(genre, catalog.stations.count { genre.id in it.genres }, Modifier.width(tile), centered = true) { onGenre(genre) }
+                    }
+                }
+            }
+        } else items(genres.chunked(2), key = { row -> row.first().id }) { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 for (genre in row) {
                     GenreTile(
@@ -98,6 +112,10 @@ internal fun HomeScreen(
     }
     }
 }
+
+/** landscape: genre tiles in a row, and the gap between them */
+private const val GENRES_IN_ROW = 3
+private val TILE_GAP = 10.dp
 
 @Composable
 internal fun HomeHeader(
@@ -217,7 +235,7 @@ internal fun GenreScreen(
 }
 
 @Composable
-fun RegionTabs(regions: List<Region>, selectedId: String, onSelect: (String) -> Unit, modifier: Modifier = Modifier) {
+fun RegionTabs(regions: List<Region>, selectedId: String, onSelect: (String) -> Unit, modifier: Modifier = Modifier, textSize: TextUnit = 12.sp) {
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         for (r in regions) {
             val on = r.id == selectedId
@@ -237,7 +255,7 @@ fun RegionTabs(regions: List<Region>, selectedId: String, onSelect: (String) -> 
                     if (la) CaliforniaFlag()
                     Text(
                         if (la) T.LOS_ANGELES else "${r.flag} ${r.nameRu.ifEmpty { r.name }}",
-                        color = if (on) Bg else TextMain, fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        color = if (on) Bg else TextMain, fontWeight = FontWeight.Bold, fontSize = textSize, maxLines = 1, overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(start = if (la) 6.dp else 4.dp, end = 4.dp),
                     )
                 }
@@ -252,7 +270,7 @@ internal fun SectionTitle(text: String) {
 }
 
 @Composable
-internal fun GenreTile(genre: Genre, count: Int, modifier: Modifier, onClick: () -> Unit) {
+internal fun GenreTile(genre: Genre, count: Int, modifier: Modifier, centered: Boolean = false, onClick: () -> Unit) {
     val accent = parseColor(genre.color)
     Row(
         modifier = modifier
@@ -263,13 +281,23 @@ internal fun GenreTile(genre: Genre, count: Int, modifier: Modifier, onClick: ()
             .height(76.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.width(5.dp).fillMaxSize().background(accent))
-        Column(Modifier.padding(horizontal = 12.dp)) {
-            Text(genre.nameRu, color = TextMain, fontWeight = FontWeight.Bold, fontSize = 16.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Box(Modifier.width(ACCENT_WIDTH).fillMaxSize().background(accent))
+        Column(
+            // centred in the whole tile: the same room on the right as the coloured edge takes on the left
+            if (centered) Modifier.weight(1f).padding(start = 12.dp, end = 12.dp + ACCENT_WIDTH) else Modifier.padding(horizontal = 12.dp),
+            horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start,
+        ) {
+            Text(
+                genre.nameRu, color = TextMain, fontWeight = FontWeight.Bold, fontSize = 16.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                textAlign = if (centered) TextAlign.Center else null,
+            )
             Text("$count ${T.STATIONS_SUFFIX}", color = Muted, fontFamily = FontFamily.Monospace, fontSize = 12.sp)
         }
     }
 }
+
+/** the coloured edge of a genre tile */
+private val ACCENT_WIDTH = 5.dp
 
 @Composable
 internal fun StationRow(
@@ -279,6 +307,8 @@ internal fun StationRow(
     onClick: () -> Unit,
     onFavorite: () -> Unit,
     onOfficial: () -> Unit,
+    /** landscape home, read from afar: a bigger name in the middle of the row */
+    far: Boolean = false,
 ) {
     val shape = RoundedCornerShape(14.dp)
     val borderColor = if (isCurrent) Lit.copy(alpha = 0.7f) else Line
@@ -289,27 +319,38 @@ internal fun StationRow(
             .background(Panel2)
             .border(BorderStroke(1.dp, borderColor), shape)
             .clickable(onClick = if (station.playable) onClick else onOfficial)
-            .padding(start = 14.dp, top = 10.dp, bottom = 10.dp, end = 4.dp),
+            .padding(start = ROW_START, top = 10.dp, bottom = 10.dp, end = ROW_END),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val freq = station.frequency.replace(" FM", "").replace(" AM", " AM")
-        SegmentNumber(freq, 16.sp, Modifier.width(78.dp)) {
+        SegmentNumber(freq, 16.sp, Modifier.width(FREQUENCY_WIDTH)) {
             Text(
                 freq,
                 color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 17.sp,
-                modifier = Modifier.width(78.dp), maxLines = 1,
+                modifier = Modifier.width(FREQUENCY_WIDTH), maxLines = 1,
             )
         }
-        Column(Modifier.weight(1f)) {
-            Text(station.name, color = TextMain, fontWeight = FontWeight.Bold, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Column(
+            // the left side is wider than the heart on the right: even them out, so the name is in the middle of the row
+            if (far) Modifier.weight(1f).padding(end = ROW_START + FREQUENCY_WIDTH - HEART_SIZE - ROW_END - if (isCurrent) DOT_WIDTH else 0.dp) else Modifier.weight(1f),
+            horizontalAlignment = if (far) Alignment.CenterHorizontally else Alignment.Start,
+        ) {
+            Text(station.name, color = TextMain, fontWeight = FontWeight.Bold, fontSize = if (far) 20.sp else 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
                 if (station.playable) (station.description ?: "") else T.NO_STREAM,
                 color = Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
         }
         if (isCurrent) Text("●", color = Lit, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 6.dp))
-        Box(Modifier.size(48.dp).clickable(onClick = onFavorite), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(HEART_SIZE).clickable(onClick = onFavorite), contentAlignment = Alignment.Center) {
             Text(if (isFavorite) "♥" else "♡", color = if (isFavorite) Hot else Muted, fontSize = 22.sp)
         }
     }
 }
+
+/** [StationRow]: its side margins, the frequency, the "playing" dot and the heart */
+private val ROW_START = 14.dp
+private val ROW_END = 4.dp
+private val FREQUENCY_WIDTH = 78.dp
+private val DOT_WIDTH = 20.dp // about: the dot and its padding
+private val HEART_SIZE = 48.dp

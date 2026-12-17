@@ -34,9 +34,13 @@ import java.util.Date
 @Composable
 fun Modifier.topInset(): Modifier = this.windowInsetsPadding(WindowInsets.statusBars.union(WindowInsets.displayCutout))
 
-/** ...and the time and battery level are drawn by the app itself, in amber. */
+/** The time as HH:mm and the battery in percent (null: unknown), read again every 15 s while the app is on screen. */
+internal class ClockAndBattery(val time: String, val battery: Int?) {
+    val color get() = if (battery != null && battery < 15) ErrorRed else Sand
+}
+
 @Composable
-fun RetroStatus(modifier: Modifier = Modifier) {
+internal fun clockAndBattery(): ClockAndBattery {
     val context = LocalContext.current
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var battery by remember { mutableIntStateOf(-1) }
@@ -52,11 +56,18 @@ fun RetroStatus(modifier: Modifier = Modifier) {
         }
     }
     val time = SimpleDateFormat("HH:mm", LocalLocale.current.platformLocale).format(Date(now))
-    val bat = if (battery in 0..100) "   BAT $battery%" else ""
-    val color = if (battery in 0..14) ErrorRed else Sand
+    return ClockAndBattery(time, battery.takeIf { it in 0..100 })
+}
+
+/** ...and the time and battery level are drawn by the app itself, in amber. */
+@Composable
+fun RetroStatus(modifier: Modifier = Modifier) {
+    val now = clockAndBattery()
+    val color = now.color
+    val bat = now.battery?.let { "   BAT $it%" }.orEmpty()
     Row(modifier) {
-        SegmentNumber(time, 12.sp, Modifier.alignByBaseline()) {
-            Text(time, color = color, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 13.sp, modifier = Modifier.alignByBaseline())
+        SegmentNumber(now.time, 12.sp, Modifier.alignByBaseline()) {
+            Text(now.time, color = color, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 13.sp, modifier = Modifier.alignByBaseline())
         }
         Text(bat, color = color, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 13.sp, modifier = Modifier.alignByBaseline())
     }

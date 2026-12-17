@@ -187,10 +187,8 @@ fun AppRoot(
 
     // the weather in the corner (portrait panel, landscape status line, car screen): tap — wipe the glass, hold — forecast
     val showWeather = (weather.enabled || weather.test != null) && weather.shown != null
-    val weatherCorner: (@Composable () -> Unit)? =
-        if (showWeather) ({ WeatherCorner(weather, onOpen = { open(Destination.Forecast) }, onWipe = weatherVm::toggleWiping) }) else null
-    val carWeather: (@Composable () -> Unit)? =
-        if (showWeather) ({ WeatherCorner(weather, onOpen = { open(Destination.Forecast) }, onWipe = weatherVm::toggleWiping, big = true) }) else null
+    fun weatherOf(size: WeatherSize): (@Composable () -> Unit)? =
+        if (showWeather) ({ WeatherCorner(weather, onOpen = { open(Destination.Forecast) }, onWipe = weatherVm::toggleWiping, size = size) }) else null
 
     if (nav.inCar && nav.top == Destination.Forecast) {
         ForecastScreen(weather, onBack = back)
@@ -215,7 +213,7 @@ fun AppRoot(
             onExit = back,
             landscape = landscape,
             rec = rec, onRec = vm::toggleRecord, onRecs = { open(Destination.CarRecordings) },
-            weather = carWeather,
+            weather = weatherOf(WeatherSize.CAR),
         )
         return
     }
@@ -513,7 +511,8 @@ fun AppRoot(
                 onLyrics = { lyricsVm.load(songNow()); open(Destination.Lyrics) },
                 lyricsReady = lyricsReady,
                 lyricsSynced = lyricsSynced,
-                weather = weatherCorner,
+                weather = weatherOf(WeatherSize.FAR),
+                clockWeather = weatherOf(WeatherSize.CAR),
                 content = body,
             )
         }
@@ -546,7 +545,7 @@ fun AppRoot(
                     lyricsReady = lyricsReady,
                     lyricsSynced = lyricsSynced,
                     onLyrics = { lyricsVm.load(songNow()); open(Destination.Lyrics) },
-                    corner = weatherCorner,
+                    corner = weatherOf(WeatherSize.SMALL),
                     scheduled = runningShows.firstOrNull()?.let { s ->
                         androidx.compose.ui.res.stringResource(app.smradio.R.string.rec_scheduled_running, s.stationName, java.text.SimpleDateFormat("HH:mm", java.util.Locale.US).format(java.util.Date(s.endMs)))
                     },
