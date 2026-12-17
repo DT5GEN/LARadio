@@ -11,6 +11,7 @@ import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.unit.Density
@@ -66,13 +67,13 @@ class LandscapeHomeTest {
     private fun showHome(catalog: Catalog) = compose.setContent { Home(catalog) }
 
     /** The whole landscape screen at the scale [AppRoot] gives it. */
-    private fun showShell(clockWeather: (@Composable () -> Unit)? = null) = compose.setContent {
+    private fun showShell(weather: (@Composable () -> Unit)? = null) = compose.setContent {
         val d = LocalDensity.current
         CompositionLocalProvider(LocalDensity provides Density(d.density * 0.85f, d.fontScale)) {
             LandscapeShell(
                 ui = PlayerUi(stationId = "s", stationName = "Хіт ФМ"), eqOn = false, rec = RecState(), onRec = {}, canBack = canBack, onBack = {},
                 onToggle = {}, onGoLive = null, onPrev = {}, onNext = {}, onEq = {}, onSettings = {}, onCar = {}, onRecs = {}, onOfficial = {},
-                clockWeather = clockWeather,
+                weather = weather,
             ) { Home(catalog(5)) }
         }
     }
@@ -139,17 +140,18 @@ class LandscapeHomeTest {
     }
 
     @Config(qualifiers = "w640dp-h360dp-land")
-    @Test fun `the battery and the weather fit side by side under the clock of a small phone`() {
+    @Test fun `the battery stands in the middle under the clock and the weather only in the status line`() {
         val context = RuntimeEnvironment.getApplication()
         shadowOf(context.getSystemService(BatteryManager::class.java)).setIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY, 100)
         val cold = WeatherUi(true, City("Kyiv", "UA", 50.0, 30.0), 30, test = TestWeather(-17.0, 80, false))
-        showShell(clockWeather = { WeatherCorner(cold, {}, {}, WeatherSize.CAR) })
+        showShell(weather = { WeatherCorner(cold, {}, {}, WeatherSize.FAR) })
         val battery = text("BAT 100%")
-        val temperature = text(" −17°")
-        assertTrue("inside the panel", battery.left >= box("REC").left && temperature.right <= box("REC").right)
-        assertTrue("side by side", battery.right < temperature.left)
-        assertTrue("under the clock", battery.top >= clock.getUnclippedBoundsInRoot().bottom - 1.dp)
+        val digits = clock.getUnclippedBoundsInRoot()
+        near("centred under the digits", digits.center, battery.center)
+        assertTrue("under the clock", battery.top >= digits.bottom - 1.dp)
         assertTrue("above REC", battery.bottom <= box("REC").top)
+        assertEquals("one weather", 1, compose.onAllNodesWithText(" −17°", useUnmergedTree = true).fetchSemanticsNodes().size)
+        assertTrue("in the status line", text(" −17°").top > box("REC").bottom)
     }
 
     @Test fun `back takes the place of the clock and nothing moves`() {
