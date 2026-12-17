@@ -512,7 +512,6 @@ fun AppRoot(
                 lyricsReady = lyricsReady,
                 lyricsSynced = lyricsSynced,
                 weather = weatherOf(WeatherSize.FAR),
-                clockWeather = weatherOf(WeatherSize.CAR),
                 content = body,
             )
         }

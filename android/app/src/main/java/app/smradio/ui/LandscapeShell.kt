@@ -60,8 +60,6 @@ internal fun LandscapeShell(
     lyricsSynced: Boolean = false,
     /** the weather at the end of the status line */
     weather: (@Composable () -> Unit)? = null,
-    /** the weather beside the battery under the big clock */
-    clockWeather: (@Composable () -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
     Column(Modifier.fillMaxSize().background(Bg).displayCutoutPadding().navigationBarsPadding()) {
@@ -74,7 +72,7 @@ internal fun LandscapeShell(
                 // the clock and "back" share the room the buttons leave: nothing jumps when one takes the place of the
                 // other; playback sits at the bottom, under the thumb
                 Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
-                    if (canBack) SideButton(T.BACK_CAPS, onBack) else BigClock(clockWeather)
+                    if (canBack) SideButton(T.BACK_CAPS, onBack) else BigClock()
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     SideButton(if (rec.recording) "■ ${clock(rec.seconds)}" else if (rec.armed) T.WAITING else if (rec.backgroundHere) T.STOP_BACKGROUND else T.REC, onRec, active = rec.recording || rec.armed || rec.backgroundHere, danger = true)
@@ -125,11 +123,11 @@ internal fun LandscapeShell(
 }
 
 /**
- * The time as high as the play button, the battery and the weather under it: in the car the phone covers the car's own
- * clock and thermometer, and is read from 80-90 cm. The digits shrink when the panel is narrow or low.
+ * The time as high as the play button and the battery under it: in the car the phone covers the car's own clock and
+ * is read from 80-90 cm (the weather is in the status line). The digits shrink when the panel is narrow or low.
  */
 @Composable
-private fun BigClock(weather: (@Composable () -> Unit)?) {
+private fun BigClock() {
     val now = clockAndBattery()
     BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         val high = minOf(CLOCK_HEIGHT, maxHeight - CLOCK_INFO_HEIGHT - 4.dp).coerceAtLeast(CLOCK_LEAST_HEIGHT)
@@ -139,18 +137,17 @@ private fun BigClock(weather: (@Composable () -> Unit)?) {
         val size = with(LocalDensity.current) { em.toSp() }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Box(Modifier.height(high).testTag("landscape-clock"), contentAlignment = Alignment.Center) {
-                SegmentNumber(now.time, size) {
+                SegmentNumber(now.time, size, big = true) {
                     Text(
                         now.time, color = now.color, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = size, lineHeight = size, maxLines = 1,
                         softWrap = false, modifier = Modifier.wrapContentHeight(unbounded = true),
                     )
                 }
             }
-            Row(Modifier.padding(top = 4.dp).height(CLOCK_INFO_HEIGHT), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.padding(top = 4.dp).height(CLOCK_INFO_HEIGHT), contentAlignment = Alignment.Center) {
                 now.battery?.let {
                     Text("BAT $it%", color = now.color, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 17.sp, maxLines = 1)
                 }
-                weather?.invoke()
             }
         }
     }

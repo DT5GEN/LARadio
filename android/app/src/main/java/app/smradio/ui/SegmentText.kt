@@ -25,18 +25,26 @@ internal val Dseg7 = FontFamily(Font(R.font.dseg7_classic_bold))
  * and the text is a number; otherwise [fallback] (the usual text).
  */
 @Composable
-fun SegmentNumber(text: String, size: TextUnit, modifier: Modifier = Modifier, fallback: @Composable () -> Unit) {
+fun SegmentNumber(
+    text: String,
+    size: TextUnit,
+    modifier: Modifier = Modifier,
+    /** a big display: dimmer unlit segments and glow */
+    big: Boolean = false,
+    fallback: @Composable () -> Unit,
+) {
     val style = LocalSegments.current
     if (style == SegmentStyle.OFF || !SegmentStyle.fits(text)) {
         fallback()
         return
     }
     val color = Color(style.argb)
+    val light = SegmentStyle.light(big)
     Box(modifier) {
-        Text(SegmentStyle.ghost(text), color = color.copy(alpha = 0.1f), fontFamily = Dseg7, fontSize = size, maxLines = 1)
+        Text(SegmentStyle.ghost(text), color = color.copy(alpha = light.ghost), fontFamily = Dseg7, fontSize = size, maxLines = 1)
         Text(
             SegmentStyle.digits(text), color = color, fontFamily = Dseg7, fontSize = size, maxLines = 1,
-            style = TextStyle(shadow = Shadow(color.copy(alpha = 0.6f), Offset.Zero, 10f)),
+            style = TextStyle(shadow = Shadow(color.copy(alpha = light.glow), Offset.Zero, 10f)),
         )
     }
 }
