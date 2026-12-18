@@ -38,6 +38,8 @@ class LyricsLandscapeTest {
         )
     }
 
+    private val tapHint = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>().getString(app.smradio.R.string.lyrics_tap_hint)
+
     private fun text(t: String): DpRect = compose.onNodeWithText(t, useUnmergedTree = true).getUnclippedBoundsInRoot()
 
     @Test fun `the title and the song share one line, the song in bigger letters`() {
@@ -60,6 +62,16 @@ class LyricsLandscapeTest {
         show(landscape = true)
         compose.onNodeWithText("−5").assertIsDisplayed()
         compose.onNodeWithText("⧉ КОПИЯ").assertIsDisplayed()
+    }
+
+    @Test fun `the hint over the text hides with the buttons`() {
+        compose.mainClock.autoAdvance = false
+        show(landscape = true)
+        compose.mainClock.advanceTimeBy(500)
+        compose.onNodeWithText(tapHint).assertIsDisplayed()
+        compose.mainClock.advanceTimeBy(6_000)
+        compose.onNodeWithText("−5").assertDoesNotExist()
+        compose.onNodeWithText(tapHint).assertDoesNotExist()
     }
 
     @Config(qualifiers = "w400dp-h800dp-port")

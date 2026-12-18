@@ -1,6 +1,5 @@
 package app.smradio.ui
 
-import android.os.SystemClock
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
@@ -33,6 +32,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -160,10 +160,13 @@ fun LyricsScreen(
     val dust = remember { DustField() }
     val hasText = state.lyrics?.let { it.lines.isNotEmpty() || !it.plain.isNullOrBlank() } == true
     val hold by rememberUpdatedState(translateMode || noteOpen || listening || !hasText)
+    // the frame clock: the touches below read it too
+    val hideClock = remember { longArrayOf(0L) }
     if (landscape) LaunchedEffect(Unit) {
         while (true) {
             onScreen.awaitOnScreen()
-            val shownNow = autoHide.tick(SystemClock.uptimeMillis(), hold)
+            hideClock[0] = withFrameMillis { it }
+            val shownNow = autoHide.tick(hideClock[0], hold)
             if (shownNow != controlsShown) DebugLog.i("Lyrics", if (shownNow) "кнопки вернулись" else "кнопки спрятаны: 4 с без касаний")
             controlsShown = shownNow
             delay(HIDE_TICK_MS)
@@ -188,20 +191,20 @@ fun LyricsScreen(
                 // every touch keeps the controls; a tap on the text while they were hidden only brings them back
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                    val guard = autoHide.down(SystemClock.uptimeMillis()) && down.position.y > headerBottom
+                    val guard = autoHide.down(hideClock[0]) && down.position.y > headerBottom
                     if (!controlsShown) DebugLog.i("Lyrics", "кнопки вернулись по касанию")
                     controlsShown = true
                     var moved = false
                     while (true) {
                         val change = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id } ?: break
-                        autoHide.moved(SystemClock.uptimeMillis())
+                        autoHide.moved(hideClock[0])
                         if ((change.position - down.position).getDistance() > viewConfiguration.touchSlop) moved = true
                         if (change.changedToUpIgnoreConsumed()) {
                             if (guard && !moved) change.consume()
                             break
                         }
                     }
-                    autoHide.up(SystemClock.uptimeMillis())
+                    autoHide.up(hideClock[0])
                 }
             },
     ) {
@@ -338,11 +341,14 @@ fun LyricsScreen(
                             tapped != null -> tapped.first + (now - tapped.second)
                             else -> null
                         }
-                        when {
-                            listening -> if (hints.shows(LyricsHint.LISTEN)) Note(stringResource(R.string.lyrics_listen_hint, listenFrom.orEmpty()))
-                            reader || translateMode -> Unit
-                            heard == null && tapped == null -> Note(stringResource(R.string.lyrics_no_position))
-                            hints.shows(LyricsHint.TAP) -> Note(stringResource(R.string.lyrics_tap_hint))
+                        // a hint takes a line of the text: in landscape it goes with the buttons
+                        Dissolving(showControls, dust, up = true) {
+                            when {
+                                listening -> if (hints.shows(LyricsHint.LISTEN)) Note(stringResource(R.string.lyrics_listen_hint, listenFrom.orEmpty()))
+                                reader || translateMode -> Unit
+                                heard == null && tapped == null -> Note(stringResource(R.string.lyrics_no_position))
+                                hints.shows(LyricsHint.TAP) -> Note(stringResource(R.string.lyrics_tap_hint))
+                            }
                         }
                         val holdSung: (Int) -> Unit = { i -> heard?.let { onSetOffset(lines[i].timeMs - it) } }
                         val onHold = if (listening) holdSung else null
