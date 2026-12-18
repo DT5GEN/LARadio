@@ -9,6 +9,9 @@ fun interface HeaderPhotoSource {
 
     /** The path of a big copy of [photo] for the full-screen view (D-155); null when it cannot be had. */
     suspend fun large(photo: HeaderPhoto): String? = null
+
+    /** Whether the small copy is still on the phone: the system may have deleted it. */
+    fun isHere(photo: LoadedPhoto): Boolean = true
 }
 
 /** Where the chosen header look and the liked photos are kept. */

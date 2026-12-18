@@ -10,7 +10,8 @@ import java.io.IOException
 
 /**
  * Header photos from Wikimedia Commons (D-151): the list with authors and licenses is asked for once a week and kept
- * in files, the small copies stay in the cache. Without the network the photos already on the phone are shown.
+ * in files together with the small copies, the big ones stay in the cache (D-167: the system clears a cache while the
+ * app lives). Without the network the photos already on the phone are shown.
  */
 class CommonsPhotoRepository(
     context: Context,
@@ -18,7 +19,9 @@ class CommonsPhotoRepository(
     private val clock: () -> Long = System::currentTimeMillis,
 ) : HeaderPhotoSource {
     private val listFile = File(File(context.applicationContext.filesDir, "skins").apply { mkdirs() }, "photos.json")
-    private val imageDir = File(context.applicationContext.cacheDir, "skins").apply { mkdirs() }
+    // kept out of the automatic backup (res/xml/backup_rules.xml)
+    private val small = PhotoFolder(File(context.applicationContext.filesDir, "skins/small"), SMALL_MAX_BYTES, clock)
+    private val large = PhotoFolder(File(context.applicationContext.cacheDir, "skins"), clock = clock)
 
     override suspend fun load(): List<LoadedPhoto> = list().mapNotNull { p -> image(p)?.let { LoadedPhoto(p, it.path) } }
 
@@ -37,39 +40,44 @@ class CommonsPhotoRepository(
         }
     }
 
-    /** The small copy on the phone, downloaded the first time. */
     /** A big copy for the full-screen view (D-155), downloaded the first time it is opened. */
-    override suspend fun large(photo: HeaderPhoto): String? = download(CommonsPhotos.sizedUrl(photo.imageUrl, LARGE_PX), "large", photo.caption)?.path
+    override suspend fun large(photo: HeaderPhoto): String? =
+        download(CommonsPhotos.sizedUrl(photo.imageUrl, LARGE_PX), large, "large", photo.caption)?.path
 
-    private fun image(p: HeaderPhoto): File? = download(p.imageUrl, "photo", p.caption)
+    override fun isHere(photo: LoadedPhoto): Boolean = File(photo.path).isFile
 
-    /** The file of [url] in the cache, downloaded the first time. */
-    private fun download(url: String, prefix: String, caption: String): File? {
-        val file = File(imageDir, prefix + "-" + Integer.toHexString(url.hashCode()) + ".jpg")
-        if (file.isFile && file.length() > 0) return file
+    /** The small copy on the phone, downloaded the first time. */
+    private fun image(p: HeaderPhoto): File? = download(p.imageUrl, small, "photo", p.caption)
+
+    /** The copy of [url] in [folder], downloaded the first time. */
+    private fun download(url: String, folder: PhotoFolder, prefix: String, caption: String): File? {
+        val name = prefix + "-" + Integer.toHexString(url.hashCode()) + ".jpg"
+        folder.get(name)?.let { return it }
         return try {
-            val tmp = File(imageDir, file.name + ".tmp")
-            tmp.writeBytes(get(url))
-            if (!tmp.renameTo(file)) { file.writeBytes(tmp.readBytes()); tmp.delete() }
-            file
+            folder.put(name, get(url, type = "image"))
         } catch (e: IOException) {
             DebugLog.w("Skin", "фото «$caption» не загрузилось: ${e.message}")
             null
         }
     }
 
-    private fun get(url: String): ByteArray {
+    /** The answer of [url]; with [type] only of that kind: a Wi-Fi sign-in page must not be kept as a photo. */
+    private fun get(url: String, type: String? = null): ByteArray {
         // Wikimedia asks every app to name itself and say where to reach its authors
         val request = Request.Builder().url(url).header("User-Agent", USER_AGENT).build()
         http.newCall(request).execute().use { r ->
             if (!r.isSuccessful) throw IOException("HTTP ${r.code}")
-            return r.body?.bytes() ?: throw IOException("empty response")
+            val body = r.body ?: throw IOException("empty response")
+            if (type != null && body.contentType()?.type != type) throw IOException("not $type: ${body.contentType()}")
+            return body.bytes()
         }
     }
 
     private companion object {
         const val WIDTH_PX = 400
         const val LARGE_PX = 1280
+        /** a small copy is 30-60 KB: room for a few hundred */
+        const val SMALL_MAX_BYTES = 16 * 1024 * 1024L
         const val LIST_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000L
         const val USER_AGENT = "SantaMonicaRadio/0.1 (https://github.com/DT5GEN/LARadio)"
     }

@@ -50,6 +50,7 @@ class HeaderSkinViewModel(
 
     private var photos: List<LoadedPhoto> = emptyList()
     private var loading: Job? = null
+    private var loadedAt = 0L
     private var bigCopy: Job? = null
 
     init {
@@ -63,11 +64,27 @@ class HeaderSkinViewModel(
         if (skin != HeaderSkin.OFF && photos.isEmpty()) load() else rotate()
     }
 
-    /** The photos for this moment: the next few every [PERIOD_MS]. */
+    /**
+     * The photos for this moment: the next few every [PERIOD_MS]. Those the system has deleted are left out and asked
+     * for again (D-167), like photos that did not load before.
+     */
     fun rotate() {
         val skin = _state.value.skin
-        val shown = if (skin == HeaderSkin.OFF) emptyList() else PhotoRotation.pick(photos, countFor(skin), clock(), PERIOD_MS)
+        if (skin == HeaderSkin.OFF) {
+            _state.update { it.copy(shown = emptyList()) }
+            return
+        }
+        val wanted = PhotoRotation.pick(photos, countFor(skin), clock(), PERIOD_MS)
+        val shown = wanted.filter(source::isHere)
         _state.update { it.copy(shown = shown) }
+        if (shown.isEmpty() || shown.size < wanted.size) reload(missing = wanted.size - shown.size)
+    }
+
+    /** Loads again, but not more often than every [RETRY_MS]: without the network each try fails. */
+    private fun reload(missing: Int) {
+        if (loading?.isActive == true || clock() - loadedAt in 0 until RETRY_MS) return
+        DebugLog.i("Skin", if (missing > 0) "фото удалены с телефона: $missing, загружаю снова" else "фото ещё нет, загружаю снова")
+        load()
     }
 
     /** A photo held in the header opens big (D-155): the small copy at once, the big one when it arrives. */
@@ -82,7 +99,10 @@ class HeaderSkinViewModel(
                 DebugLog.w("Skin", "крупное фото не загрузилось: ${e.message}")
                 null
             }
-            _state.update { s -> if (s.viewing?.photo == photo) s.copy(viewing = PhotoView(photo, path)) else s }
+            val nothing = path == null && !source.isHere(photo)
+            if (nothing) DebugLog.w("Skin", "фото «${photo.photo.caption}» нет на телефоне, закрываю")
+            _state.update { s -> if (s.viewing?.photo == photo) s.copy(viewing = if (nothing) null else PhotoView(photo, path)) else s }
+            if (nothing) rotate()
         }
     }
 
@@ -101,13 +121,14 @@ class HeaderSkinViewModel(
 
     private fun load() {
         if (loading?.isActive == true) return
+        loadedAt = clock()
         _state.update { it.copy(loading = true) }
         loading = viewModelScope.launch {
             photos = try {
                 withContext(io) { source.load() }
             } catch (e: Exception) {
                 DebugLog.w("Skin", "фото для шапки не загрузились: ${e.message}")
-                emptyList()
+                photos
             }
             _state.update { it.copy(loading = false, credits = photos.map { p -> p.photo }) }
             rotate()
@@ -116,6 +137,7 @@ class HeaderSkinViewModel(
 
     companion object {
         const val PERIOD_MS = 3 * 60 * 60 * 1000L
+        const val RETRY_MS = 5 * 60 * 1000L
 
         fun countFor(skin: HeaderSkin): Int = if (skin == HeaderSkin.COLLAGE) 4 else 3
 

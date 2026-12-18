@@ -1,0 +1,49 @@
+package app.smradio.skins
+
+import java.io.File
+import java.io.IOException
+
+/**
+ * Photo copies in [dir], no more than [maxBytes] together: the ones not used for longest are deleted first. The folder
+ * is made anew for every write, because the system may delete a cache with its folders while the app lives.
+ */
+class PhotoFolder(
+    private val dir: File,
+    private val maxBytes: Long = Long.MAX_VALUE,
+    private val clock: () -> Long = System::currentTimeMillis,
+) {
+    /** The copy called [name], or null when it has to be downloaded. */
+    fun get(name: String): File? {
+        val file = File(dir, name)
+        if (!file.isFile || file.length() == 0L) return null
+        file.setLastModified(clock())
+        return file
+    }
+
+    @Throws(IOException::class)
+    fun put(name: String, bytes: ByteArray): File {
+        dir.mkdirs()
+        val file = File(dir, name)
+        val tmp = File.createTempFile(name, ".tmp", dir)
+        try {
+            tmp.writeBytes(bytes)
+            // some file systems refuse to rename over an existing file
+            if (!tmp.renameTo(file)) file.writeBytes(bytes)
+        } finally {
+            tmp.delete()
+        }
+        file.setLastModified(clock())
+        trim(keep = file)
+        return file
+    }
+
+    private fun trim(keep: File) {
+        val files = dir.listFiles().orEmpty().filter { it.isFile }
+        var total = files.sumOf { it.length() }
+        for (file in files.filter { it != keep }.sortedBy { it.lastModified() }) {
+            if (total <= maxBytes) return
+            val size = file.length()
+            if (file.delete()) total -= size
+        }
+    }
+}

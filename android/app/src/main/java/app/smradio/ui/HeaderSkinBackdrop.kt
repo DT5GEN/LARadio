@@ -33,6 +33,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -88,6 +89,8 @@ internal fun HeaderPolaroids(
             })
         })
         for ((photo, frame) in photos.zip(frames)) {
+            // no picture yet, or its file is gone: no empty frame with a caption (D-167)
+            val image = rememberPhoto(photo.path) ?: continue
             Column(
                 Modifier
                     .offset(x = maxWidth * frame.left, y = maxHeight * frame.top)
@@ -96,7 +99,10 @@ internal fun HeaderPolaroids(
                     .background(PolaroidPaper)
                     .padding(start = 3.dp, end = 3.dp, top = 3.dp, bottom = 1.dp),
             ) {
-                PhotoImage(photo, Modifier.fillMaxWidth().aspectRatio(1f))
+                Image(
+                    image, contentDescription = null, contentScale = ContentScale.Crop, colorFilter = faded,
+                    modifier = Modifier.fillMaxWidth().aspectRatio(1f),
+                )
                 Text(
                     (if (photo.photo.title in liked) "♥ " else "") + photo.photo.caption,
                     color = PolaroidInk, fontFamily = FontFamily.Monospace, fontSize = 7.sp, lineHeight = 9.sp,
@@ -177,19 +183,11 @@ private fun DrawScope.drawCropped(image: ImageBitmap, left: Float, right: Float)
     )
 }
 
+/** The photo decoded off the main thread; null until it is ready or when its file is gone. */
 @Composable
-private fun PhotoImage(photo: LoadedPhoto, modifier: Modifier) {
-    val image = rememberPhoto(photo.path)
-    Box(modifier.background(EmptyPhoto)) {
-        image?.let { Image(it, contentDescription = null, contentScale = ContentScale.Crop, colorFilter = faded, modifier = Modifier.fillMaxSize()) }
-    }
-}
-
-/** The small copy decoded off the main thread; null until it is ready. */
-@Composable
-private fun rememberPhoto(path: String): ImageBitmap? {
-    val image by produceState<ImageBitmap?>(null, path) { value = withContext(Dispatchers.IO) { decode(path) } }
-    return image
+private fun rememberPhoto(path: String): ImageBitmap? = key(path) {
+    val image by produceState<ImageBitmap?>(null) { value = withContext(Dispatchers.IO) { decode(path) } }
+    image
 }
 
 private fun decode(path: String): ImageBitmap? = try {
@@ -223,21 +221,18 @@ internal fun PhotoViewer(view: PhotoView?, liked: Set<String>, onLike: () -> Uni
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClose),
             contentAlignment = Alignment.Center,
         ) {
+            // the small copy may be gone while the big one is on its way: the card appears with its picture (D-167)
+            val small = rememberPhoto(shown.photo.path)
+            val big = shown.largePath?.let { rememberPhoto(it) }
+            val image = big ?: small ?: return@Box
             Column(
                 Modifier.padding(20.dp).rotate(-1.5f).background(PolaroidPaper)
                     .padding(start = 10.dp, end = 10.dp, top = 10.dp, bottom = 8.dp),
             ) {
-                val small = rememberPhoto(shown.photo.path)
-                val big = shown.largePath?.let { rememberPhoto(it) }
-                val image = big ?: small
-                if (image != null) {
-                    Image(
-                        image, contentDescription = shown.photo.photo.caption, contentScale = ContentScale.Fit,
-                        modifier = Modifier.fillMaxWidth().aspectRatio(image.width.toFloat() / image.height.coerceAtLeast(1)),
-                    )
-                } else {
-                    Box(Modifier.fillMaxWidth().aspectRatio(1.4f).background(EmptyPhoto))
-                }
+                Image(
+                    image, contentDescription = shown.photo.photo.caption, contentScale = ContentScale.Fit,
+                    modifier = Modifier.fillMaxWidth().aspectRatio(image.width.toFloat() / image.height.coerceAtLeast(1)),
+                )
                 Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(shown.photo.photo.caption, color = PolaroidInk, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 15.sp, modifier = Modifier.weight(1f))
                     val on = shown.photo.photo.title in liked
