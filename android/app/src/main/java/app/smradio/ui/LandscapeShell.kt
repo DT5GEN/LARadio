@@ -6,6 +6,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -13,18 +14,21 @@ import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -63,20 +67,21 @@ internal fun LandscapeShell(
             Box(Modifier.weight(3f).fillMaxHeight()) { content() }
             Column(
                 Modifier.weight(1f).fillMaxHeight().padding(horizontal = 8.dp, vertical = 6.dp),
-                verticalArrangement = Arrangement.SpaceBetween,
+                verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                // fixed slots: nothing jumps when "back" appears; playback sits at the bottom, under the thumb
+                // the clock and "back" share the room the buttons leave: nothing jumps when one takes the place of the
+                // other; playback sits at the bottom, under the thumb
+                Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
+                    if (canBack) SideButton(T.BACK_CAPS, onBack) else BigClock()
+                }
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Box(Modifier.alpha(if (canBack) 1f else 0f)) {
-                        SideButton(T.BACK_CAPS, if (canBack) onBack else ({}))
-                    }
                     SideButton(if (rec.recording) "■ ${clock(rec.seconds)}" else if (rec.armed) T.WAITING else if (rec.backgroundHere) T.STOP_BACKGROUND else T.REC, onRec, active = rec.recording || rec.armed || rec.backgroundHere, danger = true)
                     SideButton("EQ", onEq, active = eqOn)
                     SideButton(T.RECORDINGS, onRecs)
                     SideButton(T.CAR, onCar)
                     SideButton(T.SETTINGS, onSettings)
                 }
-                Row(Modifier.fillMaxWidth().padding(bottom = 2.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 2.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
                     PlayerButton("⏮", onPrev)
                     PlayButton(ui, onToggle, onGoLive, onPowerOff)
                     PlayerButton("⏭", onNext)
@@ -85,7 +90,7 @@ internal fun LandscapeShell(
         }
         if (ui.stationId != null) {
             Row(
-                Modifier.fillMaxWidth().background(Panel).padding(horizontal = 12.dp, vertical = 6.dp),
+                Modifier.fillMaxWidth().background(Panel).padding(horizontal = 12.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(Modifier.size(8.dp).clip(CircleShape).background(lampColor(ui)))
@@ -116,6 +121,42 @@ internal fun LandscapeShell(
         }
     }
 }
+
+/**
+ * The time as high as the play button and the battery under it: in the car the phone covers the car's own clock and
+ * is read from 80-90 cm (the weather is in the status line). The digits shrink when the panel is narrow or low.
+ */
+@Composable
+private fun BigClock() {
+    val now = clockAndBattery()
+    BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        val high = minOf(CLOCK_HEIGHT, maxHeight - CLOCK_INFO_HEIGHT - 4.dp).coerceAtLeast(CLOCK_LEAST_HEIGHT)
+        val segments = LocalSegments.current != SegmentStyle.OFF
+        // "88:88" takes 3.5 em in the segment font, whose digits are 1 em high, and 3.05 em in the monospace one (0.73 em)
+        val em = if (segments) minOf(high, maxWidth / 3.5f) else minOf(high / 0.73f, maxWidth / 3.05f)
+        val size = with(LocalDensity.current) { em.toSp() }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(Modifier.height(high).testTag("landscape-clock"), contentAlignment = Alignment.Center) {
+                SegmentNumber(now.time, size, big = true) {
+                    Text(
+                        now.time, color = now.color, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = size, lineHeight = size, maxLines = 1,
+                        softWrap = false, modifier = Modifier.wrapContentHeight(unbounded = true),
+                    )
+                }
+            }
+            Box(Modifier.padding(top = 4.dp).height(CLOCK_INFO_HEIGHT), contentAlignment = Alignment.Center) {
+                now.battery?.let {
+                    Text("BAT $it%", color = now.color, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 17.sp, maxLines = 1)
+                }
+            }
+        }
+    }
+}
+
+/** the play button */
+private val CLOCK_HEIGHT = 52.dp
+private val CLOCK_INFO_HEIGHT = 24.dp
+private val CLOCK_LEAST_HEIGHT = 20.dp
 
 @Composable
 internal fun SideButton(label: String, onClick: () -> Unit, active: Boolean = false, danger: Boolean = false) {

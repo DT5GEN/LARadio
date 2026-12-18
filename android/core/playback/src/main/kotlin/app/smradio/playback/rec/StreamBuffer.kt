@@ -7,8 +7,8 @@ data class StreamMark(val absPos: Long, val title: String, val fromStart: Boolea
 
 /**
  * The rolling buffer of the last minutes of a station's audio, with title marks (D-133, moved out of
- * TrackRecorder): kept by age ([keepMs]) and size ([maxBytes]); positions are absolute byte counts, so a recording
- * can start back in time. Not thread-safe: the recorder holds its lock. Plain Kotlin, times in ms.
+ * TrackRecorder): kept by age ([keepMs]) and size ([maxBytes]), and as long as the listener still needs it (keepFrom of
+ * [append]); positions are absolute byte counts, so a recording can start back in time. Not thread-safe: the recorder holds its lock. Plain Kotlin, times in ms.
  */
 class StreamBuffer(private val chunkSize: Int, private val keepMs: Long, private val maxBytes: Long) {
     private class Chunk(val data: ByteArray, val startAbs: Long, val timeMs: Long) { var len = 0 }
@@ -29,7 +29,8 @@ class StreamBuffer(private val chunkSize: Int, private val keepMs: Long, private
         _marks.addLast(StreamMark(total, title, fromStart, music))
     }
 
-    fun append(b: ByteArray, off: Int, n: Int, now: Long) {
+    /** [keepFrom]: audio from this position on stays, however old or big it is ([ListeningPlace.keepFrom]). */
+    fun append(b: ByteArray, off: Int, n: Int, now: Long, keepFrom: Long = Long.MAX_VALUE) {
         if (n <= 0) return
         var o = off
         var left = n
@@ -46,7 +47,10 @@ class StreamBuffer(private val chunkSize: Int, private val keepMs: Long, private
             left -= take
             total += take
         }
-        while (chunks.size > 1 && (now - chunks.first().timeMs > keepMs || total - chunks.first().startAbs > maxBytes)) {
+        while (chunks.size > 1) {
+            val c = chunks.first()
+            if (now - c.timeMs <= keepMs && total - c.startAbs <= maxBytes) break
+            if (c.startAbs + c.len > keepFrom) break
             chunks.removeFirst()
         }
         // a mark is needed while audio after it is kept; the one covering the oldest byte stays
@@ -64,7 +68,10 @@ class StreamBuffer(private val chunkSize: Int, private val keepMs: Long, private
         }
     }
 
-    /** Bytes per second measured over the newest chunk that is at least 30 s old; [fallback] before that. */
+    /**
+     * Bytes per second as they come from the network, over the newest chunk that is at least 30 s old; [fallback]
+     * before that. Wrong after the download stood still: only for formats [StreamClock] cannot count (D-162).
+     */
     fun bytesPerSec(now: Long, fallback: Double): Double {
         for (c in chunks.reversed()) {
             if (now - c.timeMs >= 30_000) return (total - c.startAbs) / ((now - c.timeMs) / 1000.0)

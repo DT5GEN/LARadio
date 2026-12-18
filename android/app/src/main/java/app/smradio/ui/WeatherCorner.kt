@@ -19,6 +19,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.times
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.smradio.R
@@ -100,10 +102,10 @@ internal fun temp(t: Double): String {
 
 /**
  * The corner under "⏭": picture and temperature; hold for 1.5 s — the week ahead; a tap — wipe the glass (or a
- * hint when there is nothing on it). [big]: the car screen.
+ * hint when there is nothing on it).
  */
 @Composable
-fun WeatherCorner(state: WeatherUi, onOpen: () -> Unit, onWipe: () -> Unit, big: Boolean = false) {
+fun WeatherCorner(state: WeatherUi, onOpen: () -> Unit, onWipe: () -> Unit, size: WeatherSize = WeatherSize.SMALL) {
     val now = state.shown ?: return
     val context = LocalContext.current
     val hint = stringResource(R.string.weather_hold_hint)
@@ -126,9 +128,19 @@ fun WeatherCorner(state: WeatherUi, onOpen: () -> Unit, onWipe: () -> Unit, big:
     ) {
         // the test weather shows in amber, so it is not taken for the real one
         val color = if (state.test != null) Sand else Lit
-        WeatherIcon(now.sky, now.isDay, pixel = if (big) 1.8.dp else 1.1.dp, color = color)
-        Text(" " + temp(now.tempC), color = color, fontFamily = FontFamily.Monospace, fontSize = if (big) 17.sp else 11.sp)
+        WeatherIcon(now.sky, now.isDay, pixel = size.pixel, color = color)
+        Text(" " + temp(now.tempC), color = color, fontFamily = FontFamily.Monospace, fontSize = size.text, lineHeight = size.text * 1.15f)
     }
+}
+
+/** How big the weather is drawn: one pixel of the picture and the temperature. */
+enum class WeatherSize(val pixel: Dp, val text: TextUnit) {
+    /** the corner of the portrait panel */
+    SMALL(1.1.dp, 11.sp),
+    /** the car screen, and under the big clock in landscape */
+    CAR(1.8.dp, 17.sp),
+    /** the status line in landscape, read from the driver's seat */
+    FAR(2.5.dp, 25.sp),
 }
 
 private const val WEATHER_HOLD_MS = 1500L

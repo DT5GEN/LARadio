@@ -44,8 +44,8 @@ kover {
             // coverage floor (D-159), percent of lines and of branches: raised as tests are added, never lowered
             verify {
                 rule {
-                    minBound(30)
-                    minBound(24, CoverageUnit.BRANCH)
+                    minBound(38)
+                    minBound(29, CoverageUnit.BRANCH)
                 }
             }
         }

@@ -78,6 +78,9 @@ class TrackRecorder(
     /** Seconds of audio the player has buffered ahead (set by PlaybackService every second). */
     @Volatile var aheadMs: Long = 0
 
+    /** the title whose sound the player has reached, written like the marks in [buf]; null: none yet */
+    private var heardTitle: String? = null
+
     val tap = Tap()
 
     private val lock = Any()
@@ -97,8 +100,8 @@ class TrackRecorder(
     private var hlsMode = false
     /** HLS: a segment the player loads twice is recorded once */
     private val seenSegments = SeenSegments(SEGMENTS_REMEMBERED)
-    /** HLS: the bitrate from AAC frame headers (segments arrive in bursts, not in real time) */
-    private val hlsClock = AdtsClock()
+    /** the bitrate from the frames of the stream: the network brings them in bursts, not in real time */
+    private val clock = StreamClock()
     /** HLS: bumped when the station or its stream changes, so a segment still loading from before is ignored */
     private var hlsGeneration = 0
     private var sawTitle = false
@@ -164,11 +167,24 @@ class TrackRecorder(
     override fun songClock(): SongClock? {
         synchronized(lock) {
             if (buf.isEmpty) return null
-            val playAbs = (buf.total - (aheadMs / 1000.0 * bytesPerSec()).toLong()).coerceIn(buf.start, buf.total)
-            val cur = buf.marks.lastOrNull { it.absPos <= playAbs } ?: return null
-            val pos = if (cur.music && cur.fromStart) ((playAbs - cur.absPos) * 1000 / bytesPerSec()).toLong() else null
+            val place = listeningPlace()
+            val cur = place.mark ?: return null
+            val pos = if (cur.music && cur.fromStart) ((place.abs - cur.absPos) * 1000 / bytesPerSec()).toLong() else null
             return SongClock(cur.title, pos)
         }
+    }
+
+    /**
+     * The player has reached the sound this title came with. It names the song that is heard even when the bitrate
+     * points elsewhere (D-162). [title]: as [IcyMetadata.streamTitle] or [IcyMetadata.id3Track] gave it.
+     */
+    fun onHeard(title: String) {
+        synchronized(lock) { heardTitle = shownTitle(IcyMetadata.classify(title, icyName)) }
+    }
+
+    /** The player dropped everything it held (stopped, or a new one was built): what comes next is heard at once. */
+    fun onPlayerEmptied() {
+        synchronized(lock) { heardTitle = null; aheadMs = 0 }
     }
 
     /** Cancel the "wait for the next song" state without recording. */
@@ -204,7 +220,8 @@ class TrackRecorder(
                 hlsMode = false
                 hlsGeneration++
                 seenSegments.clear()
-                hlsClock.reset()
+                clock.reset()
+                heardTitle = null
                 sawTitle = false
                 publish(force = true)
             }
@@ -255,7 +272,10 @@ class TrackRecorder(
                 buf.clear()
             }
             fmt = RecFormat.ofContentType(ct) // null: playlists, video...
-            if (fmt != null) streamUrl = url
+            if (fmt != null) {
+                if (url != streamUrl) clock.reset() // another stream of the station, maybe with another bitrate
+                streamUrl = url
+            }
             metaint = metaintHeader?.toIntOrNull() ?: 0
             icyBitrate = br?.substringBefore(',')?.trim()?.toIntOrNull() ?: 0
             icyName = name?.trim()?.takeIf { it.isNotEmpty() }
@@ -312,7 +332,7 @@ class TrackRecorder(
         currentRaw = null
         sawTitle = false
         seenSegments.clear()
-        hlsClock.reset()
+        clock.reset()
         publish(force = true)
     }
 
@@ -324,11 +344,10 @@ class TrackRecorder(
                 DebugLog.i("REC", "HLS: формат сменился ${fmt?.ext} → ${f.ext}")
                 if (active != null) finish()
                 buf.clear()
-                hlsClock.reset()
+                clock.reset()
             }
             fmt = f
         }
-        if (f == RecFormat.AAC) hlsClock.feed(b, off, n)
         appendAudio(b, off, n)
     }
 
@@ -353,7 +372,7 @@ class TrackRecorder(
         currentRaw = title
         val parsed = IcyMetadata.classify(title, icyName)
         val music = parsed.music
-        val shown = app.smradio.decodeEntities(parsed.text)
+        val shown = shownTitle(parsed)
         currentTitle = if (music && shown.isNotEmpty()) shown else null
         // the first title of a connection is "whatever is playing now": it is not a real song start
         DebugLog.i("REC", "метка эфира: «$shown» · песня=$music · с начала=$sawTitle · ждём=${armed != null} · пишем=${active != null} · исходное: ${title.take(80)}")
@@ -363,6 +382,8 @@ class TrackRecorder(
         active?.let { if (RecPress.stopsAt(it.kind, RecPress.Mark(m.music, m.fromStart))) finish() }
         if (armed != null && active == null && m.music && m.fromStart && shown.isNotEmpty()) startArmed(m)
     }
+
+    private fun shownTitle(t: IcyTitle): String = app.smradio.decodeEntities(t.text)
 
     /** The awaited song begins right now: its first byte is the next one we receive. */
     private fun startArmed(m: StreamMark) {
@@ -380,7 +401,9 @@ class TrackRecorder(
     private fun appendAudio(b: ByteArray, off: Int, n: Int) {
         if (n <= 0) return
         val now = SystemClock.elapsedRealtime()
-        buf.append(b, off, n, now)
+        clock.feed(fmt, b, off, n)
+        val keepFrom = listeningPlace().keepFrom((bytesPerSec() * BUFFER_MS / 1000).toLong(), buf.total, MAX_BYTES)
+        buf.append(b, off, n, now, keepFrom)
         active?.let {
             try { it.write(b, off, n) } catch (e: Exception) { Log.w(TAG, "write failed", e); finish() }
         }
@@ -402,18 +425,44 @@ class TrackRecorder(
 
     // ------------------------------------------------------------------ recording (under lock)
 
+    /** The bitrate of the stream, never the speed of the network: that drops to nothing while the player is full (D-162). */
     private fun bytesPerSec(): Double =
-        (if (hlsMode) hlsClock.bytesPerSec() else null)
-            ?: buf.bytesPerSec(SystemClock.elapsedRealtime(), if (icyBitrate > 0) icyBitrate * 125.0 else 16_000.0)
+        clock.bytesPerSec()
+            ?: icyBitrate.takeIf { it > 0 }?.let { it * 125.0 }
+            ?: buf.bytesPerSec(SystemClock.elapsedRealtime(), 16_000.0)
+
+    private fun listeningPlace(): ListeningPlace = ListeningPlace.find(buf, aheadMs, bytesPerSec(), heardTitle)
+
+    /** For the phone log: which song REC takes and why. */
+    private fun logPlace(p: ListeningPlace) {
+        val rate = bytesPerSec()
+        val source = when {
+            clock.bytesPerSec() != null -> "по кадрам"
+            icyBitrate > 0 -> "со слов станции"
+            else -> "по скорости сети"
+        }
+        val why = when (p.how) {
+            ListeningPlace.How.RATE -> "по битрейту, названия плеер ещё не сообщал"
+            ListeningPlace.How.TITLE_AGREES -> "битрейт и название в плеере совпали"
+            ListeningPlace.How.TITLE -> "по названию в плеере, битрейт указывал на «${p.byRate?.title ?: "—"}»"
+            ListeningPlace.How.TITLE_UNKNOWN -> "по битрейту, названия «$heardTitle» в буфере нет"
+        }
+        fun back(abs: Long) = "−${((buf.total - abs) / rate).toInt()} с"
+        DebugLog.i("REC", "слушатель на ${back(p.abs)} от эфира, в песне «${p.mark?.title ?: "—"}» ($why) · в плеере запас ${aheadMs / 1000} с · " +
+            "${(rate / 125).toInt()} кбит/с $source · буфер записи от ${back(buf.start)}")
+        DebugLog.i("REC", "метки в буфере: " + buf.marks.joinToString { "${back(it.absPos)} «${it.title}»" }.ifEmpty { "нет" })
+    }
 
     private fun begin(meta: RecMeta?, confirmed: Boolean = false) {
         val station = meta?.stationName ?: icyName
         val cont = meta?.continuous == true
         val bufferStart = buf.start
-        // where the listener is: what we received minus what the player still holds in its buffer
-        val playAbs = (buf.total - (aheadMs / 1000.0 * bytesPerSec()).toLong()).coerceIn(bufferStart, buf.total)
-        var cur = if (cont) null else buf.marks.lastOrNull { it.absPos <= playAbs }
-        var next = if (cont) null else buf.marks.firstOrNull { it.absPos > playAbs }
+        // where the listener is: the player still holds minutes that are received and not heard yet
+        val place = listeningPlace()
+        if (!buf.isEmpty) logPlace(place)
+        val playAbs = place.abs
+        var cur = if (cont) null else place.mark
+        var next = if (cont) null else place.next
         val decision = RecPress.decide(
             RecPress.Input(
                 formatSupported = fmt != null,
@@ -462,7 +511,7 @@ class TrackRecorder(
         }
         val startAbs = (cur?.absPos ?: playAbs).coerceAtLeast(bufferStart)
         val title = if (cont) context.getString(R.string.rec_title_air, clockNow()) else cur?.title ?: currentTitle
-        val partial = !cont && (cur == null || !cur.fromStart)
+        val partial = !cont && (cur == null || !cur.fromStart || cur.absPos < bufferStart)
         val endAbs = if (cur != null && next != null) next.absPos else null
         if (cont) say(UiText.res(R.string.rec_air_running))
 

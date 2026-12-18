@@ -12,6 +12,9 @@ enum class SegmentStyle(val argb: Long) {
     BLUE(0xFF5AD7FF),
     RED(0xFFFF4D5E);
 
+    /** the alpha of the unlit "8"s and of the glow around the lit segments */
+    data class Light(val ghost: Float, val glow: Float)
+
     companion object {
         fun of(name: String?): SegmentStyle = entries.firstOrNull { it.name == name } ?: OFF
 
@@ -23,5 +26,8 @@ enum class SegmentStyle(val argb: Long) {
 
         /** the unlit segments behind [text]: every digit (and a minus) is an "8", points and colons stay */
         fun ghost(text: String) = digits(text).map { if (it.isDigit() || it == '-') '8' else it }.joinToString("")
+
+        /** how bright the unlit segments and the glow are; on a big display they would blur the digits */
+        fun light(big: Boolean) = if (big) Light(ghost = 0.035f, glow = 0.21f) else Light(ghost = 0.1f, glow = 0.6f)
     }
 }
