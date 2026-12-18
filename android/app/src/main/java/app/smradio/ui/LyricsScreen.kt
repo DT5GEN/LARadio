@@ -1,5 +1,6 @@
 package app.smradio.ui
 
+import android.os.SystemClock
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
@@ -7,6 +8,8 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -35,7 +38,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInParent
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
@@ -44,11 +51,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.smradio.R
 import app.smradio.ai.SongPrompts
+import app.smradio.debug.DebugLog
 import app.smradio.lyrics.LrcLine
 import app.smradio.lyrics.ParagraphClip
 import app.smradio.lyrics.Paragraphs
@@ -145,6 +154,24 @@ fun LyricsScreen(
         }
     }
 
+    // landscape, in the car: the controls hide 4 s after the last touch and give their room to the text
+    val autoHide = remember { AutoHide() }
+    var controlsShown by remember { mutableStateOf(true) }
+    val dust = remember { DustField() }
+    val hasText = state.lyrics?.let { it.lines.isNotEmpty() || !it.plain.isNullOrBlank() } == true
+    val hold by rememberUpdatedState(translateMode || noteOpen || listening || !hasText)
+    if (landscape) LaunchedEffect(Unit) {
+        while (true) {
+            onScreen.awaitOnScreen()
+            val shownNow = autoHide.tick(SystemClock.uptimeMillis(), hold)
+            if (shownNow != controlsShown) DebugLog.i("Lyrics", if (shownNow) "кнопки вернулись" else "кнопки спрятаны: 4 с без касаний")
+            controlsShown = shownNow
+            delay(HIDE_TICK_MS)
+        }
+    }
+    val showControls = !landscape || controlsShown
+    var headerBottom by remember { mutableFloatStateOf(0f) }
+
     var drag by remember { mutableFloatStateOf(0f) }
     var dragging by remember { mutableStateOf(false) }
     val shownDrag by animateFloatAsState(drag, if (dragging) snap() else spring(), label = "lyrics-drag")
@@ -155,7 +182,28 @@ fun LyricsScreen(
             .offset { IntOffset(0, shownDrag.roundToInt()) }
             .background(Bg)
             .topInset()
-            .padding(horizontal = 16.dp),
+            .padding(horizontal = 16.dp)
+            .pointerInput(landscape) {
+                if (!landscape) return@pointerInput
+                // every touch keeps the controls; a tap on the text while they were hidden only brings them back
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    val guard = autoHide.down(SystemClock.uptimeMillis()) && down.position.y > headerBottom
+                    if (!controlsShown) DebugLog.i("Lyrics", "кнопки вернулись по касанию")
+                    controlsShown = true
+                    var moved = false
+                    while (true) {
+                        val change = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id } ?: break
+                        autoHide.moved(SystemClock.uptimeMillis())
+                        if ((change.position - down.position).getDistance() > viewConfiguration.touchSlop) moved = true
+                        if (change.changedToUpIgnoreConsumed()) {
+                            if (guard && !moved) change.consume()
+                            break
+                        }
+                    }
+                    autoHide.up(SystemClock.uptimeMillis())
+                }
+            },
     ) {
         // the title row: drag down to close; the star belongs to the title, the controls are at the bottom
         Row(
@@ -169,6 +217,7 @@ fun LyricsScreen(
                         onDragCancel = { dragging = false; drag = 0f },
                     )
                 }
+                .onGloballyPositioned { headerBottom = it.boundsInParent().bottom }
                 .padding(top = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -180,14 +229,21 @@ fun LyricsScreen(
             }
             Text(
                 stringResource(R.string.lyrics_title), color = TextMain, fontSize = if (landscape) 22.sp else 28.sp, fontWeight = FontWeight.ExtraBold,
-                maxLines = 1, modifier = Modifier.weight(1f),
+                maxLines = 1, modifier = if (landscape) Modifier else Modifier.weight(1f),
             )
+            // landscape: the song on the same line, big enough to read from the driver's seat
+            if (landscape) {
+                Text(
+                    state.song?.let { "${it.artist} — ${it.title}" }.orEmpty(), color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold,
+                    fontSize = 18.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = 24.dp),
+                )
+            }
             Text(
                 stringResource(R.string.lyrics_close), color = Sand, fontWeight = FontWeight.Bold, fontSize = 20.sp,
                 modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onBack).padding(horizontal = 12.dp, vertical = 4.dp),
             )
         }
-        state.song?.let {
+        if (!landscape) state.song?.let {
             // one line that scrolls like the station line in the player
             MarqueeText(
                 "${it.artist} — ${it.title}", Sand, 13.sp,
@@ -208,9 +264,11 @@ fun LyricsScreen(
                     else -> Gem.IDLE
                 }
             }
-            Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                NoteButton(stringResource(R.string.ai_gist), gem(SongPrompts.Kind.GIST), Ruby) { onNote(SongPrompts.Kind.GIST) }
-                NoteButton(stringResource(R.string.ai_deep), gem(SongPrompts.Kind.DEEP), Lit) { onNote(SongPrompts.Kind.DEEP) }
+            Dissolving(showControls, dust, up = true) {
+                Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    NoteButton(stringResource(R.string.ai_gist), gem(SongPrompts.Kind.GIST), Ruby) { onNote(SongPrompts.Kind.GIST) }
+                    NoteButton(stringResource(R.string.ai_deep), gem(SongPrompts.Kind.DEEP), Lit) { onNote(SongPrompts.Kind.DEEP) }
+                }
             }
         }
         val lyrics = state.lyrics
@@ -250,6 +308,8 @@ fun LyricsScreen(
         }
         // the text runs under the controls: they lie on dark glass, 60 % dark at the top edge to solid at the bottom,
         // so the next lines show through a little (the same idea as the glass header of the countries screen)
+        // landscape: the text moves towards the middle, nearer the driver sitting to the right
+        val textIndent = if (landscape) TEXT_INDENT else 0f
         var footerH by remember { mutableIntStateOf(0) }
         val footerDp = with(LocalDensity.current) { footerH.toDp() }
         Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -266,7 +326,7 @@ fun LyricsScreen(
                     lyrics?.instrumental == true -> Note(stringResource(R.string.lyrics_instrumental))
                     lines.isEmpty() -> {
                         if (!reader) Note(stringResource(R.string.lyrics_plain_only))
-                        SyncedLines(textLines, null, now, Modifier.weight(1f), overrides, busyLines, plain = true, bottomPad = footerDp) { i ->
+                        SyncedLines(textLines, null, now, Modifier.weight(1f), overrides, busyLines, plain = true, bottomPad = footerDp, indent = textIndent) { i ->
                             if (translateMode) paragraphOf[i]?.let(onToggleParagraph)
                         }
                     }
@@ -286,7 +346,7 @@ fun LyricsScreen(
                         }
                         val holdSung: (Int) -> Unit = { i -> heard?.let { onSetOffset(lines[i].timeMs - it) } }
                         val onHold = if (listening) holdSung else null
-                        SyncedLines(lines, if (reader && !listening) null else shown, now, Modifier.weight(1f), overrides, busyLines, plain = false, onLineHold = onHold, bottomPad = footerDp, follow = playingNow && !translateMode) { i ->
+                        SyncedLines(lines, if (reader && !listening) null else shown, now, Modifier.weight(1f), overrides, busyLines, plain = false, onLineHold = onHold, bottomPad = footerDp, follow = playingNow && !translateMode, indent = textIndent) { i ->
                             val lineAt = lines[i].timeMs
                             when {
                                 translateMode -> paragraphOf[i]?.let(onToggleParagraph)
@@ -315,61 +375,66 @@ fun LyricsScreen(
                     // 60 % dark at the top edge, solid from the middle down: nothing shows at the border with the player
                     .background(Brush.verticalGradient(0f to Bg.copy(alpha = 0.6f), 0.55f to Bg, 1f to Bg)),
             ) {
-                if (lines.isNotEmpty() && (!reader || listening) && !noteOpen) {
-                    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                        ShiftButton(stringResource(R.string.lyrics_minus_big)) { onShift(-BIG_STEP_MS) }
-                        ShiftButton(stringResource(R.string.lyrics_minus_small)) { onShift(-SMALL_STEP_MS) }
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(stringResource(R.string.lyrics_shift_label), color = Muted, fontFamily = FontFamily.Monospace, fontSize = 10.sp)
-                            Text(
-                                stringResource(R.string.lyrics_shift, String.format(Locale.US, "%+.1f", offsetMs / 1000.0)),
-                                color = TextMain, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 13.sp,
-                            )
-                        }
-                        ShiftButton(stringResource(R.string.lyrics_plus_small)) { onShift(SMALL_STEP_MS) }
-                        ShiftButton(stringResource(R.string.lyrics_plus_big)) { onShift(BIG_STEP_MS) }
-                    }
-                }
-                // the controls, under the thumb
-                val l = state.lyrics
-                if (l != null && !noteOpen && (l.lines.isNotEmpty() || !l.plain.isNullOrBlank())) {
-                    val clipboard = LocalClipboardManager.current
-                    val context = LocalContext.current
-                    val copied = stringResource(R.string.lyrics_copied)
-                    // all buttons equally wide in one row; with the translation on they shrink to signs to make room
-                    val compact = translation != null && translateMode
-                    Row(
-                        Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        val cell = Modifier.weight(1f)
-                        ControlChip(stringResource(if (compact) R.string.lyrics_copy_sign else R.string.lyrics_copy_short), modifier = cell) {
-                            clipboard.setText(AnnotatedString(lyricsText(state.song, l)))
-                            android.widget.Toast.makeText(context, copied, android.widget.Toast.LENGTH_SHORT).show()
-                        }
-                        if (translation != null) {
-                            ControlChip(stringResource(if (compact) R.string.lyrics_translate_sign else R.string.lyrics_translate), translateMode, cell) {
-                                translateMode = !translateMode; if (translateMode) listenMode = false
+                Dissolving(showControls, dust, up = false) {
+                    Column(Modifier.fillMaxWidth()) {
+                        if (lines.isNotEmpty() && (!reader || listening) && !noteOpen) {
+                            Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                                ShiftButton(stringResource(R.string.lyrics_minus_big)) { onShift(-BIG_STEP_MS) }
+                                ShiftButton(stringResource(R.string.lyrics_minus_small)) { onShift(-SMALL_STEP_MS) }
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Text(stringResource(R.string.lyrics_shift_label), color = Muted, fontFamily = FontFamily.Monospace, fontSize = 10.sp)
+                                    Text(
+                                        stringResource(R.string.lyrics_shift, String.format(Locale.US, "%+.1f", offsetMs / 1000.0)),
+                                        color = TextMain, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 13.sp,
+                                    )
+                                }
+                                ShiftButton(stringResource(R.string.lyrics_plus_small)) { onShift(SMALL_STEP_MS) }
+                                ShiftButton(stringResource(R.string.lyrics_plus_big)) { onShift(BIG_STEP_MS) }
                             }
                         }
-                        if (canListen) {
-                            ControlChip(stringResource(if (compact) R.string.lyrics_listen_sign else R.string.lyrics_listen), listening, cell) {
-                                listenMode = !listenMode; if (listenMode) translateMode = false
-                            }
-                        }
-                        if (translation != null && translateMode) {
-                            LanguageChip(translation.language, onLanguage, cell)
-                            ControlChip(stringResource(R.string.lyrics_all_short), modifier = cell, onClick = onTranslateAll)
-                            if (aiTranslate) {
-                                val ai = translation.engine == TranslationViewModel.ENGINE_AI
-                                ControlChip(stringResource(R.string.lyrics_engine_ai_short), ai, cell) {
-                                    onEngine(if (ai) TranslationViewModel.ENGINE_DEVICE else TranslationViewModel.ENGINE_AI)
+                        // the controls, under the thumb
+                        val l = state.lyrics
+                        if (l != null && !noteOpen && (l.lines.isNotEmpty() || !l.plain.isNullOrBlank())) {
+                            val clipboard = LocalClipboardManager.current
+                            val context = LocalContext.current
+                            val copied = stringResource(R.string.lyrics_copied)
+                            // all buttons equally wide in one row; with the translation on they shrink to signs to make room
+                            val compact = translation != null && translateMode
+                            Row(
+                                Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 8.dp),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                val cell = Modifier.weight(1f)
+                                ControlChip(stringResource(if (compact) R.string.lyrics_copy_sign else R.string.lyrics_copy_short), modifier = cell) {
+                                    clipboard.setText(AnnotatedString(lyricsText(state.song, l)))
+                                    android.widget.Toast.makeText(context, copied, android.widget.Toast.LENGTH_SHORT).show()
+                                }
+                                if (translation != null) {
+                                    ControlChip(stringResource(if (compact) R.string.lyrics_translate_sign else R.string.lyrics_translate), translateMode, cell) {
+                                        translateMode = !translateMode; if (translateMode) listenMode = false
+                                    }
+                                }
+                                if (canListen) {
+                                    ControlChip(stringResource(if (compact) R.string.lyrics_listen_sign else R.string.lyrics_listen), listening, cell) {
+                                        listenMode = !listenMode; if (listenMode) translateMode = false
+                                    }
+                                }
+                                if (translation != null && translateMode) {
+                                    LanguageChip(translation.language, onLanguage, cell)
+                                    ControlChip(stringResource(R.string.lyrics_all_short), modifier = cell, onClick = onTranslateAll)
+                                    if (aiTranslate) {
+                                        val ai = translation.engine == TranslationViewModel.ENGINE_AI
+                                        ControlChip(stringResource(R.string.lyrics_engine_ai_short), ai, cell) {
+                                            onEngine(if (ai) TranslationViewModel.ENGINE_DEVICE else TranslationViewModel.ENGINE_AI)
+                                        }
+                                    }
                                 }
                             }
                         }
                     }
                 }
             }
+            DustOverlay(dust, Modifier.matchParentSize())
         }
     }
 }
@@ -377,6 +442,10 @@ fun LyricsScreen(
 /** a hint over the text is shown until the user has done what it says this many times */
 
 private const val TICK_MS = 200L
+private const val HIDE_TICK_MS = 100L
+
+/** of the width of the text: about five letters */
+private const val TEXT_INDENT = 0.13f
 private const val SMALL_STEP_MS = 500L
 private const val BIG_STEP_MS = 5_000L
 private val CLOSE_DRAG = 96.dp

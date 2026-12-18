@@ -11,7 +11,9 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -57,6 +59,8 @@ internal fun SyncedLines(
     follow: Boolean = true,
     /** room under the last line for the controls lying over the text */
     bottomPad: androidx.compose.ui.unit.Dp = 0.dp,
+    /** room on the left, a share of the width */
+    indent: Float = 0f,
     onLineTap: (Int) -> Unit,
 ) {
     val current = positionMs?.let { LyricsSync.indexAt(lines, it) } ?: -1
@@ -69,7 +73,8 @@ internal fun SyncedLines(
         // keep two lines of context above the current one
         if (following && current >= 0) listState.animateScrollToItem((current - 2).coerceAtLeast(0))
     }
-    LazyColumn(modifier.fillMaxWidth(), state = listState, contentPadding = PaddingValues(top = 8.dp, bottom = 8.dp + bottomPad)) {
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+    LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(start = maxWidth * indent, top = 8.dp, bottom = 8.dp + bottomPad)) {
         itemsIndexed(lines) { i, line ->
             val near = current >= 0 && kotlin.math.abs(i - current) <= 2
             val translating = i in busy
@@ -96,6 +101,7 @@ internal fun SyncedLines(
             )
             }
         }
+    }
     }
 }
 
