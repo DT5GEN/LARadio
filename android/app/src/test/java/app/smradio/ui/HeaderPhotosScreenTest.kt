@@ -60,8 +60,8 @@ class HeaderPhotosScreenTest {
         val big = photo("big", onDisk = true).path
         compose.setContent { PhotoViewer(PhotoView(photo("Canals", onDisk = true), big), emptySet(), {}, {}) }
         compose.waitUntil(5_000) { compose.onAllNodesWithContentDescription("Canals").fetchSemanticsNodes().isNotEmpty() }
-        val frame = compose.onNodeWithTag(PHOTO_FRAME).fetchSemanticsNode().boundsInRoot
-        val image = compose.onNodeWithContentDescription("Canals").fetchSemanticsNode().boundsInRoot
+        val frame = compose.onNodeWithTag(PHOTO_FRAME, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val image = compose.onNodeWithContentDescription("Canals", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
         assertEquals(frame, image)
     }
 }

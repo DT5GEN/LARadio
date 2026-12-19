@@ -64,7 +64,7 @@ class CommonsSearchTest {
 
     @Test fun `service categories of Commons do not count against a photo`() = assertEquals(
         1,
-        parse(page("Pier.jpg", categories = "Photographs by Ann|Files with coordinates missing SDC location of creation|Self-published work|Taken with Canon")).size,
+        parse(page("Pier.jpg", categories = "Photographs by Ann|Files with coordinates missing SDC location of creation|Self-published work|Images from Wiki Loves Monuments 2018|Taken with Canon")).size,
     )
 
     @Test fun `no more than asked for`() = assertEquals(2, parse(page("a.jpg"), page("b.jpg"), page("c.jpg"), limit = 2).size)
