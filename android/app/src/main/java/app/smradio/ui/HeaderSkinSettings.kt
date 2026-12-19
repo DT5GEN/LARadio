@@ -9,7 +9,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -21,6 +24,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -71,12 +75,20 @@ private fun PhotoAuthors(state: HeaderSkinUi) {
         modifier = Modifier.fillMaxWidth().clickable { open = !open }.padding(vertical = 10.dp),
     )
     if (open) Column {
-        for (photo in state.credits) {
-            Text(
-                PhotoCredits.line(photo), color = Muted, fontSize = 12.sp, lineHeight = 16.sp,
-                modifier = Modifier.fillMaxWidth().clickable(enabled = photo.pageUrl.isNotEmpty()) { uri.openUri(photo.pageUrl) }.padding(vertical = 4.dp),
-            )
+        // hundreds of rows (D-168): only those in view are made, so the list has a height of its own in the settings
+        LazyColumn(Modifier.fillMaxWidth().heightIn(max = CREDITS_HEIGHT).testTag(PHOTO_CREDITS)) {
+            items(state.credits, key = { it.title }) { photo ->
+                Text(
+                    PhotoCredits.line(photo), color = Muted, fontSize = 12.sp, lineHeight = 16.sp,
+                    modifier = Modifier.fillMaxWidth().clickable(enabled = photo.pageUrl.isNotEmpty()) { uri.openUri(photo.pageUrl) }.padding(vertical = 4.dp),
+                )
+            }
         }
         Text(stringResource(R.string.header_skin_authors_note), color = Muted.copy(alpha = 0.7f), fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
     }
 }
+
+private val CREDITS_HEIGHT = 420.dp
+
+/** test tag of the list of authors */
+internal const val PHOTO_CREDITS = "photo-credits"
