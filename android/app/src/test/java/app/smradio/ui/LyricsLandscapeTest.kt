@@ -5,6 +5,9 @@ import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.DpRect
 import app.smradio.lyrics.LrcLine
 import app.smradio.lyrics.Lyrics
@@ -31,10 +34,12 @@ class LyricsLandscapeTest {
         lyrics = Lyrics(lines = listOf(LrcLine(1_000, line), LrcLine(5_000, "Ти сама")), plain = null, instrumental = false),
     )
 
+    private val offsets = mutableListOf<Long>()
+
     private fun show(landscape: Boolean) = compose.setContent {
         LyricsScreen(
             state = state, offsetMs = 0, position = { 2_000 }, playing = { true }, landscape = landscape,
-            onShift = {}, onSetOffset = {}, onRetry = {}, onBack = {},
+            onShift = {}, onSetOffset = { offsets += it }, onRetry = {}, onBack = {},
         )
     }
 
@@ -72,6 +77,65 @@ class LyricsLandscapeTest {
         compose.mainClock.advanceTimeBy(6_000)
         compose.onNodeWithText("−5").assertDoesNotExist()
         compose.onNodeWithText(tapHint).assertDoesNotExist()
+    }
+
+    /** the page is open and its controls have gone (their dust too) */
+    private fun showHidden() {
+        compose.mainClock.autoAdvance = false
+        show(landscape = true)
+        compose.mainClock.advanceTimeBy(7_000)
+        gone("−5")
+        gone("⧉ КОПИЯ")
+    }
+
+    private fun gone(t: String) = compose.onNodeWithText(t).assertDoesNotExist()
+
+    @Test fun `the title hides with the buttons and the song moves to its place`() {
+        compose.mainClock.autoAdvance = false
+        show(landscape = true)
+        compose.mainClock.advanceTimeBy(500)
+        val left = text("Текст песни").left
+        val top = text(line).top
+        compose.mainClock.advanceTimeBy(7_000)
+        gone("Текст песни")
+        assertEquals(left.value, text("KAZKA — Нічна").left.value, 1.5f)
+        assertEquals("the text stays where it was", top.value, text(line).top.value, 0.5f)
+    }
+
+    @Test fun `a tap on a line sets the timing at once and shows only the timing row`() {
+        showHidden()
+        val top = text("Ти сама").top
+        compose.onNodeWithText("Ти сама").performClick()
+        compose.mainClock.advanceTimeBy(600)
+        // the position runs on by the real clock between its updates, hence the tolerance
+        assertEquals(1, offsets.size)
+        assertEquals(3_000f, offsets[0].toFloat(), 400f)
+        compose.onNodeWithText("−5").assertIsDisplayed()
+        gone("⧉ КОПИЯ")
+        gone("Текст песни")
+        assertEquals("the line stays under the finger", top.value, text("Ти сама").top.value, 0.5f)
+        compose.mainClock.advanceTimeBy(5_000)
+        gone("−5")
+    }
+
+    @Test fun `the timing buttons keep their row`() {
+        showHidden()
+        compose.onNodeWithText("Ти сама").performClick()
+        compose.mainClock.advanceTimeBy(3_000)
+        compose.onNodeWithText("−5").performClick()
+        compose.mainClock.advanceTimeBy(3_000)
+        compose.onNodeWithText("−5").assertIsDisplayed()
+        gone("⧉ КОПИЯ")
+    }
+
+    @Test fun `scrolling shows everything and does not touch the timing`() {
+        showHidden()
+        compose.onNodeWithText("Ти сама").performTouchInput { swipeUp(startY = centerY, endY = centerY - 300f) }
+        compose.mainClock.advanceTimeBy(600)
+        for (t in listOf("−5", "⧉ КОПИЯ", "Текст песни")) compose.onNodeWithText(t).assertIsDisplayed()
+        assertEquals(emptyList<Long>(), offsets)
+        compose.mainClock.advanceTimeBy(7_000)
+        gone("⧉ КОПИЯ")
     }
 
     @Config(qualifiers = "w400dp-h800dp-port")
