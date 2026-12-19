@@ -21,7 +21,8 @@ import java.io.File
 import java.io.IOException
 
 /**
- * The header photos on the phone with the network replaced by a script. The system may clear the cache together with
+ * The header photos on the phone with the network replaced by a script: the hand-picked list first, then the places a
+ * few at a time (Commons answers about ten requests in a row), small copies only of the photos asked for. The system may clear the cache together with
  * its folder while the app lives (the phone's log of 19.12): the photos must come back without a restart.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -32,22 +33,36 @@ class CommonsPhotoRepositoryTest {
     private var offline = false
     private var imageType = "image/jpeg"
 
-    private val list = LaPhotos.picks.take(2).joinToString(",", """{"query":{"pages":[""", "]}}") { p ->
-        """{"title":"File:${p.fileTitle}","imageinfo":[{"thumburl":"https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/${p.fileTitle}/400px-${p.fileTitle}",
+    private var refused = false
+    private var now = 1_000_000L
+
+    private fun page(title: String) =
+        """{"title":"File:$title","imageinfo":[{"width":3000,"height":2000,"thumburl":"https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/$title/500px-$title",
             "descriptionurl":"https://c/x","extmetadata":{"Artist":{"value":"Someone"},"LicenseShortName":{"value":"CC BY 2.0"}}}]}"""
-    }
+
+    private fun answer(vararg titles: String) = titles.joinToString(",", """{"query":{"pages":[""", "]}}") { page(it) }
 
     private val http = OkHttpClient.Builder().addInterceptor { chain ->
         val url = chain.request().url.toString()
         asked += url
         if (offline) throw IOException("offline")
-        val body = if ("api.php" in url) list.toResponseBody("application/json".toMediaType()) else "picture".toResponseBody(imageType.toMediaType())
-        Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(200).message("OK").body(body).build()
+        val places = asked.count { "generator=search" in it }
+        val json = if ("generator=search" in url) answer("Place $places.jpg") else answer(*LaPhotos.picks.take(2).map { it.fileTitle }.toTypedArray())
+        val body = if ("api.php" in url) json.toResponseBody("application/json".toMediaType()) else "picture".toResponseBody(imageType.toMediaType())
+        val code = if (refused && "api.php" in url) 429 else 200
+        Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(code).message("-").body(body).build()
     }.build()
 
-    private val photos = CommonsPhotoRepository(app, http)
+    private val photos = repository()
 
-    private fun load() = runBlocking { photos.load() }
+    private fun repository() = CommonsPhotoRepository(app, http) { now }
+
+    /** the two hand-picked photos with their small copies */
+    private fun load() = runBlocking { photos.known().take(2).mapNotNull { photos.small(it) } }
+
+    private fun refill(liked: Set<String> = emptySet()) = runBlocking { photos.refill(liked) }
+
+    private fun searches() = asked.count { "generator=search" in it }
 
     /** what Android or the phone's own cleaner does to the cache of a living app */
     private fun clearCache() = app.cacheDir.listFiles().orEmpty().forEach { it.deleteRecursively() }
@@ -94,5 +109,46 @@ class CommonsPhotoRepositoryTest {
         val photo = load().first().photo
         offline = true
         assertNull(runBlocking { photos.large(photo) })
+    }
+
+    // ---- the places, a few at a time
+
+    @Test fun `the list alone downloads no pictures`() {
+        assertEquals(2, runBlocking { photos.known() }.size)
+        assertTrue(asked.none { "500px" in it })
+    }
+
+    @Test fun `each refill asks for the next few places until all are known`() {
+        runBlocking { photos.known() }
+        assertEquals(2 + CommonsPhotoRepository.PLACES_AT_ONCE, refill().size)
+        repeat(LaPlaces.all.size) { refill() }
+        assertEquals(LaPlaces.all.size, searches())
+        assertEquals(2 + LaPlaces.all.size, refill().size)
+    }
+
+    @Test fun `a refusal ends the refill and the place is asked again later`() {
+        runBlocking { photos.known() }
+        refused = true
+        assertEquals(2, refill().size)
+        assertEquals(1, searches())
+        refused = false
+        assertEquals(2 + CommonsPhotoRepository.PLACES_AT_ONCE, refill().size)
+    }
+
+    @Test fun `the photos found are there after a restart without the network`() {
+        runBlocking { photos.known() }
+        val before = refill()
+        offline = true
+        assertEquals(before, runBlocking { repository().known() })
+    }
+
+    @Test fun `after a week the places are asked again and liked photos stay`() {
+        runBlocking { photos.known() }
+        repeat(LaPlaces.all.size) { refill() }
+        now += PhotoPool.MAX_AGE_MS
+        repeat(LaPlaces.all.size) { refill(liked = setOf("Place 1.jpg")) }
+        val titles = refill().map { it.title }
+        assertTrue("Place 1.jpg" in titles)
+        assertFalse("Place 2.jpg" in titles)
     }
 }

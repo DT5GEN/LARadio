@@ -35,7 +35,7 @@ class CommonsPhotosTest {
         ]}}
     """.trimIndent()
 
-    private val photos = CommonsPhotos.parse(answer, picks)
+    private val photos = CommonsPhotos.parse(answer, picks)!!
 
     @Test fun `free photos are kept with their caption`() =
         assertEquals(listOf("Колесо на пирсе", "Закат в Санта-Монике"), photos.map { it.caption })
@@ -69,12 +69,14 @@ class CommonsPhotosTest {
         assertTrue(url.contains("formatversion=2"))
     }
 
-    @Test fun `a broken answer gives no photos`() = assertEquals(emptyList<HeaderPhoto>(), CommonsPhotos.parse("<html>", picks))
+    @Test fun `a broken answer is no answer`() = assertEquals(null, CommonsPhotos.parse("<html>", picks))
 
     @Test fun `the list of places has photos to ask for`() = assertTrue(LaPhotos.picks.size >= 10)
 
-    @Test fun `saved photos come back the same`() =
-        assertEquals(photos, HeaderPhotoCodec.decode(HeaderPhotoCodec.encode(photos)))
+    @Test fun `a sunset is a photo of the evening`() = assertEquals(listOf(false, true), photos.map { it.evening })
+
+    @Test fun `an error instead of an answer is told from no photos`() =
+        assertEquals(null, CommonsPhotos.parse("""{"error":{"code":"ratelimited"}}""", picks))
 
     @Test fun `credits name the place, author and license`() =
         assertEquals("Колесо на пирсе — Dwaynewilbert, CC BY-SA 4.0", PhotoCredits.line(photos[0]))

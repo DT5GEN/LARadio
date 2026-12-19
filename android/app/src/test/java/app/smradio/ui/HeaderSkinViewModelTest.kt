@@ -1,9 +1,11 @@
 package app.smradio.ui
 
 import app.smradio.skins.HeaderPhoto
+import app.smradio.skins.HeaderPhotoSource
 import app.smradio.skins.HeaderSkin
 import app.smradio.skins.HeaderSkinStore
 import app.smradio.skins.LoadedPhoto
+import app.smradio.skins.PhotoTurn
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -16,32 +18,47 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
-/** The header look: off, polaroids or collage; photos are loaded only when wanted and change every few hours. */
+/** The header look: off, polaroids or collage; photos are loaded only when wanted and change every hour. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class HeaderSkinViewModelTest {
-    private class MemoryStore(override var headerSkin: HeaderSkin = HeaderSkin.OFF, override var likedPhotos: Set<String> = emptySet()) : HeaderSkinStore
+    private class MemoryStore(override var headerSkin: HeaderSkin = HeaderSkin.OFF, override var likedPhotos: Set<String> = emptySet()) : HeaderSkinStore {
+        override var photoTurn: PhotoTurn? = null
+    }
 
     private val dispatcher = UnconfinedTestDispatcher()
     private val photos = (0 until 8).map { LoadedPhoto(HeaderPhoto("t$it", "c$it", "u$it", "p$it", "a$it", "CC0"), "/f$it") }
+    private val more = (8 until 12).map { HeaderPhoto("t$it", "c$it", "u$it", "p$it", "a$it", "CC0") }
     private var loads = 0
+    private var refills = 0
+    /** titles of the small copies asked for */
+    private val downloads = mutableListOf<String>()
     private var fail = false
     private var now = 0L
     private var bigFails = false
     /** titles of the photos whose small copy the system has deleted */
     private var gone = emptySet<String>()
-    private var onLoad: () -> Unit = {}
-    private val source = object : app.smradio.skins.HeaderPhotoSource {
-        override suspend fun load(): List<LoadedPhoto> {
+    private val source = object : HeaderPhotoSource {
+        override suspend fun known(): List<HeaderPhoto> {
             loads++
-            onLoad()
             if (fail) throw java.io.IOException("offline")
-            return photos
+            return photos.map { it.photo }
+        }
+        override suspend fun refill(liked: Set<String>): List<HeaderPhoto> {
+            refills++
+            return photos.map { it.photo } + more
+        }
+        override suspend fun small(photo: HeaderPhoto): LoadedPhoto? {
+            downloads += photo.title
+            if (fail) return null
+            gone = gone - photo.title
+            return LoadedPhoto(photo, "/f" + photo.title.drop(1))
         }
         override suspend fun large(photo: HeaderPhoto): String? = if (bigFails) null else "/big-" + photo.title
         override fun isHere(photo: LoadedPhoto) = photo.photo.title !in gone
     }
 
-    private fun vm(store: MemoryStore = MemoryStore()) = HeaderSkinViewModel(store, source, io = dispatcher, clock = { now })
+    private fun vm(store: MemoryStore = MemoryStore()) =
+        HeaderSkinViewModel(store, source, io = dispatcher, clock = { now }, random = java.util.Random(1))
 
     @Before fun setUp() = Dispatchers.setMain(dispatcher)
 
@@ -101,7 +118,7 @@ class HeaderSkinViewModelTest {
 
     @Test fun `the credits list every photo found`() {
         val vm = vm(MemoryStore(HeaderSkin.POLAROID))
-        assertEquals(8, vm.state.value.credits.size)
+        assertEquals(12, vm.state.value.credits.size)
     }
 
     // ---- holding a photo opens it big; a like for fun (user 06.12)
@@ -145,10 +162,8 @@ class HeaderSkinViewModelTest {
         val vm = vm(MemoryStore(HeaderSkin.POLAROID))
         val before = vm.state.value.shown
         gone = photos.map { it.photo.title }.toSet()
-        onLoad = { gone = emptySet() }
         now += HeaderSkinViewModel.RETRY_MS
         vm.rotate()
-        assertEquals(2, loads)
         assertEquals(before, vm.state.value.shown)
     }
 
@@ -170,8 +185,45 @@ class HeaderSkinViewModelTest {
         fail = false
         now += HeaderSkinViewModel.RETRY_MS
         vm.rotate()
-        assertEquals(2, loads)
         assertEquals(3, vm.state.value.shown.size)
+    }
+
+    // ---- hundreds of photos, others every hour
+
+    @Test fun `only the photos to be shown are downloaded`() {
+        vm(MemoryStore(HeaderSkin.POLAROID))
+        assertEquals(3, downloads.size)
+    }
+
+    @Test fun `within the hour the photos stay, also after a restart`() {
+        val store = MemoryStore(HeaderSkin.POLAROID)
+        val first = vm(store).state.value.shown
+        now += HeaderSkinViewModel.PERIOD_MS - 1
+        val again = vm(store)
+        again.rotate()
+        assertEquals(first, again.state.value.shown)
+    }
+
+    @Test fun `without the network the hour's end keeps the photos`() {
+        val store = MemoryStore(HeaderSkin.POLAROID)
+        val vm = vm(store)
+        val first = vm.state.value.shown
+        val turn = store.photoTurn
+        fail = true
+        now += HeaderSkinViewModel.PERIOD_MS
+        vm.rotate()
+        assertEquals(first, vm.state.value.shown)
+        assertEquals(turn, store.photoTurn)
+    }
+
+    @Test fun `the list grows a little at a time, not at every look`() {
+        val vm = vm(MemoryStore(HeaderSkin.POLAROID))
+        assertEquals(1, refills)
+        vm.rotate()
+        assertEquals(1, refills)
+        now += HeaderSkinViewModel.REFILL_MS
+        vm.rotate()
+        assertEquals(2, refills)
     }
 
     @Test fun `a held photo with no copy left closes instead of showing an empty frame`() {

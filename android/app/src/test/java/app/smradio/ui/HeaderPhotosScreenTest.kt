@@ -2,7 +2,10 @@ package app.smradio.ui
 
 import android.graphics.Bitmap
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import app.smradio.skins.HeaderPhoto
 import app.smradio.skins.HeaderSkin
@@ -51,5 +54,14 @@ class HeaderPhotosScreenTest {
         compose.setContent { PhotoViewer(PhotoView(photo("Canals", onDisk = false), big), emptySet(), {}, {}) }
         compose.waitUntil(5_000) { count("Canals") == 1 }
         compose.onNodeWithText("Someone · CC0").assertExists()
+    }
+
+    @Test fun `the big photo stays inside its frame while it moves`() {
+        val big = photo("big", onDisk = true).path
+        compose.setContent { PhotoViewer(PhotoView(photo("Canals", onDisk = true), big), emptySet(), {}, {}) }
+        compose.waitUntil(5_000) { compose.onAllNodesWithContentDescription("Canals").fetchSemanticsNodes().isNotEmpty() }
+        val frame = compose.onNodeWithTag(PHOTO_FRAME).fetchSemanticsNode().boundsInRoot
+        val image = compose.onNodeWithContentDescription("Canals").fetchSemanticsNode().boundsInRoot
+        assertEquals(frame, image)
     }
 }
