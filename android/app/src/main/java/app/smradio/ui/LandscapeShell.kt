@@ -27,11 +27,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.smradio.playback.rec.RecState
@@ -58,7 +60,7 @@ internal fun LandscapeShell(
     onLyrics: () -> Unit = {},
     lyricsReady: Boolean = false,
     lyricsSynced: Boolean = false,
-    /** the weather at the end of the status line */
+    /** the weather in the status line, under ▶ */
     weather: (@Composable () -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
@@ -69,10 +71,10 @@ internal fun LandscapeShell(
                 Modifier.weight(1f).fillMaxHeight().padding(horizontal = 8.dp, vertical = 6.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                // the clock and "back" share the room the buttons leave: nothing jumps when one takes the place of the
-                // other; playback sits at the bottom, under the thumb
+                // the clock, with or without "back", takes the room the buttons leave: nothing jumps when "back" comes;
+                // playback sits at the bottom, under the thumb
                 Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
-                    if (canBack) SideButton(T.BACK_CAPS, onBack) else BigClock()
+                    if (canBack) ClockWithBack(onBack) else BigClock()
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     SideButton(if (rec.recording) "■ ${clock(rec.seconds)}" else if (rec.armed) T.WAITING else if (rec.backgroundHere) T.STOP_BACKGROUND else T.REC, onRec, active = rec.recording || rec.armed || rec.backgroundHere, danger = true)
@@ -89,34 +91,31 @@ internal fun LandscapeShell(
             }
         }
         if (ui.stationId != null) {
-            Row(
-                Modifier.fillMaxWidth().background(Panel).padding(horizontal = 12.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(Modifier.size(8.dp).clip(CircleShape).background(lampColor(ui)))
-                Spacer(Modifier.width(8.dp))
-                val lines = rememberMarqueeSequence(2)
-                MarqueeText(
-                    ui.stationName ?: "", color = TextMain, fontWeight = FontWeight.Bold, fontSize = 14.sp,
-                    modifier = Modifier.weight(1f, fill = false), sequence = lines, slot = 0,
-                )
-                LiveTag(ui)
-                LyricsTag(lyricsReady, lyricsSynced, onLyrics)
-                Spacer(Modifier.width(10.dp))
-                MarqueeText(
-                    if (rec.recording) T.recording(clock(rec.seconds)) + (rec.title?.let { "  $it" } ?: "") else rec.message?.asString() ?: statusText(ui),
-                    color = if (ui.failed || rec.recording) ErrorRed else Lit, fontFamily = FontFamily.Monospace, fontSize = 12.sp, modifier = Modifier.weight(1f),
-                    sequence = lines, slot = 1,
-                )
-                if (ui.failed) {
-                    Text(T.OFFICIAL, color = Sand, fontWeight = FontWeight.Bold, fontSize = 12.sp, modifier = Modifier.clickable(onClick = onOfficial).padding(start = 8.dp))
-                } else {
-                    Text(ui.info.asString(), color = Muted, fontFamily = FontFamily.Monospace, fontSize = 11.sp, maxLines = 1)
-                }
-                if (weather != null) {
+            Row(Modifier.fillMaxWidth().background(Panel).padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                // the same 3 : 1 as above, so the weather stands right under ▶
+                Row(Modifier.weight(3f).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(8.dp).clip(CircleShape).background(lampColor(ui)))
                     Spacer(Modifier.width(8.dp))
-                    weather()
+                    val lines = rememberMarqueeSequence(2)
+                    MarqueeText(
+                        ui.stationName ?: "", color = TextMain, fontWeight = FontWeight.Bold, fontSize = 14.sp,
+                        modifier = Modifier.weight(1f, fill = false), sequence = lines, slot = 0,
+                    )
+                    LiveTag(ui)
+                    LyricsTag(lyricsReady, lyricsSynced, onLyrics)
+                    Spacer(Modifier.width(10.dp))
+                    MarqueeText(
+                        if (rec.recording) T.recording(clock(rec.seconds)) + (rec.title?.let { "  $it" } ?: "") else rec.message?.asString() ?: statusText(ui),
+                        color = if (ui.failed || rec.recording) ErrorRed else Lit, fontFamily = FontFamily.Monospace, fontSize = 12.sp, modifier = Modifier.weight(1f),
+                        sequence = lines, slot = 1,
+                    )
+                    if (ui.failed) {
+                        Text(T.OFFICIAL, color = Sand, fontWeight = FontWeight.Bold, fontSize = 12.sp, modifier = Modifier.clickable(onClick = onOfficial).padding(start = 8.dp))
+                    } else {
+                        Text(ui.info.asString(), color = Muted, fontFamily = FontFamily.Monospace, fontSize = 11.sp, maxLines = 1, modifier = Modifier.padding(start = 8.dp))
+                    }
                 }
+                if (weather != null) Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { weather() }
             }
         }
     }
@@ -130,20 +129,10 @@ internal fun LandscapeShell(
 private fun BigClock() {
     val now = clockAndBattery()
     BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        val wide = maxWidth
         val high = minOf(CLOCK_HEIGHT, maxHeight - CLOCK_INFO_HEIGHT - 4.dp).coerceAtLeast(CLOCK_LEAST_HEIGHT)
-        val segments = LocalSegments.current != SegmentStyle.OFF
-        // "88:88" takes 3.5 em in the segment font, whose digits are 1 em high, and 3.05 em in the monospace one (0.73 em)
-        val em = if (segments) minOf(high, maxWidth / 3.5f) else minOf(high / 0.73f, maxWidth / 3.05f)
-        val size = with(LocalDensity.current) { em.toSp() }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(Modifier.height(high).testTag("landscape-clock"), contentAlignment = Alignment.Center) {
-                SegmentNumber(now.time, size, big = true) {
-                    Text(
-                        now.time, color = now.color, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = size, lineHeight = size, maxLines = 1,
-                        softWrap = false, modifier = Modifier.wrapContentHeight(unbounded = true),
-                    )
-                }
-            }
+            ClockDigits(now, high, wide)
             Box(Modifier.padding(top = 4.dp).height(CLOCK_INFO_HEIGHT), contentAlignment = Alignment.Center) {
                 now.battery?.let {
                     Text("BAT $it%", color = now.color, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 17.sp, maxLines = 1)
@@ -153,10 +142,53 @@ private fun BigClock() {
     }
 }
 
+/**
+ * On every page with "back" the time stays in sight: over the button, in what room is left there; on a low screen,
+ * where that is too little to read, beside it. The buttons below never shrink for it.
+ */
+@Composable
+private fun ClockWithBack(onBack: () -> Unit) {
+    val now = clockAndBattery()
+    SubcomposeLayout(Modifier.fillMaxSize()) { room ->
+        val loose = room.copy(minWidth = 0, minHeight = 0)
+        val gap = 4.dp.roundToPx()
+        val half = (room.maxWidth - gap) / 2
+        val button = subcompose("back") { SideButton(T.BACK_CAPS, onBack) }.first()
+        val over = room.maxHeight - button.maxIntrinsicHeight(room.maxWidth) - gap
+        val isOver = over >= CLOCK_OVER_BACK_LEAST.roundToPx()
+        val back = button.measure(if (isOver) loose else loose.copy(maxWidth = half))
+        val high = minOf(back.height, if (isOver) over else room.maxHeight).toDp()
+        val digits = subcompose("clock") { ClockDigits(now, high, (if (isOver) room.maxWidth else half).toDp()) }.first().measure(loose)
+        layout(room.maxWidth, room.maxHeight) {
+            back.place(0, room.maxHeight - back.height)
+            if (isOver) digits.place((room.maxWidth - digits.width) / 2, (over - digits.height) / 2)
+            else digits.place(half + gap + (half - digits.width) / 2, room.maxHeight - (back.height + digits.height) / 2)
+        }
+    }
+}
+
+/** The time, [high] or lower when [wide] is too little for it. */
+@Composable
+private fun ClockDigits(now: ClockAndBattery, high: Dp, wide: Dp) {
+    val segments = LocalSegments.current != SegmentStyle.OFF
+    // "88:88" takes 3.5 em in the segment font, whose digits are 1 em high, and 3.05 em in the monospace one (0.73 em)
+    val em = if (segments) minOf(high, wide / 3.5f) else minOf(high / 0.73f, wide / 3.05f)
+    val size = with(LocalDensity.current) { em.toSp() }
+    Box(Modifier.height(high).testTag("landscape-clock"), contentAlignment = Alignment.Center) {
+        SegmentNumber(now.time, size, big = true) {
+            Text(
+                now.time, color = now.color, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = size, lineHeight = size, maxLines = 1,
+                softWrap = false, modifier = Modifier.wrapContentHeight(unbounded = true),
+            )
+        }
+    }
+}
+
 /** the play button */
 private val CLOCK_HEIGHT = 52.dp
 private val CLOCK_INFO_HEIGHT = 24.dp
 private val CLOCK_LEAST_HEIGHT = 20.dp
+private val CLOCK_OVER_BACK_LEAST = 20.dp
 
 @Composable
 internal fun SideButton(label: String, onClick: () -> Unit, active: Boolean = false, danger: Boolean = false) {

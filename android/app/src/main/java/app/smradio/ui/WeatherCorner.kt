@@ -137,10 +137,10 @@ fun WeatherCorner(state: WeatherUi, onOpen: () -> Unit, onWipe: () -> Unit, size
 enum class WeatherSize(val pixel: Dp, val text: TextUnit) {
     /** the corner of the portrait panel */
     SMALL(1.1.dp, 11.sp),
-    /** the car screen, and under the big clock in landscape */
+    /** the car screen */
     CAR(1.8.dp, 17.sp),
-    /** the status line in landscape, read from the driver's seat */
-    FAR(2.5.dp, 25.sp),
+    /** the status line in landscape under ▶, read from the driver's seat */
+    FAR(2.7.dp, 27.sp),
 }
 
 private const val WEATHER_HOLD_MS = 1500L
