@@ -50,7 +50,7 @@ object PhotoFilter {
         // people and events
         "people|persons?|portraits?|m[ae]n|wom[ae]n|girls?|boys?|child(ren)?|kids|famil(y|ies)|actors?|actress(es)?|models?|nud\\w*|" +
             "topless|bikinis?|politicians?|mayors?|celebrit\\w*|heroes|protest\\w*|demonstrations?|rall(y|ies)|parades?|marathons?|" +
-            "festivals?|concerts?|weddings?|surfers?|volleyball|sports?|skat\\w*|players?|cosplay\\w*|tourists?|lifeguards?",
+            "festivals?|concerts?|weddings?|surfers?|volleyball|sports?|skat\\w*|players?|cosplay\\w*|tourists?|lifeguards?|veterans?|war",
         // trademarks, signs, papers, art
         "hollywood sign|signs?|signage|logos?|billboards?|advertis\\w*|neon|disney\\w*|mcdonald\\w*|starbucks|coca|rayban|sunglasses|" +
             "maps?|diagrams?|drawings?|paintings?|postcards?|engravings?|lithographs?|stereo\\w*|documents?|books?|newspapers?|" +
@@ -63,7 +63,7 @@ object PhotoFilter {
         // close-ups and insides
         "interiors?|inside|rooms?|equipment|telescopes?|fresnel|visitor cent(er|re)s?|schools?|restaurants?|food|parking|" +
             "entrances?|trains?|locomotives?|buses|metro|helicopters?|automobiles?|cars?|trucks?|jeeps?|bicycles?|cruiser|" +
-            "insects?|birds?|pelicans?|gulls?|animals?|mammals?|reptiles?|lizards?|snakes?|fish|spiders?|dogs?|cats?|cougars?|puma|" +
+            "insects?|birds?|pelicans?|(sea)?gulls?|animals?|mammals?|reptiles?|lizards?|snakes?|fish|spiders?|dogs?|cats?|cougars?|puma|" +
             "fungi|herbarium|seaweed|geocaching|sand castles?",
     )
 
