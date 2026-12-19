@@ -59,6 +59,7 @@ class CommonsSearchTest {
             page("Hollywood Sign from the hills.jpg"), page("Volleyball_players.jpg"), page("a.jpg", categories = "People of California"),
             page("Elementary School - panoramio.jpg"), page("b.jpg", categories = "Billboards in California"), page("Trail map.jpg"),
             page("c.jpg", categories = "Files created by the United States Air Force"), page("Neon logo.jpg"),
+            page("Veterans Against War at the pier.jpg"), page("Seagull At Point Dume.jpg"),
         ).isEmpty(),
     )
 
