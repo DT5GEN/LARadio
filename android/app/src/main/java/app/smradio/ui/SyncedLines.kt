@@ -33,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -59,6 +60,8 @@ internal fun SyncedLines(
     follow: Boolean = true,
     /** room under the last line for the controls lying over the text */
     bottomPad: androidx.compose.ui.unit.Dp = 0.dp,
+    /** room over the first line for the controls lying over the text; the followed line does not count it */
+    topPad: androidx.compose.ui.unit.Dp = 0.dp,
     /** room on the left, a share of the width */
     indent: Float = 0f,
     onLineTap: (Int) -> Unit,
@@ -69,12 +72,13 @@ internal fun SyncedLines(
     var touchedAt by remember { mutableLongStateOf(0L) }
     LaunchedEffect(dragged) { if (dragged) touchedAt = System.currentTimeMillis() }
     val following = follow && !dragged && now - touchedAt > PAUSE_AFTER_TOUCH_MS
+    val topPadPx = with(LocalDensity.current) { topPad.roundToPx() }
     LaunchedEffect(current, following) {
         // keep two lines of context above the current one
-        if (following && current >= 0) listState.animateScrollToItem((current - 2).coerceAtLeast(0))
+        if (following && current >= 0) listState.animateScrollToItem((current - 2).coerceAtLeast(0), topPadPx)
     }
     BoxWithConstraints(modifier.fillMaxWidth()) {
-    LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(start = maxWidth * indent, top = 8.dp, bottom = 8.dp + bottomPad)) {
+    LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(start = maxWidth * indent, top = 8.dp + topPad, bottom = 8.dp + bottomPad)) {
         itemsIndexed(lines) { i, line ->
             val near = current >= 0 && kotlin.math.abs(i - current) <= 2
             val translating = i in busy
