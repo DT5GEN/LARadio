@@ -2,16 +2,6 @@ package app.smradio.skins
 
 import java.util.Random
 
-/** Which photos the header shows: a few at a time, the next few every [periodMs], all of them in turn. */
-object PhotoRotation {
-    fun <T> pick(photos: List<T>, count: Int, nowMs: Long, periodMs: Long): List<T> {
-        if (photos.size <= count) return photos
-        val window = Math.floorDiv(nowMs, periodMs)
-        val start = Math.floorMod(window * count, photos.size.toLong()).toInt()
-        return (0 until count).map { photos[(start + it) % photos.size] }
-    }
-}
-
 /**
  * A polaroid in its area: [left] and [size] (its width) in fractions of the area's width, [top] in fractions of its
  * height.

@@ -1,8 +1,14 @@
 package app.smradio.ui
 
+import android.animation.ValueAnimator
 import android.graphics.BitmapFactory
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -17,6 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -37,6 +44,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -48,6 +56,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.layout.ContentScale
@@ -58,6 +67,8 @@ import androidx.compose.ui.unit.sp
 import app.smradio.skins.CollageLayout
 import app.smradio.skins.LoadedPhoto
 import app.smradio.skins.PolaroidLayout
+import app.smradio.skins.SlowZoom
+import app.smradio.skins.Zoom
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -229,10 +240,20 @@ internal fun PhotoViewer(view: PhotoView?, liked: Set<String>, onLike: () -> Uni
                 Modifier.padding(20.dp).rotate(-1.5f).background(PolaroidPaper)
                     .padding(start = 10.dp, end = 10.dp, top = 10.dp, bottom = 8.dp),
             ) {
-                Image(
-                    image, contentDescription = shown.photo.photo.caption, contentScale = ContentScale.Fit,
-                    modifier = Modifier.fillMaxWidth().aspectRatio(image.width.toFloat() / image.height.coerceAtLeast(1)),
-                )
+                val zoom = rememberSlowZoom(shown.photo.photo.title)
+                Box(Modifier.fillMaxWidth().aspectRatio(image.width.toFloat() / image.height.coerceAtLeast(1)).clipToBounds().testTag(PHOTO_FRAME)) {
+                    Image(
+                        image, contentDescription = shown.photo.photo.caption, contentScale = ContentScale.Fit,
+                        // read while drawing: the screen is not composed again on every frame
+                        modifier = Modifier.fillMaxSize().graphicsLayer {
+                            val z = zoom()
+                            scaleX = z.scale
+                            scaleY = z.scale
+                            translationX = z.dx * size.width
+                            translationY = z.dy * size.height
+                        },
+                    )
+                }
                 Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(shown.photo.photo.caption, color = PolaroidInk, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 15.sp, modifier = Modifier.weight(1f))
                     val on = shown.photo.photo.title in liked
@@ -249,5 +270,19 @@ internal fun PhotoViewer(view: PhotoView?, liked: Set<String>, onLike: () -> Uni
         }
     }
 }
+
+/** The slow move over the open photo (D-168); it stands still when the phone has animations turned off. */
+@Composable
+private fun rememberSlowZoom(title: String): () -> Zoom {
+    val seed = title.hashCode().toLong()
+    if (!ValueAnimator.areAnimatorsEnabled()) return remember { { SlowZoom.at(0f, 0) } }
+    val phase = rememberInfiniteTransition(label = "photo").animateFloat(
+        0f, 1f, infiniteRepeatable(tween(SlowZoom.LOOP_MS, easing = LinearEasing)), label = "phase",
+    )
+    return remember(seed, phase) { { SlowZoom.at(phase.value, seed) } }
+}
+
+/** test tag of the frame the big photo moves in */
+internal const val PHOTO_FRAME = "photo-frame"
 
 private val LikeRed = Color(0xFFD64545)

@@ -128,7 +128,7 @@ internal fun HomeHeader(
     /** a photo held in the header opens big (D-155) */
     onHeaderPhoto: (app.smradio.skins.LoadedPhoto) -> Unit = {},
 ) {
-    // the photos change every few hours: look again now and then while the screen is seen (asleep in the background)
+    // the photos change every hour: look again now and then while the screen is seen (asleep in the background)
     val onScreen = LocalOnScreen.current
     LaunchedEffect(header.skin) {
         while (header.skin != HeaderSkin.OFF) {
@@ -196,7 +196,7 @@ private val ART_HEIGHT = 116.dp
 private val COLLAGE_UNDER_BUTTONS = 27.dp
 
 
-/** how often the header checks whether the next photos are due (they change every few hours) */
+/** how often the header checks whether the next photos are due (they change every hour) */
 private const val ROTATE_CHECK_MS = 10 * 60 * 1000L
 
 @Composable
