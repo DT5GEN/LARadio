@@ -11,7 +11,9 @@ import app.smradio.skins.HeaderPhotoSource
 import app.smradio.skins.HeaderSkin
 import app.smradio.skins.HeaderSkinStore
 import app.smradio.skins.LoadedPhoto
-import app.smradio.skins.PhotoRotation
+import app.smradio.skins.PhotoTurn
+import app.smradio.skins.PhotoTurns
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -21,6 +23,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.Calendar
+import java.util.Random
 
 /** A header photo opened big (D-155): the small copy at once, [largePath] when the big one has arrived. */
 data class PhotoView(val photo: LoadedPhoto, val largePath: String? = null)
@@ -38,53 +42,121 @@ data class HeaderSkinUi(
     val liked: Set<String> = emptySet(),
 )
 
-/** The header look (docs/PROGRESS.md D-151): photos are loaded only once a look with photos is chosen. */
+/**
+ * The header look (docs/PROGRESS.md D-151): photos are loaded only once a look with photos is chosen, others every hour
+ * out of a few hundred (D-168). The list of photos grows a few places at a time while the header is seen.
+ */
 class HeaderSkinViewModel(
     private val store: HeaderSkinStore,
     private val source: HeaderPhotoSource,
     private val io: CoroutineDispatcher = Dispatchers.IO,
     private val clock: () -> Long = System::currentTimeMillis,
+    private val hour: () -> Int = { Calendar.getInstance().get(Calendar.HOUR_OF_DAY) },
+    private val random: Random = Random(),
 ) : ViewModel() {
     private val _state = MutableStateFlow(HeaderSkinUi(store.headerSkin, liked = store.likedPhotos))
     val state: StateFlow<HeaderSkinUi> = _state.asStateFlow()
 
-    private var photos: List<LoadedPhoto> = emptyList()
+    /** every photo known */
+    private var pool: List<HeaderPhoto> = emptyList()
+    /** those of the current turn that are on the phone */
+    private var loaded: List<LoadedPhoto> = emptyList()
     private var loading: Job? = null
-    private var loadedAt = 0L
+    private var triedAt: Long? = null
+    private var refilledAt: Long? = null
     private var bigCopy: Job? = null
 
     init {
-        if (store.headerSkin != HeaderSkin.OFF) load()
+        rotate()
     }
 
     fun setSkin(skin: HeaderSkin) {
         store.headerSkin = skin
         _state.update { it.copy(skin = skin) }
         DebugLog.i("Skin", "шапка: ${skin.name}")
-        if (skin != HeaderSkin.OFF && photos.isEmpty()) load() else rotate()
+        // the other look wants another number of photos
+        loading?.cancel()
+        triedAt = null
+        rotate()
     }
 
     /**
-     * The photos for this moment: the next few every [PERIOD_MS]. Those the system has deleted are left out and asked
-     * for again (D-167), like photos that did not load before.
+     * The photos for this moment: others every [PERIOD_MS]. Those the system has deleted are left out and asked for
+     * again (D-167), like photos that did not load before, but not more often than every [RETRY_MS].
      */
     fun rotate() {
         val skin = _state.value.skin
         if (skin == HeaderSkin.OFF) {
-            _state.update { it.copy(shown = emptyList()) }
+            _state.update { it.copy(shown = emptyList(), loading = false) }
             return
         }
-        val wanted = PhotoRotation.pick(photos, countFor(skin), clock(), PERIOD_MS)
-        val shown = wanted.filter(source::isHere)
-        _state.update { it.copy(shown = shown) }
-        if (shown.isEmpty() || shown.size < wanted.size) reload(missing = wanted.size - shown.size)
+        val count = countFor(skin)
+        val here = loaded.filter(source::isHere)
+        _state.update { it.copy(shown = here.take(count)) }
+        if (loading?.isActive == true) return
+        val change = (isOver(store.photoTurn, count) || here.size < count) && passed(triedAt, RETRY_MS)
+        val refill = passed(refilledAt, REFILL_MS)
+        if (!change && !refill) return
+        if (change && here.size < loaded.size) DebugLog.i("Skin", "фото удалены с телефона: ${loaded.size - here.size}, загружаю снова")
+        loading = viewModelScope.launch {
+            _state.update { it.copy(loading = true) }
+            if (change) show(count)
+            if (refill && pool.isNotEmpty()) {
+                refilledAt = clock()
+                io("список фото") { source.refill(store.likedPhotos) }?.let { pool = it }
+                showCredits()
+            }
+            _state.update { it.copy(loading = false) }
+        }
     }
 
-    /** Loads again, but not more often than every [RETRY_MS]: without the network each try fails. */
-    private fun reload(missing: Int) {
-        if (loading?.isActive == true || clock() - loadedAt in 0 until RETRY_MS) return
-        DebugLog.i("Skin", if (missing > 0) "фото удалены с телефона: $missing, загружаю снова" else "фото ещё нет, загружаю снова")
-        load()
+    private fun passed(since: Long?, ms: Long) = since == null || clock() - since !in 0 until ms
+
+    private fun isOver(turn: PhotoTurn?, count: Int): Boolean =
+        turn == null || turn.isOver(clock(), PERIOD_MS) || turn.titles.size < minOf(count, pool.size)
+
+    /** Shows the photos of the current turn or, when it is over, of the next one; without the network the old ones stay. */
+    private suspend fun show(count: Int) {
+        triedAt = clock()
+        if (pool.isEmpty()) pool = io("список фото") { source.known() }.orEmpty()
+        if (pool.isEmpty()) return
+        val saved = store.photoTurn
+        val turn = if (saved != null && !isOver(saved, count) && find(saved).size == saved.titles.size) saved
+        else PhotoTurns.next(pool, count, saved, clock(), PhotoTurns.isEvening(hour()), store.likedPhotos, random)
+        var photos = download(find(turn))
+        if (photos.isNotEmpty()) {
+            if (turn != saved) {
+                store.photoTurn = turn
+                DebugLog.i("Skin", "новые фото: ${photos.joinToString { it.photo.caption }}; показано ${turn.seen.size} из ${pool.size}")
+            }
+        } else if (loaded.isEmpty() && saved != null) {
+            // started without the network after the hour was over: the photos of last time are on the phone
+            photos = download(find(saved))
+        }
+        if (photos.isNotEmpty()) loaded = photos
+        _state.update { it.copy(shown = loaded.filter(source::isHere).take(count)) }
+        showCredits()
+    }
+
+    /** The photos of [turn]; one shown now may have left the list since. */
+    private fun find(turn: PhotoTurn): List<HeaderPhoto> {
+        val known = (loaded.map { it.photo } + pool).associateBy { it.title }
+        return turn.titles.mapNotNull(known::get)
+    }
+
+    private suspend fun download(photos: List<HeaderPhoto>): List<LoadedPhoto> =
+        photos.mapNotNull { p -> io("фото «${p.caption}»") { source.small(p) } }
+
+    private fun showCredits() = _state.update { it.copy(credits = (pool + loaded.map { p -> p.photo }).distinctBy { p -> p.title }) }
+
+    /** [block] off the main thread; null when it fails. */
+    private suspend fun <T> io(what: String, block: suspend () -> T): T? = try {
+        withContext(io) { block() }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        DebugLog.w("Skin", "$what: не загрузилось: ${e.message}")
+        null
     }
 
     /** A photo held in the header opens big (D-155): the small copy at once, the big one when it arrives. */
@@ -93,12 +165,7 @@ class HeaderSkinViewModel(
         _state.update { it.copy(viewing = PhotoView(photo)) }
         bigCopy?.cancel()
         bigCopy = viewModelScope.launch {
-            val path = try {
-                withContext(io) { source.large(photo.photo) }
-            } catch (e: Exception) {
-                DebugLog.w("Skin", "крупное фото не загрузилось: ${e.message}")
-                null
-            }
+            val path = io("крупное фото") { source.large(photo.photo) }
             val nothing = path == null && !source.isHere(photo)
             if (nothing) DebugLog.w("Skin", "фото «${photo.photo.caption}» нет на телефоне, закрываю")
             _state.update { s -> if (s.viewing?.photo == photo) s.copy(viewing = if (nothing) null else PhotoView(photo, path)) else s }
@@ -119,25 +186,11 @@ class HeaderSkinViewModel(
         _state.update { it.copy(liked = liked) }
     }
 
-    private fun load() {
-        if (loading?.isActive == true) return
-        loadedAt = clock()
-        _state.update { it.copy(loading = true) }
-        loading = viewModelScope.launch {
-            photos = try {
-                withContext(io) { source.load() }
-            } catch (e: Exception) {
-                DebugLog.w("Skin", "фото для шапки не загрузились: ${e.message}")
-                photos
-            }
-            _state.update { it.copy(loading = false, credits = photos.map { p -> p.photo }) }
-            rotate()
-        }
-    }
-
     companion object {
-        const val PERIOD_MS = 3 * 60 * 60 * 1000L
+        const val PERIOD_MS = 60 * 60 * 1000L
         const val RETRY_MS = 5 * 60 * 1000L
+        /** between requests for the next few places */
+        const val REFILL_MS = 9 * 60 * 1000L
 
         fun countFor(skin: HeaderSkin): Int = if (skin == HeaderSkin.COLLAGE) 4 else 3
 

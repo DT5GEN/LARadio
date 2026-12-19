@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.core.content.edit
 import app.smradio.skins.HeaderSkin
 import app.smradio.skins.HeaderSkinStore
+import app.smradio.skins.PhotoTurn
 import app.smradio.ui.SegmentStyle
 import app.smradio.ui.UiPalette
 
@@ -31,6 +32,10 @@ class DisplayPrefs(context: Context) : HeaderSkinStore {
         get() = prefs.getStringSet(LIKED_PHOTOS, null)?.toSet() ?: emptySet()
         set(v) = prefs.edit { putStringSet(LIKED_PHOTOS, v.toSet()) }
 
+    override var photoTurn: PhotoTurn?
+        get() = PhotoTurn.decode(prefs.getString(PHOTO_TURN, null))
+        set(v) = prefs.edit { putString(PHOTO_TURN, v?.encode()) }
+
     var boostOnCharge: Boolean
         get() = prefs.getBoolean(BOOST, false)
         set(v) = prefs.edit { putBoolean(BOOST, v) }
@@ -41,5 +46,6 @@ class DisplayPrefs(context: Context) : HeaderSkinStore {
         const val BOOST = "boost_on_charge"
         const val HEADER_SKIN = "header_skin"
         const val LIKED_PHOTOS = "liked_photos"
+        const val PHOTO_TURN = "photo_turn"
     }
 }

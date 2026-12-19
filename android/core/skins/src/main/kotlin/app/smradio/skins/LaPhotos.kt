@@ -1,7 +1,7 @@
 package app.smradio.skins
 
 /**
- * Places of Los Angeles chosen on Wikimedia Commons. The author and license of each are read from Commons itself
+ * Photos of Los Angeles chosen by eye on Wikimedia Commons, the first ones shown; the rest come from [LaPlaces]. The author and license of each are read from Commons itself
  * ([CommonsPhotos]); a file that is gone or not freely licensed is simply left out. No trademarked signs.
  */
 object LaPhotos {

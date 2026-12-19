@@ -25,6 +25,8 @@ data class HeaderPhoto(
     val pageUrl: String,
     val author: String,
     val license: String,
+    /** taken at sunset or at night: shown more often in the evening */
+    val evening: Boolean = false,
 )
 
 /** One photo chosen by name on Wikimedia Commons, with the caption for it. */
