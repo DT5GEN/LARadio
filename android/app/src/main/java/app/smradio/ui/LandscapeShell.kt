@@ -150,11 +150,13 @@ private fun BigClock() {
 private fun ClockWithBack(onBack: () -> Unit) {
     val now = clockAndBattery()
     SubcomposeLayout(Modifier.fillMaxSize()) { room ->
+        // the first frame after the phone is turned may come with no room at all
+        if (!room.hasBoundedWidth || !room.hasBoundedHeight || room.maxWidth == 0 || room.maxHeight == 0) return@SubcomposeLayout layout(room.minWidth, room.minHeight) {}
         val loose = room.copy(minWidth = 0, minHeight = 0)
         val gap = 4.dp.roundToPx()
-        val half = (room.maxWidth - gap) / 2
+        val half = ((room.maxWidth - gap) / 2).coerceAtLeast(0)
         val button = subcompose("back") { SideButton(T.BACK_CAPS, onBack) }.first()
-        val over = room.maxHeight - button.maxIntrinsicHeight(room.maxWidth) - gap
+        val over = (room.maxHeight - button.maxIntrinsicHeight(room.maxWidth) - gap).coerceAtLeast(0)
         val isOver = over >= CLOCK_OVER_BACK_LEAST.roundToPx()
         val back = button.measure(if (isOver) loose else loose.copy(maxWidth = half))
         val high = minOf(back.height, if (isOver) over else room.maxHeight).toDp()
