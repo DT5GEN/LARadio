@@ -91,7 +91,7 @@ class SavedLyricsViewModel(
         private const val MIN_QUERY = 2
 
         fun factory(container: AppContainer): ViewModelProvider.Factory = viewModelFactory {
-            initializer { SavedLyricsViewModel(container.savedLyrics, container.lyricsSearch) }
+            initializer { SavedLyricsViewModel(container.songs.savedLyrics, container.songs.lyricsSearch) }
         }
     }
 }

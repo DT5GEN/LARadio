@@ -108,7 +108,7 @@ class AiServicesViewModel(
 
     companion object {
         fun factory(container: AppContainer): ViewModelProvider.Factory = viewModelFactory {
-            initializer { AiServicesViewModel(container.aiConfig, container.aiAsk) }
+            initializer { AiServicesViewModel(container.songs.aiConfig, container.songs.aiAsk) }
         }
     }
 }

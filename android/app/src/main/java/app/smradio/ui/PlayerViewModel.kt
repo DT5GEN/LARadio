@@ -295,10 +295,10 @@ class PlayerViewModel(
         fun factory(container: AppContainer, context: Context): ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 PlayerViewModel(
-                    MediaSessionLink(context), container.catalogRepo, container.prefs, container.recorder, container.eq,
-                    container.settingsRepository, container.recordings, PrefsFlag(context, "playback", SHUFFLE_KEY),
+                    MediaSessionLink(context), container.network.catalog, container.prefs, container.recording.recorder, container.eq,
+                    container.settingsRepository, container.recording.store, PrefsFlag(context, "playback", SHUFFLE_KEY),
                     container.visibility.visible,
-                    housekeeping = { container.recordings.prune(); container.recordings.audit() },
+                    housekeeping = { container.recording.store.prune(); container.recording.store.audit() },
                 )
             }
         }

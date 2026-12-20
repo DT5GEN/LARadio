@@ -68,7 +68,7 @@ class ScheduledRecordingService : Service() {
         }
         val container = (application as App).container
         val id = intent?.getStringExtra(Scheduler.EXTRA_ID)
-        val plan = container.schedule.items.value.find { it.id == id }
+        val plan = container.recording.schedule.items.value.find { it.id == id }
         val now = System.currentTimeMillis()
         val occ = plan?.nextStart(now)
         if (plan == null || !plan.enabled || occ == null || occ > now + 90_000) {
@@ -91,11 +91,11 @@ class ScheduledRecordingService : Service() {
         val end = occ + plan.durationMin * 60_000L
         val job = Job(plan, now, end)
         synchronized(jobs) { jobs[plan.id] = job }
-        container.runningShows.started(plan.id, plan.stationName, now, end)
+        container.recording.runningShows.started(plan.id, plan.stationName, now, end)
         DebugLog.i("Schedule", "запись эфира началась: ${plan.stationName} до ${SimpleDateFormat("HH:mm", Locale.US).format(Date(end))}")
         acquireWakeLock(end - now + 120_000)
         // next occurrence (or forget a one-time plan) right away, so a crash cannot lose the repeat
-        if (plan.repeat == Repeat.NONE) container.schedule.remove(plan.id) else Scheduler.arm(this, plan, end)
+        if (plan.repeat == Repeat.NONE) container.recording.schedule.remove(plan.id) else Scheduler.arm(this, plan, end)
         updateNotification()
         Thread({ run(container, job) }, "sched-rec-${plan.id}").start()
         return START_NOT_STICKY
@@ -106,7 +106,7 @@ class ScheduledRecordingService : Service() {
         var sink: Sink? = null
         var bytes = 0L
         try {
-            val station = container.catalogRepo.current.stations.find { it.id == plan.stationId }
+            val station = container.network.catalog.current.stations.find { it.id == plan.stationId }
             val streams = station?.streams.orEmpty().sortedByDescending { it.bitrate ?: 0 }
             val buf = ByteArray(16 * 1024)
             var failures = 0
@@ -131,7 +131,7 @@ class ScheduledRecordingService : Service() {
                 bytes += n
                 failures = 0
                 val t = System.currentTimeMillis()
-                if (t - lastReport > 5_000) { lastReport = t; container.runningShows.progress(plan.id, bytes) }
+                if (t - lastReport > 5_000) { lastReport = t; container.recording.runningShows.progress(plan.id, bytes) }
             }
 
             if (streams.isEmpty()) DebugLog.e("Schedule", "${plan.stationName}: у станции нет потоков в каталоге")
@@ -151,7 +151,7 @@ class ScheduledRecordingService : Service() {
                             .header("User-Agent", AppContainer.USER_AGENT)
                             .header("Icy-MetaData", "0")
                             .build()
-                        val call = container.http.newCall(req)
+                        val call = container.network.http.newCall(req)
                         job.call = call
                         call.execute().use { resp ->
                             if (!resp.isSuccessful) throw IOException("HTTP ${resp.code}")
@@ -197,7 +197,7 @@ class ScheduledRecordingService : Service() {
         val saved = try { sink?.close?.invoke(bytes > MIN_BYTES) } catch (t: Throwable) { null }
         if (saved != null) {
             val label = SimpleDateFormat("d MMM HH:mm", Locale("ru")).format(Date(job.startMs))
-            container.recordings.add(
+            container.recording.store.add(
                 Recording(
                     id = "s" + System.currentTimeMillis(),
                     uri = saved.second,
@@ -221,7 +221,7 @@ class ScheduledRecordingService : Service() {
             DebugLog.e("Schedule", "запись эфира не сохранена: ${plan.stationName} · записано ${bytes / 1024} КБ")
         }
         synchronized(jobs) { jobs.remove(plan.id) }
-        container.runningShows.finished(plan.id)
+        container.recording.runningShows.finished(plan.id)
         updateNotification()
         finishIfIdle()
     }
@@ -229,7 +229,7 @@ class ScheduledRecordingService : Service() {
     /** One HLS playlist or segment; the call is kept on [job] so that STOP cancels it. */
     private fun fetch(container: AppContainer, job: Job, url: String): ByteArray {
         val req = Request.Builder().url(url).header("User-Agent", AppContainer.USER_AGENT).build()
-        val call = container.http.newCall(req)
+        val call = container.network.http.newCall(req)
         job.call = call
         call.execute().use { resp ->
             if (!resp.isSuccessful) throw IOException("HTTP ${resp.code}")

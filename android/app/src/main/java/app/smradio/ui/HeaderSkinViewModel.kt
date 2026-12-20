@@ -221,7 +221,7 @@ class HeaderSkinViewModel(
         fun countFor(skin: HeaderSkin): Int = if (skin == HeaderSkin.COLLAGE) 4 else 3
 
         fun factory(container: app.smradio.AppContainer): ViewModelProvider.Factory = viewModelFactory {
-            initializer { HeaderSkinViewModel(container.displayPrefs, container.headerPhotos, container.headerVideos) }
+            initializer { HeaderSkinViewModel(container.displayPrefs, container.header.photos, container.header.videos) }
         }
     }
 }

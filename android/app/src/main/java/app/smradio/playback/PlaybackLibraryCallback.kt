@@ -50,7 +50,7 @@ class PlaybackLibraryCallback(private val host: Host) : MediaLibrarySession.Call
         fun artworkOf(stationId: String): android.net.Uri?
     }
 
-    private val repo get() = host.container.catalogRepo
+    private val repo get() = host.container.network.catalog
     private var setToken = 0
 
 
@@ -97,7 +97,7 @@ class PlaybackLibraryCallback(private val host: Host) : MediaLibrarySession.Call
         val result = SettableFuture.create<LibraryResult<ImmutableList<MediaItem>>>()
         host.scope.launch {
             val favorites = host.container.prefs.favorites.first()
-            val recs = host.container.recordings.items.value.filter { !it.broken }
+            val recs = host.container.recording.store.items.value.filter { !it.broken }
                 .map { LibraryTree.Rec(it.id, it.title, it.artist ?: it.stationName, it.timeMs) }
             val nodes = LibraryTree.page(LibraryTree.children(parentId, repo.current, favorites, recs), page, pageSize)
             val fav = host.context.getString(R.string.auto_favorites)
@@ -112,7 +112,7 @@ class PlaybackLibraryCallback(private val host: Host) : MediaLibrarySession.Call
         browser: MediaSession.ControllerInfo,
         mediaId: String,
     ): ListenableFuture<LibraryResult<MediaItem>> {
-        val recording = host.container.recordings.items.value.find { MediaIds.recording(it.id) == mediaId }
+        val recording = host.container.recording.store.items.value.find { MediaIds.recording(it.id) == mediaId }
         val station = repo.current.stations.find { it.id == mediaId }
         return Futures.immediateFuture(
             when {
@@ -151,7 +151,7 @@ class PlaybackLibraryCallback(private val host: Host) : MediaLibrarySession.Call
     /** Controllers send items with only a mediaId (a voice request: only words); [PlayRequest] picks the source. */
     private fun resolve(mediaItems: List<MediaItem>): MutableList<MediaItem> {
         val asks = mediaItems.map { PlayRequest.Ask(it.mediaId, it.requestMetadata.searchQuery?.toString()) }
-        val r = PlayRequest.resolve(asks, repo.full.stations, host.container.recordings.items.value, host.quality())
+        val r = PlayRequest.resolve(asks, repo.full.stations, host.container.recording.store.items.value, host.quality())
         for ((query, id) in r.voice) DebugLog.i("Library", "голосовой запрос «$query» → ${id?.let { host.nameOf(it) } ?: "ничего"}")
         if (r.dropped > 0) DebugLog.w("Library", "при подготовке списка отброшено ${r.dropped} из ${mediaItems.size} станций (нет в каталоге или без потока)")
         return r.entries.map { e ->

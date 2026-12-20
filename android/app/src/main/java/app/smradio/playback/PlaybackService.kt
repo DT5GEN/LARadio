@@ -90,7 +90,7 @@ class PlaybackService : MediaLibraryService() {
     private val chooser = StreamChooser(
         stations = { repo.full.stations },
         setting = { settings.quality },
-        slowLink = { container.net.let { it.isCellular && it.downKbps in 1..2_999 } },
+        slowLink = { container.network.monitor.let { it.isCellular && it.downKbps in 1..2_999 } },
         autoCap = { recovery.autoCap },
     )
 
@@ -104,7 +104,7 @@ class PlaybackService : MediaLibraryService() {
     private var lastPositionSave = 0L
 
     private val settings: Settings get() = container.settings.state.value
-    private val repo get() = container.catalogRepo
+    private val repo get() = container.network.catalog
 
     private val startTimeout = Runnable {
         if (player.playWhenReady && player.playbackState != Player.STATE_READY) {
@@ -132,7 +132,7 @@ class PlaybackService : MediaLibraryService() {
 
     private val statsTick = object : Runnable {
         override fun run() {
-            container.recorder.aheadMs = player.totalBufferedDuration
+            container.recording.recorder.aheadMs = player.totalBufferedDuration
             val nowMs = android.os.SystemClock.elapsedRealtime()
             val playingId = player.currentMediaItem?.mediaId
             if (PositionSave.due(nowMs, lastPositionSave, player.isPlaying, playingId) && playingId != null) {
@@ -143,7 +143,7 @@ class PlaybackService : MediaLibraryService() {
                 lastStat = nowMs
                 DebugLog.i(
                     "Stat",
-                    "${nameOf(currentId)} · ${stateName(player.playbackState)} · буфер ${player.totalBufferedDuration / 1000} с · ${extras.kbps} кбит/с ${extras.format} · ${container.net.describe()}"
+                    "${nameOf(currentId)} · ${stateName(player.playbackState)} · буфер ${player.totalBufferedDuration / 1000} с · ${extras.kbps} кбит/с ${extras.format} · ${container.network.monitor.describe()}"
                 )
             }
             if (SpectrumBus.appForeground) {
@@ -207,7 +207,7 @@ class PlaybackService : MediaLibraryService() {
             }
             if (icy == null && id3Title == null) return
             // the recorder reads the title the way it read it from the stream, so it finds its own mark
-            (icyRaw?.let { IcyMetadata.streamTitle(it) } ?: IcyMetadata.id3Track(id3Title, id3Artist))?.let(container.recorder::onHeard)
+            (icyRaw?.let { IcyMetadata.streamTitle(it) } ?: IcyMetadata.id3Track(id3Title, id3Artist))?.let(container.recording.recorder::onHeard)
             val station = findStation(currentId ?: return)?.name
             val track = (icy?.let { IcyMetadata.liveTrack(it, station) } ?: IcyMetadata.id3Track(id3Title, id3Artist))
                 ?.let { app.smradio.decodeEntities(it) }
@@ -223,7 +223,7 @@ class PlaybackService : MediaLibraryService() {
                 liveDelay.onLive(android.os.SystemClock.elapsedRealtime(), player.playWhenReady)
             }
             lastState = playbackState
-            if (playbackState == Player.STATE_IDLE) container.recorder.onPlayerEmptied()
+            if (playbackState == Player.STATE_IDLE) container.recording.recorder.onPlayerEmptied()
             execute(
                 when (playbackState) {
                     Player.STATE_READY -> recovery.onReady()
@@ -278,7 +278,7 @@ class PlaybackService : MediaLibraryService() {
             .setBitmapLoader(RetroArtworkLoader(this, androidx.media3.datasource.DataSourceBitmapLoader(this)) { findStation(it) })
             .build()
         sessionButtons.start()
-        netCallback = container.net.listen(handler) { onNetworkAvailable() }
+        netCallback = container.network.monitor.listen(handler) { onNetworkAvailable() }
         scope.launch { container.settings.state.collect { onSettingsChanged(it) } }
         scope.launch { container.sleep.endAtMs.collectLatest { end -> if (end != null) runSleepTimer(end) } }
         handler.post(statsTick)
@@ -291,7 +291,7 @@ class PlaybackService : MediaLibraryService() {
             }
         })
         scope.launch { container.visibility.visible.collect { if (it) resumeAfterNetworkPause() } }
-        scope.launch { container.runningShows.running.collect { handler.post { showNowPlaying() } } }
+        scope.launch { container.recording.runningShows.running.collect { handler.post { showNowPlaying() } } }
     }
 
     private fun pauseForNetwork() {
@@ -323,7 +323,7 @@ class PlaybackService : MediaLibraryService() {
 
     /** "● ЗАПИСЬ · station до 19:32" while a scheduled recording runs: the notification says what the app is busy with. */
     private fun scheduledStatus(): String? {
-        val show = container.runningShows.running.value.firstOrNull() ?: return null
+        val show = container.recording.runningShows.running.value.firstOrNull() ?: return null
         val until = java.text.SimpleDateFormat("HH:mm", java.util.Locale.US).format(java.util.Date(show.endMs))
         return getString(R.string.notification_scheduled_recording, show.stationName, until)
     }
@@ -369,9 +369,9 @@ class PlaybackService : MediaLibraryService() {
 
     /** Audio goes through: equalizer -> spectrum tap -> speaker. Buffer behaviour follows [profile]. */
     private fun buildPlayer(profile: BufferProfile): ExoPlayer {
-        val httpFactory = OkHttpDataSource.Factory(container.http).setUserAgent(AppContainer.USER_AGENT)
+        val httpFactory = OkHttpDataSource.Factory(container.network.http).setUserAgent(AppContainer.USER_AGENT)
         // the "tee" copies the raw stream for the recorder (REC button) and passes it through unchanged
-        val streamFactory = DataSource.Factory { IcyTeeDataSource(httpFactory.createDataSource(), container.recorder.tap) }
+        val streamFactory = DataSource.Factory { IcyTeeDataSource(httpFactory.createDataSource(), container.recording.recorder.tap) }
         // radio streams go through the tee; saved recordings (content:// and file://) are read from the device
         val dataSourceFactory = DefaultDataSource.Factory(this, streamFactory)
         val renderersFactory = object : DefaultRenderersFactory(this) {
@@ -426,7 +426,7 @@ class PlaybackService : MediaLibraryService() {
         clearListener()
         handler.removeCallbacksAndMessages(null)
         otherAudio.stop()
-        netCallback?.let { container.net.stopListening(it) }
+        netCallback?.let { container.network.monitor.stopListening(it) }
         scope.cancel()
         LiveStats.bufferedSec.value = 0
         LiveStats.behindSec.value = 0
@@ -484,7 +484,7 @@ class PlaybackService : MediaLibraryService() {
             fresh.playWhenReady = play
         }
         player = fresh
-        container.recorder.onPlayerEmptied()
+        container.recording.recorder.onPlayerEmptied()
         session?.player = TrackMetadataPlayer(fresh).also { shown = it }
         old.release()
         lastState = Player.STATE_IDLE
@@ -543,7 +543,7 @@ class PlaybackService : MediaLibraryService() {
     }
 
     private fun resetStationState(stationId: String? = null) {
-        container.recorder.onStationChanged(stationId)
+        container.recording.recorder.onStationChanged(stationId)
         execute(recovery.onReset())
         liveDelay.onLive(android.os.SystemClock.elapsedRealtime(), player.playWhenReady)
         extras = SessionExtras()
@@ -565,11 +565,11 @@ class PlaybackService : MediaLibraryService() {
 
     /** Ids that can be put back after process death: stations of the catalog and saved recordings. */
     private fun playableIds(): Set<String> =
-        repo.full.stations.map { it.id }.toSet() + container.recordings.items.value.map { MediaIds.recording(it.id) }
+        repo.full.stations.map { it.id }.toSet() + container.recording.store.items.value.map { MediaIds.recording(it.id) }
 
     // ---------------------------------------------------------------- recovery
 
-    private fun isOnline() = container.net.isOnline
+    private fun isOnline() = container.network.monitor.isOnline
 
     /** Number of streams of the current station, null when it is not in the catalog. */
     private fun streamCount(): Int? = findStation(player.currentMediaItem?.mediaId)?.let { streamsFor(it).size }

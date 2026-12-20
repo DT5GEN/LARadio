@@ -43,11 +43,11 @@ class SessionButtonsController(
     private val busy = MutableStateFlow<String?>(null)
     private val missing = MutableStateFlow<Set<String>>(emptySet())
 
-    private val quick get() = container.lyricsQuickSave
+    private val quick get() = container.songs.lyricsQuickSave
 
     fun start() {
         scope.launch {
-            combine(container.recorder.state, container.savedLyrics.items, now, busy, missing) { rec, saved, (itemId, s), b, m ->
+            combine(container.recording.recorder.state, container.songs.savedLyrics.items, now, busy, missing) { rec, saved, (itemId, s), b, m ->
                 val radio = itemId?.let { !MediaIds.isRecording(it) } == true
                 val recButton = if (radio) SessionButtons.recOf(rec.canRecord, rec.recording, rec.armed, rec.backgroundHere) else SessionButtons.Rec.NONE
                 val key = s?.let { SavedLyrics.keyOf(it.artist, it.title) }
@@ -78,7 +78,7 @@ class SessionButtonsController(
     fun handle(action: String): Boolean {
         when (action) {
             CMD_REC -> record()
-            CMD_REC_CANCEL -> { DebugLog.i("UI", "уведомление: не ждать следующую песню"); container.recorder.disarm() }
+            CMD_REC_CANCEL -> { DebugLog.i("UI", "уведомление: не ждать следующую песню"); container.recording.recorder.disarm() }
             CMD_LYRICS -> saveLyrics()
             else -> return false
         }
@@ -88,9 +88,9 @@ class SessionButtonsController(
     private fun record() {
         val id = now.value.first?.takeIf { !MediaIds.isRecording(it) } ?: return
         DebugLog.i("UI", "уведомление: нажата кнопка REC")
-        val st = container.catalogRepo.full.stations.find { it.id == id }
+        val st = container.network.catalog.full.stations.find { it.id == id }
         val mode = container.settings.state.value.recMode
-        container.recorder.toggle(RecMeta(id, st?.name, st?.genres ?: emptyList(), continuous = mode == 1, wholeOnly = mode == 2))
+        container.recording.recorder.toggle(RecMeta(id, st?.name, st?.genres ?: emptyList(), continuous = mode == 1, wholeOnly = mode == 2))
     }
 
     private fun saveLyrics() {

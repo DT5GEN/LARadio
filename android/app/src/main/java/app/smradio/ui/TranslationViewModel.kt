@@ -171,7 +171,7 @@ class TranslationViewModel(
         fun factory(container: AppContainer, context: Context): ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 val prefs = PrefsLanguage(context)
-                TranslationViewModel(app.smradio.ai.SwitchingTranslator(container.translator, container.aiTranslator) { prefs.engine() == ENGINE_AI }, prefs)
+                TranslationViewModel(app.smradio.ai.SwitchingTranslator(container.songs.translator, container.songs.aiTranslator) { prefs.engine() == ENGINE_AI }, prefs)
             }
         }
     }

@@ -145,7 +145,7 @@ catalog/ (Node.js + TS, GitHub Actions)              Radio Browser API          
 | DSP | Свои `AudioProcessor` в ExoPlayer: EQ (biquad) и отвод спектра (FFT) | Одинаково на всех телефонах, без микрофона |
 | Данные | DataStore (настройки), SharedPreferences (мелкие флаги), JSON-файлы в `filesDir` | Данных мало, без кодогенерации |
 | Сеть | OkHttp 4 (и для ExoPlayer через `OkHttpDataSource`), kotlinx.serialization, DoH-запасной DNS | Один HTTP-стек |
-| DI | Ручной `AppContainer` | Зависимостей немного, всё видно в одном файле; переход на Hilt механический (D-068) |
+| DI | Ручной `AppContainer` | Зависимостей немного, части по темам (D-177); переход на Hilt механический (D-068) |
 | Навигация | Свой `BackStack` (неизменяемый стек) в `NavViewModel` + `SavedStateHandle` | Экраны — слои поверх главного, без глубоких ссылок; стек тестируется на JVM (D-061, D-125) |
 | Перевод на телефоне | ML Kit Translation + Language ID | Бесплатно, офлайн после загрузки модели языка |
 | Каталог | Node.js 20 + TypeScript (`tsx`, `yaml`, `ajv`), GitHub Actions по расписанию | Без своего сервера |
@@ -231,7 +231,7 @@ CI или на компьютере пользователя.
 ```
 android/
 ├── app/                 app.smradio
-│   ├── App, MainActivity, AppContainer (ручной DI), BackgroundPolicy
+│   ├── App, MainActivity, AppContainer (ручной DI) из частей NetworkParts, SongParts, RecordingParts, HeaderParts; BackgroundPolicy
 │   ├── data/            каталог и его кэш, страны (CountrySync), свои станции, настройки, проверка станций
 │   ├── playback/        PlaybackService, PlaybackLibraryCallback, PlayRequest, OtherAudioWatcher, NetworkMonitor
 │   │   ├── dsp/         EqAudioProcessor, FftTapProcessor, EqController

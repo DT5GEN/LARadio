@@ -54,7 +54,7 @@ class RoutingViewModel(
 
     companion object {
         fun factory(container: AppContainer): ViewModelProvider.Factory = viewModelFactory {
-            initializer { RoutingViewModel(container.proxy) }
+            initializer { RoutingViewModel(container.network.proxy) }
         }
     }
 }

@@ -39,7 +39,7 @@ class RecordingsViewModel(
 
     companion object {
         fun factory(container: AppContainer): ViewModelProvider.Factory = viewModelFactory {
-            initializer { RecordingsViewModel(container.recordings, container.schedule, shows = container.runningShows) }
+            initializer { RecordingsViewModel(container.recording.store, container.recording.schedule, shows = container.recording.runningShows) }
         }
     }
 }

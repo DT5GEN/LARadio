@@ -151,7 +151,7 @@ class CountriesViewModel(
         fun factory(container: AppContainer, app: Application): ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 CountriesViewModel(
-                    stations = CatalogCountryStations(container.catalogRepo),
+                    stations = CatalogCountryStations(container.network.catalog),
                     selection = container.prefs,
                     readFile = { uri ->
                         withContext(Dispatchers.IO) {
