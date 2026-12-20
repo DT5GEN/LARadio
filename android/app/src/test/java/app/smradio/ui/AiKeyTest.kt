@@ -103,6 +103,9 @@ class AiKeyTest {
         }
         compose.onNodeWithText("ИИ-сервисы →", substring = true).performScrollTo().performClick()
         assertEquals(listOf("ai"), events)
+        val app = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.app.Application>()
+        val version = app.packageManager.getPackageInfo(app.packageName, 0).versionName
+        compose.onNodeWithText("Santa Monica Radio · v$version").assertExists()
     }
 
     private fun services(showRoutes: Boolean, vararg profiles: AiProfile) = compose.setContent {

@@ -26,6 +26,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -216,8 +217,10 @@ fun SettingsScreen(
         Spacer(Modifier.height(24.dp))
         // seven taps open the hidden administrator screen
         var taps by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+        val context = LocalContext.current
+        val version = remember { runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull().orEmpty() }
         Text(
-            "Santa Monica Radio · v0.1.0", color = Muted.copy(alpha = 0.45f), fontFamily = FontFamily.Monospace, fontSize = 11.sp,
+            "Santa Monica Radio · v$version", color = Muted.copy(alpha = 0.45f), fontFamily = FontFamily.Monospace, fontSize = 11.sp,
             modifier = Modifier.fillMaxWidth().clickable { taps++; if (taps >= 7) { taps = 0; onAdmin() } }.padding(vertical = 18.dp),
         )
         }
