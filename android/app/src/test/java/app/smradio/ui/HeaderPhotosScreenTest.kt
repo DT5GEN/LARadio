@@ -7,12 +7,14 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import app.smradio.skins.HeaderPhoto
 import app.smradio.skins.HeaderSkin
 import app.smradio.skins.HeaderVideo
 import app.smradio.skins.LoadedPhoto
 import app.smradio.skins.VideoClip
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -65,6 +67,20 @@ class HeaderPhotosScreenTest {
         val frame = compose.onNodeWithTag(PHOTO_FRAME, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
         val image = compose.onNodeWithContentDescription("Canals", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
         assertEquals(frame, image)
+    }
+
+    // lying, the card was taller than the screen: the place, the heart and the author were cut off (the phone, 20.12)
+    @Test
+    @Config(qualifiers = "w891dp-h411dp-land")
+    fun `on a lying phone the whole card is seen`() {
+        compose.setContent { PhotoViewer(PhotoView(photo("Canals", onDisk = true)), emptySet(), {}, {}) }
+        compose.waitUntil(5_000) { count("Canals") == 1 }
+        val screen = compose.onRoot().fetchSemanticsNode().size
+        val frame = compose.onNodeWithTag(PHOTO_FRAME, useUnmergedTree = true).fetchSemanticsNode()
+        val author = compose.onNodeWithText("Someone · CC0", useUnmergedTree = true).fetchSemanticsNode()
+        assertTrue("${frame.positionInRoot} ${frame.size} in $screen", frame.positionInRoot.y > 0 && frame.size.height > screen.height / 2)
+        assertEquals(40f / 30, frame.size.width.toFloat() / frame.size.height, 0.02f)
+        assertTrue("${author.positionInRoot} ${author.size} in $screen", author.size.height > 0 && author.positionInRoot.y + author.size.height < screen.height)
     }
 
     private val video = HeaderVideo(VideoClip("v.webm", "Waves", setOf("Canals"), 0, 10), "https://u/v", "https://c/v", "Ann", "CC BY 3.0")
