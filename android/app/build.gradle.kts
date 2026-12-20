@@ -44,6 +44,11 @@ android {
     }
 
     buildTypes {
+        debug {
+            // the development build stands beside the released app with its own data, name and icon colour (src/debug)
+            applicationIdSuffix = ".dev"
+            versionNameSuffix = "-dev"
+        }
         release {
             // R8: shrink and obfuscate; keep rules for the Xray core (JNI) in proguard-rules.pro
             isMinifyEnabled = true
