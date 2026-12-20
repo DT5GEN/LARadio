@@ -37,6 +37,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -235,7 +236,7 @@ internal fun PhotoViewer(
     ) {
         val shown = last ?: return@AnimatedVisibility
         BackHandler(enabled = view != null, onBack = onClose)
-        Box(
+        BoxWithConstraints(
             Modifier.fillMaxSize().background(Bg.copy(alpha = 0.92f))
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClose),
             contentAlignment = Alignment.Center,
@@ -243,15 +244,18 @@ internal fun PhotoViewer(
             // the small copy may be gone while the big one is on its way: the card appears with its picture (D-167)
             val small = rememberPhoto(shown.photo.path)
             val big = shown.largePath?.let { rememberPhoto(it) }
-            val image = big ?: small ?: return@Box
+            val image = big ?: small ?: return@BoxWithConstraints
+            val aspect = image.width.toFloat() / image.height.coerceAtLeast(1)
+            // on a lying phone the height decides: the place, the heart and the author stay on the screen
+            val cardWidth = (maxHeight - CARD_MARGIN * 2 - CARD_TEXT).coerceAtLeast(80.dp) * aspect + CARD_PAPER * 2
             Column(
-                Modifier.padding(20.dp).rotate(-1.5f).background(PolaroidPaper)
-                    .padding(start = 10.dp, end = 10.dp, top = 10.dp, bottom = 8.dp),
+                Modifier.padding(CARD_MARGIN).widthIn(max = cardWidth).rotate(-1.5f).background(PolaroidPaper)
+                    .padding(start = CARD_PAPER, end = CARD_PAPER, top = CARD_PAPER, bottom = 8.dp),
             ) {
                 var playing by remember(shown.video) { mutableStateOf(false) }
                 val seen = shown.video?.takeIf { playing }
                 val zoom = rememberSlowZoom(shown.photo.photo.title)
-                Box(Modifier.fillMaxWidth().aspectRatio(image.width.toFloat() / image.height.coerceAtLeast(1)).clipToBounds().testTag(PHOTO_FRAME)) {
+                Box(Modifier.fillMaxWidth().aspectRatio(aspect).clipToBounds().testTag(PHOTO_FRAME)) {
                     Image(
                         image, contentDescription = shown.photo.photo.caption, contentScale = ContentScale.Fit,
                         // read while drawing: the screen is not composed again on every frame
@@ -282,6 +286,11 @@ internal fun PhotoViewer(
         }
     }
 }
+
+private val CARD_MARGIN = 20.dp
+private val CARD_PAPER = 10.dp
+/** the paper above the photo and, below it, the line with the heart and two lines for the author */
+private val CARD_TEXT = 100.dp
 
 /** The slow move over the open photo (D-168); it stands still when the phone has animations turned off. */
 @Composable
