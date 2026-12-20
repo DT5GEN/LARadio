@@ -1,28 +1,30 @@
 package app.smradio.ui
 
+/** What shows over the text of the landscape lyrics page. */
+enum class LyricsControls {
+    NONE,
+
+    /** only the timing row: −5, −0.5, +0.5, +5 */
+    SHIFT,
+
+    /** the title, the notes, the timing row, the buttons under it */
+    ALL,
+}
+
 /**
- * When the controls of the landscape lyrics page hide: [AFTER_MS] after the last touch, never while a finger is on
- * the screen or while [tick] is told to hold them (the translation, a note, listening). A touch on hidden controls
- * only brings them back: [down] says so, and the page keeps that tap from the text. Times are milliseconds of one
- * clock.
+ * The controls of the landscape lyrics page: everything when the page opens and while the text is scrolled, only the
+ * timing row after a tap on a line; gone [AFTER_MS] after the last touch, never while a finger is on the screen or
+ * while [tick] is told to hold them (the translation, a note, listening). Times are milliseconds of one clock.
  */
 class AutoHide(private val afterMs: Long = AFTER_MS) {
-    var shown = true
+    var level = LyricsControls.ALL
         private set
     private var lastMs: Long? = null
     private var pressed = false
 
-    /** a finger came down; true: the controls were hidden and this touch only brings them back */
-    fun down(nowMs: Long): Boolean {
-        val revealOnly = !shown
-        shown = true
+    /** a finger came down: it keeps what shows, and brings nothing by itself */
+    fun down(nowMs: Long) {
         pressed = true
-        lastMs = nowMs
-        return revealOnly
-    }
-
-    /** the finger moves: scrolling counts as touching */
-    fun moved(nowMs: Long) {
         lastMs = nowMs
     }
 
@@ -31,16 +33,30 @@ class AutoHide(private val afterMs: Long = AFTER_MS) {
         lastMs = nowMs
     }
 
-    /** the page asks often; returns whether the controls show */
-    fun tick(nowMs: Long, hold: Boolean): Boolean {
+    /** a line of the text was tapped */
+    fun tapped(nowMs: Long) {
+        if (level == LyricsControls.NONE) level = LyricsControls.SHIFT
+        lastMs = nowMs
+    }
+
+    /** the text moves under the finger, or still runs after it */
+    fun scrolled(nowMs: Long) {
+        level = LyricsControls.ALL
+        lastMs = nowMs
+    }
+
+    /** the page asks often; returns what shows */
+    fun tick(nowMs: Long, hold: Boolean): LyricsControls {
         val last = lastMs ?: nowMs.also { lastMs = it }
-        if (hold || pressed) {
-            shown = true
+        if (hold) {
+            level = LyricsControls.ALL
+            lastMs = nowMs
+        } else if (pressed) {
             lastMs = nowMs
         } else if (nowMs - last >= afterMs) {
-            shown = false
+            level = LyricsControls.NONE
         }
-        return shown
+        return level
     }
 
     companion object {

@@ -7,6 +7,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -25,6 +26,7 @@ import app.smradio.data.Region
 import app.smradio.data.Station
 import app.smradio.data.Stream
 import app.smradio.playback.rec.RecState
+import app.smradio.text.UiText
 import app.smradio.weather.City
 import app.smradio.weather.TestWeather
 import org.junit.Assert.assertEquals
@@ -71,7 +73,7 @@ class LandscapeHomeTest {
         val d = LocalDensity.current
         CompositionLocalProvider(LocalDensity provides Density(d.density * 0.85f, d.fontScale)) {
             LandscapeShell(
-                ui = PlayerUi(stationId = "s", stationName = "Хіт ФМ"), eqOn = false, rec = RecState(), onRec = {}, canBack = canBack, onBack = {},
+                ui = PlayerUi(stationId = "s", stationName = "Хіт ФМ", info = UiText.Raw("32K · MP3")), eqOn = false, rec = RecState(), onRec = {}, canBack = canBack, onBack = {},
                 onToggle = {}, onGoLive = null, onPrev = {}, onNext = {}, onEq = {}, onSettings = {}, onCar = {}, onRecs = {}, onOfficial = {},
                 weather = weather,
             ) { Home(catalog(5)) }
@@ -154,15 +156,42 @@ class LandscapeHomeTest {
         assertTrue("in the status line", text(" −17°").top > box("REC").bottom)
     }
 
-    @Test fun `back takes the place of the clock and nothing moves`() {
+    @Test fun `with back the clock is smaller, stands over it and nothing moves`() {
         showShell()
         val rec = box("REC")
+        val big = clock.getUnclippedBoundsInRoot()
         canBack = true
         compose.waitForIdle()
-        clock.assertDoesNotExist()
-        compose.onNodeWithText("НАЗАД", substring = true).assertIsDisplayed()
+        val back = box("НАЗАД")
+        val c = clock.getUnclippedBoundsInRoot()
         assertEquals(rec, box("REC"))
-        assertTrue("back is not on REC", box("НАЗАД").bottom <= rec.top)
+        assertTrue("back is not on REC", back.bottom <= rec.top)
+        assertTrue("back is not squeezed", back.height >= box("EQ").height - 0.5.dp)
+        assertTrue("above back", c.bottom <= back.top && c.top >= 0.dp)
+        assertTrue("readable: ${c.height}", c.height >= 18.dp && c.height < big.height)
+        near("in the middle of the panel", back.center, c.center)
+        compose.onNodeWithText("BAT", substring = true).assertDoesNotExist()
+    }
+
+    @Config(qualifiers = "w640dp-h360dp-land")
+    @Test fun `on a small phone the clock stands beside back`() {
+        canBack = true
+        showShell()
+        val back = box("НАЗАД")
+        val c = clock.getUnclippedBoundsInRoot()
+        assertTrue("back is not squeezed", back.height >= box("EQ").height - 0.5.dp)
+        assertTrue("back is not on REC", back.bottom <= box("REC").top)
+        assertTrue("no overlap", c.bottom <= back.top || c.left >= back.right)
+        assertTrue("inside the panel", c.top >= 0.dp && c.right <= box("REC").right + 0.5.dp)
+        assertTrue("readable: ${c.height}", c.height >= 12.dp)
+    }
+
+    @Test fun `the weather stands under play and the stream info to the left of the buttons`() {
+        val cold = WeatherUi(true, City("Kyiv", "UA", 50.0, 30.0), 30, test = TestWeather(-17.0, 80, false))
+        showShell(weather = { androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.testTag("weather")) { WeatherCorner(cold, {}, {}, WeatherSize.FAR) } })
+        val w = compose.onNodeWithTag("weather", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        near("under play", box("▶").center, w.center)
+        assertTrue("the info is to the left", text("32K · MP3").right <= box("EQ").left)
     }
 
     @Config(qualifiers = "w640dp-h360dp-land")
