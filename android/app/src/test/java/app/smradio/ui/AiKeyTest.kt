@@ -126,6 +126,15 @@ class AiKeyTest {
         compose.onNodeWithText("a-long-secret-key", substring = true).assertDoesNotExist()
     }
 
+    @Test fun `the window and the empty form advise the same service`() {
+        // Gemini does not work in Russia and Ukraine, and Russia is the first tab of a new install (D-175)
+        val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        assertEquals("OpenRouter", AiKinds.ALL.first().label)
+        org.junit.Assert.assertTrue("OpenRouter" in context.getString(app.smradio.R.string.ai_key_window_text))
+        services(showRoutes = false)
+        compose.onNodeWithText(context.getString(app.smradio.R.string.ai_hint_openrouter)).assertExists()
+    }
+
     @Test fun `every service tells where to get its key`() {
         services(showRoutes = false)
         for (k in AiKinds.ALL.filter { it.keyPage.isNotEmpty() }) {
