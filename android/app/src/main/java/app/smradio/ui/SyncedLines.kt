@@ -85,7 +85,9 @@ internal fun SyncedLines(
     onLineTap: (Int) -> Unit,
 ) {
     val tracker = remember { LineTracker() }
-    val current = tracker.at(lines, positionMs, timing)
+    // the tracker keeps a memory: it moves only when the song, the position or the timing change,
+    // not on every recomposition (a scroll, a touch, the clock)
+    val current = remember(lines, positionMs, timing) { tracker.at(lines, positionMs, timing) }
     val listState = rememberLazyListState()
     val dragged by listState.interactionSource.collectIsDraggedAsState()
     var touchedAt by remember { mutableLongStateOf(0L) }
