@@ -22,8 +22,9 @@ class PrefsTest {
 
     @Test fun `the settings keep what was saved and start from the defaults`() = runBlocking {
         assertEquals(Settings(), prefs.settings.first().copy())
-        assertEquals(listOf("la", "es", "se"), prefs.selectedRegions.first())
-        assertEquals("la", prefs.region.first())
+        assertEquals(listOf("ru", "es", "la"), DEFAULT_REGIONS)
+        assertEquals(DEFAULT_REGIONS, prefs.selectedRegions.first())
+        assertEquals("the first tab is open", "ru", prefs.region.first())
         assertEquals(EqState(), prefs.eq.first())
 
         val s = Settings(quality = QualitySetting.values().last(), buffer = BufferProfile.values().last(), crt = 0, recMode = 1, debug = true, healthScan = false, hideDead = false)
@@ -32,8 +33,9 @@ class PrefsTest {
 
         prefs.saveSelectedRegions(listOf("ua", "ru", "la", "es"))
         assertEquals("only three tabs", listOf("ua", "ru", "la"), prefs.selectedRegions.first())
-        prefs.saveRegion("ua")
-        assertEquals("ua", prefs.region.first())
+        assertEquals("no tab was opened by hand yet", "ua", prefs.region.first())
+        prefs.saveRegion("la")
+        assertEquals("la", prefs.region.first())
 
         prefs.toggleFavorite("a")
         prefs.toggleFavorite("b")

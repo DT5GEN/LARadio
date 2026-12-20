@@ -30,6 +30,8 @@ class AiWireTest {
         assertEquals("web_search", tool["type"]!!.jsonPrimitive.content)
         assertEquals("true", (tool["web_search"] as JsonObject)["search_result"]!!.jsonPrimitive.content)
         assertFalse("plugins" in obj(AiWire.openAiBody(AiKinds.OPENROUTER, "m", "s", "u", search = false)))
+        val g = obj(AiWire.openAiBody(AiKinds.GEMINI, "m", "s", "u", search = true))
+        assertFalse("Gemini refuses fields it does not know", "plugins" in g || "tools" in g)
     }
 
     @Test fun `Claude gets the system apart and the web search server tool`() {

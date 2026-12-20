@@ -66,6 +66,22 @@ class CountriesViewModelTest {
         assertEquals(listOf("es"), stations.synced)
     }
 
+    @Test fun `on the first start the default countries are downloaded, the order does not matter`() {
+        start(app.smradio.data.DEFAULT_REGIONS)
+        assertEquals(listOf("ru", "es"), stations.synced)
+    }
+
+    @Test fun `opening a tab without stations tries the download again`() {
+        stations.failWith = "no network"
+        start(app.smradio.data.DEFAULT_REGIONS)
+        assertEquals(emptyList<String>(), stations.synced)
+        stations.failWith = null
+        vm.syncIfEmpty("es")
+        vm.syncIfEmpty("es")
+        vm.syncIfEmpty("la")
+        assertEquals("once, and never Los Angeles", listOf("es"), stations.synced)
+    }
+
     @Test fun `a newly ticked country becomes the open tab and is downloaded`() {
         start(listOf("la"))
         vm.toggleCountry("ua")
