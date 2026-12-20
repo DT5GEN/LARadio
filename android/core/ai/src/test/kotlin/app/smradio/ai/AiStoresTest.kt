@@ -54,6 +54,11 @@ class AiStoresTest {
     @Test fun `an unknown kind of service is treated as OpenAI-compatible, Claude has its own API`() {
         assertEquals(AiKinds.OPENAI, AiKinds.of("nope").id)
         assertEquals(AiKinds.ZAI, AiKinds.of(AiKinds.ZAI).id)
+        assertEquals(AiKinds.GEMINI, AiKinds.of(AiKinds.GEMINI).id)
+        // every service but "any server" has its own page with keys and works without typing anything but the key
+        for (k in AiKinds.ALL.filter { it.id != AiKinds.OPENAI }) {
+            assertEquals(k.id, true, k.keyPage.startsWith("https://") && k.baseUrl.startsWith("https://") && k.model.isNotBlank())
+        }
         assertEquals(true, AiKinds.anthropic(profile))
         assertEquals(false, AiKinds.anthropic(profile.copy(kind = AiKinds.OPENAI)))
     }

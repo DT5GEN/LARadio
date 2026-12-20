@@ -15,6 +15,9 @@ interface CountryStations {
     suspend fun importText(code: String, text: String): Int
 }
 
+/** The country tabs of a new installation, the first one open ("la" = the curated Los Angeles list). */
+val DEFAULT_REGIONS = listOf("ru", "es", "la")
+
 /** The country tabs (at most three) and the open one ([Prefs] in the app). */
 interface CountrySelection {
     val selectedRegions: Flow<List<String>>

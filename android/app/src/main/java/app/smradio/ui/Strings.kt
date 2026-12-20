@@ -31,7 +31,6 @@ internal object T {
     val LOS_ANGELES: String @Composable get() = stringResource(R.string.los_angeles)
     val RECONNECTING: String @Composable get() = stringResource(R.string.reconnecting)
     val OFFLINE: String @Composable get() = stringResource(R.string.offline)
-    val EMPTY_COUNTRY: String @Composable get() = stringResource(R.string.empty_country)
     val REC_SOURCE: String @Composable get() = stringResource(R.string.rec_source_name)
     val REC_INFO: String @Composable get() = stringResource(R.string.rec_info)
     val CRASH_TITLE: String @Composable get() = stringResource(R.string.crash_title)

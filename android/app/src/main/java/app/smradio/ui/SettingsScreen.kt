@@ -26,6 +26,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -94,6 +95,9 @@ fun SettingsScreen(
     weather: @Composable () -> Unit = {},
     /** the HEADER section: the look of the home header (its own view model, D-151) */
     header: @Composable () -> Unit = {},
+    /** the user's own keys for the AI functions */
+    aiCount: Int = 0,
+    onAi: () -> Unit = {},
 ) {
     Column(Modifier.fillMaxSize().topInset().padding(horizontal = 16.dp)) {
         // pinned: stays in place while the settings scroll; same action as the system back gesture
@@ -113,6 +117,14 @@ fun SettingsScreen(
             stringResource(R.string.settings_countries_open), color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 14.sp,
             modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Panel2).clickable(onClick = onCountries).padding(14.dp),
         )
+        Spacer(Modifier.height(22.dp))
+
+        Section(stringResource(R.string.ai_section))
+        Text(
+            stringResource(R.string.ai_open) + if (aiCount > 0) "   ✦ $aiCount" else "", color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 14.sp,
+            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Panel2).clickable(onClick = onAi).padding(14.dp),
+        )
+        Hint(stringResource(R.string.ai_open_hint))
         Spacer(Modifier.height(22.dp))
 
         Section(stringResource(R.string.settings_section_weather))
@@ -205,8 +217,10 @@ fun SettingsScreen(
         Spacer(Modifier.height(24.dp))
         // seven taps open the hidden administrator screen
         var taps by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+        val context = LocalContext.current
+        val version = remember { runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull().orEmpty() }
         Text(
-            "Santa Monica Radio · v0.1.0", color = Muted.copy(alpha = 0.45f), fontFamily = FontFamily.Monospace, fontSize = 11.sp,
+            "Santa Monica Radio · v$version", color = Muted.copy(alpha = 0.45f), fontFamily = FontFamily.Monospace, fontSize = 11.sp,
             modifier = Modifier.fillMaxWidth().clickable { taps++; if (taps >= 7) { taps = 0; onAdmin() } }.padding(vertical = 18.dp),
         )
         }

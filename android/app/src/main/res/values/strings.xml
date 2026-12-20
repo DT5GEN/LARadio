@@ -25,7 +25,9 @@
     <string name="los_angeles">Лос-Анджелес</string>
     <string name="reconnecting">Переподключение…</string>
     <string name="offline">Нет сети — ждём…</string>
-    <string name="empty_country">В этой стране пока нет станций. Откройте «СТРАНЫ» и нажмите «ОБНОВИТЬ» (нужен интернет).</string>
+    <string name="empty_country">В этой стране пока нет станций. Нажмите «ОБНОВИТЬ» (нужен интернет).</string>
+    <string name="empty_country_loading">Загружаю станции этой страны… Обычно это несколько секунд.</string>
+    <string name="empty_country_failed">Станции не загрузились. Проверьте интернет и нажмите «ОБНОВИТЬ».</string>
     <string name="rec_source_name">● ЗАПИСЬ</string>
     <string name="rec_info">ЗАПИСЬ</string>
     <string name="crash_title">Прошлый запуск закончился аварийно</string>
@@ -424,4 +426,44 @@
     <string name="session_txt_busy">Ищу текст песни</string>
     <string name="session_txt_saved">Текст сохранён</string>
     <string name="session_txt_missing">Текста нет в базе, нажмите, чтобы поискать ещё раз</string>
+
+    <!-- AI services: the keys of the user -->
+    <string name="ai_section">ИИ-СЕРВИСЫ</string>
+    <string name="ai_open">ИИ-сервисы →</string>
+    <string name="ai_open_hint">Свой ключ для «Смысла песни», «Подробного разбора» и перевода по смыслу на странице текста.</string>
+    <string name="ai_title">ИИ-сервисы</string>
+    <string name="ai_intro">«Смысл песни» — короткий пересказ, «Подробный разбор» — история и отсылки, «✦ ИИ» — перевод по смыслу. Для них нужен свой ключ одного из сервисов; есть бесплатные. Если сервисов несколько, они пробуются по порядку: не ответил первый — спросим следующий. Поиск в сети для разбора умеют OpenRouter, Z.ai и Claude, он платный (около $0,01 за запрос).</string>
+    <string name="ai_section_list">ПОРЯДОК</string>
+    <string name="ai_none_yet">Пока ни одного сервиса.</string>
+    <string name="ai_models">смысл: %1$s · разбор: %2$s</string>
+    <string name="ai_remove_title">Удалить сервис?</string>
+    <string name="ai_remove_text">%1$s (%2$s). Ключ сохранён только на этом телефоне — после удаления его придётся вставить заново.</string>
+    <string name="ai_section_add">ДОБАВИТЬ</string>
+    <string name="ai_hint_openrouter">1. Откройте страницу ключей и войдите (подойдёт аккаунт Google).\n2. Нажмите «Create key» и скопируйте ключ: он показывается один раз.\n3. Вернитесь сюда, вставьте ключ и нажмите «Добавить сервис».\nМодель «openrouter/free» бесплатная: до 50 запросов в день.</string>
+    <string name="ai_hint_zai">1. Откройте страницу ключей и войдите.\n2. Создайте ключ (API Key) и скопируйте его.\n3. Вернитесь сюда, вставьте ключ и нажмите «Добавить сервис».\nМодели GLM Flash бесплатные; поиск в сети платный.</string>
+    <string name="ai_hint_claude">1. Откройте страницу ключей и войдите.\n2. Нажмите «Create key» и скопируйте ключ.\n3. Вернитесь сюда, вставьте ключ и нажмите «Добавить сервис».\nСервис платный: оплата по использованию; поиск в сети — $10 за 1000 запросов.</string>
+    <string name="ai_hint_openai">Любой сервер с API OpenAI (/v1/chat/completions): укажите адрес, ключ и модель. Поиск в сети для таких серверов не включается.</string>
+    <string name="ai_key">Ключ</string>
+    <string name="ai_paste_key">⧉ ВСТАВИТЬ КЛЮЧ ИЗ БУФЕРА</string>
+    <string name="ai_name">Название (необязательно)</string>
+    <string name="ai_model">Модель для «Смысла песни»</string>
+    <string name="ai_deep_model">Модель для «Подробного разбора»</string>
+    <string name="ai_same_model">та же</string>
+    <string name="ai_address">Адрес API</string>
+    <string name="ai_add">＋ ДОБАВИТЬ СЕРВИС</string>
+    <string name="ai_privacy">Ключи хранятся только на телефоне и не попадают в резервную копию Google. В запросе сервису уходят название песни, исполнитель и текст.</string>
+    <string name="ai_testing">… спрашиваю</string>
+    <string name="ai_section_open">ГОТОВЫЙ ОТВЕТ</string>
+    <string name="ai_open_tap">ПО НАЖАТИЮ</string>
+    <string name="ai_open_auto">ОТКРЫВАТЬ САМ</string>
+    <string name="ai_open_mode_hint">Запрос идёт в фоне, пока вы читаете текст или слушаете дальше: кристалл на кнопке вращается. «По нажатию»: готовый ответ подсвечивает кристалл, нажатие открывает его. «Открывать сам»: ответ открывается, как только готов, если вы на странице этой песни.</string>
+    <string name="ai_test_ok">✓ ответил за %1$s с · %2$s</string>
+    <string name="ai_hint_gemini">1. Откройте страницу ключей Google AI Studio и войдите в аккаунт Google.\n2. Нажмите «Create API key» и скопируйте ключ.\n3. Вернитесь сюда, вставьте ключ и нажмите «Добавить сервис».\nКлюч бесплатный, есть дневной лимит; на бесплатном тарифе Google может использовать запросы для улучшения своих сервисов. Gemini работает не во всех странах (в России и Украине — нет): тогда выберите OpenRouter или Z.ai.</string>
+    <string name="ai_key_page">ОТКРЫТЬ СТРАНИЦУ КЛЮЧЕЙ ›</string>
+    <string name="ai_added">✓ Сервис добавлен. Нажмите «ПРОВЕРИТЬ» в списке выше, чтобы убедиться, что ключ подошёл.</string>
+    <string name="ai_key_window_title">Нужен ключ</string>
+    <string name="ai_key_window_text">Для этого нужен свой ключ ИИ-сервиса (например, OpenRouter — ключ бесплатный). Ключ хранится только на этом телефоне.</string>
+    <string name="ai_key_window_plans">Готовый вариант без своего ключа — в планах.</string>
+    <string name="ai_key_window_add">ДОБАВИТЬ КЛЮЧ</string>
+    <string name="ai_key_window_later">ПОЗЖЕ</string>
 </resources>

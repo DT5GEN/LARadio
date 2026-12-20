@@ -26,6 +26,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -33,6 +34,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.smradio.R
 import app.smradio.data.Catalog
 import app.smradio.data.Genre
 import app.smradio.data.Region
@@ -61,6 +63,9 @@ internal fun HomeScreen(
     header: HeaderSkinUi = HeaderSkinUi(),
     onHeaderRotate: () -> Unit = {},
     onHeaderPhoto: (app.smradio.skins.LoadedPhoto) -> Unit = {},
+    /** the download of this country's stations: what an empty tab says */
+    sync: CountrySyncState = CountrySyncState(),
+    onSync: () -> Unit = {},
 ) {
     val favStations = catalog.stations.filter { it.id in favorites }
     Column(Modifier.fillMaxSize()) {
@@ -79,12 +84,24 @@ internal fun HomeScreen(
             }
         }
         if (catalog.genres.isEmpty()) item {
-            Text(
-                T.EMPTY_COUNTRY,
-                color = Muted, fontFamily = FontFamily.Monospace, fontSize = 13.sp, modifier = Modifier.padding(vertical = 12.dp),
-            )
+            Column(Modifier.padding(vertical = 12.dp)) {
+                Text(
+                    stringResource(
+                        when {
+                            sync.busy -> R.string.empty_country_loading
+                            sync.error != null -> R.string.empty_country_failed
+                            else -> R.string.empty_country
+                        },
+                    ),
+                    color = Muted, fontFamily = FontFamily.Monospace, fontSize = 13.sp,
+                )
+                if (!sync.busy) Text(
+                    stringResource(R.string.countries_update), color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 14.sp,
+                    modifier = Modifier.padding(top = 12.dp).clip(RoundedCornerShape(12.dp)).background(Panel2).clickable(onClick = onSync).padding(14.dp),
+                )
+            }
         }
-        item { SectionTitle(T.GENRES) }
+        if (catalog.genres.isNotEmpty()) item { SectionTitle(T.GENRES) }
         val genres = catalog.genres.sortedBy { it.order }
         if (landscape) items(genres.chunked(GENRES_IN_ROW), key = { row -> row.first().id }) { row ->
             // a short last row keeps the width of the tiles and stands in the middle

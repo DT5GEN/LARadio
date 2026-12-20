@@ -12,7 +12,7 @@ import app.smradio.debug.DebugLog
 /**
  * Notices another app playing sound that did not ask for audio focus (Android then tells the radio nothing) and
  * applies [OtherAudio]: the system lists every active player (other apps' entries are anonymous, but they are
- * there); more media players than the radio's own one means someone else plays. Changes settle for [SETTLE_MS]
+ * there, with the kind of their sound); more media players than the radio's own one means someone else plays. Changes settle for [SETTLE_MS]
  * first, so the radio's own track switching does not count. The mode is read from [mode] each time (hidden menu).
  */
 class OtherAudioWatcher(
@@ -31,12 +31,16 @@ class OtherAudioWatcher(
 
     private val audio = context.getSystemService(AudioManager::class.java)
     private val logic = OtherAudio()
-    private var lastOthers = false
+    private var lastOthers = 0
+    /** the watcher itself starts the radio: not the listener's press */
+    private var resuming = false
 
     private val check = Runnable { evaluate() }
 
     private val callback = object : AudioManager.AudioPlaybackCallback() {
         override fun onPlaybackConfigChanged(configs: MutableList<AudioPlaybackConfiguration>) {
+            // the radio's own sound is music, so anything else belongs to another app
+            if (logic.waiting && configs.any { counts(it) && !isMusic(it) }) logic.onForeignVoice(SystemClock.elapsedRealtime())
             handler.removeCallbacks(check)
             handler.postDelayed(check, SETTLE_MS)
         }
@@ -73,18 +77,49 @@ class OtherAudioWatcher(
         lastRecording = recording
         when (logic.onRecording(mode(), recording, player.isPlaying, SystemClock.elapsedRealtime())) {
             OtherAudio.Action.PAUSE -> { DebugLog.i("Audio", "пауза: идёт запись с микрофона (голосовое сообщение)"); player.pause() }
-            OtherAudio.Action.RESUME -> { DebugLog.i("Audio", "запись с микрофона закончилась — радио снова играет"); player.play() }
+            OtherAudio.Action.RESUME -> { DebugLog.i("Audio", "запись с микрофона закончилась — радио снова играет"); resume() }
             else -> Unit
         }
     }
 
     /**
-     * The player paused itself because another app took the audio focus for good (a voice message). [wasPlaying]:
-     * the radio was playing right before — a radio the listener had paused stays paused.
+     * The player paused itself because another app took the audio focus for good. [wasPlaying]: the radio was playing
+     * right before — a radio the listener had paused stays paused.
      */
     fun focusLost(wasPlaying: Boolean) {
         logic.onFocusLost(mode(), wasPlaying, SystemClock.elapsedRealtime())
-        if (wasPlaying) DebugLog.i("Audio", "фокус забрало другое приложение — радио продолжит, когда его звук закончится")
+        if (wasPlaying) DebugLog.i("Audio", "фокус забрало другое приложение — " +
+            if (logic.waiting) "после голосового или видео радио продолжит, после музыки — только по нажатию" else "радио ждёт нажатия")
+    }
+
+    /** The player was told to play: by the listener, unless the watcher did it. Sounds already there are no reason to pause. */
+    fun played() {
+        if (resuming) return
+        val others = foreign()?.size ?: return
+        logic.onUserPlay(others)
+        // quieter because of a sound the listener has now agreed to: back to full volume
+        player.setVolume(1f)
+        if (others > 0) DebugLog.i("Audio", "радио включено при чужом звуке (плееров: $others) — он не помеха, пауза будет только из-за нового")
+    }
+
+    private fun resume() {
+        resuming = true
+        try { player.setVolume(1f); player.play() } finally { resuming = false }
+    }
+
+    private fun isMusic(c: AudioPlaybackConfiguration) = c.audioAttributes.contentType == AudioAttributes.CONTENT_TYPE_MUSIC
+
+    /** media, games and unnamed sounds; a voice message at the ear only while the radio waits for its end */
+    private fun counts(c: AudioPlaybackConfiguration): Boolean = when (c.audioAttributes.usage) {
+        AudioAttributes.USAGE_MEDIA, AudioAttributes.USAGE_GAME, AudioAttributes.USAGE_UNKNOWN -> true
+        AudioAttributes.USAGE_VOICE_COMMUNICATION -> logic.waiting
+        else -> false
+    }
+
+    /** "is it music" of every sounding player but the radio's own; null: the system does not tell */
+    private fun foreign(): List<Boolean>? {
+        val all = try { audio.activePlaybackConfigurations.filter(::counts).map(::isMusic) } catch (_: Throwable) { return null }
+        return if (player.isPlaying) all - true else all
     }
 
     fun stop() {
@@ -95,21 +130,17 @@ class OtherAudioWatcher(
     }
 
     private fun evaluate() {
-        val media = try {
-            audio.activePlaybackConfigurations.count { it.audioAttributes.usage.let { u -> u == AudioAttributes.USAGE_MEDIA || u == AudioAttributes.USAGE_GAME || u == AudioAttributes.USAGE_UNKNOWN } }
-        } catch (_: Throwable) {
-            return
-        }
-        val playing = player.isPlaying
-        val others = media - (if (playing) 1 else 0) > 0
-        if (others != lastOthers) DebugLog.i("Audio", if (others) "другое приложение играет звук (активных плееров: $media)" else "чужой звук закончился")
+        val foreign = foreign() ?: return
+        val others = foreign.size
+        val music = foreign.any { it }
+        if (others != lastOthers) DebugLog.i("Audio", if (others > 0) "другое приложение играет ${if (music) "музыку" else "видео или голос"} (плееров: $others)" else "чужой звук закончился")
         lastOthers = others
         val m = mode()
-        when (logic.onChange(m, others, playing, SystemClock.elapsedRealtime())) {
+        when (logic.onChange(m, others, player.isPlaying, SystemClock.elapsedRealtime(), music)) {
             OtherAudio.Action.DUCK -> { DebugLog.i("Audio", "приглушаю радио до ${(m.volume * 100).toInt()} %"); player.setVolume(m.volume) }
             OtherAudio.Action.RESTORE -> { DebugLog.i("Audio", "громкость радио — обратно"); player.setVolume(1f) }
             OtherAudio.Action.PAUSE -> { DebugLog.i("Audio", "пауза: играет другое приложение"); player.pause() }
-            OtherAudio.Action.RESUME -> { DebugLog.i("Audio", "чужой звук закончился — радио снова играет"); player.play() }
+            OtherAudio.Action.RESUME -> { DebugLog.i("Audio", "чужой звук закончился — радио снова играет"); resume() }
             OtherAudio.Action.NONE -> Unit
         }
     }

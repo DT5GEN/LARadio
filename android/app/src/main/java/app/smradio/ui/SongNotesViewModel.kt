@@ -55,9 +55,6 @@ class SongNotesViewModel(
     private val _state = MutableStateFlow(NoteState())
     val state: StateFlow<NoteState> = _state.asStateFlow()
 
-    /** at least one service is connected (otherwise the buttons are not shown) */
-    val ready: Boolean get() = explainer.ready
-
     private data class Ask(val kind: SongPrompts.Kind, val song: Song, val lyrics: String?, val language: String) {
         val key get() = keyOf(kind, song, language)
     }

@@ -9,6 +9,23 @@ plugins {
     alias(libs.plugins.kover)
 }
 
+/** What git says about this copy of the sources; empty where there is no git. */
+fun git(vararg args: String): String = runCatching {
+    providers.exec {
+        commandLine("git", *args)
+        workingDir = rootDir
+        isIgnoreExitValue = true
+    }.standardOutput.asText.get().trim()
+}.getOrDefault("")
+
+/*
+ * Which edition is installed (D-174): the build number is the number of commits, so it grows with every merge and an
+ * update always installs over the older one; the commit itself is in the log and in the crash reports.
+ */
+val buildNumber = git("rev-list", "--count", "HEAD").toIntOrNull() ?: 1
+val commit = git("rev-parse", "--short=7", "HEAD").ifEmpty { "?" } +
+    if (git("status", "--porcelain", "--untracked-files=no").isEmpty()) "" else "-dirty"
+
 android {
     namespace = "app.smradio"
     // Compose 1.13 and core 1.19 are built against Android 17.1 (API 37.1); the app still targets 35 (D-161)
@@ -19,9 +36,10 @@ android {
         applicationId = "app.smradio"
         minSdk = 26
         targetSdk = 35
-        // CI passes them from the release tag (v0.2.0 → 0.2.0) and the run number
-        versionCode = (project.findProperty("versionCode") as String?)?.toInt() ?: 1
-        versionName = (project.findProperty("versionName") as String?) ?: "0.1.0"
+        // CI passes the version from the release tag (v0.3.0 → 0.3.0)
+        versionCode = buildNumber
+        versionName = "${(project.findProperty("versionName") as String?) ?: "0.3.0"}-$buildNumber"
+        buildConfigField("String", "COMMIT", "\"$commit\"")
         // the Xray core is ~33 MB per processor: only phones (no x86 emulators)
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
@@ -44,6 +62,12 @@ android {
     }
 
     buildTypes {
+        debug {
+            // with the release key "Run" installs over the app on the owner's phone and keeps its data (D-174);
+            // without keystore.properties (CI, another computer) the usual debug key
+            if (keystore != null) signingConfig = signingConfigs.getByName("release")
+            versionNameSuffix = "-dev"
+        }
         release {
             // R8: shrink and obfuscate; keep rules for the Xray core (JNI) in proguard-rules.pro
             isMinifyEnabled = true
@@ -61,6 +85,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
     lint {
         // strict once the baseline exists: a new finding fails the build. The findings that were there before (D-120)
@@ -139,7 +164,7 @@ kover {
             // coverage floor (D-159), percent of lines and of branches: raised as tests are added, never lowered
             verify {
                 rule {
-                    minBound(38)
+                    minBound(42)
                     minBound(26, CoverageUnit.BRANCH)
                 }
             }

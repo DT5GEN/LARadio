@@ -81,7 +81,7 @@ import kotlinx.coroutines.delay
  * opened); it is smoothed ([SmoothClock]) so the lit line does not hop. A tap on the line being sung sets the
  * timing exactly (with an unknown position it starts a clock from that line). Scrolling by hand stops following
  * for a few seconds. With "Аа ПЕРЕВОД" on, a tap on a paragraph shows its translation and the next tap the original
- * ([TranslationViewModel]); in the reader the translation mode is on from the start.
+ * ([TranslationViewModel]); the mode is off when the page opens, everywhere: a text is opened to be read (D-174).
  */
 @Composable
 fun LyricsScreen(
@@ -100,7 +100,7 @@ fun LyricsScreen(
     listenFrom: String? = null,
     listenDurationMs: Long? = null,
     onPlayClip: (ParagraphClip.Range) -> Unit = {},
-    /** "the meaning of the song" / "the detailed analysis"; null: no AI service connected, no buttons */
+    /** "the meaning of the song" / "the detailed analysis"; null: no buttons */
     notes: NoteState? = null,
     onNote: (SongPrompts.Kind) -> Unit = {},
     onNoteAgain: () -> Unit = {},
@@ -116,8 +116,9 @@ fun LyricsScreen(
     onToggleParagraph: (Int) -> Unit = {},
     onTranslateAll: () -> Unit = {},
     onLanguage: (String) -> Unit = {},
-    /** "✦ ИИ" translation is offered (an AI service is connected) */
-    aiTranslate: Boolean = false,
+    /** an AI service is connected; without one the AI buttons explain what is needed ([AiKeyWindow]) */
+    aiReady: Boolean = false,
+    onAddKey: () -> Unit = {},
     onEngine: (String) -> Unit = {},
     onHintShown: () -> Unit = {},
     /** the hints over the text go away once the user has done what they say a couple of times (they take space) */
@@ -127,12 +128,13 @@ fun LyricsScreen(
     val currentPosition by rememberUpdatedState(position)
     val isPlaying by rememberUpdatedState(playing)
     val clock = remember { SmoothClock() }
-    var pos by remember { mutableStateOf<Long?>(null) }
+    // known from the first frame: after a rotation the lit line must not go out and come back
+    var pos by remember { mutableStateOf(clock.update(position(), System.currentTimeMillis(), playing())) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     // the song began before we connected: a tap on the sung line starts a clock from it (line time, tap moment)
     var manual by remember(state.song) { mutableStateOf<TappedClock?>(null) }
-    // taps translate paragraphs instead of setting the timing (on from the start in the reader)
-    var translateMode by rememberSaveable(reader) { mutableStateOf(reader) }
+    // taps translate paragraphs instead of setting the timing
+    var translateMode by rememberSaveable { mutableStateOf(false) }
     // the reader with a recording: taps play paragraphs from it, a hold on the sung line sets the offset
     var listenMode by rememberSaveable { mutableStateOf(false) }
     // the reader with a recording of the song, or the page of a saved recording that plays now
@@ -141,6 +143,12 @@ fun LyricsScreen(
     val noteOpen = notes?.kind != null
     // back closes the answer first, then the lyrics
     BackHandler(enabled = noteOpen) { onNoteClose() }
+    var needKey by rememberSaveable { mutableStateOf(false) }
+    val askForKey = { DebugLog.i("AI", "нет ключа: показано окно"); needKey = true }
+    if (needKey) AiKeyWindow(
+        onAdd = { DebugLog.i("AI", "окно ключа: добавить"); needKey = false; onAddKey() },
+        onLater = { DebugLog.i("AI", "окно ключа: позже"); needKey = false },
+    )
     // an answer belongs to its song: another song closes it
     val noteSong = state.song
     var lastSong by remember { mutableStateOf(noteSong) }
@@ -166,7 +174,7 @@ fun LyricsScreen(
     var controls by remember { mutableStateOf(LyricsControls.ALL) }
     val dust = remember { DustField() }
     val hasText = state.lyrics?.let { it.lines.isNotEmpty() || !it.plain.isNullOrBlank() } == true
-    val hold by rememberUpdatedState(translateMode || noteOpen || listening || !hasText)
+    val hold by rememberUpdatedState(translation?.busy?.isNotEmpty() == true || noteOpen || listening || !hasText)
     // the frame clock: the touches below read it too
     val hideClock = remember { longArrayOf(0L) }
     fun show(level: LyricsControls, why: String) {
@@ -309,9 +317,11 @@ fun LyricsScreen(
                         else -> Gem.IDLE
                     }
                 }
+                // an answer kept from before opens without a key
+                val tap = { kind: SongPrompts.Kind -> if (aiReady || gem(kind) == Gem.READY) onNote(kind) else askForKey() }
                 Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    NoteButton(stringResource(R.string.ai_gist), gem(SongPrompts.Kind.GIST), Ruby) { onNote(SongPrompts.Kind.GIST) }
-                    NoteButton(stringResource(R.string.ai_deep), gem(SongPrompts.Kind.DEEP), Lit) { onNote(SongPrompts.Kind.DEEP) }
+                    NoteButton(stringResource(R.string.ai_gist), gem(SongPrompts.Kind.GIST), Ruby) { tap(SongPrompts.Kind.GIST) }
+                    NoteButton(stringResource(R.string.ai_deep), gem(SongPrompts.Kind.DEEP), Lit) { tap(SongPrompts.Kind.DEEP) }
                 }
             }
         }
@@ -336,8 +346,8 @@ fun LyricsScreen(
         }
         val busyLines = remember(translation, paragraphs) { translation?.busy?.flatMap { paragraphs.getOrNull(it).orEmpty() }?.toSet().orEmpty() }
         // the AI services were removed while "✦ ИИ" was chosen: back to the translation on the phone
-        LaunchedEffect(aiTranslate, translation?.engine) {
-            if (!aiTranslate && translation?.engine == TranslationViewModel.ENGINE_AI) onEngine(TranslationViewModel.ENGINE_DEVICE)
+        LaunchedEffect(aiReady, translation?.engine) {
+            if (!aiReady && translation?.engine == TranslationViewModel.ENGINE_AI) onEngine(TranslationViewModel.ENGINE_DEVICE)
         }
         // how translation works: the first times only, until a translation has worked
         val hintNow = remember(translateMode) { translateMode && translation?.hint == true }
@@ -371,7 +381,7 @@ fun LyricsScreen(
             Column(Modifier.fillMaxSize().padding(top = if (landscape) 2.dp else 10.dp)) {
                 // a message instead of the text stands below the controls
                 if (landscape && !hasText && !noteOpen) Spacer(Modifier.height(topPad))
-                if (notes != null && noteOpen) SongNotePanel(notes, onNoteAgain, onNoteClose, Modifier.weight(1f)) else when {
+                if (notes != null && noteOpen) SongNotePanel(notes, { if (aiReady) onNoteAgain() else askForKey() }, onNoteClose, Modifier.weight(1f)) else when {
                     state.song == null -> Note(stringResource(R.string.lyrics_no_song))
                     state.loading -> Note(stringResource(R.string.lyrics_loading))
                     state.error != null -> {
@@ -489,10 +499,12 @@ fun LyricsScreen(
                                 if (translation != null && translateMode) {
                                     LanguageChip(translation.language, onLanguage, cell)
                                     ControlChip(stringResource(R.string.lyrics_all_short), modifier = cell, onClick = onTranslateAll)
-                                    if (aiTranslate) {
-                                        val ai = translation.engine == TranslationViewModel.ENGINE_AI
-                                        ControlChip(stringResource(R.string.lyrics_engine_ai_short), ai, cell) {
-                                            onEngine(if (ai) TranslationViewModel.ENGINE_DEVICE else TranslationViewModel.ENGINE_AI)
+                                    val ai = translation.engine == TranslationViewModel.ENGINE_AI
+                                    ControlChip(stringResource(R.string.lyrics_engine_ai_short), ai, cell) {
+                                        when {
+                                            ai -> onEngine(TranslationViewModel.ENGINE_DEVICE)
+                                            aiReady -> onEngine(TranslationViewModel.ENGINE_AI)
+                                            else -> askForKey()
                                         }
                                     }
                                 }

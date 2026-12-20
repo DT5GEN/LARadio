@@ -220,4 +220,61 @@ class LyricsLandscapeTest {
     }
 
     private fun Float.toDp() = androidx.compose.ui.unit.Dp(this)
+
+    private var translation by mutableStateOf(TranslationState("ru"))
+    private val translated = mutableListOf<Int>()
+
+    /** a text opened from "saved lyrics" */
+    private fun showReader(landscape: Boolean) = compose.setContent {
+        LyricsScreen(
+            state = state, offsetMs = 0, position = { null }, playing = { false }, landscape = landscape,
+            onShift = {}, onSetOffset = {}, onRetry = {}, onBack = {}, reader = true,
+            translation = translation, onToggleParagraph = { translated += it },
+        )
+    }
+
+    @Test fun `a text opened for reading is not in the translation mode`() {
+        showReader(landscape = false)
+        compose.onNodeWithText("Аа ПЕРЕВОД").assertIsDisplayed()
+        compose.onNodeWithText(line).performClick()
+        assertEquals(emptyList<Int>(), translated)
+        compose.onNodeWithText("Аа ПЕРЕВОД").performClick()
+        compose.onNodeWithText(line).performClick()
+        assertEquals(listOf(0), translated)
+    }
+
+    @Test fun `the buttons hide while reading too, also with the translation on`() {
+        compose.mainClock.autoAdvance = false
+        showReader(landscape = true)
+        compose.mainClock.advanceTimeBy(500)
+        compose.onNodeWithText("⧉ КОПИЯ").assertIsDisplayed()
+        compose.onNodeWithText("Аа ПЕРЕВОД").performClick()
+        compose.mainClock.advanceTimeBy(500)
+        compose.onNodeWithText("⧉").assertIsDisplayed()
+        compose.mainClock.advanceTimeBy(7_000)
+        gone("⧉")
+    }
+
+    @Test fun `while a paragraph is being translated the buttons stay`() {
+        compose.mainClock.autoAdvance = false
+        translation = TranslationState("ru", busy = setOf(0))
+        showReader(landscape = true)
+        compose.mainClock.advanceTimeBy(8_000)
+        compose.onNodeWithText("⧉ КОПИЯ").assertIsDisplayed()
+        translation = TranslationState("ru")
+        compose.mainClock.advanceTimeBy(7_000)
+        gone("⧉ КОПИЯ")
+    }
+
+    @Test fun `the sung line is lit from the first frame`() {
+        compose.mainClock.autoAdvance = false
+        show(landscape = true)
+        assertEquals(FontWeight.Bold, weightOf(line))
+    }
+
+    private fun weightOf(t: String): FontWeight? {
+        val out = mutableListOf<TextLayoutResult>()
+        compose.onNodeWithText(t, useUnmergedTree = true).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(out) }
+        return out.single().layoutInput.style.fontWeight
+    }
 }

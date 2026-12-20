@@ -20,7 +20,7 @@ sealed interface Destination {
     data object SavedLyrics : Destination
     /** a text opened from the saved list or the search */
     data object LyricsReader : Destination
-    /** hidden: AI services (from the routing screen) */
+    /** the keys of the AI services (settings, the window on the lyrics page, the hidden routing screen) */
     data object AiServices : Destination
     /** the week ahead (hold the weather in the corner) */
     data object Forecast : Destination
@@ -36,6 +36,8 @@ data class BackStack(val entries: List<Destination> = emptyList()) {
     val top: Destination? get() = entries.lastOrNull()
     val canGoBack: Boolean get() = entries.isNotEmpty()
     val inCar: Boolean get() = Destination.Car in entries
+    /** the hidden menu is open below this screen */
+    val inHidden: Boolean get() = Destination.Proxy in entries
     /** id of the genre list currently open under the overlays, if any */
     val genre: String? get() = entries.filterIsInstance<Destination.Genre>().lastOrNull()?.id
 

@@ -72,4 +72,27 @@ class HomeScreenTest {
         compose.onNodeWithText("Рок").performClick()
         assertEquals(listOf("genre rock"), events)
     }
+
+    private fun empty(sync: CountrySyncState) = compose.setContent {
+        HomeScreen(
+            catalog = Catalog(), regions = listOf(Region("es", nameRu = "Испания"), Region("ru", nameRu = "Россия")), regionId = "es",
+            onRegion = {}, favorites = emptySet(), currentId = null, landscape = false,
+            onGenre = {}, onSettings = {}, onCar = {}, onRecs = {}, onCountries = {}, onPlay = { _, _ -> }, onFavorite = {}, onOfficial = {},
+            sync = sync, onSync = { events += "sync" },
+        )
+    }
+
+    @Test fun `a country without stations says they are being downloaded`() {
+        empty(CountrySyncState(busy = true))
+        compose.onNodeWithText("Загружаю станции", substring = true).assertExists()
+        compose.onNodeWithText("ОБНОВИТЬ").assertDoesNotExist()
+    }
+
+    @Test fun `without the network the empty country says so and offers to try again`() {
+        empty(CountrySyncState(error = app.smradio.text.UiText.Raw("de1: timeout")))
+        compose.onNodeWithText("Проверьте интернет", substring = true).assertExists()
+        compose.onNodeWithText("de1", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("ОБНОВИТЬ").performClick()
+        assertEquals(listOf("sync"), events)
+    }
 }

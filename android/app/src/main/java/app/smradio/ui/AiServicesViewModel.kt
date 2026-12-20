@@ -24,7 +24,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** The hidden "AI services" screen: services in the order they are tried, add, check, move, remove. */
+/** The "AI services" screen: services in the order they are tried, add, check, move, remove. */
 class AiServicesViewModel(
     private val store: AiConfigStore,
     private val ai: AiAsk,

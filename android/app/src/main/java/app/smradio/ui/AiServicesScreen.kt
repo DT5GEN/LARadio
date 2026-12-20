@@ -27,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -37,6 +38,7 @@ import app.smradio.R
 import app.smradio.ai.AiConfig
 import app.smradio.ai.AiKinds
 import app.smradio.ai.AiRoutes
+import app.smradio.debug.DebugLog
 import app.smradio.text.UiText
 import app.smradio.text.asString
 
@@ -52,8 +54,9 @@ private fun aiFieldColors() = OutlinedTextFieldDefaults.colors(
 private fun maskKey(k: String) = if (k.length <= 10) "•••" else k.take(9) + "…" + k.takeLast(3)
 
 /**
- * Hidden screen (from "Маршрутизация"): AI services for "the meaning of the song" and "the detailed analysis". They
+ * The user's AI services for "the meaning of the song" and "the detailed analysis". They
  * are tried in this order; if one does not answer, the next one does, and the one that answered goes first next time.
+ * [showRoutes]: opened from the hidden menu, where each service can be given its way out.
  */
 @Composable
 fun AiServicesScreen(
@@ -67,8 +70,9 @@ fun AiServicesScreen(
     onRouteAll: (String) -> Unit,
     onAutoOpen: (Boolean) -> Unit,
     onBack: () -> Unit,
+    showRoutes: Boolean = false,
 ) {
-    var kind by remember { mutableStateOf(AiKinds.OPENROUTER) }
+    var kind by remember { mutableStateOf(AiKinds.ALL.first().id) }
     var name by remember { mutableStateOf("") }
     var key by remember { mutableStateOf("") }
     var model by remember { mutableStateOf("") }
@@ -76,7 +80,9 @@ fun AiServicesScreen(
     var base by remember { mutableStateOf("") }
     var report by remember { mutableStateOf<UiText?>(null) }
     var toRemove by remember { mutableStateOf<String?>(null) }
+    var added by remember { mutableStateOf(false) }
     val clipboard = LocalClipboardManager.current
+    val uri = LocalUriHandler.current
     val k = AiKinds.of(kind)
     Column(Modifier.fillMaxSize().topInset().padding(horizontal = 16.dp)) {
         Text(
@@ -88,21 +94,25 @@ fun AiServicesScreen(
             Text(stringResource(R.string.ai_intro), color = Muted, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 8.dp, bottom = 14.dp))
 
             // one route for all services, like the mode of the station routing; each card can still differ
-            Text(stringResource(R.string.ai_section_route), color = Muted, fontFamily = FontFamily.Monospace, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 8.dp))
-            val common = config.profiles.map { it.route }.distinct().singleOrNull() ?: if (config.profiles.isEmpty()) config.route else null
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(stringResource(R.string.ai_route_all_auto), common == AiRoutes.AUTO, Lit) { onRouteAll(AiRoutes.AUTO) }
-                FilterChip(stringResource(R.string.ai_route_all_vpn), common == AiRoutes.VPN, Lit) { onRouteAll(AiRoutes.VPN) }
-                FilterChip(stringResource(R.string.ai_route_all_direct), common == AiRoutes.DIRECT_ONLY, Lit) { onRouteAll(AiRoutes.DIRECT_ONLY) }
+            if (showRoutes) {
+                Text(stringResource(R.string.ai_section_route), color = Muted, fontFamily = FontFamily.Monospace, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 8.dp))
+                val common = config.profiles.map { it.route }.distinct().singleOrNull() ?: if (config.profiles.isEmpty()) config.route else null
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(stringResource(R.string.ai_route_all_auto), common == AiRoutes.AUTO, Lit) { onRouteAll(AiRoutes.AUTO) }
+                    FilterChip(stringResource(R.string.ai_route_all_vpn), common == AiRoutes.VPN, Lit) { onRouteAll(AiRoutes.VPN) }
+                    FilterChip(stringResource(R.string.ai_route_all_direct), common == AiRoutes.DIRECT_ONLY, Lit) { onRouteAll(AiRoutes.DIRECT_ONLY) }
+                }
+                Text(stringResource(R.string.ai_route_hint), color = Muted, fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(top = 8.dp, bottom = 16.dp))
             }
-            Text(stringResource(R.string.ai_route_hint), color = Muted, fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(top = 8.dp, bottom = 16.dp))
 
-            Text(stringResource(R.string.ai_section_open), color = Muted, fontFamily = FontFamily.Monospace, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(stringResource(R.string.ai_open_tap), !config.autoOpen, Lit) { onAutoOpen(false) }
-                FilterChip(stringResource(R.string.ai_open_auto), config.autoOpen, Lit) { onAutoOpen(true) }
+            if (config.profiles.isNotEmpty()) {
+                Text(stringResource(R.string.ai_section_open), color = Muted, fontFamily = FontFamily.Monospace, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(stringResource(R.string.ai_open_tap), !config.autoOpen, Lit) { onAutoOpen(false) }
+                    FilterChip(stringResource(R.string.ai_open_auto), config.autoOpen, Lit) { onAutoOpen(true) }
+                }
+                Text(stringResource(R.string.ai_open_mode_hint), color = Muted, fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(top = 8.dp, bottom = 16.dp))
             }
-            Text(stringResource(R.string.ai_open_mode_hint), color = Muted, fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(top = 8.dp, bottom = 16.dp))
 
             Text(stringResource(R.string.ai_section_list), color = Muted, fontFamily = FontFamily.Monospace, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 8.dp))
             if (config.profiles.isEmpty()) Text(stringResource(R.string.ai_none_yet), color = Muted, fontSize = 13.sp, modifier = Modifier.padding(bottom = 8.dp))
@@ -116,7 +126,7 @@ fun AiServicesScreen(
                     }
                     Row(Modifier.padding(top = 8.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         FilterChip(stringResource(R.string.proxy_test), false, Lit) { onTest(p.id) }
-                        FilterChip(
+                        if (showRoutes) FilterChip(
                             stringResource(
                                 when (p.route) {
                                     AiRoutes.VPN -> R.string.ai_route_vpn
@@ -150,10 +160,11 @@ fun AiServicesScreen(
             Spacer(Modifier.height(12.dp))
             Text(stringResource(R.string.ai_section_add), color = Muted, fontFamily = FontFamily.Monospace, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 8.dp))
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                for (x in AiKinds.ALL) FilterChip(x.label, x.id == kind, Lit) { kind = x.id; report = null }
+                for (x in AiKinds.ALL) FilterChip(x.label, x.id == kind, Lit) { kind = x.id; report = null; added = false }
             }
             Text(
                 when (kind) {
+                    AiKinds.GEMINI -> stringResource(R.string.ai_hint_gemini)
                     AiKinds.OPENROUTER -> stringResource(R.string.ai_hint_openrouter)
                     AiKinds.ZAI -> stringResource(R.string.ai_hint_zai)
                     AiKinds.CLAUDE -> stringResource(R.string.ai_hint_claude)
@@ -161,8 +172,13 @@ fun AiServicesScreen(
                 },
                 color = Muted, fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(top = 8.dp, bottom = 8.dp),
             )
+            if (k.keyPage.isNotEmpty()) Text(
+                stringResource(R.string.ai_key_page), color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 12.sp,
+                modifier = Modifier.padding(bottom = 8.dp).clip(RoundedCornerShape(10.dp)).background(Panel2)
+                    .clickable { DebugLog.i("AI", "страница ключей: ${k.id}"); runCatching { uri.openUri(k.keyPage) } }.padding(12.dp),
+            )
             OutlinedTextField(
-                key, { key = it; report = null }, label = { Text(stringResource(R.string.ai_key)) }, singleLine = true,
+                key, { key = it; report = null; added = false }, label = { Text(stringResource(R.string.ai_key)) }, singleLine = true,
                 visualTransformation = PasswordVisualTransformation(), colors = aiFieldColors(), modifier = Modifier.fillMaxWidth(),
             )
             Text(
@@ -183,9 +199,11 @@ fun AiServicesScreen(
                     .clickable {
                         val why = onAdd(kind, name, key, model, deep, base)
                         report = why
+                        added = why == null
                         if (why == null) { name = ""; key = ""; model = ""; deep = ""; base = "" }
                     }.padding(14.dp),
             )
+            if (added) Text(stringResource(R.string.ai_added), color = Lit, fontFamily = FontFamily.Monospace, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
             report?.asString()?.let { Text("✗ $it", color = ErrorRed, fontFamily = FontFamily.Monospace, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp)) }
             Text(stringResource(R.string.ai_privacy), color = Muted.copy(alpha = 0.8f), fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(top = 12.dp, bottom = 24.dp))
         }

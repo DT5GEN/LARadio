@@ -37,15 +37,16 @@ class Prefs(private val context: Context) : CountrySelection, ListenerPrefs {
 
     private val selectedKey = stringPreferencesKey("selected_regions")
     /** Up to 3 regions shown as tabs, in the order the user picked them. "la" = curated Los Angeles. */
-    override val selectedRegions: Flow<List<String>> = context.settingsStore.data.map { prefs ->
-        (prefs[selectedKey] ?: "la,es,se").split(",").map { it.trim() }.filter { it.isNotEmpty() }.take(3)
-    }
+    override val selectedRegions: Flow<List<String>> = context.settingsStore.data.map(::tabsOf)
+    private fun tabsOf(prefs: androidx.datastore.preferences.core.Preferences): List<String> =
+        prefs[selectedKey]?.split(",")?.map { it.trim() }?.filter { it.isNotEmpty() }?.take(3) ?: DEFAULT_REGIONS
     override suspend fun saveSelectedRegions(ids: List<String>) {
         context.settingsStore.edit { it[selectedKey] = ids.take(3).joinToString(",") }
     }
 
     private val regionKey = stringPreferencesKey("region")
-    override val region: Flow<String> = context.settingsStore.data.map { it[regionKey] ?: "la" }
+    /** The open tab; the first one until another is opened by hand. */
+    override val region: Flow<String> = context.settingsStore.data.map { it[regionKey] ?: tabsOf(it).firstOrNull() ?: DEFAULT_REGIONS.first() }
     override suspend fun saveRegion(id: String) {
         context.settingsStore.edit { it[regionKey] = id }
     }

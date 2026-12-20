@@ -49,16 +49,13 @@ class SavedLyricsViewModel(
 
     private var searchJob: Job? = null
 
-    fun isSaved(song: Song, items: List<SavedLyrics>): Boolean {
-        val key = SavedLyrics.keyOf(song.artist, song.title)
-        return items.any { it.key == key }
-    }
+    fun isSaved(song: Song, items: List<SavedLyrics>): Boolean = SavedLyrics.find(items, song) != null
 
     fun toggleSave(song: Song, lyrics: Lyrics) {
-        val key = SavedLyrics.keyOf(song.artist, song.title)
         viewModelScope.launch(io) {
-            if (library.items.value.any { it.key == key }) {
-                library.remove(key)
+            val kept = SavedLyrics.find(library.items.value, song)
+            if (kept != null) {
+                library.remove(kept.key)
                 DebugLog.i("Lyrics", "убран из сохранённых: ${song.artist} — ${song.title}")
             } else {
                 library.save(SavedLyrics.of(song, lyrics, clock()))

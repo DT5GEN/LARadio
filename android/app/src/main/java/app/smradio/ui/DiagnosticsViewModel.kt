@@ -8,6 +8,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import app.smradio.AppContainer
 import app.smradio.BackgroundPolicy
+import app.smradio.data.DEFAULT_REGIONS
 import app.smradio.data.ScanState
 import app.smradio.data.SettingsRepository
 import app.smradio.data.StationCatalog
@@ -35,7 +36,7 @@ class DiagnosticsViewModel(
     private val shareLogFor: (minutes: Int) -> Unit,
 ) : ViewModel() {
     val scan: StateFlow<ScanState> = scanner.state
-    private var regions: Set<String> = DEFAULT_REGIONS
+    private var regions: Set<String> = DEFAULT_REGIONS.toSet()
 
     init {
         viewModelScope.launch {
@@ -84,7 +85,6 @@ class DiagnosticsViewModel(
     companion object {
         const val FIRST_SCAN_MS = 20_000L
         const val SCAN_EVERY_MS = 15 * 60_000L
-        private val DEFAULT_REGIONS = setOf("la", "es", "se")
 
         fun factory(container: AppContainer, context: Context): ViewModelProvider.Factory = viewModelFactory {
             initializer {

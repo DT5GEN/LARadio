@@ -18,7 +18,10 @@ jobs:
       run:
         working-directory: android
     steps:
+      # the build number is the number of commits (D-174): the whole history is needed
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - uses: gradle/actions/wrapper-validation@v4
 
@@ -38,7 +41,11 @@ jobs:
           KEY_ALIAS: ${{ secrets.SMR_KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.SMR_KEY_PASSWORD }}
         run: |
-          if [ -z "$KEYSTORE_BASE64" ]; then echo "::warning::no signing secrets — the APK will be unsigned"; exit 0; fi
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            # an unsigned APK cannot be installed: never publish one
+            if [ "$GITHUB_REF_TYPE" = "tag" ]; then echo "::error::no signing secrets (docs/RELEASE.md)"; exit 1; fi
+            echo "::warning::no signing secrets — the APK will be unsigned"; exit 0
+          fi
           echo "$KEYSTORE_BASE64" | base64 -d > release.jks
           {
             echo "storeFile=release.jks"
@@ -47,16 +54,37 @@ jobs:
             echo "keyPassword=$KEY_PASSWORD"
           } > keystore.properties
 
+      - name: Release notes
+        if: github.ref_type == 'tag'
+        shell: bash
+        run: |
+          test -f "../docs/releases/$GITHUB_REF_NAME.md" || { echo "::error::write docs/releases/$GITHUB_REF_NAME.md before the tag"; exit 1; }
+
       - name: Build
         shell: bash
         run: |
           set -o pipefail
           name="${GITHUB_REF_NAME#v}"
-          [ "$GITHUB_REF_TYPE" = "tag" ] || name="0.0.0-${GITHUB_SHA::7}"
+          args=(-PversionName="$name")
+          [ "$GITHUB_REF_TYPE" = "tag" ] || args=()
           ./gradlew --no-daemon --stacktrace testDebugUnitTest :core:weather:test :core:lyrics:test :core:ai:test :core:playback:test :core:io:test :core:skins:test \
-            assembleRelease -PversionName="$name" -PversionCode="${GITHUB_RUN_NUMBER}" 2>&1 | tee build.log
+            assembleRelease "${args[@]}" 2>&1 | tee build.log
           mkdir -p out
-          cp app/build/outputs/apk/release/*.apk "out/SantaMonicaRadio-$name.apk"
+          # 0.3.0-531: the same name as in the settings of the app
+          built="$(python3 -c 'import json; print(json.load(open("app/build/outputs/apk/release/output-metadata.json"))["elements"][0]["versionName"])')"
+          cp app/build/outputs/apk/release/*.apk "out/SantaMonicaRadio-$built.apk"
+
+      # Updates install only over the same key: a wrong one in the secrets would cut everybody off from them.
+      - name: Check the signature
+        if: hashFiles('android/keystore.properties') != ''
+        shell: bash
+        env:
+          # the public fingerprint of the release certificate, not a secret
+          CERT_SHA256: 7fd1948a1c09c81a29e9bd7e2e2cfea408eb41784fa3928e1db69d179efcebc0
+        run: |
+          signer="$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)"
+          "$signer" verify --print-certs out/*.apk | tee certs.txt
+          grep -q "certificate SHA-256 digest: $CERT_SHA256" certs.txt || { echo "::error::the APK is signed with another key"; exit 1; }
 
       - name: Mapping (to read obfuscated crash reports)
         uses: actions/upload-artifact@v4
@@ -69,8 +97,12 @@ jobs:
         if: github.ref_type == 'tag'
         uses: softprops/action-gh-release@v2
         with:
+          name: Santa Monica Radio ${{ github.ref_name }}
+          body_path: docs/releases/${{ github.ref_name }}.md
+          # versions 0.x are betas
+          prerelease: ${{ startsWith(github.ref_name, 'v0.') }}
+          fail_on_unmatched_files: true
           files: android/out/*.apk
-          generate_release_notes: true
 
       - name: APK (manual run)
         if: github.ref_type != 'tag'

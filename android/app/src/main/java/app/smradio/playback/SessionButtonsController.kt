@@ -54,7 +54,7 @@ class SessionButtonsController(
                 val txt = when {
                     !radio || key == null -> SessionButtons.Txt.NONE
                     key == b -> SessionButtons.Txt.BUSY
-                    saved.any { it.key == key } -> SessionButtons.Txt.SAVED
+                    SavedLyrics.find(saved, s) != null -> SessionButtons.Txt.SAVED
                     key in m -> SessionButtons.Txt.MISSING
                     else -> SessionButtons.Txt.READY
                 }
