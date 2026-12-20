@@ -232,6 +232,8 @@ class PlaybackService : MediaLibraryService() {
                         autoQuality = settings.quality == QualitySetting.AUTO,
                         now = android.os.SystemClock.elapsedRealtime(),
                     )
+                    // a live station never ends: its server closed the stream (log 20.12 14:38, silence until a press)
+                    Player.STATE_ENDED -> recovery.onStreamFailed(player.playWhenReady, streamCount(), isOnline())
                     else -> recovery.onIdle()
                 }
             )
@@ -243,9 +245,9 @@ class PlaybackService : MediaLibraryService() {
             lastPlayWhenReady = playWhenReady
             val now = android.os.SystemClock.elapsedRealtime()
             if (playWhenReady) liveDelay.onResume(now) else liveDelay.onPause(now)
-            if (playWhenReady) pausedForNetwork = false
+            if (playWhenReady) { pausedForNetwork = false; otherAudio.played() }
             if (!playWhenReady) {
-                // a voice message took the focus: play again when it ends (OtherAudio)
+                // after a voice message or a video the radio plays again, after another player's music it does not (OtherAudio)
                 if (reason == Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS) otherAudio.focusLost(wasPlayWhenReady)
                 execute(recovery.onPaused()) // user paused or sleep timer
                 if (pendingProfile) handler.post { if (pendingProfile && !player.playWhenReady) rebuildPlayer() }
