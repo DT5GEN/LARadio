@@ -154,4 +154,41 @@ class LrclibLyricsTest {
     private companion object {
         const val HOUR = 3_600_000L
     }
+
+    private val radio = Song("Rihanna", "Umbrella")
+
+    @Test fun `a text found for the radio serves the recording of the same length without a network`() {
+        answer(200, record)
+        find(radio)
+        assertEquals("You have my heart", find(Song("Rihanna", "Umbrella", 273))?.lines?.single()?.text)
+        assertEquals(1, asked.size)
+    }
+
+    @Test fun `a text found for a recording serves the radio`() {
+        answer(200, record)
+        find(umbrella)
+        assertEquals("You have my heart", find(radio)?.plain)
+        assertEquals(1, asked.size)
+    }
+
+    @Test fun `another length is asked, and the kept text is the last resort`() {
+        answer(200, record)
+        find(radio)
+        answer(500)
+        assertEquals("You have my heart", find(Song("Rihanna", "Umbrella", 200))?.plain)
+        assertEquals(2, asked.size)
+    }
+
+    @Test fun `only the newest texts are kept`() {
+        val few = LrclibLyrics(http, dir, now = { clock }, keep = 10)
+        for (i in 1..15) {
+            answer(200, record)
+            runBlocking { few.find(Song("Artist", "Song $i")) }
+            dir.listFiles()!!.filter { it.lastModified() > 1_000_000 }.forEach { it.setLastModified(i * 1_000L) }
+        }
+        assertTrue("${dir.listFiles()!!.size}", dir.listFiles()!!.size in 9..10)
+        val before = asked.size
+        runBlocking { few.find(Song("Artist", "Song 15")) }
+        assertEquals("the newest is still there", before, asked.size)
+    }
 }
