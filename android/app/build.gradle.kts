@@ -38,7 +38,7 @@ android {
         targetSdk = 35
         // CI passes the version from the release tag (v0.3.0 → 0.3.0)
         versionCode = buildNumber
-        versionName = "${(project.findProperty("versionName") as String?) ?: "0.3.0"}-$buildNumber"
+        versionName = "${(project.findProperty("versionName") as String?) ?: "0.3.1"}-$buildNumber"
         buildConfigField("String", "COMMIT", "\"$commit\"")
         // the Xray core is ~33 MB per processor: only phones (no x86 emulators)
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
