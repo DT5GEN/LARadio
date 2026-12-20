@@ -1,0 +1,85 @@
+package app.smradio.ui
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import app.smradio.ai.SongPrompts
+import app.smradio.lyrics.Lyrics
+import app.smradio.lyrics.Song
+import app.smradio.playback.rec.Recording
+import app.smradio.ui.nav.Destination
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+/**
+ * The lyrics of what sounds now, over the section screen. While a saved recording plays it is the same page as
+ * from "saved lyrics": "▶ СЛУШАТЬ" plays its paragraphs, and the offset is the recording's own (kept), not the
+ * radio song's.
+ */
+@Composable
+internal fun NowLyricsPage(
+    m: AppModels,
+    playingRec: Recording?,
+    /** there is a text to save (not an instrumental, not empty) */
+    lyricsReady: Boolean,
+    landscape: Boolean,
+    songNow: () -> Song?,
+    position: () -> Long?,
+    playing: () -> Boolean,
+) {
+    val lyricsState by m.lyrics.state.collectAsState()
+    val lyricsOffset by m.lyrics.offsetMs.collectAsState()
+    val listenOffsets by m.listen.offsets.collectAsState()
+    val hints by m.lyrics.hints.collectAsState()
+    val savedLyrics by m.savedLyrics.saved.collectAsState()
+    val translation by m.translation.state.collectAsState()
+    val notes by m.notes.state.collectAsState()
+    val aiConfig by m.ai.config.collectAsState()
+    LyricsScreen(
+        state = lyricsState,
+        offsetMs = playingRec?.let { listenOffsets[it.id] ?: 0L } ?: lyricsOffset,
+        position = position,
+        playing = playing,
+        landscape = landscape,
+        onShift = { d -> if (playingRec != null) m.listen.shift(playingRec.id, d) else m.lyrics.shift(d) },
+        onSetOffset = { v -> if (playingRec != null) m.listen.set(playingRec.id, v) else m.lyrics.setOffset(v) },
+        onRetry = { m.lyrics.load(songNow()) },
+        onBack = m.nav::back,
+        hints = hints,
+        onHintUsed = m.lyrics::hintUsed,
+        listenFrom = playingRec?.let { recordingLabel(it) },
+        listenDurationMs = playingRec?.durationSec?.takeIf { it > 0 }?.let { it * 1000L },
+        onPlayClip = { range -> playingRec?.let { m.player.playClip(it.id, range.startMs, range.endMs) } },
+        saved = lyricsState.song?.takeIf { lyricsReady }?.let { m.savedLyrics.isSaved(it, savedLyrics) },
+        onToggleSave = {
+            val s = lyricsState.song
+            val l = lyricsState.lyrics
+            if (s != null && l != null) m.savedLyrics.toggleSave(s, l)
+        },
+        translation = translation,
+        onBindParagraphs = m.translation::bind,
+        onToggleParagraph = m.translation::toggle,
+        onTranslateAll = m.translation::toggleAll,
+        onLanguage = m.translation::setLanguage,
+        aiReady = aiConfig.profiles.isNotEmpty(), onAddKey = { m.nav.open(Destination.AiServices) },
+        onEngine = m.translation::setEngine,
+        onHintShown = m.translation::hintShown,
+        notes = notes,
+        onNote = { k -> m.notes.explain(k, lyricsState.song, lyricsState.lyrics, translation.language) },
+        onNoteAgain = m.notes::again,
+        onNoteClose = m.notes::close,
+        onNotesSeen = { lyricsState.song?.let { m.notes.check(it, translation.language) } },
+    )
+}
+
+/** Asks the AI about the song; the lyrics go with the question as plain text. */
+internal fun SongNotesViewModel.explain(kind: SongPrompts.Kind, song: Song?, lyrics: Lyrics?, language: String) {
+    if (song != null) request(kind, song, lyrics?.let { x -> x.lines.joinToString("\n") { it.text }.ifBlank { x.plain.orEmpty() } }, language)
+}
+
+/** "POWER 106 · 01.12": which recording the paragraphs of the lyrics play from. */
+internal fun recordingLabel(r: Recording): String {
+    val date = SimpleDateFormat("dd.MM", Locale.getDefault()).format(Date(r.timeMs))
+    return listOf(r.stationName, date).filter { it.isNotBlank() }.joinToString(" · ")
+}

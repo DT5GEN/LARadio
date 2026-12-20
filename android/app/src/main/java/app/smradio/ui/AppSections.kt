@@ -1,0 +1,380 @@
+package app.smradio.ui
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
+import app.smradio.data.Catalog
+import app.smradio.lyrics.RecordingMatch
+import app.smradio.playback.OtherAudio
+import app.smradio.playback.rec.RecPlayState
+import app.smradio.playback.rec.Recording
+import app.smradio.schedule.ScheduledRecordingService
+import app.smradio.skins.HeaderSkin
+import app.smradio.skins.LoadedPhoto
+import app.smradio.ui.nav.BackStack
+import app.smradio.ui.nav.Destination
+import app.smradio.ui.nav.NavViewModel
+
+/** The view models of the main screen, handed to its parts together. */
+internal class AppModels(
+    val player: PlayerViewModel,
+    val settings: SettingsViewModel,
+    val routing: RoutingViewModel,
+    val recordings: RecordingsViewModel,
+    val countries: CountriesViewModel,
+    val lyrics: LyricsViewModel,
+    val savedLyrics: SavedLyricsViewModel,
+    val translation: TranslationViewModel,
+    val listen: ListenViewModel,
+    val notes: SongNotesViewModel,
+    val ai: AiServicesViewModel,
+    val weather: WeatherViewModel,
+    val nav: NavViewModel,
+    val diag: DiagnosticsViewModel,
+)
+
+/** What the section screens share: the back stack, the orientation, the chosen country, the station, the recordings. */
+internal class RootState(
+    val m: AppModels,
+    val nav: BackStack,
+    val landscape: Boolean,
+    /** the whole catalog; [region] has the chosen country's part */
+    val catalog: Catalog,
+    val region: RegionView,
+    val onRegion: (String) -> Unit,
+    val selectedIds: List<String>,
+    val favorites: Set<String>,
+    val ui: PlayerUi,
+    val recordings: List<Recording>,
+    val recPlay: RecPlayState,
+    val recShuffle: Boolean,
+    val weather: WeatherUi,
+    val openOfficial: (String?) -> Unit,
+    val deleteRecording: (Recording) -> Unit,
+) {
+    val open: (Destination) -> Unit = m.nav::open
+    val back: () -> Unit = m.nav::back
+}
+
+/** The experimental looks of the hidden menu. */
+internal data class HiddenLooks(
+    val segments: SegmentStyle,
+    val onSegments: (SegmentStyle) -> Unit,
+    val boost: Boolean,
+    val onBoost: (Boolean) -> Unit,
+    val palette: UiPalette,
+    val onPalette: (UiPalette) -> Unit,
+    val otherAudio: OtherAudio.Mode,
+    val onOtherAudio: (OtherAudio.Mode) -> Unit,
+)
+
+/** The header look with its photos (D-151). */
+internal data class HeaderLook(
+    val ui: HeaderSkinUi,
+    val onSkin: (HeaderSkin) -> Unit,
+    val onRotate: () -> Unit,
+    val onPhoto: (LoadedPhoto) -> Unit,
+)
+
+/** The screen of a section; the station list (by country, or of one genre) is the default. */
+@Composable
+internal fun AppSection(under: Destination?, s: RootState, looks: HiddenLooks, header: HeaderLook) {
+    val m = s.m
+    when (under) {
+        Destination.Countries -> CountriesSection(s)
+        Destination.Schedule -> ScheduleSection(s)
+        Destination.Recordings -> RecordingsSection(s)
+        Destination.SavedLyrics -> SavedLyricsSection(s)
+        Destination.LyricsReader -> LyricsReaderSection(s)
+        Destination.Log -> {
+            val scan by m.diag.scan.collectAsState()
+            DebugScreen(scan = scan, landscape = s.landscape, onBack = s.back, onShare = m.diag::shareLog)
+        }
+        Destination.Forecast -> ForecastScreen(s.weather, onBack = s.back)
+        Destination.WeatherTest -> WeatherTestScreen(s.weather, onSet = m.weather::setTest, onStyle = m.weather::setFrostStyle, onBack = s.back)
+        Destination.AiServices -> AiServicesSection(s)
+        Destination.CountryRules -> CountryRulesSection(s)
+        Destination.Proxy -> ProxySection(s, looks)
+        Destination.Settings -> SettingsSection(s, header)
+        Destination.Eq -> {
+            val eq by m.player.eq.collectAsState()
+            EqScreen(state = eq, onChange = m.player::setEq, onBack = s.back)
+        }
+        else -> StationsSection(s, header)
+    }
+}
+
+@Composable
+private fun CountriesSection(s: RootState) {
+    val vm = s.m.countries
+    val syncInfo by vm.syncInfo.collectAsState()
+    val syncState by vm.syncState.collectAsState()
+    val userMsg by vm.userMsg.collectAsState()
+    val userBusy by vm.userBusy.collectAsState()
+    CountriesScreen(
+        selected = s.selectedIds,
+        info = syncInfo,
+        state = syncState,
+        landscape = s.landscape,
+        onBack = s.back,
+        onToggle = vm::toggleCountry,
+        onSync = vm::syncCountry,
+        onSyncAll = vm::syncAllCountries,
+        userMsg = userMsg,
+        userBusy = userBusy,
+        onAddStation = vm::addManualStation,
+        onImport = vm::importStationsFile,
+        onClearMsg = vm::clearUserMsg,
+    )
+}
+
+@Composable
+private fun ScheduleSection(s: RootState) {
+    val vm = s.m.recordings
+    val plans by vm.plans.collectAsState()
+    val running by vm.running.collectAsState()
+    val context = LocalContext.current
+    ScheduleScreen(
+        plans = plans,
+        catalog = s.catalog,
+        tabs = s.region.tabs,
+        playingRegion = s.catalog.stations.find { it.id == s.ui.stationId }?.region,
+        favorites = s.favorites,
+        landscape = s.landscape,
+        onBack = s.back,
+        onAdd = vm::addPlan,
+        onDelete = vm::deletePlan,
+        onToggle = vm::togglePlan,
+        onUpdate = vm::updatePlan,
+        running = running,
+        onStopRunning = { ScheduledRecordingService.stopAll(context) },
+    )
+}
+
+@Composable
+private fun RecordingsSection(s: RootState) {
+    val vm = s.m.player
+    RecordingsScreen(
+        showPlayer = false,
+        recs = s.recordings,
+        genres = s.catalog.genres,
+        play = s.recPlay,
+        landscape = s.landscape,
+        onBack = s.back,
+        onPlay = vm::playRecording,
+        onToggle = vm::toggleRecPlay,
+        onPrev = vm::previousRec,
+        onNext = vm::nextRec,
+        onSeek = vm::seekRec,
+        onDelete = s.deleteRecording,
+        onSchedule = { s.open(Destination.Schedule) },
+        onLyrics = { s.open(Destination.SavedLyrics) },
+        shuffle = s.recShuffle,
+        onShuffle = vm::setRecShuffle,
+    )
+}
+
+@Composable
+private fun SavedLyricsSection(s: RootState) {
+    val vm = s.m.savedLyrics
+    val saved by vm.saved.collectAsState()
+    val results by vm.results.collectAsState()
+    SavedLyricsScreen(
+        saved = saved,
+        results = results,
+        landscape = s.landscape,
+        onSearch = vm::search,
+        onOpenSaved = { vm.open(it); s.open(Destination.LyricsReader) },
+        onOpenHit = { vm.open(it); s.open(Destination.LyricsReader) },
+        isSaved = { vm.isSaved(it, saved) },
+        onToggleSave = vm::toggleSave,
+        onBack = s.back,
+    )
+}
+
+/** A saved text opened from the list; a saved recording of the song plays its paragraphs. */
+@Composable
+private fun LyricsReaderSection(s: RootState) {
+    val m = s.m
+    val opened by m.savedLyrics.opened.collectAsState()
+    val o = opened
+    if (o == null) {
+        // after process death the opened text is gone: back to the list
+        LaunchedEffect(Unit) { s.back() }
+        return
+    }
+    val savedLyrics by m.savedLyrics.saved.collectAsState()
+    val listenOffsets by m.listen.offsets.collectAsState()
+    val hints by m.lyrics.hints.collectAsState()
+    val notes by m.notes.state.collectAsState()
+    val translation by m.translation.state.collectAsState()
+    val aiConfig by m.ai.config.collectAsState()
+    // a saved recording of this song: a tap on a paragraph plays it from there
+    val rec = remember(o.song, s.recordings) { RecordingMatch.find(o.song, s.recordings) }
+    LyricsScreen(
+        state = LyricsState(song = o.song, lyrics = o.lyrics),
+        offsetMs = rec?.let { listenOffsets[it.id] } ?: 0,
+        position = { rec?.let { r -> m.player.recPlay.value.takeIf { it.id == r.id }?.posMs?.toLong() } },
+        playing = { rec != null && m.player.recPlay.value.let { it.id == rec.id && it.playing } },
+        landscape = s.landscape,
+        onShift = { d -> rec?.let { m.listen.shift(it.id, d) } },
+        onSetOffset = { v -> rec?.let { m.listen.set(it.id, v) } },
+        onRetry = {},
+        onBack = s.back,
+        reader = true,
+        hints = hints,
+        onHintUsed = m.lyrics::hintUsed,
+        listenFrom = rec?.let { recordingLabel(it) },
+        listenDurationMs = rec?.durationSec?.takeIf { it > 0 }?.let { it * 1000L },
+        onPlayClip = { range -> rec?.let { m.player.playClip(it.id, range.startMs, range.endMs) } },
+        notes = notes,
+        onNote = { k -> m.notes.explain(k, o.song, o.lyrics, translation.language) },
+        onNoteAgain = m.notes::again,
+        onNoteClose = m.notes::close,
+        onNotesSeen = { m.notes.check(o.song, translation.language) },
+        saved = m.savedLyrics.isSaved(o.song, savedLyrics),
+        onToggleSave = { m.savedLyrics.toggleSave(o.song, o.lyrics) },
+        translation = translation,
+        onBindParagraphs = m.translation::bind,
+        onToggleParagraph = m.translation::toggle,
+        onTranslateAll = m.translation::toggleAll,
+        onLanguage = m.translation::setLanguage,
+        aiReady = aiConfig.profiles.isNotEmpty(), onAddKey = { s.open(Destination.AiServices) },
+        onEngine = m.translation::setEngine,
+        onHintShown = m.translation::hintShown,
+    )
+}
+
+@Composable
+private fun AiServicesSection(s: RootState) {
+    val vm = s.m.ai
+    val config by vm.config.collectAsState()
+    val tests by vm.tests.collectAsState()
+    AiServicesScreen(
+        config = config, tests = tests,
+        onAdd = vm::add, onRemove = vm::remove, onMove = vm::move, onTest = vm::test, onRoute = vm::cycleRoute,
+        onRouteAll = vm::setRouteAll, onAutoOpen = vm::setAutoOpen,
+        onBack = s.back, showRoutes = s.nav.inHidden,
+    )
+}
+
+@Composable
+private fun CountryRulesSection(s: RootState) {
+    val vm = s.m.routing
+    val config by vm.config.collectAsState()
+    CountryRulesScreen(
+        locked = config.lockedRegions.toSet(), tabs = s.selectedIds, profilesCount = config.profiles.size,
+        onToggle = vm::setCountryLock, onBack = s.back,
+    )
+}
+
+@Composable
+private fun ProxySection(s: RootState, looks: HiddenLooks) {
+    val vm = s.m.routing
+    val config by vm.config.collectAsState()
+    val tests by vm.tests.collectAsState()
+    val aiConfig by s.m.ai.config.collectAsState()
+    ProxyScreen(
+        config = config, tests = tests,
+        onMode = vm::setMode, onImport = vm::importLinks, onRemove = vm::remove, onTest = vm::test,
+        onTestAll = vm::testAll,
+        lockedCount = config.lockedRegions.size,
+        onRules = { s.open(Destination.CountryRules) },
+        aiCount = aiConfig.profiles.size,
+        onAi = { s.open(Destination.AiServices) },
+        onWeatherTest = { s.open(Destination.WeatherTest) },
+        segments = looks.segments,
+        onSegments = looks.onSegments,
+        boost = looks.boost,
+        onBoost = looks.onBoost,
+        palette = looks.palette,
+        onPalette = looks.onPalette,
+        otherAudio = looks.otherAudio,
+        onOtherAudio = looks.onOtherAudio,
+        onBack = s.back,
+    )
+}
+
+@Composable
+private fun SettingsSection(s: RootState, header: HeaderLook) {
+    val vm = s.m.settings
+    val diag = s.m.diag
+    val weather = s.m.weather
+    val settings by vm.settings.collectAsState()
+    val sleepEnd by vm.sleepEnd.collectAsState()
+    val scan by diag.scan.collectAsState()
+    val aiConfig by s.m.ai.config.collectAsState()
+    SettingsScreen(
+        settings = settings,
+        sleepEnd = sleepEnd,
+        onQuality = vm::setQuality,
+        onBuffer = vm::setBuffer,
+        onSleep = vm::setSleepTimer,
+        onCrt = vm::setCrt,
+        onRecMode = vm::setRecMode,
+        scan = scan,
+        onHealthScan = diag::setHealthScan,
+        onHideDead = diag::setHideDead,
+        onScanNow = diag::scanNow,
+        onStopScan = diag::stopScan,
+        onDebug = vm::setDebug,
+        onOpenLog = { s.open(Destination.Log) },
+        onShareLog = diag::shareLog,
+        onCountries = { s.open(Destination.Countries) },
+        onAdmin = { s.open(Destination.Proxy) },
+        onBack = s.back,
+        aiCount = aiConfig.profiles.size,
+        onAi = { s.open(Destination.AiServices) },
+        header = { HeaderSkinSettings(header.ui, header.onSkin) },
+        weather = {
+            WeatherSettings(s.weather, weather::setEnabled, weather::search, weather::pickCity, weather::stepInterval, weather::setGlass)
+        },
+    )
+}
+
+/** The stations of the chosen country by genre, or of one genre. */
+@Composable
+private fun StationsSection(s: RootState, header: HeaderLook) {
+    val vm = s.m.player
+    val genre = s.region.catalog.genres.find { it.id == s.nav.genre }
+    if (genre == null) {
+        val syncState by s.m.countries.syncState.collectAsState()
+        HomeScreen(
+            catalog = s.region.catalog,
+            regions = s.region.tabs,
+            regionId = s.region.regionId,
+            onRegion = s.onRegion,
+            favorites = s.favorites,
+            currentId = s.ui.stationId,
+            landscape = s.landscape,
+            onGenre = { s.open(Destination.Genre(it.id)) },
+            onSettings = { s.open(Destination.Settings) },
+            onCar = { s.open(Destination.Car) },
+            onRecs = { s.open(Destination.Recordings) },
+            onCountries = { s.open(Destination.Countries) },
+            onPlay = { station, list -> vm.play(station, list) },
+            onFavorite = vm::toggleFavorite,
+            onOfficial = s.openOfficial,
+            header = header.ui,
+            onHeaderRotate = header.onRotate,
+            onHeaderPhoto = header.onPhoto,
+            sync = syncState[s.region.regionId] ?: CountrySyncState(),
+            onSync = { s.m.countries.syncCountry(s.region.regionId) },
+        )
+    } else {
+        GenreScreen(
+            genre = genre,
+            landscape = s.landscape,
+            stations = s.region.stations.filter { genre.id in it.genres },
+            favorites = s.favorites,
+            currentId = s.ui.stationId,
+            onBack = s.back,
+            onPlay = { station, list -> vm.play(station, list) },
+            onFavorite = vm::toggleFavorite,
+            onOfficial = s.openOfficial,
+        )
+    }
+}
