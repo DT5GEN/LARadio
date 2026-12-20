@@ -68,6 +68,7 @@ import app.smradio.lyrics.LrcLine
 import app.smradio.lyrics.ParagraphClip
 import app.smradio.lyrics.Paragraphs
 import app.smradio.lyrics.SmoothClock
+import app.smradio.lyrics.TappedClock
 import app.smradio.text.asString
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -129,7 +130,7 @@ fun LyricsScreen(
     var pos by remember { mutableStateOf<Long?>(null) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     // the song began before we connected: a tap on the sung line starts a clock from it (line time, tap moment)
-    var manual by remember(state.song) { mutableStateOf<Pair<Long, Long>?>(null) }
+    var manual by remember(state.song) { mutableStateOf<TappedClock?>(null) }
     // taps translate paragraphs instead of setting the timing (on from the start in the reader)
     var translateMode by rememberSaveable(reader) { mutableStateOf(reader) }
     // the reader with a recording: taps play paragraphs from it, a hold on the sung line sets the offset
@@ -199,6 +200,15 @@ fun LyricsScreen(
         autoHide.tapped(hideClock[0])
         if (landscape) show(autoHide.level, "касание строки: только ряд сдвига")
     }
+    // the clock started by a tap has its own shift: the kept offset belongs to songs whose position is known
+    val shift: (Long) -> Unit = { by ->
+        val tapped = manual
+        if (pos == null && tapped != null) {
+            manual = tapped.shifted(by)
+            DebugLog.i("Lyrics", "сдвиг от касания: ${tapped.shiftMs + by} мс")
+        } else onShift(by)
+    }
+    val shownShift = manual?.takeIf { pos == null }?.shiftMs ?: offsetMs
     // landscape: the controls lie over the text and never move it, so their biggest height is kept once they hide
     var headerH by remember(landscape) { mutableIntStateOf(0) }
     var overlayTopH by remember(landscape) { mutableIntStateOf(0) }
@@ -358,7 +368,7 @@ fun LyricsScreen(
             }
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
-            Column(Modifier.fillMaxSize().padding(top = 10.dp)) {
+            Column(Modifier.fillMaxSize().padding(top = if (landscape) 2.dp else 10.dp)) {
                 // a message instead of the text stands below the controls
                 if (landscape && !hasText && !noteOpen) Spacer(Modifier.height(topPad))
                 if (notes != null && noteOpen) SongNotePanel(notes, onNoteAgain, onNoteClose, Modifier.weight(1f)) else when {
@@ -373,7 +383,7 @@ fun LyricsScreen(
                     lyrics?.instrumental == true -> Note(stringResource(R.string.lyrics_instrumental))
                     lines.isEmpty() -> {
                         if (!landscape) hint()
-                        SyncedLines(textLines, null, now, Modifier.weight(1f), overrides, busyLines, plain = true, bottomPad = footerDp, topPad = topPad, indent = textIndent) { i ->
+                        SyncedLines(textLines, null, now, Modifier.weight(1f), overrides, busyLines, plain = true, bottomPad = footerDp, indent = textIndent) { i ->
                             lineTapped()
                             if (translateMode) paragraphOf[i]?.let(onToggleParagraph)
                         }
@@ -383,13 +393,13 @@ fun LyricsScreen(
                         val tapped = manual
                         val shown = when {
                             heard != null -> heard + offsetMs
-                            tapped != null -> tapped.first + (now - tapped.second)
+                            tapped != null -> tapped.at(now)
                             else -> null
                         }
                         if (!landscape) hint()
                         val holdSung: (Int) -> Unit = { i -> heard?.let { onSetOffset(lines[i].timeMs - it) } }
                         val onHold = if (listening) holdSung else null
-                        SyncedLines(lines, if (reader && !listening) null else shown, now, Modifier.weight(1f), overrides, busyLines, plain = false, onLineHold = onHold, bottomPad = footerDp, follow = playingNow && !translateMode, topPad = topPad, indent = textIndent) { i ->
+                        SyncedLines(lines, if (reader && !listening) null else shown, now, Modifier.weight(1f), overrides, busyLines, plain = false, onLineHold = onHold, bottomPad = footerDp, follow = playingNow && !translateMode, focus = if (landscape) TEXT_FOCUS else null, timing = offsetMs to tapped, indent = textIndent) { i ->
                             lineTapped()
                             val lineAt = lines[i].timeMs
                             when {
@@ -403,7 +413,7 @@ fun LyricsScreen(
                                     onSetOffset(lineAt - heard)
                                     onHintUsed(LyricsHint.TAP)
                                 }
-                                else -> manual = lineAt to System.currentTimeMillis()
+                                else -> manual = TappedClock(lineAt, System.currentTimeMillis())
                             }
                         }
                     }
@@ -428,20 +438,21 @@ fun LyricsScreen(
                     .background(Brush.verticalGradient(0f to Bg.copy(alpha = 0.6f), 0.55f to Bg, 1f to Bg)),
             ) {
                 Dissolving(showShift, dust, up = false) {
-                    Column(Modifier.fillMaxWidth().then(if (landscape) Modifier.keepTaps() else Modifier)) {
+                    // alone over the text in landscape, the row needs a darker ground to be read
+                    Column(Modifier.fillMaxWidth().then(if (landscape) Modifier.background(Bg.copy(alpha = 0.7f)).keepTaps() else Modifier)) {
                         if (lines.isNotEmpty() && (!reader || listening) && !noteOpen) {
                             Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                                ShiftButton(stringResource(R.string.lyrics_minus_big)) { onShift(-BIG_STEP_MS) }
-                                ShiftButton(stringResource(R.string.lyrics_minus_small)) { onShift(-SMALL_STEP_MS) }
+                                ShiftButton(stringResource(R.string.lyrics_minus_big)) { shift(-BIG_STEP_MS) }
+                                ShiftButton(stringResource(R.string.lyrics_minus_small)) { shift(-SMALL_STEP_MS) }
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                     Text(stringResource(R.string.lyrics_shift_label), color = Muted, fontFamily = FontFamily.Monospace, fontSize = 10.sp)
                                     Text(
-                                        stringResource(R.string.lyrics_shift, String.format(Locale.US, "%+.1f", offsetMs / 1000.0)),
+                                        stringResource(R.string.lyrics_shift, String.format(Locale.US, "%+.1f", shownShift / 1000.0)),
                                         color = TextMain, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 13.sp,
                                     )
                                 }
-                                ShiftButton(stringResource(R.string.lyrics_plus_small)) { onShift(SMALL_STEP_MS) }
-                                ShiftButton(stringResource(R.string.lyrics_plus_big)) { onShift(BIG_STEP_MS) }
+                                ShiftButton(stringResource(R.string.lyrics_plus_small)) { shift(SMALL_STEP_MS) }
+                                ShiftButton(stringResource(R.string.lyrics_plus_big)) { shift(BIG_STEP_MS) }
                             }
                         }
                     }
@@ -503,6 +514,9 @@ private const val HIDE_TICK_MS = 100L
 
 /** of the width of the text: about five letters */
 private const val TEXT_INDENT = 0.13f
+
+/** of the height of the text: where the sung line is kept in landscape */
+private const val TEXT_FOCUS = 0.33f
 private const val SMALL_STEP_MS = 500L
 private const val BIG_STEP_MS = 5_000L
 private val CLOSE_DRAG = 96.dp

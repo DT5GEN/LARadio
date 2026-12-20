@@ -1,14 +1,17 @@
 package app.smradio.ui
 
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -16,12 +19,14 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -32,15 +37,26 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.smradio.debug.DebugLog
+import app.smradio.lyrics.LineTracker
 import app.smradio.lyrics.LrcLine
 import app.smradio.lyrics.LyricsSync
 
-/** The lines, the current one large and lit, its neighbours bright, the rest dim. [positionMs] null = no highlight. */
+/**
+ * The lines, the current one large and lit, its neighbours bright, the rest dim. [positionMs] null = no highlight.
+ * A line keeps its height when it lights up (it grows without a new layout), and the text follows the song in one
+ * movement of an exact length: otherwise it jerks down before it goes up.
+ */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun SyncedLines(
@@ -60,26 +76,46 @@ internal fun SyncedLines(
     follow: Boolean = true,
     /** room under the last line for the controls lying over the text */
     bottomPad: androidx.compose.ui.unit.Dp = 0.dp,
-    /** room over the first line for the controls lying over the text; the followed line does not count it */
-    topPad: androidx.compose.ui.unit.Dp = 0.dp,
+    /** where the current line is kept, a share of the height; null: under two lines of one row */
+    focus: Float? = null,
+    /** what the listener sets: the offset, the tapped line; a change of it may light an earlier line at once */
+    timing: Any? = null,
     /** room on the left, a share of the width */
     indent: Float = 0f,
     onLineTap: (Int) -> Unit,
 ) {
-    val current = positionMs?.let { LyricsSync.indexAt(lines, it) } ?: -1
+    val tracker = remember { LineTracker() }
+    val current = tracker.at(lines, positionMs, timing)
+    val exact = positionMs?.let { LyricsSync.indexAt(lines, it) } ?: -1
+    // is the light steady: every change of the line, and every step back that was not followed
+    val log = remember { intArrayOf(-1) }
+    LaunchedEffect(current, exact < current) {
+        if (current != log[0]) DebugLog.i("Lyrics", "строка ${log[0]} → $current (pos $positionMs)")
+        if (exact < current) DebugLog.i("Lyrics", "строка $current удержана: позиция чуть назад (pos $positionMs)")
+        log[0] = current
+    }
     val listState = rememberLazyListState()
     val dragged by listState.interactionSource.collectIsDraggedAsState()
     var touchedAt by remember { mutableLongStateOf(0L) }
     LaunchedEffect(dragged) { if (dragged) touchedAt = System.currentTimeMillis() }
     val following = follow && !dragged && now - touchedAt > PAUSE_AFTER_TOUCH_MS
-    val topPadPx = with(LocalDensity.current) { topPad.roundToPx() }
-    LaunchedEffect(current, following) {
-        // keep two lines of context above the current one
-        if (following && current >= 0) listState.animateScrollToItem((current - 2).coerceAtLeast(0), topPadPx)
-    }
+    val density = LocalDensity.current
+    val measurer = rememberTextMeasurer()
+    val base = LocalTextStyle.current
     BoxWithConstraints(modifier.fillMaxWidth()) {
-    LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(start = maxWidth * indent, top = 8.dp + topPad, bottom = 8.dp + bottomPad)) {
-        itemsIndexed(lines) { i, line ->
+    val startPad = maxWidth * indent
+    // the lit line grows to the right: every line wraps where it would then, so that the rows stay the same
+    val rowWidth = if (plain) maxWidth - startPad else (maxWidth - startPad) / LIT_SCALE
+    val rowWidthPx = with(density) { rowWidth.roundToPx() }.coerceAtLeast(0)
+    val focusPx = with(density) { (focus?.let { maxHeight * it } ?: (EDGE + (LINE_HEIGHT.toDp() + LINE_GAP * 2) * 2)).roundToPx() }
+    LaunchedEffect(current, following, focusPx) {
+        if (!following || current < 0) return@LaunchedEffect
+        val info = listState.layoutInfo
+        val item = info.visibleItemsInfo.firstOrNull { it.index == current }
+        if (item != null) listState.animateScrollBy((item.offset - info.viewportStartOffset - focusPx).toFloat(), tween(FOLLOW_MS, easing = FastOutSlowInEasing))
+        else listState.animateScrollToItem(current, with(density) { EDGE.roundToPx() } - focusPx)
+    }
+    LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(start = startPad, top = EDGE, bottom = EDGE + bottomPad)) {        itemsIndexed(lines) { i, line ->
             val near = current >= 0 && kotlin.math.abs(i - current) <= 2
             val translating = i in busy
             val translatedLine = overrides[i]
@@ -88,8 +124,15 @@ internal fun SyncedLines(
             Box(Modifier.fillMaxWidth()) {
             // a line being translated: a slow oscilloscope wave deep under it
             if (translating) TranslatingWave(Modifier.matchParentSize())
+            val text = translatedLine ?: line.text.ifEmpty { if (plain) "" else "♪" }
+            // bold letters are wider and may need one row more: its room is kept from the start
+            val boldHeight = if (plain) 0.dp else remember(text, rowWidthPx, density, base) {
+                val bold = base.merge(TextStyle(fontSize = LINE_SIZE, lineHeight = LINE_HEIGHT, fontWeight = FontWeight.Bold))
+                with(density) { measurer.measure(text, bold, constraints = Constraints(maxWidth = rowWidthPx)).size.height.toDp() }
+            }
+            val scale by animateFloatAsState(if (i == current) LIT_SCALE else 1f, tween(FOLLOW_MS), label = "lit-line")
             Text(
-                translatedLine ?: line.text.ifEmpty { if (plain) "" else "♪" },
+                text,
                 color = when {
                     translatedLine != null -> if (i == current) Star else Sand
                     i == current -> Lit
@@ -97,11 +140,13 @@ internal fun SyncedLines(
                     current < 0 -> TextMain
                     else -> Muted
                 },
-                fontSize = if (i == current) 21.sp else 17.sp,
-                lineHeight = if (i == current) 28.sp else 24.sp,
+                fontSize = LINE_SIZE,
+                lineHeight = LINE_HEIGHT,
                 fontWeight = if (i == current) FontWeight.Bold else FontWeight.Normal,
                 modifier = Modifier.fillMaxWidth()
-                    .combinedClickable(onLongClick = onLineHold?.let { hold -> { hold(i) } }) { onLineTap(i) }.padding(vertical = if (plain && line.text.isEmpty()) 2.dp else 5.dp),
+                    .combinedClickable(onLongClick = onLineHold?.let { hold -> { hold(i) } }) { onLineTap(i) }.padding(vertical = if (plain && line.text.isEmpty()) 2.dp else LINE_GAP)
+                    .width(rowWidth).heightIn(min = boldHeight)
+                    .graphicsLayer { scaleX = scale; scaleY = scale; transformOrigin = TransformOrigin(0f, 0.5f) },
             )
             }
         }
@@ -139,3 +184,13 @@ private fun TranslatingWave(modifier: Modifier) {
 
 /** manual scrolling pauses following the song for this long */
 private const val PAUSE_AFTER_TOUCH_MS = 5_000L
+
+/** the way to the next line, shorter than most lines are sung */
+private const val FOLLOW_MS = 350
+private val LINE_SIZE = 17.sp
+private val LINE_HEIGHT = 24.sp
+private val LINE_GAP = 5.dp
+private val EDGE = 8.dp
+
+/** the lit line is as big as 21 sp */
+private const val LIT_SCALE = 21f / 17f
