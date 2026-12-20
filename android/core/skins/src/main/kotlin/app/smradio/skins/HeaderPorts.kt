@@ -21,6 +21,18 @@ interface HeaderPhotoSource {
     fun isHere(photo: LoadedPhoto): Boolean
 }
 
+/** Where the short videos of an open photo come from (the app: Wikimedia Commons). */
+interface HeaderVideoSource {
+    /** The videos known without asking the network. */
+    fun saved(): List<HeaderVideo>
+
+    /** Every video there is, asked for when needed. */
+    suspend fun known(): List<HeaderVideo>
+
+    /** Whether a video may be loaded now: not over a network that counts megabytes. */
+    fun allowed(): Boolean
+}
+
 /** Where the chosen header look and the liked photos are kept. */
 interface HeaderSkinStore {
     var headerSkin: HeaderSkin

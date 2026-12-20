@@ -96,9 +96,9 @@
     <string name="header_skin_hint">Фото мест Лос-Анджелеса со свободной лицензией; каждый час — другие.</string>
     <string name="header_skin_loading">Загружаю фото…</string>
     <string name="header_skin_no_photos">Фото пока не загрузились — нужна сеть. Шапка покажет их, когда появится интернет.</string>
-    <string name="header_skin_authors">Авторы фото (%1$d) ▸</string>
-    <string name="header_skin_authors_hide">Авторы фото (%1$d) ▾</string>
-    <string name="header_skin_authors_note">Фото с Wikimedia Commons. Нажмите на строку, чтобы открыть страницу фото с полной лицензией.</string>
+    <string name="header_skin_authors">Авторы фото и видео (%1$d) ▸</string>
+    <string name="header_skin_authors_hide">Авторы фото и видео (%1$d) ▾</string>
+    <string name="header_skin_authors_note">Фото и видео с Wikimedia Commons. Нажмите на строку, чтобы открыть страницу с полной лицензией.</string>
     <string name="settings_crt_car_note">Эффекты работают и в режиме «Машина».</string>
     <string name="settings_section_scan">ПРОВЕРКА СТАНЦИЙ</string>
     <string name="settings_on">Вкл</string>

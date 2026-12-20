@@ -4,8 +4,11 @@ import app.smradio.skins.HeaderPhoto
 import app.smradio.skins.HeaderPhotoSource
 import app.smradio.skins.HeaderSkin
 import app.smradio.skins.HeaderSkinStore
+import app.smradio.skins.HeaderVideo
+import app.smradio.skins.HeaderVideoSource
 import app.smradio.skins.LoadedPhoto
 import app.smradio.skins.PhotoTurn
+import app.smradio.skins.VideoClip
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -57,8 +60,22 @@ class HeaderSkinViewModelTest {
         override fun isHere(photo: LoadedPhoto) = photo.photo.title !in gone
     }
 
+    private val clip = HeaderVideo(VideoClip("v.webm", "Waves", setOf("Венис-Бич"), 0, 10), "https://u/v", "https://c/v", "Ann", "CC0")
+    private var wifi = true
+    private var videoRequests = 0
+    private val videos = object : HeaderVideoSource {
+        override fun saved() = if (videoRequests > 0) listOf(clip) else emptyList()
+        override suspend fun known(): List<HeaderVideo> {
+            videoRequests++
+            if (fail) throw java.io.IOException("offline")
+            return listOf(clip)
+        }
+        override fun allowed() = wifi
+    }
+    private val beach = LoadedPhoto(HeaderPhoto("beach", "Венис-Бич", "u", "p", "a", "CC0"), "/beach")
+
     private fun vm(store: MemoryStore = MemoryStore()) =
-        HeaderSkinViewModel(store, source, io = dispatcher, clock = { now }, random = java.util.Random(1))
+        HeaderSkinViewModel(store, source, videos, io = dispatcher, clock = { now }, random = java.util.Random(1))
 
     @Before fun setUp() = Dispatchers.setMain(dispatcher)
 
@@ -231,6 +248,47 @@ class HeaderSkinViewModelTest {
         gone = setOf("t1")
         bigFails = true
         vm.open(photos[1])
+        assertEquals(null, vm.state.value.viewing)
+    }
+
+    // ---- a short video of the place in the open photo (Wi-Fi only)
+
+    @Test fun `an open photo of a place with a video gets it`() {
+        val vm = vm(MemoryStore(HeaderSkin.POLAROID))
+        assertEquals(0, videoRequests)
+        vm.open(beach)
+        assertEquals(clip, vm.state.value.viewing?.video)
+        assertEquals("/big-beach", vm.state.value.viewing?.largePath)
+        assertTrue(vm.state.value.credits.any { it.pageUrl == "https://c/v" })
+    }
+
+    @Test fun `a place without a video asks for nothing`() {
+        val vm = vm(MemoryStore(HeaderSkin.POLAROID))
+        vm.open(photos[0])
+        assertEquals(null, vm.state.value.viewing?.video)
+        assertEquals(0, videoRequests)
+    }
+
+    @Test fun `on a metered network the photo stays a photo`() {
+        wifi = false
+        val vm = vm(MemoryStore(HeaderSkin.POLAROID))
+        vm.open(beach)
+        assertEquals(null, vm.state.value.viewing?.video)
+        assertEquals(0, videoRequests)
+    }
+
+    @Test fun `a video that does not load leaves the photo`() {
+        val vm = vm(MemoryStore(HeaderSkin.POLAROID))
+        fail = true
+        vm.open(beach)
+        assertEquals(beach, vm.state.value.viewing?.photo)
+        assertEquals(null, vm.state.value.viewing?.video)
+    }
+
+    @Test fun `closing the photo takes the video away`() {
+        val vm = vm(MemoryStore(HeaderSkin.POLAROID))
+        vm.open(beach)
+        vm.close()
         assertEquals(null, vm.state.value.viewing)
     }
 }

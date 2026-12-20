@@ -37,6 +37,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -65,6 +66,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.smradio.skins.CollageLayout
+import app.smradio.skins.HeaderVideo
 import app.smradio.skins.LoadedPhoto
 import app.smradio.skins.PolaroidLayout
 import app.smradio.skins.SlowZoom
@@ -213,10 +215,17 @@ private fun seedOf(photos: List<LoadedPhoto>): Long = photos.joinToString("|") {
 /**
  * A header photo held open big (D-155): a polaroid in the middle of the screen with the photo in its own colours, the
  * place, ♥ and who took it. A tap anywhere (or back) puts it away; the heart takes its own taps. Drawn inside the
- * screen, so the CRT effect lies over it too.
+ * screen, so the CRT effect lies over it too. [videoLayer] draws the video of the place over the photo (D-176) and tells
+ * when it is seen: then its own caption and author are named.
  */
 @Composable
-internal fun PhotoViewer(view: PhotoView?, liked: Set<String>, onLike: () -> Unit, onClose: () -> Unit) {
+internal fun PhotoViewer(
+    view: PhotoView?,
+    liked: Set<String>,
+    onLike: () -> Unit,
+    onClose: () -> Unit,
+    videoLayer: @Composable (HeaderVideo, onPlaying: (Boolean) -> Unit) -> Unit = { _, _ -> },
+) {
     // the last photo stays drawn while the card shrinks away
     var last by remember { mutableStateOf(view) }
     if (view != null) last = view
@@ -227,7 +236,7 @@ internal fun PhotoViewer(view: PhotoView?, liked: Set<String>, onLike: () -> Uni
     ) {
         val shown = last ?: return@AnimatedVisibility
         BackHandler(enabled = view != null, onBack = onClose)
-        Box(
+        BoxWithConstraints(
             Modifier.fillMaxSize().background(Bg.copy(alpha = 0.92f))
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClose),
             contentAlignment = Alignment.Center,
@@ -235,13 +244,18 @@ internal fun PhotoViewer(view: PhotoView?, liked: Set<String>, onLike: () -> Uni
             // the small copy may be gone while the big one is on its way: the card appears with its picture (D-167)
             val small = rememberPhoto(shown.photo.path)
             val big = shown.largePath?.let { rememberPhoto(it) }
-            val image = big ?: small ?: return@Box
+            val image = big ?: small ?: return@BoxWithConstraints
+            val aspect = image.width.toFloat() / image.height.coerceAtLeast(1)
+            // on a lying phone the height decides: the place, the heart and the author stay on the screen
+            val cardWidth = (maxHeight - CARD_MARGIN * 2 - CARD_TEXT).coerceAtLeast(80.dp) * aspect + CARD_PAPER * 2
             Column(
-                Modifier.padding(20.dp).rotate(-1.5f).background(PolaroidPaper)
-                    .padding(start = 10.dp, end = 10.dp, top = 10.dp, bottom = 8.dp),
+                Modifier.padding(CARD_MARGIN).widthIn(max = cardWidth).rotate(-1.5f).background(PolaroidPaper)
+                    .padding(start = CARD_PAPER, end = CARD_PAPER, top = CARD_PAPER, bottom = 8.dp),
             ) {
+                var playing by remember(shown.video) { mutableStateOf(false) }
+                val seen = shown.video?.takeIf { playing }
                 val zoom = rememberSlowZoom(shown.photo.photo.title)
-                Box(Modifier.fillMaxWidth().aspectRatio(image.width.toFloat() / image.height.coerceAtLeast(1)).clipToBounds().testTag(PHOTO_FRAME)) {
+                Box(Modifier.fillMaxWidth().aspectRatio(aspect).clipToBounds().testTag(PHOTO_FRAME)) {
                     Image(
                         image, contentDescription = shown.photo.photo.caption, contentScale = ContentScale.Fit,
                         // read while drawing: the screen is not composed again on every frame
@@ -253,9 +267,11 @@ internal fun PhotoViewer(view: PhotoView?, liked: Set<String>, onLike: () -> Uni
                             translationY = z.dy * size.height
                         },
                     )
+                    // closed: the player goes at once, not after the card has shrunk away
+                    view?.video?.let { videoLayer(it) { on -> playing = on } }
                 }
                 Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(shown.photo.photo.caption, color = PolaroidInk, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                    Text(seen?.let { "▶ " + it.clip.caption } ?: shown.photo.photo.caption, color = PolaroidInk, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 15.sp, modifier = Modifier.weight(1f))
                     val on = shown.photo.photo.title in liked
                     Text(
                         if (on) "♥" else "♡", color = if (on) LikeRed else PolaroidInk, fontSize = 28.sp,
@@ -263,13 +279,18 @@ internal fun PhotoViewer(view: PhotoView?, liked: Set<String>, onLike: () -> Uni
                     )
                 }
                 Text(
-                    "${shown.photo.photo.author} · ${shown.photo.photo.license}", color = PolaroidInk.copy(alpha = 0.7f),
+                    seen?.let { "${it.author} · ${it.license}" } ?: "${shown.photo.photo.author} · ${shown.photo.photo.license}", color = PolaroidInk.copy(alpha = 0.7f),
                     fontFamily = FontFamily.Monospace, fontSize = 10.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
                 )
             }
         }
     }
 }
+
+private val CARD_MARGIN = 20.dp
+private val CARD_PAPER = 10.dp
+/** the paper above the photo and, below it, the line with the heart and two lines for the author */
+private val CARD_TEXT = 100.dp
 
 /** The slow move over the open photo (D-168); it stands still when the phone has animations turned off. */
 @Composable

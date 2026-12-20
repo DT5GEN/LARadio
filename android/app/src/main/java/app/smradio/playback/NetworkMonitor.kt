@@ -22,6 +22,10 @@ class NetworkMonitor(context: Context) {
                 !it.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
         } == true
 
+    /** Wi-Fi and the like, where megabytes are not counted. */
+    val isUnmetered: Boolean
+        get() = isOnline && caps()?.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED) == true
+
     /** System estimate of downstream speed, 0 = unknown. */
     val downKbps: Int get() = caps()?.linkDownstreamBandwidthKbps ?: 0
 
