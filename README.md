@@ -4,6 +4,14 @@
 монитора 80-х (ЭЛТ-эффекты, сегментное табло, столбики эквалайзера), с записью песен из эфира, текстами песен для
 изучения языка и «стеклом по погоде».
 
+## Скачать
+
+**[Последняя версия — на странице Releases](https://github.com/DT5GEN/LARadio/releases)** (бета). Нужен Android 8 или новее.
+
+1. На странице выберите верхнюю версию и в разделе **Assets** скачайте файл `SantaMonicaRadio-….apk`.
+2. Откройте его на телефоне и разрешите установку из этого источника.
+3. Новая версия ставится поверх старой, избранное и записи сохраняются.
+
 > **Как собрать.** Откройте в Android Studio папку **`android`**, а не корень репозитория. Нужна
 > **Android Studio Rabbit 2 (2026.2.2) или новее**: проект на AGP 9.5.3, более старые версии Studio (Quail и раньше,
 > Canary до AGP 9.5) его не открывают и пишут *«The project is using an incompatible version (AGP 9.5.3)»*.
@@ -130,9 +138,9 @@ flowchart LR
 
 ```bash
 cd android
-./gradlew testDebugUnitTest :core:weather:test :core:lyrics:test :core:ai:test :core:playback:test :core:io:test :core:skins:test   # ~890 тестов
+./gradlew testDebugUnitTest :core:weather:test :core:lyrics:test :core:ai:test :core:playback:test :core:io:test :core:skins:test   # ~1100 тестов
 ./gradlew lintDebug          # строгий lint: новое замечание ломает сборку, старые — в app/lint-baseline.xml
-./gradlew assembleDebug      # app/build/outputs/apk/debug/app-debug.apk
+./gradlew assembleDebug      # app/build/outputs/apk/debug/app-debug.apk («SMR DEV», ставится рядом с выпущенной версией)
 ./gradlew koverHtmlReportCoverage   # покрытие тестами: build/reports/kover/htmlCoverage/index.html
 ./gradlew koverVerifyCoverage       # падает, если покрытие модуля ниже его порога
 ```
