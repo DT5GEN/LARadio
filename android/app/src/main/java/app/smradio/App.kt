@@ -130,13 +130,10 @@ class AppContainer(context: Context) {
 
     /** Text block at the top of an exported log: what the app is and in which state it was. */
     fun debugHeader(): String {
-        val v = try {
-            appContext.packageManager.getPackageInfo(appContext.packageName, 0).let { "${it.versionName} (${androidx.core.content.pm.PackageInfoCompat.getLongVersionCode(it)})" }
-        } catch (_: Throwable) { "?" }
         val s = settings.state.value
         val c = catalogRepo.full
         return buildString {
-            appendLine("Приложение: v$v · ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL} · Android ${android.os.Build.VERSION.RELEASE}")
+            appendLine("Приложение: $APP_VERSION · ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL} · Android ${android.os.Build.VERSION.RELEASE}")
             appendLine("Сеть: ${net.describe()}")
             appendLine("Настройки: качество=${s.quality} буфер=${s.buffer} ЭЛТ=${s.crt} REC=${if (s.recMode == 1) "непрерывно" else "один трек"} проверка=${s.healthScan} скрывать=${s.hideDead}")
             appendLine(proxy.summary())

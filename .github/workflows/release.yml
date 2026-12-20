@@ -18,7 +18,10 @@ jobs:
       run:
         working-directory: android
     steps:
+      # the build number is the number of commits (D-174): the whole history is needed
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - uses: gradle/actions/wrapper-validation@v4
 
@@ -62,11 +65,14 @@ jobs:
         run: |
           set -o pipefail
           name="${GITHUB_REF_NAME#v}"
-          [ "$GITHUB_REF_TYPE" = "tag" ] || name="0.0.0-${GITHUB_SHA::7}"
+          args=(-PversionName="$name")
+          [ "$GITHUB_REF_TYPE" = "tag" ] || args=()
           ./gradlew --no-daemon --stacktrace testDebugUnitTest :core:weather:test :core:lyrics:test :core:ai:test :core:playback:test :core:io:test :core:skins:test \
-            assembleRelease -PversionName="$name" -PversionCode="${GITHUB_RUN_NUMBER}" 2>&1 | tee build.log
+            assembleRelease "${args[@]}" 2>&1 | tee build.log
           mkdir -p out
-          cp app/build/outputs/apk/release/*.apk "out/SantaMonicaRadio-$name.apk"
+          # 0.3.0-531: the same name as in the settings of the app
+          built="$(python3 -c 'import json; print(json.load(open("app/build/outputs/apk/release/output-metadata.json"))["elements"][0]["versionName"])')"
+          cp app/build/outputs/apk/release/*.apk "out/SantaMonicaRadio-$built.apk"
 
       # Updates install only over the same key: a wrong one in the secrets would cut everybody off from them.
       - name: Check the signature

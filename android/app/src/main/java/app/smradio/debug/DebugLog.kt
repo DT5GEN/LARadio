@@ -5,6 +5,7 @@ import android.content.Intent
 import android.os.Build
 import android.util.Log
 import androidx.core.content.FileProvider
+import app.smradio.APP_VERSION
 import app.smradio.R
 import java.io.File
 import java.text.SimpleDateFormat
@@ -55,7 +56,7 @@ object DebugLog {
             }
         } catch (_: Throwable) {
         }
-        i("App", "=== запуск приложения · ${Build.MANUFACTURER} ${Build.MODEL} · Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}) ===")
+        i("App", "=== запуск приложения · $APP_VERSION · ${Build.MANUFACTURER} ${Build.MODEL} · Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}) ===")
     }
 
     fun i(tag: String, msg: String) = add(Level.INFO, tag, msg)
