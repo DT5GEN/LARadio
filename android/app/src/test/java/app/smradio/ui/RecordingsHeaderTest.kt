@@ -11,6 +11,7 @@ import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
 import app.smradio.playback.rec.RecPlayState
 import app.smradio.playback.rec.Recording
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -57,6 +58,8 @@ class RecordingsHeaderTest {
         }
         for ((a, b) in chips.map(::box).zipWithNext()) assertTrue("no overlap", a.right <= b.left || a.bottom <= b.top)
         assertTrue("the count is not covered", box("196").right <= box("МИКС").left || box("196").bottom <= box("МИКС").top)
+        // under the title the buttons start where the title starts
+        if (box("МИКС").top >= box("Записи").bottom) assertEquals("aligned", box("Записи").left.value, box("МИКС").left.value, 1f)
     }
 
     @Test fun `on this phone every button is read whole`() = check()
