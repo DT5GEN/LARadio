@@ -140,7 +140,7 @@ flowchart LR
 cd android
 ./gradlew testDebugUnitTest :core:weather:test :core:lyrics:test :core:ai:test :core:playback:test :core:io:test :core:skins:test   # ~1100 тестов
 ./gradlew lintDebug          # строгий lint: новое замечание ломает сборку, старые — в app/lint-baseline.xml
-./gradlew assembleDebug      # app/build/outputs/apk/debug/app-debug.apk («SMR DEV», ставится рядом с выпущенной версией)
+./gradlew assembleDebug      # app/build/outputs/apk/debug/app-debug.apk (с ключом выпуска ставится поверх приложения)
 ./gradlew koverHtmlReportCoverage   # покрытие тестами: build/reports/kover/htmlCoverage/index.html
 ./gradlew koverVerifyCoverage       # падает, если покрытие модуля ниже его порога
 ```

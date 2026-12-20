@@ -335,7 +335,8 @@ EQ не нагружает процессор. Пресеты: «Ровно», �
 - JSON в `filesDir`: `stations-cache.json` и `synced-<cc>.json` (каталог), `user-stations.json`,
   `station-health.json`, `recordings.json` (индекс записей), `plans.json` (расписание), `saved-lyrics.json`,
   `song-notes.json` (ответы ИИ), `ai.json` (ключи ИИ-сервисов), служебные настройки сети.
-- Файлы записей — `Music/SantaMonicaRadio` через MediaStore. Кэш текстов песен — `cacheDir/lyrics`.
+- Файлы записей — `Music/SantaMonicaRadio` через MediaStore. Тексты, найденные раньше, — `noBackupFilesDir/lyrics` (не `cacheDir`: его
+  система чистит, когда память кончается); для играющей песни сначала берётся сохранённый текст (`SavedFirstLyrics`).
 - Ключи ИИ, сетевые настройки и журнал исключены из резервной копии Android (`backup_rules.xml`,
   `data_extraction_rules.xml`).
 
