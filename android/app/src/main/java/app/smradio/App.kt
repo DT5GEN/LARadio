@@ -54,6 +54,9 @@ class AppContainer(context: Context) {
     val settings = SettingsController(app.smradio.data.Settings())
     val sleep = SleepTimer()
     val net = NetworkMonitor(context.applicationContext)
+    /** short videos of some places in an open header photo (D-176), only over Wi-Fi */
+    val headerVideos = app.smradio.skins.CommonsVideoRepository(context.applicationContext, http, unmetered = { net.isUnmetered })
+    val videoPlayers = app.smradio.skins.VideoPlayers(context.applicationContext, http)
     val recordings = RecordingStore(context.applicationContext)
     // a whole-song recording asks the lyrics database how long the song is, to stop near its end when the station
     // sends no next title (D-136); the answer is usually already cached by the lyrics look-ahead

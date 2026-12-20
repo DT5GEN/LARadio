@@ -9,10 +9,15 @@ import app.smradio.debug.DebugLog
 import app.smradio.skins.HeaderPhoto
 import app.smradio.skins.HeaderPhotoSource
 import app.smradio.skins.HeaderSkin
+import app.smradio.skins.CommonsVideos
 import app.smradio.skins.HeaderSkinStore
+import app.smradio.skins.HeaderVideo
+import app.smradio.skins.HeaderVideoSource
+import app.smradio.skins.LaVideos
 import app.smradio.skins.LoadedPhoto
 import app.smradio.skins.PhotoTurn
 import app.smradio.skins.PhotoTurns
+import app.smradio.skins.VideoClip
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -26,8 +31,8 @@ import kotlinx.coroutines.withContext
 import java.util.Calendar
 import java.util.Random
 
-/** A header photo opened big (D-155): the small copy at once, [largePath] when the big one has arrived. */
-data class PhotoView(val photo: LoadedPhoto, val largePath: String? = null)
+/** A header photo opened big (D-155): the small copy at once, [largePath] when the big one has arrived, [video] of the place if it has one. */
+data class PhotoView(val photo: LoadedPhoto, val largePath: String? = null, val video: HeaderVideo? = null)
 
 /**
  * [shown]: the photos in the header now; [credits]: every photo found, for the settings (their licenses ask for it);
@@ -49,6 +54,7 @@ data class HeaderSkinUi(
 class HeaderSkinViewModel(
     private val store: HeaderSkinStore,
     private val source: HeaderPhotoSource,
+    private val videoSource: HeaderVideoSource,
     private val io: CoroutineDispatcher = Dispatchers.IO,
     private val clock: () -> Long = System::currentTimeMillis,
     private val hour: () -> Int = { Calendar.getInstance().get(Calendar.HOUR_OF_DAY) },
@@ -65,6 +71,9 @@ class HeaderSkinViewModel(
     private var triedAt: Long? = null
     private var refilledAt: Long? = null
     private var bigCopy: Job? = null
+    private var video: Job? = null
+    private var videos: List<HeaderVideo> = emptyList()
+    private var lastClip: VideoClip? = null
 
     init {
         rotate()
@@ -135,6 +144,7 @@ class HeaderSkinViewModel(
         }
         if (photos.isNotEmpty()) loaded = photos
         _state.update { it.copy(shown = loaded.filter(source::isHere).take(count)) }
+        if (videos.isEmpty()) videos = io("список видео") { videoSource.saved() }.orEmpty()
         showCredits()
     }
 
@@ -147,7 +157,7 @@ class HeaderSkinViewModel(
     private suspend fun download(photos: List<HeaderPhoto>): List<LoadedPhoto> =
         photos.mapNotNull { p -> io("фото «${p.caption}»") { source.small(p) } }
 
-    private fun showCredits() = _state.update { it.copy(credits = (pool + loaded.map { p -> p.photo }).distinctBy { p -> p.title }) }
+    private fun showCredits() = _state.update { it.copy(credits = (pool + loaded.map { p -> p.photo } + CommonsVideos.credits(videos)).distinctBy { p -> p.title }) }
 
     /** [block] off the main thread; null when it fails. */
     private suspend fun <T> io(what: String, block: suspend () -> T): T? = try {
@@ -168,13 +178,29 @@ class HeaderSkinViewModel(
             val path = io("крупное фото") { source.large(photo.photo) }
             val nothing = path == null && !source.isHere(photo)
             if (nothing) DebugLog.w("Skin", "фото «${photo.photo.caption}» нет на телефоне, закрываю")
-            _state.update { s -> if (s.viewing?.photo == photo) s.copy(viewing = if (nothing) null else PhotoView(photo, path)) else s }
+            _state.update { s -> if (s.viewing?.photo == photo) s.copy(viewing = if (nothing) null else s.viewing.copy(largePath = path)) else s }
             if (nothing) rotate()
         }
+        video?.cancel()
+        video = viewModelScope.launch { findVideo(photo) }
+    }
+
+    /** The open photo of some places comes alive (D-176); without a video it stays a photo with its slow move. */
+    private suspend fun findVideo(photo: LoadedPhoto) {
+        val place = photo.photo.caption
+        if (!LaVideos.has(place)) return DebugLog.i("Skin", "видео места «$place»: нет")
+        if (!videoSource.allowed()) return DebugLog.i("Skin", "видео места «$place»: сеть лимитная или её нет, остаётся фото")
+        videos = io("список видео") { videoSource.known() } ?: return
+        showCredits()
+        val found = CommonsVideos.pick(videos, place, lastClip, random) ?: return DebugLog.w("Skin", "видео места «$place»: найдено 0")
+        lastClip = found.clip
+        DebugLog.i("Skin", "видео места «$place»: ${found.clip.caption}")
+        _state.update { s -> if (s.viewing?.photo == photo) s.copy(viewing = s.viewing.copy(video = found)) else s }
     }
 
     fun close() {
         bigCopy?.cancel()
+        video?.cancel()
         _state.update { it.copy(viewing = null) }
     }
 
@@ -195,7 +221,7 @@ class HeaderSkinViewModel(
         fun countFor(skin: HeaderSkin): Int = if (skin == HeaderSkin.COLLAGE) 4 else 3
 
         fun factory(container: app.smradio.AppContainer): ViewModelProvider.Factory = viewModelFactory {
-            initializer { HeaderSkinViewModel(container.displayPrefs, container.headerPhotos) }
+            initializer { HeaderSkinViewModel(container.displayPrefs, container.headerPhotos, container.headerVideos) }
         }
     }
 }

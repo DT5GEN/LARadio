@@ -43,7 +43,7 @@ object CommonsPhotos {
     /** "File:Pier.jpg" → "Pier.jpg" */
     internal fun title(page: JsonObject): String? = page.text("title")?.removePrefix("File:")
 
-    internal fun info(page: JsonObject): JsonObject? = (page["imageinfo"] as? JsonArray)?.firstOrNull() as? JsonObject
+    internal fun info(page: JsonObject, kind: String = "imageinfo"): JsonObject? = (page[kind] as? JsonArray)?.firstOrNull() as? JsonObject
 
     internal fun meta(info: JsonObject, name: String): String = (info["extmetadata"] as? JsonObject)?.value(name)?.let(::plain) ?: ""
 
@@ -69,9 +69,7 @@ object CommonsPhotos {
         if (url.contains("/thumb/") && thumbWidth.containsMatchIn(url)) url.replace(thumbWidth, "/${widthPx}px-$2") else url
 
     /** "Santa_Monica Ferris.jpg" and "Santa Monica_Ferris.jpg" are the same file. */
-    private fun key(title: String) = title.replace('_', ' ').trim().lowercase()
-
-    private fun JsonObject.text(name: String): String? = (this[name] as? JsonPrimitive)?.takeIf { it.isString }?.content
+    internal fun key(title: String) = title.replace('_', ' ').trim().lowercase()
 
     private fun JsonObject.value(name: String): String? = (this[name] as? JsonObject)?.text("value")
 
@@ -85,3 +83,5 @@ object CommonsPhotos {
         return s.replace(Regex("\\s+"), " ").trim()
     }
 }
+
+internal fun JsonObject.text(name: String): String? = (this[name] as? JsonPrimitive)?.takeIf { it.isString }?.content

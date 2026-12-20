@@ -65,6 +65,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.smradio.skins.CollageLayout
+import app.smradio.skins.HeaderVideo
 import app.smradio.skins.LoadedPhoto
 import app.smradio.skins.PolaroidLayout
 import app.smradio.skins.SlowZoom
@@ -213,10 +214,17 @@ private fun seedOf(photos: List<LoadedPhoto>): Long = photos.joinToString("|") {
 /**
  * A header photo held open big (D-155): a polaroid in the middle of the screen with the photo in its own colours, the
  * place, ♥ and who took it. A tap anywhere (or back) puts it away; the heart takes its own taps. Drawn inside the
- * screen, so the CRT effect lies over it too.
+ * screen, so the CRT effect lies over it too. [videoLayer] draws the video of the place over the photo (D-176) and tells
+ * when it is seen: then its own caption and author are named.
  */
 @Composable
-internal fun PhotoViewer(view: PhotoView?, liked: Set<String>, onLike: () -> Unit, onClose: () -> Unit) {
+internal fun PhotoViewer(
+    view: PhotoView?,
+    liked: Set<String>,
+    onLike: () -> Unit,
+    onClose: () -> Unit,
+    videoLayer: @Composable (HeaderVideo, onPlaying: (Boolean) -> Unit) -> Unit = { _, _ -> },
+) {
     // the last photo stays drawn while the card shrinks away
     var last by remember { mutableStateOf(view) }
     if (view != null) last = view
@@ -240,6 +248,8 @@ internal fun PhotoViewer(view: PhotoView?, liked: Set<String>, onLike: () -> Uni
                 Modifier.padding(20.dp).rotate(-1.5f).background(PolaroidPaper)
                     .padding(start = 10.dp, end = 10.dp, top = 10.dp, bottom = 8.dp),
             ) {
+                var playing by remember(shown.video) { mutableStateOf(false) }
+                val seen = shown.video?.takeIf { playing }
                 val zoom = rememberSlowZoom(shown.photo.photo.title)
                 Box(Modifier.fillMaxWidth().aspectRatio(image.width.toFloat() / image.height.coerceAtLeast(1)).clipToBounds().testTag(PHOTO_FRAME)) {
                     Image(
@@ -253,9 +263,11 @@ internal fun PhotoViewer(view: PhotoView?, liked: Set<String>, onLike: () -> Uni
                             translationY = z.dy * size.height
                         },
                     )
+                    // closed: the player goes at once, not after the card has shrunk away
+                    view?.video?.let { videoLayer(it) { on -> playing = on } }
                 }
                 Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(shown.photo.photo.caption, color = PolaroidInk, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                    Text(seen?.let { "▶ " + it.clip.caption } ?: shown.photo.photo.caption, color = PolaroidInk, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 15.sp, modifier = Modifier.weight(1f))
                     val on = shown.photo.photo.title in liked
                     Text(
                         if (on) "♥" else "♡", color = if (on) LikeRed else PolaroidInk, fontSize = 28.sp,
@@ -263,7 +275,7 @@ internal fun PhotoViewer(view: PhotoView?, liked: Set<String>, onLike: () -> Uni
                     )
                 }
                 Text(
-                    "${shown.photo.photo.author} · ${shown.photo.photo.license}", color = PolaroidInk.copy(alpha = 0.7f),
+                    seen?.let { "${it.author} · ${it.license}" } ?: "${shown.photo.photo.author} · ${shown.photo.photo.license}", color = PolaroidInk.copy(alpha = 0.7f),
                     fontFamily = FontFamily.Monospace, fontSize = 10.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
                 )
             }

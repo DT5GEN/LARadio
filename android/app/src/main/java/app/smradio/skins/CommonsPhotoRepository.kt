@@ -119,6 +119,6 @@ class CommonsPhotoRepository(
         private const val LARGE_PX = 1280
         /** a small copy is 30-60 KB: room for a few hundred */
         private const val SMALL_MAX_BYTES = 16 * 1024 * 1024L
-        private const val USER_AGENT = "SantaMonicaRadio/0.1 (https://github.com/DT5GEN/LARadio)"
+        internal const val USER_AGENT = "SantaMonicaRadio/0.1 (https://github.com/DT5GEN/LARadio)"
     }
 }
