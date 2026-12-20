@@ -7,6 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -119,15 +120,24 @@ fun RecordingsScreen(
                 FilterChip(stringResource(R.string.recs_share), true, Lit) { doShare(recs.filter { it.id in sel }) }
                 FilterChip("✕", false, Muted) { selected = emptySet() }
             }
-        } else Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.Bottom) {
-            Text(stringResource(R.string.recs_title), color = TextMain, fontSize = if (landscape) 22.sp else 28.sp, fontWeight = FontWeight.ExtraBold)
-            Spacer(Modifier.padding(start = 10.dp))
-            Text("${shown.size}", color = Muted, fontFamily = FontFamily.Monospace, fontSize = 14.sp, modifier = Modifier.padding(bottom = 4.dp))
-            Spacer(Modifier.weight(1f))
-            if (onShuffle != null) FilterChip(stringResource(R.string.recs_shuffle), shuffle, Lit) { onShuffle(!shuffle) }
-            if (onShuffle != null) Spacer(Modifier.padding(start = 6.dp))
-            if (onLyrics != null) FilterChip(stringResource(R.string.recs_lyrics), false, Star, onLyrics)
-            if (onSchedule != null) FilterChip(stringResource(R.string.recs_schedule), false, Sand, onSchedule)
+        } else FlowRow(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+            itemVerticalAlignment = Alignment.Bottom,
+        ) {
+            Row(verticalAlignment = Alignment.Bottom) {
+                Text(stringResource(R.string.recs_title), color = TextMain, fontSize = if (landscape) 22.sp else 28.sp, fontWeight = FontWeight.ExtraBold)
+                Spacer(Modifier.padding(start = 10.dp))
+                Text("${shown.size}", color = Muted, fontFamily = FontFamily.Monospace, fontSize = 14.sp, modifier = Modifier.padding(bottom = 4.dp))
+            }
+            // the buttons stand at the right; when the title leaves too little room they go whole to the next line
+            // instead of being squeezed (the last one showed only its clock)
+            Row(Modifier.padding(start = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (onShuffle != null) FilterChip(stringResource(R.string.recs_shuffle), shuffle, Lit) { onShuffle(!shuffle) }
+                if (onLyrics != null) FilterChip(stringResource(R.string.recs_lyrics), false, Star, onLyrics)
+                if (onSchedule != null) FilterChip(stringResource(R.string.recs_schedule), false, Sand, onSchedule)
+            }
         }
 
         if (recs.isEmpty()) {
