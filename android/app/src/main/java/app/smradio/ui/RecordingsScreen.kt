@@ -126,14 +126,15 @@ fun RecordingsScreen(
             verticalArrangement = Arrangement.spacedBy(6.dp),
             itemVerticalAlignment = Alignment.Bottom,
         ) {
-            Row(verticalAlignment = Alignment.Bottom) {
+            // the gap to the buttons is on the title's side, so the buttons moved under it start where it starts
+            Row(Modifier.padding(end = 10.dp), verticalAlignment = Alignment.Bottom) {
                 Text(stringResource(R.string.recs_title), color = TextMain, fontSize = if (landscape) 22.sp else 28.sp, fontWeight = FontWeight.ExtraBold)
                 Spacer(Modifier.padding(start = 10.dp))
                 Text("${shown.size}", color = Muted, fontFamily = FontFamily.Monospace, fontSize = 14.sp, modifier = Modifier.padding(bottom = 4.dp))
             }
             // the buttons stand at the right; when the title leaves too little room they go whole to the next line
             // instead of being squeezed (the last one showed only its clock)
-            Row(Modifier.padding(start = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (onShuffle != null) FilterChip(stringResource(R.string.recs_shuffle), shuffle, Lit) { onShuffle(!shuffle) }
                 if (onLyrics != null) FilterChip(stringResource(R.string.recs_lyrics), false, Star, onLyrics)
                 if (onSchedule != null) FilterChip(stringResource(R.string.recs_schedule), false, Sand, onSchedule)
