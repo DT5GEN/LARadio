@@ -7,9 +7,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import app.smradio.lyrics.LrcLine
 import org.junit.Assert.assertEquals
@@ -87,6 +90,16 @@ class SyncedLinesTest {
         show()
         val stops = (7..17).filter { it % 3 != 0 }.map { go(it); run(1_500); centre(it) }
         for (s in stops) assertEquals("$stops", stops.first(), s, 1.5f)
+    }
+
+    @Test fun `a long lit line fits the width`() {
+        show()
+        go(9)
+        run(1_500)
+        val out = mutableListOf<TextLayoutResult>()
+        compose.onNodeWithText(lines[9].text).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(out) }
+        assertTrue("${out.single().size}", out.single().size.width * 21f / 17f <= 361f)
+        assertTrue("it wraps", out.single().lineCount >= 2)
     }
 
     @Test fun `a line far away is reached too`() {
