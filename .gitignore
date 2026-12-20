@@ -5,6 +5,8 @@ dist/
 keystore.properties
 local.properties
 .gradle/
+# Kotlin compiler daemon sessions and caches
+.kotlin/
 build/
 .idea/
 *.log

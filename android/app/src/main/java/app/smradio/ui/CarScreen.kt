@@ -51,7 +51,8 @@ import app.smradio.text.asString
 /**
  * Car mode: black screen, big targets, NO animation (cheap to mirror over CarLife / Miracast),
  * screen stays on. Portrait: list on top, controls at the bottom.
- * Landscape: list on the left (2/3), controls on the right (1/3), one status line at the very bottom.
+ * Landscape: list on the left (2/3), on the right (1/3) a big clock over the controls; one status line at the very
+ * bottom, the weather in it right under ▶.
  * docs/CONCEPT.md 5.6 / 5.6a.
  */
 @Composable
@@ -110,9 +111,11 @@ fun CarScreen(
                 CarList(Modifier.weight(2f).fillMaxHeight(), catalog, favorites, ui, genre, compact = true, regions = regions, regionId = regionId, onRegion = onRegion, onPlay = onPlay, onGenre = { genreId = it })
                 Column(
                     Modifier.weight(1f).fillMaxHeight().padding(horizontal = 8.dp, vertical = 4.dp),
-                    verticalArrangement = Arrangement.SpaceBetween,
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
+                    // the time on top: in the car it is looked at most; it takes the room the buttons leave and
+                    // shrinks on a low screen, the buttons never move for it
+                    Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { BigClock(most = CAR_CLOCK_HEIGHT) }
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         CarTextButton(if (genre != null) stringResource(R.string.car_genres) else stringResource(R.string.car_exit), { if (genre != null) genreId = null else onExit() })
                         CarTextButton(recLabel, onRec, color = ErrorRed)
@@ -126,19 +129,22 @@ fun CarScreen(
                     }
                 }
             }
-            Row(Modifier.fillMaxWidth().background(Panel).padding(horizontal = 14.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                val lines = rememberMarqueeSequence(if (ui.stationId != null) 2 else 1)
-                MarqueeText(
-                    ui.stationName ?: stringResource(R.string.car_pick_station), color = TextMain, fontSize = 16.sp, fontWeight = FontWeight.Bold,
-                    modifier = Modifier.weight(1f, fill = false), sequence = lines, slot = 0,
-                )
-                if (ui.stationId != null) {
+            Row(Modifier.fillMaxWidth().background(Panel).padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                // the same 2 : 1 as above, so the weather stands right under ▶
+                Row(Modifier.weight(2f).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    val lines = rememberMarqueeSequence(if (ui.stationId != null) 2 else 1)
                     MarqueeText(
-                        "   $sub", color = if (ui.failed || rec.recording) ErrorRed else Lit, fontFamily = FontFamily.Monospace, fontSize = 13.sp,
-                        modifier = Modifier.weight(1f), sequence = lines, slot = 1,
+                        ui.stationName ?: stringResource(R.string.car_pick_station), color = TextMain, fontSize = 16.sp, fontWeight = FontWeight.Bold,
+                        modifier = Modifier.weight(1f, fill = false), sequence = lines, slot = 0,
                     )
+                    if (ui.stationId != null) {
+                        MarqueeText(
+                            "   $sub", color = if (ui.failed || rec.recording) ErrorRed else Lit, fontFamily = FontFamily.Monospace, fontSize = 13.sp,
+                            modifier = Modifier.weight(1f), sequence = lines, slot = 1,
+                        )
+                    }
                 }
-                weather?.invoke()
+                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { weather?.invoke() }
             }
         }
         return
@@ -178,6 +184,9 @@ fun CarScreen(
         }
     }
 }
+
+/** the clock of the car screen in landscape may be higher than ▶ (the column is wider than on the home screen) */
+private val CAR_CLOCK_HEIGHT = 96.dp
 
 @Composable
 private fun CarList(
