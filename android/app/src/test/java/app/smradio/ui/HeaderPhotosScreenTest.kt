@@ -9,7 +9,9 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import app.smradio.skins.HeaderPhoto
 import app.smradio.skins.HeaderSkin
+import app.smradio.skins.HeaderVideo
 import app.smradio.skins.LoadedPhoto
+import app.smradio.skins.VideoClip
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -63,5 +65,31 @@ class HeaderPhotosScreenTest {
         val frame = compose.onNodeWithTag(PHOTO_FRAME, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
         val image = compose.onNodeWithContentDescription("Canals", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
         assertEquals(frame, image)
+    }
+
+    private val video = HeaderVideo(VideoClip("v.webm", "Waves", setOf("Canals"), 0, 10), "https://u/v", "https://c/v", "Ann", "CC BY 3.0")
+
+    /** Opens the photo with [video]; the returned function tells the screen that the video is on (or failed). */
+    private fun openWithVideo(): (Boolean) -> Unit {
+        var tell: (Boolean) -> Unit = {}
+        val view = PhotoView(photo("Canals", onDisk = true), video = video)
+        compose.setContent { PhotoViewer(view, emptySet(), {}, {}, videoLayer = { _, onPlaying -> tell = onPlaying }) }
+        compose.waitUntil(5_000) { count("Canals") == 1 }
+        return { on -> compose.runOnIdle { tell(on) } }
+    }
+
+    @Test fun `until the video plays the photo keeps its own caption`() {
+        openWithVideo()
+        compose.onNodeWithText("Someone · CC0").assertExists()
+        assertEquals(0, count("Waves"))
+    }
+
+    @Test fun `while the video plays its author and licence are named`() {
+        val playing = openWithVideo()
+        playing(true)
+        compose.onNodeWithText("▶ Waves").assertExists()
+        compose.onNodeWithText("Ann · CC BY 3.0").assertExists()
+        playing(false)
+        compose.onNodeWithText("Someone · CC0").assertExists()
     }
 }
