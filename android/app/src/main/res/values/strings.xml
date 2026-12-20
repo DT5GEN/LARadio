@@ -462,7 +462,7 @@
     <string name="ai_key_page">ОТКРЫТЬ СТРАНИЦУ КЛЮЧЕЙ ›</string>
     <string name="ai_added">✓ Сервис добавлен. Нажмите «ПРОВЕРИТЬ» в списке выше, чтобы убедиться, что ключ подошёл.</string>
     <string name="ai_key_window_title">Нужен ключ</string>
-    <string name="ai_key_window_text">Для этого нужен свой ключ ИИ-сервиса (например, Gemini — бесплатный ключ в Google AI Studio). Ключ хранится только на этом телефоне.</string>
+    <string name="ai_key_window_text">Для этого нужен свой ключ ИИ-сервиса (например, OpenRouter — ключ бесплатный). Ключ хранится только на этом телефоне.</string>
     <string name="ai_key_window_plans">Готовый вариант без своего ключа — в планах.</string>
     <string name="ai_key_window_add">ДОБАВИТЬ КЛЮЧ</string>
     <string name="ai_key_window_later">ПОЗЖЕ</string>

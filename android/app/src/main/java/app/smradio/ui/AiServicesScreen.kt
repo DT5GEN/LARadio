@@ -72,7 +72,7 @@ fun AiServicesScreen(
     onBack: () -> Unit,
     showRoutes: Boolean = false,
 ) {
-    var kind by remember { mutableStateOf(AiKinds.GEMINI) }
+    var kind by remember { mutableStateOf(AiKinds.ALL.first().id) }
     var name by remember { mutableStateOf("") }
     var key by remember { mutableStateOf("") }
     var model by remember { mutableStateOf("") }
