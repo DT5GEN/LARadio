@@ -29,6 +29,14 @@ data class SavedLyrics(
     companion object {
         fun keyOf(artist: String, title: String): String = "${artist.trim().lowercase()}|${title.trim().lowercase()}"
 
+        /** The saved text of [song]: under exactly this name, otherwise under another spelling of it ([SongMatch]). */
+        fun find(items: List<SavedLyrics>, song: Song): SavedLyrics? {
+            val key = keyOf(song.artist, song.title)
+            items.firstOrNull { it.key == key }?.let { return it }
+            val want = SongMatch.same(song)
+            return items.filter { SongMatch.same(it.song) == want }.maxByOrNull { it.savedAt }
+        }
+
         fun of(song: Song, lyrics: Lyrics, now: Long) = SavedLyrics(
             keyOf(song.artist, song.title), song.artist, song.title, song.durationSec,
             lyrics.lines.map { SavedLine(it.timeMs, it.text) }, lyrics.plain, now,

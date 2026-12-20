@@ -29,7 +29,7 @@ class LyricsQuickSave(
     /** [meaning] null: not asked (no text). [error] is for the log. */
     data class Result(val text: Text, val meaning: Meaning?, val error: String? = null)
 
-    fun isSaved(song: Song): Boolean = saved.items.value.any { it.key == SavedLyrics.keyOf(song.artist, song.title) }
+    fun isSaved(song: Song): Boolean = SavedLyrics.find(saved.items.value, song) != null
 
     /** Only the text, no AI (D-154: a song recorded again is liked, its text is kept by itself). */
     suspend fun saveText(song: Song): Text = keepText(song).text
@@ -38,8 +38,7 @@ class LyricsQuickSave(
 
     /** The lyrics into the saved ones, unless they are there already. */
     private suspend fun keepText(song: Song): Kept {
-        val key = SavedLyrics.keyOf(song.artist, song.title)
-        saved.items.value.find { it.key == key }?.let { return Kept(Text.ALREADY, it.lyrics) }
+        SavedLyrics.find(saved.items.value, song)?.let { return Kept(Text.ALREADY, it.lyrics) }
         val found = try {
             repo.find(song)
         } catch (e: kotlinx.coroutines.CancellationException) {

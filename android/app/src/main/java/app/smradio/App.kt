@@ -61,7 +61,7 @@ class AppContainer(context: Context) {
         context.applicationContext, recordings, http,
         songLength = { title, done ->
             appScope.launch(kotlinx.coroutines.Dispatchers.IO) {
-                done(try { app.smradio.lyrics.TrackName.parse(title)?.let { lyrics.find(it) }?.songLengthMs() } catch (_: Throwable) { null })
+                done(try { app.smradio.lyrics.TrackName.parse(title)?.let { lrclib.find(it) }?.songLengthMs() } catch (_: Throwable) { null })
             }
         },
         // a song recorded again is liked: its text goes to the saved lyrics, no AI request (D-154)
@@ -76,13 +76,20 @@ class AppContainer(context: Context) {
     val schedule = ScheduleStore(context.applicationContext)
     /** scheduled recordings running now, for the screens (D-135) */
     val runningShows = app.smradio.schedule.RunningShows()
-    private val lrclib = app.smradio.lyrics.LrclibLyrics(http, java.io.File(context.applicationContext.cacheDir, "lyrics"))
-    val lyrics: app.smradio.lyrics.LyricsRepository = lrclib
+    // not the cache folder: on a full phone the system empties it, and the texts are gone when there is no network (D-174)
+    private val lrclib = app.smradio.lyrics.LrclibLyrics(
+        http,
+        java.io.File(context.applicationContext.noBackupFilesDir, "lyrics").also { dir ->
+            if (!dir.exists()) java.io.File(context.applicationContext.cacheDir, "lyrics").renameTo(dir)
+        },
+    )
     val lyricsSearch: app.smradio.lyrics.LyricsSearch = lrclib
     val translator: app.smradio.lyrics.Translator by lazy { app.smradio.lyrics.MlKitTranslator() }
     /** starred lyrics: in files, not cache (the system may clear the cache) */
     val savedLyrics: app.smradio.lyrics.SavedLyricsLibrary =
         app.smradio.lyrics.FileSavedLyricsLibrary(java.io.File(context.applicationContext.filesDir, "saved-lyrics.json"))
+    /** the text of the song that plays: the saved one first, then the database */
+    val lyrics: app.smradio.lyrics.LyricsRepository = app.smradio.lyrics.SavedFirstLyrics(savedLyrics, lrclib)
 
     /** AI services for "the meaning of the song" and "the detailed analysis" (hidden screen; keys only on the phone) */
     val aiConfig: app.smradio.ai.AiConfigStore =
