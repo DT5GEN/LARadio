@@ -48,9 +48,11 @@ class OtherAudioTest {
         assertEquals(Action.RESTORE, o.onChange(Mode.OFF, 1, true, 1_000))
     }
 
-    @Test fun `stored names read back, anything else is ducking`() {
+    @Test fun `stored names read back, anything else is a pause`() {
         assertEquals(Mode.PAUSE, Mode.of("PAUSE"))
-        assertEquals(Mode.DUCK, Mode.of(null))
+        assertEquals(Mode.DUCK, Mode.of("DUCK"))
+        assertEquals(Mode.PAUSE, Mode.of(null))
+        assertEquals(Mode.PAUSE, Mode.of("SOMETHING_OLD"))
     }
 
     @Test fun `a quieter setting ducks to 10 percent`() {

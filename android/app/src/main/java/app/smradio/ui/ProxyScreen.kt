@@ -75,7 +75,7 @@ fun ProxyScreen(
     onBoost: (Boolean) -> Unit = {},
     palette: UiPalette = UiPalette.GREEN,
     onPalette: (UiPalette) -> Unit = {},
-    otherAudio: app.smradio.playback.OtherAudio.Mode = app.smradio.playback.OtherAudio.Mode.DUCK,
+    otherAudio: app.smradio.playback.OtherAudio.Mode = app.smradio.playback.OtherAudio.Mode.PAUSE,
     onOtherAudio: (app.smradio.playback.OtherAudio.Mode) -> Unit = {},
     onBack: () -> Unit,
 ) {
