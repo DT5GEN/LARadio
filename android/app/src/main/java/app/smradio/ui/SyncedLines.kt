@@ -49,10 +49,8 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import app.smradio.debug.DebugLog
 import app.smradio.lyrics.LineTracker
 import app.smradio.lyrics.LrcLine
-import app.smradio.lyrics.LyricsSync
 
 /**
  * The lines, the current one large and lit, its neighbours bright, the rest dim. [positionMs] null = no highlight.
@@ -88,14 +86,6 @@ internal fun SyncedLines(
 ) {
     val tracker = remember { LineTracker() }
     val current = tracker.at(lines, positionMs, timing)
-    val exact = positionMs?.let { LyricsSync.indexAt(lines, it) } ?: -1
-    // is the light steady: every change of the line, and every step back that was not followed
-    val log = remember { intArrayOf(-1) }
-    LaunchedEffect(current, exact < current) {
-        if (current != log[0]) DebugLog.i("Lyrics", "строка ${log[0]} → $current (pos $positionMs)")
-        if (exact < current) DebugLog.i("Lyrics", "строка $current удержана: позиция чуть назад (pos $positionMs)")
-        log[0] = current
-    }
     val listState = rememberLazyListState()
     val dragged by listState.interactionSource.collectIsDraggedAsState()
     var touchedAt by remember { mutableLongStateOf(0L) }
@@ -117,7 +107,8 @@ internal fun SyncedLines(
         if (item != null) listState.animateScrollBy((item.offset - info.viewportStartOffset - focusPx).toFloat(), tween(FOLLOW_MS, easing = FastOutSlowInEasing))
         else listState.animateScrollToItem(current, with(density) { EDGE.roundToPx() } - focusPx)
     }
-    LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(start = startPad, top = EDGE, bottom = EDGE + bottomPad)) {        itemsIndexed(lines) { i, line ->
+    LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(start = startPad, top = EDGE, bottom = EDGE + bottomPad)) {
+        itemsIndexed(lines) { i, line ->
             val near = current >= 0 && kotlin.math.abs(i - current) <= 2
             val translating = i in busy
             val translatedLine = overrides[i]
