@@ -132,7 +132,7 @@ class LyricsViewModel(
         }
 
         fun factory(container: AppContainer, context: Context): ViewModelProvider.Factory = viewModelFactory {
-            initializer { LyricsViewModel(container.lyrics, hintCounter = PrefsHints(context)) }
+            initializer { LyricsViewModel(container.songs.lyrics, hintCounter = PrefsHints(context)) }
         }
     }
 }

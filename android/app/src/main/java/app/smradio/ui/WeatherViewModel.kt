@@ -170,7 +170,7 @@ class WeatherViewModel(
         private const val SEARCH_DELAY_MS = 500L
 
         fun factory(container: AppContainer, context: Context): ViewModelProvider.Factory = viewModelFactory {
-            initializer { WeatherViewModel(OpenMeteoSource(container.http), SharedWeatherPrefs(context)) }
+            initializer { WeatherViewModel(OpenMeteoSource(container.network.http), SharedWeatherPrefs(context)) }
         }
     }
 }

@@ -46,7 +46,7 @@ class BackgroundRecordingService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        val recorder = (application as App).container.recorder
+        val recorder = (application as App).container.recording.recorder
         shown = recorder.state.value.background
         // a foreground service must call startForeground() right away
         try {

@@ -124,7 +124,7 @@ class MainActivity : ComponentActivity() {
                             onOtherAudio = { otherAudio = it; audioPrefs.edit { putString(app.smradio.playback.PlaybackService.OTHER_AUDIO_KEY, it.name) } })
                         // a header photo held open big, over everything but the weather glass (D-155)
                         app.smradio.ui.PhotoViewer(header.viewing, header.liked, headerSkinViewModel::toggleLike, headerSkinViewModel::close) { video, onPlaying ->
-                            app.smradio.ui.PhotoVideo(video, (application as App).container.videoPlayers, onPlaying)
+                            app.smradio.ui.PhotoVideo(video, (application as App).container.header.videoPlayers, onPlaying)
                         }
                         // the weather glass lies over every screen, the settings and the weather test included
                         val weather by weatherViewModel.state.collectAsState()

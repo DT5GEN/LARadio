@@ -89,7 +89,7 @@ class DiagnosticsViewModel(
         fun factory(container: AppContainer, context: Context): ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 DiagnosticsViewModel(
-                    container.health, container.catalogRepo, container.settingsRepository, container.prefs.selectedRegions,
+                    container.health, container.network.catalog, container.settingsRepository, container.prefs.selectedRegions,
                     container.visibility.visible,
                 ) { minutes -> DebugLog.share(context, minutes, container.debugHeader()) }
             }

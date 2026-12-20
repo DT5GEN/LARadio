@@ -73,7 +73,7 @@ class ScheduleFireReceiver : BroadcastReceiver() {
 class ScheduleBootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action == Intent.ACTION_BOOT_COMPLETED) {
-            (context.applicationContext as? App)?.container?.schedule?.armAll()
+            (context.applicationContext as? App)?.container?.recording?.schedule?.armAll()
         }
     }
 }

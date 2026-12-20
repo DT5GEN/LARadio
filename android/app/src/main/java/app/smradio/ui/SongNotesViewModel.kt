@@ -140,7 +140,7 @@ class SongNotesViewModel(
         fun keyOf(kind: SongPrompts.Kind, song: Song, language: String) = app.smradio.ai.SongNoteKey.of(kind, song, language)
 
         fun factory(container: AppContainer): ViewModelProvider.Factory = viewModelFactory {
-            initializer { SongNotesViewModel(container.songExplainer, container.songNotes, autoOpen = { container.aiConfig.config.value.autoOpen }) }
+            initializer { SongNotesViewModel(container.songs.songExplainer, container.songs.songNotes, autoOpen = { container.songs.aiConfig.config.value.autoOpen }) }
         }
     }
 }
