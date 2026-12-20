@@ -124,13 +124,17 @@ internal fun LandscapeShell(
 /**
  * The time as high as the play button and the battery under it: in the car the phone covers the car's own clock and
  * is read from 80-90 cm (the weather is in the status line). The digits shrink when the panel is narrow or low.
+ * The car screen in landscape has it at the top of its right column.
  */
 @Composable
-private fun BigClock() {
+internal fun BigClock(
+    /** the highest the digits may be (the width may make them lower) */
+    most: Dp = CLOCK_HEIGHT,
+) {
     val now = clockAndBattery()
     BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         val wide = maxWidth
-        val high = minOf(CLOCK_HEIGHT, maxHeight - CLOCK_INFO_HEIGHT - 4.dp).coerceAtLeast(CLOCK_LEAST_HEIGHT)
+        val high = minOf(most, maxHeight - CLOCK_INFO_HEIGHT - 4.dp).coerceAtLeast(CLOCK_LEAST_HEIGHT)
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             ClockDigits(now, high, wide)
             Box(Modifier.padding(top = 4.dp).height(CLOCK_INFO_HEIGHT), contentAlignment = Alignment.Center) {

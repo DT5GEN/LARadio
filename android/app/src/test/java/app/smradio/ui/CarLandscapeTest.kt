@@ -11,6 +11,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -124,6 +125,16 @@ class CarLandscapeTest {
     @Test fun `on a very low screen the buttons are not cut`() {
         show()
         buttonsFit()
+    }
+
+    @Config(qualifiers = "w560dp-h320dp-land")
+    @Test fun `on a very low screen the clock stays on the screen and the battery gives way`() {
+        show()
+        val c = clock.getUnclippedBoundsInRoot()
+        assertTrue("on the screen: ${c.top}", c.top >= 0.dp)
+        assertTrue("readable: ${c.height}", c.height >= 18.dp)
+        val battery = compose.onAllNodesWithText("BAT", substring = true).fetchSemanticsNodes()
+        if (battery.isNotEmpty()) assertTrue("the battery is not on exit", box("BAT").bottom <= box("ВЫХОД").top + 0.5.dp)
     }
 
     @Test fun `the first frame after the turn may give no room at all`() {

@@ -159,7 +159,8 @@ fun AppRoot(
             onExit = back,
             landscape = landscape,
             rec = rec, onRec = vm::toggleRecord, onRecs = { open(Destination.CarRecordings) },
-            weather = weatherOf(WeatherSize.CAR),
+            // landscape: big, under ▶, as on the landscape home screen
+            weather = weatherOf(if (landscape) WeatherSize.FAR else WeatherSize.CAR),
         )
         return
     }
