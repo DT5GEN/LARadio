@@ -81,7 +81,7 @@ import kotlinx.coroutines.delay
  * opened); it is smoothed ([SmoothClock]) so the lit line does not hop. A tap on the line being sung sets the
  * timing exactly (with an unknown position it starts a clock from that line). Scrolling by hand stops following
  * for a few seconds. With "Аа ПЕРЕВОД" on, a tap on a paragraph shows its translation and the next tap the original
- * ([TranslationViewModel]); in the reader the translation mode is on from the start.
+ * ([TranslationViewModel]); the mode is off when the page opens, everywhere: a text is opened to be read (D-174).
  */
 @Composable
 fun LyricsScreen(
@@ -128,12 +128,13 @@ fun LyricsScreen(
     val currentPosition by rememberUpdatedState(position)
     val isPlaying by rememberUpdatedState(playing)
     val clock = remember { SmoothClock() }
-    var pos by remember { mutableStateOf<Long?>(null) }
+    // known from the first frame: after a rotation the lit line must not go out and come back
+    var pos by remember { mutableStateOf(clock.update(position(), System.currentTimeMillis(), playing())) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     // the song began before we connected: a tap on the sung line starts a clock from it (line time, tap moment)
     var manual by remember(state.song) { mutableStateOf<TappedClock?>(null) }
-    // taps translate paragraphs instead of setting the timing (on from the start in the reader)
-    var translateMode by rememberSaveable(reader) { mutableStateOf(reader) }
+    // taps translate paragraphs instead of setting the timing
+    var translateMode by rememberSaveable { mutableStateOf(false) }
     // the reader with a recording: taps play paragraphs from it, a hold on the sung line sets the offset
     var listenMode by rememberSaveable { mutableStateOf(false) }
     // the reader with a recording of the song, or the page of a saved recording that plays now
@@ -173,7 +174,7 @@ fun LyricsScreen(
     var controls by remember { mutableStateOf(LyricsControls.ALL) }
     val dust = remember { DustField() }
     val hasText = state.lyrics?.let { it.lines.isNotEmpty() || !it.plain.isNullOrBlank() } == true
-    val hold by rememberUpdatedState(translateMode || noteOpen || listening || !hasText)
+    val hold by rememberUpdatedState(translation?.busy?.isNotEmpty() == true || noteOpen || listening || !hasText)
     // the frame clock: the touches below read it too
     val hideClock = remember { longArrayOf(0L) }
     fun show(level: LyricsControls, why: String) {
