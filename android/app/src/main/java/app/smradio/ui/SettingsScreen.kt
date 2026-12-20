@@ -94,6 +94,9 @@ fun SettingsScreen(
     weather: @Composable () -> Unit = {},
     /** the HEADER section: the look of the home header (its own view model, D-151) */
     header: @Composable () -> Unit = {},
+    /** the user's own keys for the AI functions */
+    aiCount: Int = 0,
+    onAi: () -> Unit = {},
 ) {
     Column(Modifier.fillMaxSize().topInset().padding(horizontal = 16.dp)) {
         // pinned: stays in place while the settings scroll; same action as the system back gesture
@@ -113,6 +116,14 @@ fun SettingsScreen(
             stringResource(R.string.settings_countries_open), color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 14.sp,
             modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Panel2).clickable(onClick = onCountries).padding(14.dp),
         )
+        Spacer(Modifier.height(22.dp))
+
+        Section(stringResource(R.string.ai_section))
+        Text(
+            stringResource(R.string.ai_open) + if (aiCount > 0) "   ✦ $aiCount" else "", color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 14.sp,
+            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Panel2).clickable(onClick = onAi).padding(14.dp),
+        )
+        Hint(stringResource(R.string.ai_open_hint))
         Spacer(Modifier.height(22.dp))
 
         Section(stringResource(R.string.settings_section_weather))

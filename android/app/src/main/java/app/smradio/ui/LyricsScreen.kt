@@ -100,7 +100,7 @@ fun LyricsScreen(
     listenFrom: String? = null,
     listenDurationMs: Long? = null,
     onPlayClip: (ParagraphClip.Range) -> Unit = {},
-    /** "the meaning of the song" / "the detailed analysis"; null: no AI service connected, no buttons */
+    /** "the meaning of the song" / "the detailed analysis"; null: no buttons */
     notes: NoteState? = null,
     onNote: (SongPrompts.Kind) -> Unit = {},
     onNoteAgain: () -> Unit = {},
@@ -116,8 +116,9 @@ fun LyricsScreen(
     onToggleParagraph: (Int) -> Unit = {},
     onTranslateAll: () -> Unit = {},
     onLanguage: (String) -> Unit = {},
-    /** "✦ ИИ" translation is offered (an AI service is connected) */
-    aiTranslate: Boolean = false,
+    /** an AI service is connected; without one the AI buttons explain what is needed ([AiKeyWindow]) */
+    aiReady: Boolean = false,
+    onAddKey: () -> Unit = {},
     onEngine: (String) -> Unit = {},
     onHintShown: () -> Unit = {},
     /** the hints over the text go away once the user has done what they say a couple of times (they take space) */
@@ -141,6 +142,12 @@ fun LyricsScreen(
     val noteOpen = notes?.kind != null
     // back closes the answer first, then the lyrics
     BackHandler(enabled = noteOpen) { onNoteClose() }
+    var needKey by rememberSaveable { mutableStateOf(false) }
+    val askForKey = { DebugLog.i("AI", "нет ключа: показано окно"); needKey = true }
+    if (needKey) AiKeyWindow(
+        onAdd = { DebugLog.i("AI", "окно ключа: добавить"); needKey = false; onAddKey() },
+        onLater = { DebugLog.i("AI", "окно ключа: позже"); needKey = false },
+    )
     // an answer belongs to its song: another song closes it
     val noteSong = state.song
     var lastSong by remember { mutableStateOf(noteSong) }
@@ -309,9 +316,11 @@ fun LyricsScreen(
                         else -> Gem.IDLE
                     }
                 }
+                // an answer kept from before opens without a key
+                val tap = { kind: SongPrompts.Kind -> if (aiReady || gem(kind) == Gem.READY) onNote(kind) else askForKey() }
                 Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    NoteButton(stringResource(R.string.ai_gist), gem(SongPrompts.Kind.GIST), Ruby) { onNote(SongPrompts.Kind.GIST) }
-                    NoteButton(stringResource(R.string.ai_deep), gem(SongPrompts.Kind.DEEP), Lit) { onNote(SongPrompts.Kind.DEEP) }
+                    NoteButton(stringResource(R.string.ai_gist), gem(SongPrompts.Kind.GIST), Ruby) { tap(SongPrompts.Kind.GIST) }
+                    NoteButton(stringResource(R.string.ai_deep), gem(SongPrompts.Kind.DEEP), Lit) { tap(SongPrompts.Kind.DEEP) }
                 }
             }
         }
@@ -336,8 +345,8 @@ fun LyricsScreen(
         }
         val busyLines = remember(translation, paragraphs) { translation?.busy?.flatMap { paragraphs.getOrNull(it).orEmpty() }?.toSet().orEmpty() }
         // the AI services were removed while "✦ ИИ" was chosen: back to the translation on the phone
-        LaunchedEffect(aiTranslate, translation?.engine) {
-            if (!aiTranslate && translation?.engine == TranslationViewModel.ENGINE_AI) onEngine(TranslationViewModel.ENGINE_DEVICE)
+        LaunchedEffect(aiReady, translation?.engine) {
+            if (!aiReady && translation?.engine == TranslationViewModel.ENGINE_AI) onEngine(TranslationViewModel.ENGINE_DEVICE)
         }
         // how translation works: the first times only, until a translation has worked
         val hintNow = remember(translateMode) { translateMode && translation?.hint == true }
@@ -371,7 +380,7 @@ fun LyricsScreen(
             Column(Modifier.fillMaxSize().padding(top = if (landscape) 2.dp else 10.dp)) {
                 // a message instead of the text stands below the controls
                 if (landscape && !hasText && !noteOpen) Spacer(Modifier.height(topPad))
-                if (notes != null && noteOpen) SongNotePanel(notes, onNoteAgain, onNoteClose, Modifier.weight(1f)) else when {
+                if (notes != null && noteOpen) SongNotePanel(notes, { if (aiReady) onNoteAgain() else askForKey() }, onNoteClose, Modifier.weight(1f)) else when {
                     state.song == null -> Note(stringResource(R.string.lyrics_no_song))
                     state.loading -> Note(stringResource(R.string.lyrics_loading))
                     state.error != null -> {
@@ -489,10 +498,12 @@ fun LyricsScreen(
                                 if (translation != null && translateMode) {
                                     LanguageChip(translation.language, onLanguage, cell)
                                     ControlChip(stringResource(R.string.lyrics_all_short), modifier = cell, onClick = onTranslateAll)
-                                    if (aiTranslate) {
-                                        val ai = translation.engine == TranslationViewModel.ENGINE_AI
-                                        ControlChip(stringResource(R.string.lyrics_engine_ai_short), ai, cell) {
-                                            onEngine(if (ai) TranslationViewModel.ENGINE_DEVICE else TranslationViewModel.ENGINE_AI)
+                                    val ai = translation.engine == TranslationViewModel.ENGINE_AI
+                                    ControlChip(stringResource(R.string.lyrics_engine_ai_short), ai, cell) {
+                                        when {
+                                            ai -> onEngine(TranslationViewModel.ENGINE_DEVICE)
+                                            aiReady -> onEngine(TranslationViewModel.ENGINE_AI)
+                                            else -> askForKey()
                                         }
                                     }
                                 }

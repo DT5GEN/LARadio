@@ -30,7 +30,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
-import app.smradio.data.Genre
+import app.smradio.data.DEFAULT_REGIONS
 import app.smradio.data.regionOf
 import app.smradio.debug.DebugLog
 import app.smradio.lyrics.RecordingMatch
@@ -84,7 +84,7 @@ fun AppRoot(
 ) {
     val catalog by vm.catalog.collectAsState()
     val favorites by vm.favorites.collectAsState(initial = emptySet())
-    val savedRegion by vm.region.collectAsState(initial = "la")
+    val savedRegion by vm.region.collectAsState(initial = DEFAULT_REGIONS.first())
     val ui by vm.ui.collectAsState()
     val eq by vm.eq.collectAsState()
     val rec by vm.rec.collectAsState()
@@ -95,7 +95,7 @@ fun AppRoot(
     val proxyTests by routingVm.tests.collectAsState()
     val scan by diagVm.scan.collectAsState()
     val lyricsHints by lyricsVm.hints.collectAsState()
-    val selectedIds by vm.selectedRegions.collectAsState(initial = listOf("la", "es", "se"))
+    val selectedIds by vm.selectedRegions.collectAsState(initial = DEFAULT_REGIONS)
     val syncInfo by countriesVm.syncInfo.collectAsState()
     val syncState by countriesVm.syncState.collectAsState()
     val userMsg by countriesVm.userMsg.collectAsState()
@@ -117,8 +117,6 @@ fun AppRoot(
     val aiConfig by aiVm.config.collectAsState()
     val aiTests by aiVm.tests.collectAsState()
     val weather by weatherVm.state.collectAsState()
-    // the buttons "the meaning" / "the analysis" exist only with at least one AI service connected
-    val notes = noteState.takeIf { aiConfig.profiles.isNotEmpty() }
     val explain: (app.smradio.ai.SongPrompts.Kind, Song?, app.smradio.lyrics.Lyrics?) -> Unit = { kind, song, l ->
         if (song != null) notesVm.request(kind, song, l?.let { x -> x.lines.joinToString("\n") { it.text }.ifBlank { x.plain.orEmpty() } }, translation.language)
     }
@@ -177,7 +175,7 @@ fun AppRoot(
         stations = regionStations,
         genres = catalog.genres.filter { g -> regionStations.any { g.id in it.genres } },
     )
-    val onRegion: (String) -> Unit = { id -> if (id != regionId) { navVm.withoutGenres(); vm.setRegion(id) } }
+    val onRegion: (String) -> Unit = { id -> if (id != regionId) { navVm.withoutGenres(); vm.setRegion(id); countriesVm.syncIfEmpty(id) } }
 
     // the car screen handles back itself (its own genre list, then exit)
     BackHandler(enabled = nav.canGoBack && nav.top != Destination.Car) {
@@ -321,7 +319,7 @@ fun AppRoot(
                         listenFrom = rec?.let { recordingLabel(it) },
                         listenDurationMs = rec?.durationSec?.takeIf { it > 0 }?.let { it * 1000L },
                         onPlayClip = { range -> rec?.let { vm.playClip(it.id, range.startMs, range.endMs) } },
-                        notes = notes,
+                        notes = noteState,
                         onNote = { k -> explain(k, o.song, o.lyrics) },
                         onNoteAgain = notesVm::again,
                         onNoteClose = notesVm::close,
@@ -333,7 +331,7 @@ fun AppRoot(
                         onToggleParagraph = translationVm::toggle,
                         onTranslateAll = translationVm::toggleAll,
                         onLanguage = translationVm::setLanguage,
-                        aiTranslate = aiConfig.profiles.isNotEmpty(),
+                        aiReady = aiConfig.profiles.isNotEmpty(), onAddKey = { open(Destination.AiServices) },
                         onEngine = translationVm::setEngine,
                         onHintShown = translationVm::hintShown,
                     )
@@ -348,7 +346,7 @@ fun AppRoot(
                 AiServicesScreen(
                     config = aiConfig, tests = aiTests,
                     onAdd = aiVm::add, onRemove = aiVm::remove, onMove = aiVm::move, onTest = aiVm::test, onRoute = aiVm::cycleRoute, onRouteAll = aiVm::setRouteAll, onAutoOpen = aiVm::setAutoOpen,
-                    onBack = back,
+                    onBack = back, showRoutes = nav.inHidden,
                 )
             }
             Destination.CountryRules -> {
@@ -398,6 +396,8 @@ fun AppRoot(
                     onCountries = { open(Destination.Countries) },
                     onAdmin = { open(Destination.Proxy) },
                     onBack = back,
+                    aiCount = aiConfig.profiles.size,
+                    onAi = { open(Destination.AiServices) },
                     header = { HeaderSkinSettings(header, onHeaderSkin) },
                     weather = {
                         WeatherSettings(weather, weatherVm::setEnabled, weatherVm::search, weatherVm::pickCity, weatherVm::stepInterval, weatherVm::setGlass)
@@ -427,6 +427,8 @@ fun AppRoot(
                     header = header,
                     onHeaderRotate = onHeaderRotate,
                     onHeaderPhoto = onHeaderPhoto,
+                    sync = syncState[regionId] ?: CountrySyncState(),
+                    onSync = { countriesVm.syncCountry(regionId) },
                 )
             } else {
                 GenreScreen(
@@ -476,10 +478,10 @@ fun AppRoot(
                 onToggleParagraph = translationVm::toggle,
                 onTranslateAll = translationVm::toggleAll,
                 onLanguage = translationVm::setLanguage,
-                aiTranslate = aiConfig.profiles.isNotEmpty(),
+                aiReady = aiConfig.profiles.isNotEmpty(), onAddKey = { open(Destination.AiServices) },
                 onEngine = translationVm::setEngine,
                 onHintShown = translationVm::hintShown,
-                notes = notes,
+                notes = noteState,
                 onNote = { k -> explain(k, lyricsState.song, lyricsState.lyrics) },
                 onNoteAgain = notesVm::again,
                 onNoteClose = notesVm::close,

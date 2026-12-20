@@ -46,7 +46,7 @@ class AiKeyTest {
     @Test fun `without a key the meaning of the song explains what is needed`() {
         lyrics(aiReady = false)
         window(false)
-        compose.onNodeWithText("СМЫСЛ ПЕСНИ").performClick()
+        compose.onNodeWithText("СМЫСЛ ПЕСНИ", substring = true).performClick()
         window(true)
         compose.onNodeWithText("Готовый вариант без своего ключа — в планах.").assertExists()
         compose.onNodeWithText("ПОЗЖЕ").performClick()
@@ -56,7 +56,7 @@ class AiKeyTest {
 
     @Test fun `add a key opens the services`() {
         lyrics(aiReady = false)
-        compose.onNodeWithText("ПОДРОБНЫЙ РАЗБОР").performClick()
+        compose.onNodeWithText("ПОДРОБНЫЙ РАЗБОР", substring = true).performClick()
         compose.onNodeWithText("ДОБАВИТЬ КЛЮЧ").performClick()
         window(false)
         assertEquals(listOf("add key"), events)
@@ -72,7 +72,7 @@ class AiKeyTest {
 
     @Test fun `with a service the buttons work at once`() {
         lyrics(aiReady = true)
-        compose.onNodeWithText("СМЫСЛ ПЕСНИ").performClick()
+        compose.onNodeWithText("СМЫСЛ ПЕСНИ", substring = true).performClick()
         compose.onNodeWithText("ПЕРЕВОД", substring = true).performClick()
         compose.onNodeWithText("✦ ИИ").performClick()
         window(false)
@@ -81,7 +81,7 @@ class AiKeyTest {
 
     @Test fun `an answer kept from before opens without a key`() {
         lyrics(aiReady = false, notes = NoteState(ready = setOf(SongNotesViewModel.keyOf(SongPrompts.Kind.GIST, song, "ru"))))
-        compose.onNodeWithText("СМЫСЛ ПЕСНИ").performClick()
+        compose.onNodeWithText("СМЫСЛ ПЕСНИ", substring = true).performClick()
         window(false)
         assertEquals(listOf(SongPrompts.Kind.GIST.name), events)
     }

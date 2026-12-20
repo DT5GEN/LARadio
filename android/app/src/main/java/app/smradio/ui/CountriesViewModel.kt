@@ -55,6 +55,9 @@ class CountriesViewModel(
 
     fun syncCountry(id: String) { viewModelScope.launch { doSync(id) } }
 
+    /** A tab was opened: the first download may have failed (no network then), so an empty country is tried again. */
+    fun syncIfEmpty(id: String) { if (stations.syncInfo.value[id] == null) syncCountry(id) }
+
     fun syncAllCountries() { viewModelScope.launch { selected.forEach { doSync(it) } } }
 
     /** Tick / untick a country (at most 3, at least 1). A newly ticked country is downloaded right away. */
