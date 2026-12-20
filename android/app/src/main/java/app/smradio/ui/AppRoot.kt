@@ -68,7 +68,7 @@ fun AppRoot(
     palette: UiPalette = UiPalette.GREEN,
     onPalette: (UiPalette) -> Unit = {},
     /** what the radio does when another app plays sound (hidden menu, experimental) */
-    otherAudio: OtherAudio.Mode = OtherAudio.Mode.DUCK,
+    otherAudio: OtherAudio.Mode = OtherAudio.Mode.PAUSE,
     onOtherAudio: (OtherAudio.Mode) -> Unit = {},
     /** the header look with its photos (D-151) */
     header: HeaderSkinUi = HeaderSkinUi(),

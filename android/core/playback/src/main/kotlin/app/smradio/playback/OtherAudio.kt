@@ -19,7 +19,8 @@ class OtherAudio {
         OFF(1f);
 
         companion object {
-            fun of(name: String?): Mode = entries.firstOrNull { it.name == name } ?: DUCK
+            /** with no saved choice the radio pauses: that is what the listener expects; quieter is a choice (D-180) */
+            fun of(name: String?): Mode = entries.firstOrNull { it.name == name } ?: PAUSE
         }
     }
 
