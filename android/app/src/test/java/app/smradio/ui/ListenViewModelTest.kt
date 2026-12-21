@@ -24,10 +24,13 @@ class ListenViewModelTest {
         assertEquals(3_000L, vm.offsets.value["old"])
     }
 
-    @Test fun `a hold on the sung line sets the offset exactly, within two minutes`() {
+    @Test fun `a hold on the sung line sets the offset exactly, within ten minutes`() {
         vm.set("a", 7_250)
         assertEquals(7_250L, vm.offsets.value["a"])
-        vm.set("a", 500_000)
-        assertEquals(120_000L, vm.offsets.value["a"])
+        // a recording may begin near the end of the song
+        vm.set("a", 200_000)
+        assertEquals(200_000L, vm.offsets.value["a"])
+        vm.set("a", 900_000)
+        assertEquals(600_000L, vm.offsets.value["a"])
     }
 }

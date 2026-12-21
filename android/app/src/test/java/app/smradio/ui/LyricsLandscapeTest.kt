@@ -87,6 +87,36 @@ class LyricsLandscapeTest {
         compose.onNodeWithText(tapHint).assertDoesNotExist()
     }
 
+    // ---- the times of the text do not fit the recording (No Doubt, 21.12)
+
+    private val context get() = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+
+    private fun showRecording(durationMs: Long, position: Long? = 2_000, onPlace: ((Long) -> Unit)? = null) = compose.setContent {
+        LyricsScreen(
+            state = state, offsetMs = 0, position = { position }, playing = { true }, landscape = false,
+            onShift = {}, onSetOffset = { offsets += it }, onRetry = {}, onBack = {},
+            listenFrom = "KDAY", listenDurationMs = durationMs, onPlace = onPlace,
+            hints = LyricsHints(tap = LyricsHints.USES, listen = LyricsHints.USES),
+        )
+    }
+
+    @Test fun `singing past the end of the recording is said, also after the hints are gone`() {
+        showRecording(durationMs = 2_500)
+        compose.onNodeWithText(context.getString(app.smradio.R.string.lyrics_times_off)).assertIsDisplayed()
+    }
+
+    @Test fun `a text that fits its recording needs no words about it`() {
+        showRecording(durationMs = 60_000)
+        compose.onNodeWithText(context.getString(app.smradio.R.string.lyrics_times_off)).assertDoesNotExist()
+    }
+
+    @Test fun `in a recording from the middle a tap on the sung line is kept as its place`() {
+        val placed = mutableListOf<Long>()
+        showRecording(durationMs = 60_000, position = null, onPlace = { placed += it })
+        compose.onNodeWithText("Ти сама").performClick()
+        assertEquals(listOf(5_000L), placed)
+    }
+
     /** the page is open and its controls have gone (their dust too) */
     private fun showHidden() {
         compose.mainClock.autoAdvance = false
