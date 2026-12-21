@@ -44,6 +44,12 @@ class SettingsViewModelTest {
         assertEquals(4, settings.saves)
     }
 
+    @Test fun `the lyrics in landscape are big until the listener chooses otherwise`() {
+        assertEquals(true, vm.settings.value.bigLyrics)
+        vm.setBigLyrics(false)
+        assertEquals(false, settings.settings.value.bigLyrics)
+    }
+
     @Test fun `changing one setting keeps the others`() {
         vm.setBuffer(BufferProfile.ROAD)
         vm.setDebug(true)

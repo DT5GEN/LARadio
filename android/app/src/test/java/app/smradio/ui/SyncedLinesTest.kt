@@ -35,11 +35,11 @@ class SyncedLinesTest {
     private val lines = List(40) { LrcLine(it * 4_000L, if (it % 3 == 0) "Line $it goes on and on with many words until it has to wrap" else "Line $it") }
     private var position by mutableStateOf(0L)
 
-    private fun show() {
+    private fun show(zoom: Float = 1f) {
         compose.mainClock.autoAdvance = false
         compose.setContent {
             Box(Modifier.size(360.dp, 340.dp)) {
-                SyncedLines(lines, position, now = 1_000_000L, Modifier.fillMaxSize(), overrides = emptyMap(), busy = emptySet(), plain = false) {}
+                SyncedLines(lines, position, now = 1_000_000L, Modifier.fillMaxSize(), overrides = emptyMap(), busy = emptySet(), plain = false, zoom = zoom) {}
             }
         }
         run(1_000)
@@ -84,6 +84,16 @@ class SyncedLinesTest {
         val after = (2..5).map(::top)
         assertEquals(before.first() - after.first(), before.last() - after.last(), 0.6f)
         assertEquals(before, after)
+    }
+
+    @Test fun `bigger lines keep their places too`() {
+        show(zoom = 1.18f)
+        go(0)
+        run(1_000)
+        val before = (2..5).map(::top)
+        go(1)
+        run(1_000)
+        assertEquals(before, (2..5).map(::top))
     }
 
     @Test fun `the sung line always stands at the same height`() {

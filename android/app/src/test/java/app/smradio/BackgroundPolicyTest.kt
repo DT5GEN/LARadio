@@ -12,10 +12,10 @@ class BackgroundPolicyTest {
         assertFalse(BackgroundPolicy.healthScan(visible = false))
     }
 
-    @Test fun `lyrics are looked up ahead only on screen and not in the car`() {
-        assertTrue(BackgroundPolicy.lyricsAhead(visible = true, inCar = false))
-        assertFalse(BackgroundPolicy.lyricsAhead(visible = false, inCar = false))
-        assertFalse(BackgroundPolicy.lyricsAhead(visible = true, inCar = true))
+    // in the car too (22.12): the button of the lyrics is there only when a text is found
+    @Test fun `lyrics are looked up ahead only on screen`() {
+        assertTrue(BackgroundPolicy.lyricsAhead(visible = true))
+        assertFalse(BackgroundPolicy.lyricsAhead(visible = false))
     }
 
     @Test fun `the player's once-a-second tick slows down when nothing plays and nobody looks`() {
