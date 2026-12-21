@@ -14,6 +14,9 @@ interface HeaderPhotoSource {
     /** [photo] with its small copy on the phone; null when it cannot be had. */
     suspend fun small(photo: HeaderPhoto): LoadedPhoto?
 
+    /** Those of [photos] whose small copy is on the phone already; the network is not asked. */
+    suspend fun onPhone(photos: List<HeaderPhoto>): List<LoadedPhoto>
+
     /** The path of a big copy of [photo] for the full-screen view (D-155); null when it cannot be had. */
     suspend fun large(photo: HeaderPhoto): String?
 
