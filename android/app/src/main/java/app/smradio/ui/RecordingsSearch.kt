@@ -1,5 +1,7 @@
 package app.smradio.ui
 
+import android.view.WindowManager
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -17,8 +19,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -40,7 +44,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -89,13 +92,21 @@ internal fun SearchField(query: String, onSearch: (String?) -> Unit) {
     val keyboard = LocalSoftwareKeyboardController.current
     // the keyboard comes with the magnifier; a query that came through a turn of the phone is only shown
     LaunchedEffect(Unit) { if (query.isEmpty()) { focus.requestFocus(); keyboard?.show() } }
+    // the screen makes room for the keyboard itself: without this the system also slides the whole window up. Only
+    // here: the other screens with fields count on that slide
+    val window = LocalActivity.current?.window
+    DisposableEffect(window) {
+        val before = window?.attributes?.softInputMode
+        window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+        onDispose { if (before != null) window.setSoftInputMode(before) }
+    }
     Row(
         Modifier.fillMaxWidth().background(Panel).border(BorderStroke(1.dp, Line)).padding(start = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         BasicTextField(
             query, { onSearch(it) }, singleLine = true,
-            textStyle = TextStyle(color = TextMain, fontSize = 18.sp, fontWeight = FontWeight.Bold),
+            textStyle = LocalTextStyle.current.copy(color = TextMain, fontSize = 18.sp, fontWeight = FontWeight.Bold),
             cursorBrush = SolidColor(Lit),
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false, imeAction = ImeAction.Search),
             keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
