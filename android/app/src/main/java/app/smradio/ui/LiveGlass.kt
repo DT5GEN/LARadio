@@ -1,0 +1,214 @@
+package app.smradio.ui
+
+import android.animation.ValueAnimator
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameMillis
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.PointerEvent
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerId
+import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.node.PointerInputModifierNode
+import androidx.compose.ui.node.requireDensity
+import androidx.compose.ui.platform.InspectorInfo
+import androidx.compose.ui.unit.IntSize
+import app.smradio.debug.DebugLog
+import app.smradio.weather.GlassTouch
+import app.smradio.weather.LiveDrops
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
+
+/** What lives on the weather glass while the app is used: marks of the finger ([GlassTouch]) and drops ([LiveDrops]). */
+internal class LiveGlass(w: Float, h: Float) {
+    val touch = GlassTouch(w, h)
+    val drops = LiveDrops(w, h)
+
+    /**
+     * Read while drawing, each by its own layer: the running drops change with every frame, the marks of the finger
+     * and all the drops that stand still seldom. Drawing everything every frame cost 2 s of the main thread a minute.
+     */
+    var runTick by mutableIntStateOf(0)
+    var stillTick by mutableIntStateOf(0)
+    private val paths = java.util.IdentityHashMap<LiveDrops.Trail, TrailPath>()
+
+    /** the way of a drop in pixels; a running one is only made longer */
+    fun pathOf(t: LiveDrops.Trail, density: Float): Path {
+        val p = paths.getOrPut(t) { TrailPath() }
+        while (p.used + 1 < t.points.size) {
+            val x = t.points[p.used] * density
+            val y = t.points[p.used + 1] * density
+            if (p.used == 0) p.path.moveTo(x, y) else p.path.lineTo(x, y)
+            p.used += 2
+        }
+        return p.path
+    }
+
+    fun forgetOldPaths() { if (paths.size > drops.trails.size) paths.keys.retainAll { k -> drops.trails.any { it === k } } }
+
+    private class TrailPath { val path = Path(); var used = 0 }
+
+    var finger by mutableStateOf(false)
+    var mask: ImageBitmap? = null
+    var marksChanged = false
+    var frost = 0f
+    var fog = 0f
+}
+
+/**
+ * Runs [live] while the glass is [shown] and the app is on screen: up to 30 frames a second while a finger is on the
+ * glass or a drop runs, otherwise a step a second. With the system's animations off the drops stay still.
+ */
+@Composable
+internal fun LiveGlassFrames(live: LiveGlass, shown: Boolean, frost: Float, fog: Float) {
+    val frostNow by rememberUpdatedState(frost)
+    val fogNow by rememberUpdatedState(fog)
+    val onScreen = LocalOnScreen.current
+    val animated = remember { ValueAnimator.areAnimatorsEnabled() }
+    LaunchedEffect(live, shown) {
+        if (!shown) return@LaunchedEffect
+        var last = withFrameMillis { it }
+        var minute = last
+        var frames = 0
+        var stillAt = last
+        var touches = live.touch.touches
+        var runs = live.drops.runs
+        while (true) {
+            onScreen.awaitOnScreen()
+            live.frost = frostNow
+            live.fog = fogNow
+            if (live.finger || live.drops.moving) delay(FRAME_MS)
+            else withTimeoutOrNull(LiveDrops.SLOW_MS) { snapshotFlow { live.finger }.first { it } }
+            val now = withFrameMillis { it }
+            val dt = now - last
+            last = now
+            val marks = live.touch.frame(dt, live.frost, live.fog) || live.marksChanged
+            if (marks) {
+                live.marksChanged = false
+                live.mask = live.touch.marks.takeIf { !it.isUntouched() }?.let(::maskOf)
+            }
+            live.drops.fog = if (animated) live.fog else 0f
+            val ran = live.drops.moving
+            val stepped = live.drops.step(dt)
+            val runs1 = ran || live.drops.moving
+            if (runs1) live.runTick++
+            // beads and drops taken on the way may show a moment later than the drop that runs
+            if (marks || stepped && (!live.drops.moving || now - stillAt >= STILL_MS)) { live.stillTick++; stillAt = now; live.forgetOldPaths() }
+            if (runs1 || marks || stepped) frames++
+            if (now - minute >= 60_000) {
+                if (live.touch.touches > touches || live.drops.runs > runs) {
+                    DebugLog.i("Glass", "за минуту: касаний ${live.touch.touches - touches}, скатилось капель ${live.drops.runs - runs}, кадров $frames")
+                }
+                minute = now; frames = 0; touches = live.touch.touches; runs = live.drops.runs
+            }
+        }
+    }
+}
+
+/** What stands still over the pictures of the glass, in its layer: old tracks, the finger's marks, the resting drops. */
+internal fun DrawScope.drawStillGlass(live: LiveGlass) {
+    for (t in live.drops.trails) if (t.done) drawTrail(live, t)
+    live.mask?.let { m ->
+        val w = live.touch.marks
+        val size = IntSize((w.cols * w.cell * density).toInt(), (w.rows * w.cell * density).toInt())
+        drawImage(m, dstSize = size, filterQuality = FilterQuality.Medium, blendMode = BlendMode.DstOut)
+    }
+    for (d in live.drops.drops) if (!d.running) drawDrop(d)
+}
+
+/** The drops that run and their tracks: all that is drawn again with every frame. */
+internal fun DrawScope.drawRunningDrops(live: LiveGlass) {
+    for (d in live.drops.drops) if (d.running) {
+        d.trail?.let { drawTrail(live, it) }
+        drawDrop(d)
+    }
+}
+
+private fun DrawScope.drawTrail(live: LiveGlass, t: LiveDrops.Trail) {
+    if (t.points.size < 4) return
+    val path = live.pathOf(t, density)
+    fun stroke(widthDp: Float) = Stroke(widthDp * density, cap = StrokeCap.Round, join = StrokeJoin.Round)
+    // wet edges, then the clear way between them
+    drawPath(path, Color(ICE).copy(alpha = 0.22f * t.clear), style = stroke(t.width * 2 + 1f))
+    drawPath(path, Color.Black.copy(alpha = 0.9f * t.clear), style = stroke(t.width * 2), blendMode = BlendMode.DstOut)
+}
+
+private fun DrawScope.drawDrop(d: LiveDrops.Drop) {
+    val ice = Color(ICE)
+    val c = Offset(d.x * density, d.y * density)
+    val r = d.r * density
+    // the mist is gone where the water is
+    drawCircle(Color.Black.copy(alpha = 0.6f), r, c, blendMode = BlendMode.DstOut)
+    drawCircle(ice.copy(alpha = 0.12f), r, c)
+    drawCircle(ice.copy(alpha = 0.45f), r, c, style = Stroke((r * 0.18f).coerceAtLeast(1f)))
+    drawCircle(ice.copy(alpha = 0.9f), r * 0.26f, Offset(c.x - r * 0.38f, c.y - r * 0.38f))
+}
+
+/** Lets [live] see the finger without taking it: the app under the glass gets the same touches. */
+internal fun Modifier.seesTouches(live: LiveGlass): Modifier = this then SeesTouches(live)
+
+private data class SeesTouches(val live: LiveGlass) : ModifierNodeElement<SeesTouchesNode>() {
+    override fun create() = SeesTouchesNode(live)
+    override fun update(node: SeesTouchesNode) { node.live = live }
+    override fun InspectorInfo.inspectableProperties() { name = "seesTouches" }
+}
+
+private class SeesTouchesNode(var live: LiveGlass) : Modifier.Node(), PointerInputModifierNode {
+    private var id: PointerId? = null
+
+    /** without this the layer on top would keep the touches from everything under it */
+    override fun sharePointerInputWithSiblings() = true
+
+    override fun onPointerEvent(pointerEvent: PointerEvent, pass: PointerEventPass, bounds: IntSize) {
+        if (pass != PointerEventPass.Initial) return
+        val density = requireDensity().density
+        for (c in pointerEvent.changes) {
+            val x = c.position.x / density
+            val y = c.position.y / density
+            when {
+                id == null && c.pressed && !c.previousPressed -> {
+                    id = c.id
+                    if (live.touch.down(x, y, live.fog)) live.marksChanged = true
+                    live.finger = true
+                }
+                c.id != id -> Unit
+                c.pressed -> if (live.touch.move(x, y, live.fog)) live.marksChanged = true
+                else -> lifted()
+            }
+        }
+    }
+
+    override fun onCancelPointerInput() = lifted()
+    override fun onDetach() = lifted()
+
+    private fun lifted() {
+        if (id == null) return
+        id = null
+        live.touch.up()
+        live.finger = false
+    }
+}
+
+/** with the wait for the next frame of the screen: about 30 a second */
+private const val FRAME_MS = 26L
+
+/** while a drop runs, the resting ones are drawn again this often */
+private const val STILL_MS = 300L

@@ -15,15 +15,16 @@ internal const val ICE = 0xFFE1FFEB.toInt()
  * of [app.smradio.weather.FrostCrystals] as thin anti-aliased lines, then a soft copy of them (scaled down and up
  * again — a cheap blur) for the green glow of the screen shining through the ice.
  * [scale]: pixels of the picture per dp (the frost is laid out in dp, so it looks the same on any screen).
+ * [live]: running drops are drawn over the picture ([LiveGlass]), it has none of its own.
  */
-fun renderGlass(w: Int, h: Int, frost: Float, fog: Float, style: app.smradio.weather.FrostStyle, scale: Float): GlassPicture {
+fun renderGlass(w: Int, h: Int, frost: Float, fog: Float, style: app.smradio.weather.FrostStyle, scale: Float, live: Boolean = false): GlassPicture {
     val wDp = w / scale
     val hDp = h / scale
     val cell = 4
     val cols = w / cell + 1
     val rows = h / cell + 1
     val px = IntArray(cols * rows)
-    val drops = if (fog > 0.01f) app.smradio.weather.FogDrops.layout(wDp, hDp, fog, seed = 7) else null
+    val drops = if (fog > 0.01f) app.smradio.weather.FogDrops.layout(wDp, hDp, fog, seed = 7, still = !live) else null
     for (j in 0 until rows) for (i in 0 until cols) {
         val x = i * cell.toFloat()
         val y = j * cell.toFloat()

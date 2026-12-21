@@ -66,9 +66,9 @@ class GlassWipe(val w: Float, val h: Float, val cell: Float = CELL) {
         return changed
     }
 
-    /** Time passes: the ice grows back (all of it over [REGROW_MS]). Returns whether anything changed. */
-    fun regrow(dtMs: Long): Boolean {
-        val step = dtMs / REGROW_MS.toFloat()
+    /** Time passes: the ice grows back (all of it over [fullMs]). Returns whether anything changed. */
+    fun regrow(dtMs: Long, fullMs: Long = REGROW_MS): Boolean {
+        val step = dtMs / fullMs.toFloat()
         var changed = false
         for (k in clear.indices) if (clear[k] > 0f) { clear[k] = max(0f, clear[k] - step); changed = true }
         return changed
