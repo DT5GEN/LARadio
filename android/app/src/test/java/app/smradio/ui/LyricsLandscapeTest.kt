@@ -91,9 +91,9 @@ class LyricsLandscapeTest {
 
     private val context get() = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
 
-    private fun showRecording(durationMs: Long, position: Long? = 2_000, onPlace: ((Long) -> Unit)? = null) = compose.setContent {
+    private fun showRecording(durationMs: Long, position: Long? = 2_000, offsetMs: Long = 0, onPlace: ((Long) -> Unit)? = null) = compose.setContent {
         LyricsScreen(
-            state = state, offsetMs = 0, position = { position }, playing = { true }, landscape = false,
+            state = state, offsetMs = offsetMs, position = { position }, playing = { true }, landscape = false,
             onShift = {}, onSetOffset = { offsets += it }, onRetry = {}, onBack = {},
             listenFrom = "KDAY", listenDurationMs = durationMs, onPlace = onPlace,
             hints = LyricsHints(tap = LyricsHints.USES, listen = LyricsHints.USES),
@@ -103,6 +103,11 @@ class LyricsLandscapeTest {
     @Test fun `singing past the end of the recording is said, also after the hints are gone`() {
         showRecording(durationMs = 2_500)
         compose.onNodeWithText(context.getString(app.smradio.R.string.lyrics_times_off)).assertIsDisplayed()
+    }
+
+    @Test fun `an offset the listener has set is trusted - a station may cut the end of a song`() {
+        showRecording(durationMs = 2_500, offsetMs = 400)
+        compose.onNodeWithText(context.getString(app.smradio.R.string.lyrics_times_off)).assertDoesNotExist()
     }
 
     @Test fun `a text that fits its recording needs no words about it`() {

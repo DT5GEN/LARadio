@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import app.smradio.debug.DebugLog
 import app.smradio.lyrics.PrefsRecOffsets
 import app.smradio.lyrics.RecOffsets
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -22,6 +23,7 @@ class ListenViewModel(private val store: RecOffsets) : ViewModel() {
         val v = offsetMs.coerceIn(-MAX_MS, MAX_MS)
         _offsets.value = _offsets.value + (recordingId to v)
         store.save(recordingId, v)
+        DebugLog.i("Lyrics", "сдвиг записи $recordingId: $v мс")
     }
 
     companion object {

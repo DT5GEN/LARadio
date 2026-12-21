@@ -372,9 +372,10 @@ fun LyricsScreen(
         val footerDp = with(LocalDensity.current) { footerH.toDp() }
         val topPad = with(LocalDensity.current) { overlayTopH.toDp() }
         // the text sings on after the recording has ended: the light and "▶ СЛУШАТЬ" are at a wrong place
-        val timesOff = remember(lines, listenDurationMs, offsetMs) { LyricsFit.runsPast(lines, listenDurationMs, offsetMs) }
+        // (an offset the listener has set is trusted: a station may cut the end of a song)
+        val timesOff = remember(lines, listenDurationMs, offsetMs) { offsetMs == 0L && LyricsFit.runsPast(lines, listenDurationMs, offsetMs) }
         LaunchedEffect(timesOff, state.song) {
-            if (timesOff) DebugLog.w("Lyrics", "время текста не совпадает с записью: запись ${(listenDurationMs ?: 0) / 1000} с, последняя строка на ${lines.last { it.text.isNotBlank() }.timeMs / 1000} с, сдвиг $offsetMs мс")
+            if (timesOff) DebugLog.w("Lyrics", "время текста не совпадает с записью: запись ${(listenDurationMs ?: 0) / 1000} с, последняя строка на ${lines.last { it.text.isNotBlank() }.timeMs / 1000} с")
         }
         val hint: @Composable () -> Unit = {
             if (textLines.isNotEmpty() && !noteOpen) when {
