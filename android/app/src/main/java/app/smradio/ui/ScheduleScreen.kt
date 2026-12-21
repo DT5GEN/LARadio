@@ -105,25 +105,16 @@ fun ScheduleScreen(
 
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().background(Bg)) {
-            if (!landscape) {
-                Text(
-                    if (mode == "list") stringResource(R.string.back_caps) else stringResource(R.string.cancel_back), color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 14.sp,
-                    modifier = Modifier
-                        .topInset()
-                        .padding(horizontal = 8.dp, vertical = 6.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .clickable { if (mode == "list") onBack() else mode = "list" }
-                        .padding(horizontal = 10.dp, vertical = 12.dp),
-                )
+            val title = when (mode) {
+                "pick" -> stringResource(R.string.schedule_pick_title)
+                "form" -> stringResource(if (editingId != null) R.string.schedule_edit_title else R.string.schedule_form_title)
+                else -> stringResource(R.string.schedule_title)
             }
-            Text(
-                when (mode) {
-                    "pick" -> stringResource(R.string.schedule_pick_title)
-                    "form" -> stringResource(if (editingId != null) R.string.schedule_edit_title else R.string.schedule_form_title)
-                    else -> stringResource(R.string.schedule_title)
-                },
-                color = TextMain, fontSize = if (landscape) 22.sp else 28.sp, fontWeight = FontWeight.ExtraBold,
-                modifier = Modifier.padding(horizontal = 16.dp),
+            if (landscape) {
+                Text(title, color = TextMain, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(horizontal = 16.dp))
+            } else ScreenHeader(
+                title, onBack = { if (mode == "list") onBack() else mode = "list" },
+                back = stringResource(if (mode == "list") R.string.back_caps else R.string.cancel_back),
             )
 
             when (mode) {

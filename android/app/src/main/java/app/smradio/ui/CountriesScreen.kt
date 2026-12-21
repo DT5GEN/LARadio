@@ -185,21 +185,11 @@ fun CountriesScreen(
             }
         }
         Column(Modifier.fillMaxWidth().background(HeaderGlass).onSizeChanged { headerPx = it.height }) {
-            if (!landscape) {
-                Text(
-                    stringResource(R.string.back_caps), color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 14.sp,
-                    modifier = Modifier
-                        .topInset()
-                        .padding(start = 8.dp, end = 8.dp, top = 6.dp, bottom = 2.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .clickable(onClick = onBack)
-                        .padding(horizontal = 10.dp, vertical = 12.dp),
-                )
-            }
-            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.countries_title), color = TextMain, fontSize = if (landscape) 22.sp else 28.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
-                FilterChip(stringResource(R.string.countries_update_all), false, Sand, onSyncAll)
-            }
+            val update: @Composable () -> Unit = { FilterChip(stringResource(R.string.countries_update_all), false, Sand, onSyncAll) }
+            if (landscape) Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.countries_title), color = TextMain, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
+                update()
+            } else ScreenHeader(stringResource(R.string.countries_title), onBack, end = update)
             Text(
                 stringResource(R.string.countries_intro),
                 color = Muted, fontFamily = FontFamily.Monospace, fontSize = 12.sp,

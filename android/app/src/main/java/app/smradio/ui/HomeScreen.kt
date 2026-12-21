@@ -228,25 +228,21 @@ internal fun GenreScreen(
     onFavorite: (String) -> Unit,
     onOfficial: (String) -> Unit,
 ) {
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        if (landscape) item {
-            Text(genre.nameRu, color = parseColor(genre.color), fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
-        } else item {
-            Column(Modifier.topInset().padding(top = 8.dp, bottom = 8.dp)) {
-                Text(
-                    T.BACK, color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold,
-                    modifier = Modifier.clickable(onClick = onBack).padding(vertical = 10.dp, horizontal = 4.dp),
-                )
-                Text(genre.nameRu, color = parseColor(genre.color), fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
+    Column(Modifier.fillMaxSize()) {
+        if (!landscape) ScreenHeader(genre.nameRu, onBack, color = parseColor(genre.color))
+        LazyColumn(
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 16.dp, end = 16.dp, top = if (landscape) 8.dp else 0.dp, bottom = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            if (landscape) item {
+                Text(genre.nameRu, color = parseColor(genre.color), fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+            } else item {
                 Text(genre.name, color = Muted, fontFamily = FontFamily.Monospace, fontSize = 12.sp)
             }
-        }
-        items(stations, key = { it.id }) { station ->
-            StationRow(station, station.id == currentId, station.id in favorites, { onPlay(station, stations) }, { onFavorite(station.id) }, { onOfficial(station.id) })
+            items(stations, key = { it.id }) { station ->
+                StationRow(station, station.id == currentId, station.id in favorites, { onPlay(station, stations) }, { onFavorite(station.id) }, { onOfficial(station.id) })
+            }
         }
     }
 }

@@ -63,14 +63,9 @@ fun SavedLyricsScreen(
             if (query.trim() != results.query.trim() || results.error != null) onSearch(query)
         }
     }
-    Column(Modifier.fillMaxSize().background(Bg).topInset().padding(horizontal = 16.dp)) {
-        if (!landscape) {
-            Text(
-                T.BACK_CAPS, color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 14.sp,
-                modifier = Modifier.clickable(onClick = onBack).padding(vertical = 12.dp, horizontal = 4.dp),
-            )
-        }
-        Text(stringResource(R.string.saved_lyrics_title), color = TextMain, fontSize = if (landscape) 22.sp else 28.sp, fontWeight = FontWeight.ExtraBold)
+    Column(Modifier.fillMaxSize().background(Bg).then(if (landscape) Modifier.topInset() else Modifier).padding(horizontal = 16.dp)) {
+        if (!landscape) ScreenHeader(stringResource(R.string.saved_lyrics_title), onBack, Modifier.overMargins(16.dp))
+        else Text(stringResource(R.string.saved_lyrics_title), color = TextMain, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
         // where the texts come from: said once here instead of on every lyrics page
         Text(stringResource(R.string.lyrics_source), color = Muted.copy(alpha = 0.7f), fontFamily = FontFamily.Monospace, fontSize = 10.sp)
         Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

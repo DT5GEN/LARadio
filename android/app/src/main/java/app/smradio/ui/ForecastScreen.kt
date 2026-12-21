@@ -32,12 +32,8 @@ import java.util.Locale
 @Composable
 fun ForecastScreen(state: WeatherUi, onBack: () -> Unit) {
     val parts = listOf(R.string.weather_night, R.string.weather_morning, R.string.weather_day, R.string.weather_evening).map { stringResource(it) }
-    Column(Modifier.fillMaxSize().background(Bg).topInset().padding(horizontal = 16.dp)) {
-        Text(
-            stringResource(R.string.back), color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold,
-            modifier = Modifier.fillMaxWidth().clickable(onClick = onBack).padding(vertical = 12.dp, horizontal = 4.dp),
-        )
-        Text(stringResource(R.string.weather_forecast_title), color = TextMain, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
+    HeadedScreen(stringResource(R.string.weather_forecast_title), onBack, Modifier.background(Bg)) {
+        ScrolledTitle(stringResource(R.string.weather_forecast_title))
         Text(state.city.name, color = Sand, fontFamily = FontFamily.Monospace, fontSize = 13.sp, modifier = Modifier.padding(bottom = 10.dp))
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             for (d in state.weather?.days.orEmpty()) {

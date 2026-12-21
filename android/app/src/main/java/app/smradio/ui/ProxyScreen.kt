@@ -86,13 +86,9 @@ fun ProxyScreen(
     // profiles are hard to get again, so removal always asks first
     var toRemove by remember { mutableStateOf<Int?>(null) }
     val clipboard = LocalClipboardManager.current
-    Column(Modifier.fillMaxSize().topInset().padding(horizontal = 16.dp)) {
-        Text(
-            stringResource(R.string.back), color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold,
-            modifier = Modifier.fillMaxWidth().clickable(onClick = onBack).padding(vertical = 12.dp, horizontal = 4.dp),
-        )
+    HeadedScreen(stringResource(R.string.proxy_title), onBack) {
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
-        Text(stringResource(R.string.proxy_title), color = TextMain, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
+        ScrolledTitle(stringResource(R.string.proxy_title))
         Text(
             stringResource(R.string.proxy_intro),
             color = Muted, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 8.dp, bottom = 14.dp),

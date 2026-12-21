@@ -100,17 +100,11 @@ fun SettingsScreen(
     aiCount: Int = 0,
     onAi: () -> Unit = {},
 ) {
-    Column(Modifier.fillMaxSize().topInset().padding(horizontal = 16.dp)) {
-        // pinned: stays in place while the settings scroll; same action as the system back gesture
-        Text(
-            stringResource(R.string.back), color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold,
-            modifier = Modifier.fillMaxWidth()
-                .clickable { DebugLog.i("UI", "назад: стрелка (настройки)"); onBack() }
-                .padding(vertical = 12.dp, horizontal = 4.dp),
-        )
+    // the top line is pinned: it stays in place while the settings scroll; same action as the system back gesture
+    HeadedScreen(stringResource(R.string.settings_title), onBack = { DebugLog.i("UI", "назад: стрелка (настройки)"); onBack() }) {
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 8.dp)) {
-        Text(stringResource(R.string.settings_title), color = TextMain, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
-        Spacer(Modifier.height(18.dp))
+        ScrolledTitle(stringResource(R.string.settings_title))
+        Spacer(Modifier.height(if (isLandscape()) 18.dp else 8.dp))
 
 
         Section(stringResource(R.string.settings_section_countries))

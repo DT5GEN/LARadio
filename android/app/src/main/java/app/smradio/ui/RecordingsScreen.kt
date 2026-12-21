@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -105,39 +106,52 @@ fun RecordingsScreen(
     val genreName = genres.associate { it.id to it.nameRu }
 
     Column(Modifier.fillMaxSize().background(Bg)) {
-        if (!landscape) {
-            Row(Modifier.fillMaxWidth().topInset().padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    stringResource(R.string.back_caps), color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 14.sp,
-                    modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable(onClick = onBack).padding(horizontal = 10.dp, vertical = 12.dp),
-                )
-            }
+        val chosen = stringResource(R.string.recs_selected, sel.size)
+        val chosenActions: @Composable () -> Unit = {
+            FilterChip(stringResource(R.string.recs_select_all), false, Sand) { selected = shown.map { it.id }.toSet() }
+            FilterChip(stringResource(R.string.recs_share), true, Lit) { doShare(recs.filter { it.id in sel }) }
         }
-        if (selecting) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(stringResource(R.string.recs_selected, sel.size), color = TextMain, fontSize = if (landscape) 18.sp else 22.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
-                FilterChip(stringResource(R.string.recs_select_all), false, Sand) { selected = shown.map { it.id }.toSet() }
-                FilterChip(stringResource(R.string.recs_share), true, Lit) { doShare(recs.filter { it.id in sel }) }
+        val listActions: @Composable () -> Unit = {
+            if (onShuffle != null) FilterChip(stringResource(R.string.recs_shuffle), shuffle, Lit) { onShuffle(!shuffle) }
+            if (onLyrics != null) FilterChip(stringResource(R.string.recs_lyrics), false, Star, onLyrics)
+            if (onSchedule != null) FilterChip(stringResource(R.string.recs_schedule), false, Sand, onSchedule)
+        }
+        when {
+            !landscape -> {
+                // choosing takes the same line, so the list does not move under the finger
+                if (selecting) ScreenHeader(
+                    chosen, onBack,
+                    start = {
+                        Box(Modifier.size(48.dp).clip(RoundedCornerShape(10.dp)).clickable { selected = emptySet() }, contentAlignment = Alignment.Center) {
+                            Text("✕", color = Sand, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                        }
+                    },
+                    end = { Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { chosenActions() } },
+                ) else ScreenHeader(
+                    stringResource(R.string.recs_title), onBack,
+                    end = { Text("${shown.size}", color = Muted, fontFamily = FontFamily.Monospace, fontSize = 14.sp) },
+                )
+                if (onShuffle != null || onLyrics != null || onSchedule != null) ChipRow { listActions() }
+            }
+            selecting -> Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(chosen, color = TextMain, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
+                chosenActions()
                 FilterChip("✕", false, Muted) { selected = emptySet() }
             }
-        } else FlowRow(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-            itemVerticalAlignment = Alignment.Bottom,
-        ) {
-            // the gap to the buttons is on the title's side, so the buttons moved under it start where it starts
-            Row(Modifier.padding(end = 10.dp), verticalAlignment = Alignment.Bottom) {
-                Text(stringResource(R.string.recs_title), color = TextMain, fontSize = if (landscape) 22.sp else 28.sp, fontWeight = FontWeight.ExtraBold)
-                Spacer(Modifier.padding(start = 10.dp))
-                Text("${shown.size}", color = Muted, fontFamily = FontFamily.Monospace, fontSize = 14.sp, modifier = Modifier.padding(bottom = 4.dp))
-            }
-            // the buttons stand at the right; when the title leaves too little room they go whole to the next line
-            // instead of being squeezed (the last one showed only its clock)
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (onShuffle != null) FilterChip(stringResource(R.string.recs_shuffle), shuffle, Lit) { onShuffle(!shuffle) }
-                if (onLyrics != null) FilterChip(stringResource(R.string.recs_lyrics), false, Star, onLyrics)
-                if (onSchedule != null) FilterChip(stringResource(R.string.recs_schedule), false, Sand, onSchedule)
+            else -> FlowRow(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+                itemVerticalAlignment = Alignment.Bottom,
+            ) {
+                // the gap to the buttons is on the title's side, so the buttons moved under it start where it starts
+                Row(Modifier.padding(end = 10.dp), verticalAlignment = Alignment.Bottom) {
+                    Text(stringResource(R.string.recs_title), color = TextMain, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
+                    Spacer(Modifier.padding(start = 10.dp))
+                    Text("${shown.size}", color = Muted, fontFamily = FontFamily.Monospace, fontSize = 14.sp, modifier = Modifier.padding(bottom = 4.dp))
+                }
+                // when the title leaves too little room the buttons go whole to the next line instead of being squeezed
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { listActions() }
             }
         }
 
