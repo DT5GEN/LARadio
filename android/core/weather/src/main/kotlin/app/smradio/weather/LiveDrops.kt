@@ -110,9 +110,9 @@ class LiveDrops(private val w: Float, private val h: Float, private val random: 
         d.changeIn -= s
         if (d.changeIn <= 0f) {
             // it sticks, gives way, sticks again
-            d.target = if (random.nextFloat() < 0.35f) uni(SLOW_V, 30f) else uni(60f, FAST_V)
+            d.target = if (random.nextFloat() < 0.25f) uni(SLOW_V, 40f) else uni(130f, FAST_V)
             d.driftTo = uni(-0.14f, 0.14f)
-            d.changeIn = uni(0.25f, 0.9f)
+            d.changeIn = uni(0.2f, 0.6f)
         }
         d.v += (d.target - d.v) * (s * 6f).coerceAtMost(1f)
         val dy = d.v * s
@@ -156,8 +156,8 @@ class LiveDrops(private val w: Float, private val h: Float, private val random: 
         const val MIN_FOG = 0.1f
         const val SLOW_MS = 1_000L
         const val MAX = 90
-        const val GAP_MIN_MS = 8_000f
-        const val GAP_MAX_MS = 16_000f
+        const val GAP_MIN_MS = 10_000f
+        const val GAP_MAX_MS = 20_000f
         const val TRAIL_MS = 28_000f
         /** drops on a glass misted through and through */
         private const val FULL = 60
@@ -168,8 +168,8 @@ class LiveDrops(private val w: Float, private val h: Float, private val random: 
         private const val STOP_R = 1.9f
         private const val MAX_R = 5.5f
         /** radius lost per dp of the way: the water stays on the glass */
-        private const val LOSS = 0.006f
-        private const val SLOW_V = 8f
-        private const val FAST_V = 190f
+        private const val LOSS = 0.015f
+        private const val SLOW_V = 12f
+        private const val FAST_V = 280f
     }
 }
