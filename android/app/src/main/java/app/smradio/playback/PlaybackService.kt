@@ -163,7 +163,7 @@ class PlaybackService : MediaLibraryService() {
 
     private fun pwrReason(r: Int) = PlayerNames.playWhenReadyReason(r)
 
-    private val analytics = PlaybackAnalyticsLog { nameOf(currentId) }
+    private val analytics = PlaybackAnalyticsLog(output = { AudioOutput.describe(this) }) { nameOf(currentId) }
 
     private val playerListener = object : Player.Listener {
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
@@ -186,7 +186,7 @@ class PlaybackService : MediaLibraryService() {
         }
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
-            DebugLog.i("Player", if (isPlaying) "звук идёт: ${nameOf(currentId)}" else "звук остановлен (${stateName(player.playbackState)}, playWhenReady=${player.playWhenReady})")
+            DebugLog.i("Player", if (isPlaying) "звук идёт: ${nameOf(currentId)} · вывод: ${AudioOutput.describe(this@PlaybackService)}" else "звук остановлен (${stateName(player.playbackState)}, playWhenReady=${player.playWhenReady})")
         }
 
         // The track title is taken from the stream metadata itself: the player's MediaMetadata keeps the station

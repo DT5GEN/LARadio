@@ -7,8 +7,10 @@ import app.smradio.debug.DebugLog
  * PlaybackService). [current]: the name of what plays now, for the lines that mention it.
  */
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
-class PlaybackAnalyticsLog(private val current: () -> String) : androidx.media3.exoplayer.analytics.AnalyticsListener {
+class PlaybackAnalyticsLog(private val output: () -> String, private val current: () -> String) : androidx.media3.exoplayer.analytics.AnalyticsListener {
     private var lastBw = 0L
+    private val stutter = UnderrunWatch()
+    private var stutterOf: String? = null
 
     override fun onBandwidthEstimate(eventTime: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime, totalLoadTimeMs: Int, totalBytesLoaded: Long, bitrateEstimate: Long) {
         val now = android.os.SystemClock.elapsedRealtime()
@@ -44,6 +46,11 @@ class PlaybackAnalyticsLog(private val current: () -> String) : androidx.media3.
 
     override fun onAudioUnderrun(eventTime: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime, bufferSize: Int, bufferSizeMs: Long, elapsedSinceLastFeedMs: Long) {
         DebugLog.w("Audio", "нехватка данных звука (underrun): буфер $bufferSizeMs мс, пауза подачи $elapsedSinceLastFeedMs мс")
+        val name = current()
+        if (name != stutterOf) { stutterOf = name; stutter.reset() }
+        stutter.onUnderrun(android.os.SystemClock.elapsedRealtime())?.let {
+            DebugLog.w("Audio", "звук прерывается: нехваток подряд $it · $name · вывод: ${output()}")
+        }
     }
 
     override fun onLoadError(
