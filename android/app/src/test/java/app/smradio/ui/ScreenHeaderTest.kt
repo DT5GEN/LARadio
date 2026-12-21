@@ -3,6 +3,9 @@ package app.smradio.ui
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -37,6 +40,7 @@ class ScreenHeaderTest {
 
     private val camera = IntRect(183, 0, 201, 27)
     private var backs = 0
+    private val played = mutableListOf<String>()
 
     private fun show(fontScale: Float = 1f, cut: IntRect? = camera, content: @Composable () -> Unit) = compose.setContent {
         val d = LocalDensity.current
@@ -91,10 +95,32 @@ class ScreenHeaderTest {
         )
     }
 
+    @Test fun `a long press chooses a recording also while the playing one keeps redrawing the list`() {
+        var play by mutableStateOf(RecPlayState(id = "9", playing = true))
+        show {
+            RecordingsScreen(
+                recs = recs.take(9), genres = emptyList(), play = play, showPlayer = false, landscape = false, onBack = {},
+                onPlay = { r, _ -> played += r.id }, onToggle = {}, onPrev = {}, onNext = {}, onSeek = {}, onDelete = {}, onSchedule = null,
+            )
+        }
+        val row = compose.onNodeWithText("Song 8")
+        row.performTouchInput { down(center) }
+        repeat(8) {
+            play = play.copy(posMs = play.posMs + 100)
+            compose.waitForIdle()
+            row.performTouchInput { advanceEventTime(100); move() }
+            compose.mainClock.advanceTimeBy(100)
+        }
+        row.performTouchInput { up() }
+        compose.waitForIdle()
+        compose.onNodeWithText("Выбрано: 1").assertExists()
+        assertEquals(emptyList<String>(), played)
+    }
+
     @Test fun `the list of recordings starts high`() {
         showRecordings()
         val top = compose.onNodeWithText("Song 1").getUnclippedBoundsInRoot().top
-        assertTrue("the first row at $top", top < 205.dp)
+        assertTrue("the first row at $top", top < 200.dp)
     }
 
     @Test fun `choosing recordings takes the same line and does not move the list`() {
