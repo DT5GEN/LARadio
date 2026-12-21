@@ -24,9 +24,9 @@ class LrclibLyrics(
     override suspend fun find(song: Song): Lyrics? {
         dir.mkdirs()
         val key = key(song)
-        cached(key)?.let { return it }
+        cached(key, song.durationSec)?.let { return it }
         // found when the song was on the radio, its length unknown
-        val anyLength = if (song.durationSec == null) null else cached(key(song.copy(durationSec = null)))
+        val anyLength = if (song.durationSec == null) null else cached(key(song.copy(durationSec = null)), song.durationSec)
         if (anyLength?.durationSec?.let { abs(it - song.durationSec!!) <= SAME_LENGTH_SEC } == true) return anyLength
         return try {
             ask(song, key)
@@ -35,9 +35,9 @@ class LrclibLyrics(
         } ?: anyLength
     }
 
-    private fun cached(key: String): Lyrics? =
+    private fun cached(key: String, durationSec: Int?): Lyrics? =
         File(dir, "$key.get").takeIf { it.isFile }?.let { LrclibJson.record(it.readText()) }
-            ?: File(dir, "$key.search").takeIf { it.isFile }?.let { LrclibJson.search(it.readText()) }
+            ?: File(dir, "$key.search").takeIf { it.isFile }?.let { LrclibJson.search(it.readText(), durationSec) }
 
     private fun store(song: Song, key: String, kind: String, body: String) {
         File(dir, "$key.$kind").writeText(body)
@@ -68,7 +68,7 @@ class LrclibLyrics(
             .build()
         val (sCode, sBody) = call(search)
         if (sCode != 200 || sBody == null) throw IOException("LRCLIB HTTP $sCode")
-        val found = LrclibJson.search(sBody)
+        val found = LrclibJson.search(sBody, song.durationSec)
         if (found == null) miss.writeText("") else store(song, key, "search", sBody)
         return found
     }

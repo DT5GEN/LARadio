@@ -77,4 +77,26 @@ class PhotoTurnsTest {
         assertEquals(null, PhotoTurn.decode("oops"))
         assertEquals(null, PhotoTurn.decode(null))
     }
+
+    // ---- some of the new photos did not load (22.12): the rest comes from those on the phone, never one photo alone
+
+    @Test fun `nothing loaded - different photos of the phone take all the places`() {
+        val got = PhotoTurns.fill(emptyList(), pool, 4, evening = false, random = random)
+        assertEquals(4, got.map { it.title }.toSet().size)
+    }
+
+    @Test fun `what did load stays first and does not come twice`() {
+        val got = PhotoTurns.fill(listOf(pool[7]), pool, 3, evening = false, random = random)
+        assertEquals(pool[7], got.first())
+        assertEquals(3, got.map { it.title }.toSet().size)
+    }
+
+    @Test fun `the photos added show other places when there is a choice`() {
+        val places = (0 until 30).map { photo(it, caption = "place ${it / 10}") }
+        val got = PhotoTurns.fill(listOf(places[0]), places, 3, evening = false, random = random)
+        assertEquals(3, got.map { it.caption }.toSet().size)
+    }
+
+    @Test fun `one photo alone only when the phone has no other`() =
+        assertEquals(listOf(pool[2]), PhotoTurns.fill(emptyList(), listOf(pool[2]), 3, evening = false, random = random))
 }

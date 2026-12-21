@@ -48,7 +48,9 @@ internal fun NowLyricsPage(
         onBack = m.nav::back,
         hints = hints,
         onHintUsed = m.lyrics::hintUsed,
-        listenFrom = playingRec?.let { recordingLabel(it) },
+        // of a recording from the middle, only once its place in the song is known: the paragraphs would be wrong
+        listenFrom = playingRec?.takeIf { !it.partial || it.id in listenOffsets }?.let { recordingLabel(it) },
+        onPlace = playingRec?.let { r -> { lineMs -> m.listen.set(r.id, lineMs - m.player.recPlay.value.posMs) } },
         listenDurationMs = playingRec?.durationSec?.takeIf { it > 0 }?.let { it * 1000L },
         onPlayClip = { range -> playingRec?.let { m.player.playClip(it.id, range.startMs, range.endMs) } },
         saved = lyricsState.song?.takeIf { lyricsReady }?.let { m.savedLyrics.isSaved(it, savedLyrics) },

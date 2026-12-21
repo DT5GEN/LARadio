@@ -193,7 +193,7 @@ fun AppRoot(
                     lyricsReady = lyricsReady,
                     landscape = landscape,
                     songNow = songNow,
-                    position = { NowPlaying.position(playingRec, vm.recPlay.value, vm::radioSong) },
+                    position = { NowPlaying.position(playingRec, vm.recPlay.value, vm::radioSong, placed = playingRec != null && playingRec.id in m.listen.offsets.value) },
                     playing = { NowPlaying.playing(playingRec, vm.recPlay.value, vm.ui.value) },
                 )
             }

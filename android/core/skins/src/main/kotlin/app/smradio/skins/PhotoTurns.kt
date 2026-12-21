@@ -53,19 +53,7 @@ object PhotoTurns {
         val before = last?.titles.orEmpty().toSet()
         val picked = mutableListOf<HeaderPhoto>()
 
-        fun fill(from: List<HeaderPhoto>) {
-            val left = from.filterNot { it in picked }.toMutableList()
-            while (picked.size < count && left.isNotEmpty()) {
-                val wantEvening = evening && picked.count { it.evening } < count - 1
-                val scores = left.map { p ->
-                    (if (p.evening == wantEvening) 2 else 0) + (if (picked.none { it.caption == p.caption }) 1 else 0)
-                }
-                val best = scores.max()
-                val choice = left.filterIndexed { i, _ -> scores[i] == best }.let { it[random.nextInt(it.size)] }
-                picked += choice
-                left -= choice
-            }
-        }
+        fun fill(from: List<HeaderPhoto>) = add(picked, from, count, evening, random)
 
         if (number % 2 == 0 && pool.size > count) {
             val favourites = pool.filter { it.title in liked }
@@ -83,5 +71,27 @@ object PhotoTurns {
             seen = (picked - tail).map { it.title }.toSet()
         }
         return PhotoTurn(number, nowMs, picked.map { it.title }, seen)
+    }
+
+    /**
+     * [loaded] with others out of [stock] (the photos on the phone) up to [count]: when the network gives only some of
+     * the new photos, one of them must not take every place.
+     */
+    fun fill(loaded: List<HeaderPhoto>, stock: List<HeaderPhoto>, count: Int, evening: Boolean, random: Random): List<HeaderPhoto> =
+        loaded.toMutableList().also { add(it, stock, count, evening, random) }
+
+    /** Adds photos of [from] to [picked] up to [count], none twice: the right time of the day first, then other places. */
+    private fun add(picked: MutableList<HeaderPhoto>, from: List<HeaderPhoto>, count: Int, evening: Boolean, random: Random) {
+        val left = from.filterNot { p -> picked.any { it.title == p.title } }.toMutableList()
+        while (picked.size < count && left.isNotEmpty()) {
+            val wantEvening = evening && picked.count { it.evening } < count - 1
+            val scores = left.map { p ->
+                (if (p.evening == wantEvening) 2 else 0) + (if (picked.none { it.caption == p.caption }) 1 else 0)
+            }
+            val best = scores.max()
+            val choice = left.filterIndexed { i, _ -> scores[i] == best }.let { it[random.nextInt(it.size)] }
+            picked += choice
+            left -= choice
+        }
     }
 }

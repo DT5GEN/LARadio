@@ -82,13 +82,16 @@ class CommonsPhotoRepository(
 
     override fun isHere(photo: LoadedPhoto): Boolean = File(photo.path).isFile
 
+    override suspend fun onPhone(photos: List<HeaderPhoto>): List<LoadedPhoto> =
+        photos.mapNotNull { p -> small.peek(fileName(p.imageUrl, "photo"))?.let { LoadedPhoto(p, it.path) } }
+
     /** The small copy on the phone, downloaded the first time. */
     override suspend fun small(photo: HeaderPhoto): LoadedPhoto? =
         download(photo.imageUrl, small, "photo", photo.caption)?.let { LoadedPhoto(photo, it.path) }
 
     /** The copy of [url] in [folder], downloaded the first time. */
     private fun download(url: String, folder: PhotoFolder, prefix: String, caption: String): File? {
-        val name = prefix + "-" + Integer.toHexString(url.hashCode()) + ".jpg"
+        val name = fileName(url, prefix)
         folder.get(name)?.let { return it }
         return try {
             folder.put(name, get(url, type = "image"))
@@ -97,6 +100,8 @@ class CommonsPhotoRepository(
             null
         }
     }
+
+    private fun fileName(url: String, prefix: String) = prefix + "-" + Integer.toHexString(url.hashCode()) + ".jpg"
 
     /** The answer of [url]; with [type] only of that kind: a Wi-Fi sign-in page must not be kept as a photo. */
     private fun get(url: String, type: String? = null): ByteArray {

@@ -31,6 +31,14 @@ class LrclibJsonTest {
     @Test fun `search falls back to plain lyrics`() =
         assertEquals("plain only", LrclibJson.search("""[{"id":3,"instrumental":false,"plainLyrics":"plain only","syncedLyrics":null}]""")!!.plain)
 
+    @Test fun `with a known length the nearest version is taken, not the first`() {
+        fun version(id: Int, sec: Int, words: String) = """{"id":$id,"duration":$sec,"instrumental":false,"plainLyrics":"$words","syncedLyrics":"[00:20.00]$words"}"""
+        val body = "[${version(1, 301, "live")},${version(2, 237, "edit")},${version(3, 263, "album")}]"
+        assertEquals("edit", LrclibJson.search(body, 235)!!.plain)
+        assertEquals("album", LrclibJson.search(body, 270)!!.plain)
+        assertEquals("live", LrclibJson.search(body)!!.plain)
+    }
+
     @Test fun `an empty search finds nothing`() = assertNull(LrclibJson.search("[]"))
 
     @Test fun `garbage is not lyrics`() {

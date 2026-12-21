@@ -36,6 +36,10 @@ class HeaderSkinViewModelTest {
     /** titles of the small copies asked for */
     private val downloads = mutableListOf<String>()
     private var fail = false
+    /** these do not load */
+    private var broken = emptySet<String>()
+    /** titles of the copies kept on the phone from before */
+    private var stock = emptySet<String>()
     private var now = 0L
     private var bigFails = false
     /** titles of the photos whose small copy the system has deleted */
@@ -52,12 +56,14 @@ class HeaderSkinViewModelTest {
         }
         override suspend fun small(photo: HeaderPhoto): LoadedPhoto? {
             downloads += photo.title
-            if (fail) return null
+            if (fail || photo.title in broken) return null
             gone = gone - photo.title
             return LoadedPhoto(photo, "/f" + photo.title.drop(1))
         }
         override suspend fun large(photo: HeaderPhoto): String? = if (bigFails) null else "/big-" + photo.title
         override fun isHere(photo: LoadedPhoto) = photo.photo.title !in gone
+        override suspend fun onPhone(photos: List<HeaderPhoto>) =
+            photos.filter { it.title in stock && it.title !in gone }.map { LoadedPhoto(it, "/f" + it.title.drop(1)) }
     }
 
     private val clip = HeaderVideo(VideoClip("v.webm", "Waves", setOf("Венис-Бич"), 0, 10), "https://u/v", "https://c/v", "Ann", "CC0")
@@ -290,5 +296,47 @@ class HeaderSkinViewModelTest {
         vm.open(beach)
         vm.close()
         assertEquals(null, vm.state.value.viewing)
+    }
+
+    // ---- one photo on every place (the phone, 21.12): the new ones did not load, dozens lay on the phone
+
+    private val all = (0 until 8).map { "t$it" }.toSet()
+
+    @Test fun `no new photo loads - different ones from the phone are shown`() {
+        broken = all
+        stock = all
+        val shown = vm(MemoryStore(HeaderSkin.COLLAGE)).state.value.shown
+        assertEquals(4, shown.map { it.photo.title }.toSet().size)
+    }
+
+    @Test fun `one new photo of four loads - three others come from the phone`() {
+        broken = all - "t3"
+        stock = all
+        val store = MemoryStore(HeaderSkin.COLLAGE)
+        store.photoTurn = PhotoTurn(1, 0, listOf("t0", "t1", "t2", "t3"), setOf("t0", "t1", "t2", "t3"))
+        val shown = vm(store).state.value.shown.map { it.photo.title }
+        assertEquals(4, shown.toSet().size)
+        assertTrue("t3" in shown)
+    }
+
+    @Test fun `when the network is back the photos of the hour take their places`() {
+        broken = setOf("t0", "t1", "t2")
+        stock = setOf("t4", "t5", "t6", "t7")
+        val store = MemoryStore(HeaderSkin.POLAROID)
+        store.photoTurn = PhotoTurn(1, 0, listOf("t0", "t1", "t2"), setOf("t0", "t1", "t2"))
+        val vm = vm(store)
+        assertTrue(vm.state.value.shown.map { it.photo.title }.all { it in stock })
+        broken = emptySet()
+        vm.rotate()
+        assertTrue("not at every look", vm.state.value.shown.all { it.photo.title in stock })
+        now += HeaderSkinViewModel.RETRY_MS
+        vm.rotate()
+        assertEquals(listOf("t0", "t1", "t2"), vm.state.value.shown.map { it.photo.title })
+    }
+
+    @Test fun `only one photo on the phone is still shown`() {
+        broken = all
+        stock = setOf("t5")
+        assertEquals(listOf("t5"), vm(MemoryStore(HeaderSkin.POLAROID)).state.value.shown.map { it.photo.title })
     }
 }

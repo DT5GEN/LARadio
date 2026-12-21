@@ -67,6 +67,8 @@ class HeaderSkinViewModel(
     private var pool: List<HeaderPhoto> = emptyList()
     /** those of the current turn that are on the phone */
     private var loaded: List<LoadedPhoto> = emptyList()
+    /** some of the photos of this turn did not load, others from the phone are in their places */
+    private var standIns = false
     private var loading: Job? = null
     private var triedAt: Long? = null
     private var refilledAt: Long? = null
@@ -103,7 +105,7 @@ class HeaderSkinViewModel(
         val here = loaded.filter(source::isHere)
         _state.update { it.copy(shown = here.take(count)) }
         if (loading?.isActive == true) return
-        val change = (isOver(store.photoTurn, count) || here.size < count) && passed(triedAt, RETRY_MS)
+        val change = (isOver(store.photoTurn, count) || here.size < count || standIns) && passed(triedAt, RETRY_MS)
         val refill = passed(refilledAt, REFILL_MS)
         if (!change && !refill) return
         if (change && here.size < loaded.size) DebugLog.i("Skin", "фото удалены с телефона: ${loaded.size - here.size}, загружаю снова")
@@ -132,6 +134,8 @@ class HeaderSkinViewModel(
         val saved = store.photoTurn
         val turn = if (saved != null && !isOver(saved, count) && find(saved).size == saved.titles.size) saved
         else PhotoTurns.next(pool, count, saved, clock(), PhotoTurns.isEvening(hour()), store.likedPhotos, random)
+        // a dead network takes most of a minute per photo: meanwhile the header shows what the phone has
+        if (loaded.filter(source::isHere).size < count) showFrom(find(turn), count)
         var photos = download(find(turn))
         if (photos.isNotEmpty()) {
             if (turn != saved) {
@@ -142,10 +146,28 @@ class HeaderSkinViewModel(
             // started without the network after the hour was over: the photos of last time are on the phone
             photos = download(find(saved))
         }
-        if (photos.isNotEmpty()) loaded = photos
-        _state.update { it.copy(shown = loaded.filter(source::isHere).take(count)) }
+        standIns = photos.size < minOf(count, pool.size)
+        if (standIns) {
+            // those shown now stay before others are taken
+            val kept = (photos + loaded.filter(source::isHere)).distinctBy { it.photo.title }.take(count)
+            showFrom(kept.map { it.photo }, count, kept)
+            DebugLog.i("Skin", "новых фото загрузилось ${photos.size} из $count, показаны разные с телефона: ${loaded.size}")
+        } else {
+            loaded = photos
+            _state.update { it.copy(shown = loaded.filter(source::isHere).take(count)) }
+        }
         if (videos.isEmpty()) videos = io("список видео") { videoSource.saved() }.orEmpty()
         showCredits()
+    }
+
+    /** Shows [wanted] as far as they are on the phone, and different other photos of the phone in the free places. */
+    private suspend fun showFrom(wanted: List<HeaderPhoto>, count: Int, known: List<LoadedPhoto> = emptyList()) {
+        val here = (known + io("фото на телефоне") { source.onPhone((wanted + pool).distinctBy { it.title }) }.orEmpty()).associateBy { it.photo.title }
+        val first = wanted.filter { it.title in here }
+        val chosen = PhotoTurns.fill(first, here.values.map { it.photo }, count, PhotoTurns.isEvening(hour()), random)
+        if (chosen.isEmpty()) return
+        loaded = chosen.mapNotNull { here[it.title] }
+        _state.update { it.copy(shown = loaded.take(count)) }
     }
 
     /** The photos of [turn]; one shown now may have left the list since. */

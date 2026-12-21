@@ -18,9 +18,12 @@ internal object NowPlaying {
     fun song(rec: Recording?, radio: () -> Pair<Song?, Long?>): Song? =
         if (rec != null) TrackName.of(rec.artist, rec.title, rec.durationSec.takeIf { !rec.partial }) else radio().first
 
-    /** where the listener is in the song; a recording saved from the middle cannot say */
-    fun position(rec: Recording?, play: RecPlayState, radio: () -> Pair<Song?, Long?>): Long? =
-        if (rec != null) play.posMs.toLong().takeIf { !rec.partial } else radio().second
+    /**
+     * where the listener is in the song; a recording saved from the middle cannot say until the listener has shown the
+     * place ([placed]: its offset to the text is kept)
+     */
+    fun position(rec: Recording?, play: RecPlayState, radio: () -> Pair<Song?, Long?>, placed: Boolean = false): Long? =
+        if (rec != null) play.posMs.toLong().takeIf { !rec.partial || placed } else radio().second
 
     fun playing(rec: Recording?, play: RecPlayState, ui: PlayerUi): Boolean =
         if (rec != null) play.playing else ui.isPlaying

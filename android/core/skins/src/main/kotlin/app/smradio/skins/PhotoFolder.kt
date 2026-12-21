@@ -13,12 +13,10 @@ class PhotoFolder(
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
     /** The copy called [name], or null when it has to be downloaded. */
-    fun get(name: String): File? {
-        val file = File(dir, name)
-        if (!file.isFile || file.length() == 0L) return null
-        file.setLastModified(clock())
-        return file
-    }
+    fun get(name: String): File? = peek(name)?.also { it.setLastModified(clock()) }
+
+    /** Like [get], but only a look: the copy does not count as used. */
+    fun peek(name: String): File? = File(dir, name).takeIf { it.isFile && it.length() > 0L }
 
     @Throws(IOException::class)
     fun put(name: String, bytes: ByteArray): File {

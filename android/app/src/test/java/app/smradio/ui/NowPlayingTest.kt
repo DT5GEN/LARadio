@@ -44,6 +44,9 @@ class NowPlayingTest {
         assertNull(NowPlaying.position(rec(partial = true), RecPlayState(id = "r1", posMs = 61_500), radio))
     }
 
+    @Test fun `a recording from the middle has a position once the listener has shown the place`() =
+        assertEquals(61_500L, NowPlaying.position(rec(partial = true), RecPlayState(id = "r1", posMs = 61_500), radio, placed = true))
+
     @Test fun `playing follows the recording or the radio`() {
         val ui = PlayerUi(isPlaying = true)
         assertTrue(NowPlaying.playing(null, RecPlayState(playing = false), ui))
