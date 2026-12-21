@@ -62,7 +62,8 @@ internal fun isLandscape(): Boolean = LocalConfiguration.current.orientation == 
 
 /**
  * The top line of a portrait screen: "back", the title right after it and [end] at the right edge, all level with the
- * camera; when the title or [end] does not fit beside the camera, the line stands below it. [start] replaces "back".
+ * camera; when the title or [end] does not fit beside the camera, the
+ * line stands below it. [start] replaces "back".
  */
 @Composable
 internal fun ScreenHeader(
@@ -86,8 +87,8 @@ internal fun ScreenHeader(
         val left = subcompose("start") { Box(Modifier.heightIn(min = LINE).padding(start = SIDE_START), contentAlignment = Alignment.Center) { start() } }.map { it.measure(free) }
         val startW = (left.maxOfOrNull { it.width } ?: 0) + TITLE_GAP.roundToPx()
         val right = if (end == null) emptyList() else {
-            subcompose("end") { Box(Modifier.heightIn(min = LINE).padding(start = TITLE_GAP, end = SIDE_END), contentAlignment = Alignment.Center) { end() } }
-                .map { it.measure(free.copy(maxWidth = (limits.maxWidth - startW).coerceAtLeast(0))) }
+            subcompose("end") { Box(Modifier.heightIn(min = LINE).padding(end = SIDE_END), contentAlignment = Alignment.Center) { end() } }
+                .map { it.measure(free) }
         }
         val endW = right.maxOfOrNull { it.width } ?: 0
         val place = HeaderFit.place(
@@ -101,10 +102,11 @@ internal fun ScreenHeader(
             Text(title, color = color, style = font.sized(SIZES[place.size]), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
         }.map { it.measure(Constraints(maxWidth = place.titleRoom)) }
         val line = maxOf(LINE.roundToPx(), (left + name + right).maxOfOrNull { it.height } ?: 0)
-        layout(limits.maxWidth, place.top + line) {
+        val under = if (place.endBelow) right.maxOf { it.height } else 0
+        layout(limits.maxWidth, place.top + line + under) {
             left.forEach { it.placeRelative(0, place.top + (line - it.height) / 2) }
             name.forEach { it.placeRelative(startW, place.top + (line - it.height) / 2) }
-            right.forEach { it.placeRelative(limits.maxWidth - it.width, place.top + (line - it.height) / 2) }
+            right.forEach { it.placeRelative(limits.maxWidth - it.width, place.top + if (place.endBelow) line else (line - it.height) / 2) }
         }
     }
 }
@@ -162,7 +164,8 @@ private fun TextStyle.sized(size: Int) = copy(fontSize = size.sp, lineHeight = (
 private val SIZES = listOf(24, 20, 18, 16)
 private val LINE = 48.dp
 private val SIDE_START = 8.dp
-private val SIDE_END = 16.dp
+private val SIDE_END = 12.dp
 private val BACK_PAD = 4.dp
 private val TITLE_GAP = 4.dp
+/** the room around the camera and before the right part */
 private val CAMERA_GAP = 4.dp

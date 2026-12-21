@@ -45,7 +45,12 @@ class HeaderFitTest {
         assertEquals(30, place(statusBar = 30).top)
     }
 
-    @Test fun `a title longer than the screen takes the smallest size and is cut there`() {
-        assertEquals(HeaderFit.Place(top = 27, size = 3, titleRoom = 259), place(titles = listOf(900, 800, 700, 600), end = 50))
+    @Test fun `a title longer than the screen takes the smallest size and is cut`() {
+        assertEquals(HeaderFit.Place(top = 27, size = 3, titleRoom = 309), place(titles = listOf(900, 800, 700, 600)))
+    }
+
+    @Test fun `the right part goes under the title when both do not fit in any size`() {
+        assertEquals(HeaderFit.Place(top = 27, size = 0, titleRoom = 309, endBelow = true), place(titles = listOf(300, 280, 260, 250), end = 60))
+        assertEquals(false, place(titles = listOf(300, 280, 260, 245), end = 60).endBelow)
     }
 }
