@@ -42,8 +42,30 @@ internal class LiveGlass(w: Float, h: Float) {
     val touch = GlassTouch(w, h)
     val drops = LiveDrops(w, h)
 
-    /** read while drawing: a new value redraws the glass */
-    var tick by mutableIntStateOf(0)
+    /**
+     * Read while drawing, each by its own layer: the running drops change with every frame, the marks of the finger
+     * and all the drops that stand still seldom. Drawing everything every frame cost 2 s of the main thread a minute.
+     */
+    var runTick by mutableIntStateOf(0)
+    var stillTick by mutableIntStateOf(0)
+    private val paths = java.util.IdentityHashMap<LiveDrops.Trail, TrailPath>()
+
+    /** the way of a drop in pixels; a running one is only made longer */
+    fun pathOf(t: LiveDrops.Trail, density: Float): Path {
+        val p = paths.getOrPut(t) { TrailPath() }
+        while (p.used + 1 < t.points.size) {
+            val x = t.points[p.used] * density
+            val y = t.points[p.used + 1] * density
+            if (p.used == 0) p.path.moveTo(x, y) else p.path.lineTo(x, y)
+            p.used += 2
+        }
+        return p.path
+    }
+
+    fun forgetOldPaths() { if (paths.size > drops.trails.size) paths.keys.retainAll { k -> drops.trails.any { it === k } } }
+
+    private class TrailPath { val path = Path(); var used = 0 }
+
     var finger by mutableStateOf(false)
     var mask: ImageBitmap? = null
     var marksChanged = false
@@ -66,6 +88,7 @@ internal fun LiveGlassFrames(live: LiveGlass, shown: Boolean, frost: Float, fog:
         var last = withFrameMillis { it }
         var minute = last
         var frames = 0
+        var stillAt = last
         var touches = live.touch.touches
         var runs = live.drops.runs
         while (true) {
@@ -83,7 +106,13 @@ internal fun LiveGlassFrames(live: LiveGlass, shown: Boolean, frost: Float, fog:
                 live.mask = live.touch.marks.takeIf { !it.isUntouched() }?.let(::maskOf)
             }
             live.drops.fog = if (animated) live.fog else 0f
-            if (live.drops.step(dt) || marks) { live.tick++; frames++ }
+            val ran = live.drops.moving
+            val stepped = live.drops.step(dt)
+            val runs1 = ran || live.drops.moving
+            if (runs1) live.runTick++
+            // beads and drops taken on the way may show a moment later than the drop that runs
+            if (marks || stepped && (!live.drops.moving || now - stillAt >= STILL_MS)) { live.stillTick++; stillAt = now; live.forgetOldPaths() }
+            if (runs1 || marks || stepped) frames++
             if (now - minute >= 60_000) {
                 if (live.touch.touches > touches || live.drops.runs > runs) {
                     DebugLog.i("Glass", "за минуту: касаний ${live.touch.touches - touches}, скатилось капель ${live.drops.runs - runs}, кадров $frames")
@@ -94,33 +123,43 @@ internal fun LiveGlassFrames(live: LiveGlass, shown: Boolean, frost: Float, fog:
     }
 }
 
-/** The finger's marks cut out of the glass, the tracks and the drops; drawn over the pictures of the glass, in its layer. */
-internal fun DrawScope.drawLiveGlass(live: LiveGlass) {
-    val ice = Color(ICE)
-    for (t in live.drops.trails) {
-        if (t.points.size < 4) continue
-        val path = Path()
-        path.moveTo(t.points[0] * density, t.points[1] * density)
-        for (i in 2 until t.points.size step 2) path.lineTo(t.points[i] * density, t.points[i + 1] * density)
-        fun stroke(widthDp: Float) = Stroke(widthDp * density, cap = StrokeCap.Round, join = StrokeJoin.Round)
-        // wet edges, then the clear way between them
-        drawPath(path, ice.copy(alpha = 0.22f * t.clear), style = stroke(t.width * 2 + 1f))
-        drawPath(path, Color.Black.copy(alpha = 0.9f * t.clear), style = stroke(t.width * 2), blendMode = BlendMode.DstOut)
-    }
+/** What stands still over the pictures of the glass, in its layer: old tracks, the finger's marks, the resting drops. */
+internal fun DrawScope.drawStillGlass(live: LiveGlass) {
+    for (t in live.drops.trails) if (t.done) drawTrail(live, t)
     live.mask?.let { m ->
         val w = live.touch.marks
         val size = IntSize((w.cols * w.cell * density).toInt(), (w.rows * w.cell * density).toInt())
         drawImage(m, dstSize = size, filterQuality = FilterQuality.Medium, blendMode = BlendMode.DstOut)
     }
-    for (d in live.drops.drops) {
-        val c = Offset(d.x * density, d.y * density)
-        val r = d.r * density
-        // the mist is gone where the water is
-        drawCircle(Color.Black.copy(alpha = 0.6f), r, c, blendMode = BlendMode.DstOut)
-        drawCircle(ice.copy(alpha = 0.12f), r, c)
-        drawCircle(ice.copy(alpha = 0.45f), r, c, style = Stroke((r * 0.18f).coerceAtLeast(1f)))
-        drawCircle(ice.copy(alpha = 0.9f), r * 0.26f, Offset(c.x - r * 0.38f, c.y - r * 0.38f))
+    for (d in live.drops.drops) if (!d.running) drawDrop(d)
+}
+
+/** The drops that run and their tracks: all that is drawn again with every frame. */
+internal fun DrawScope.drawRunningDrops(live: LiveGlass) {
+    for (d in live.drops.drops) if (d.running) {
+        d.trail?.let { drawTrail(live, it) }
+        drawDrop(d)
     }
+}
+
+private fun DrawScope.drawTrail(live: LiveGlass, t: LiveDrops.Trail) {
+    if (t.points.size < 4) return
+    val path = live.pathOf(t, density)
+    fun stroke(widthDp: Float) = Stroke(widthDp * density, cap = StrokeCap.Round, join = StrokeJoin.Round)
+    // wet edges, then the clear way between them
+    drawPath(path, Color(ICE).copy(alpha = 0.22f * t.clear), style = stroke(t.width * 2 + 1f))
+    drawPath(path, Color.Black.copy(alpha = 0.9f * t.clear), style = stroke(t.width * 2), blendMode = BlendMode.DstOut)
+}
+
+private fun DrawScope.drawDrop(d: LiveDrops.Drop) {
+    val ice = Color(ICE)
+    val c = Offset(d.x * density, d.y * density)
+    val r = d.r * density
+    // the mist is gone where the water is
+    drawCircle(Color.Black.copy(alpha = 0.6f), r, c, blendMode = BlendMode.DstOut)
+    drawCircle(ice.copy(alpha = 0.12f), r, c)
+    drawCircle(ice.copy(alpha = 0.45f), r, c, style = Stroke((r * 0.18f).coerceAtLeast(1f)))
+    drawCircle(ice.copy(alpha = 0.9f), r * 0.26f, Offset(c.x - r * 0.38f, c.y - r * 0.38f))
 }
 
 /** Lets [live] see the finger without taking it: the app under the glass gets the same touches. */
@@ -170,3 +209,6 @@ private class SeesTouchesNode(var live: LiveGlass) : Modifier.Node(), PointerInp
 
 /** with the wait for the next frame of the screen: about 30 a second */
 private const val FRAME_MS = 26L
+
+/** while a drop runs, the resting ones are drawn again this often */
+private const val STILL_MS = 300L

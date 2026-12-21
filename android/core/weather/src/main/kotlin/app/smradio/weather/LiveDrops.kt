@@ -22,7 +22,9 @@ class LiveDrops(private val w: Float, private val h: Float, private val random: 
         internal var beadIn = 0f
         internal var drift = 0f
         internal var driftTo = 0f
-        internal var trail: Trail? = null
+        /** the way of a running drop so far */
+        var trail: Trail? = null
+            internal set
     }
 
     /** The way of a drop: x, y pairs; [clear] 1 → 0 as it mists over. */
@@ -30,7 +32,9 @@ class LiveDrops(private val w: Float, private val h: Float, private val random: 
         val points = ArrayList<Float>()
         var clear = 1f
             internal set
-        internal var done = false
+        /** its drop has stopped or left the screen */
+        var done = false
+            internal set
     }
 
     private val _drops = ArrayList<Drop>()

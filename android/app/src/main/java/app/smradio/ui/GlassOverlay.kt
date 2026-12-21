@@ -177,22 +177,29 @@ fun GlassOverlay(
 
     // on the outermost box: only there Compose asks whether the touches also go to what lies under the glass
     Box((if (!wiping && live != null) Modifier.seesTouches(live) else Modifier).fillMaxSize()) {
-        Canvas(
+        Box(
             Modifier.fillMaxSize()
                 .onSizeChanged { size = it }
                 // its own layer, so the wiped places can be cut out of the glass
                 .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
                 .then(touch),
         ) {
-            if (moveTick < 0) return@Canvas   // reads the tick: falling bits and the breath redraw the glass
+        // a layer for each pace: what moves does not redraw what stands still
+        val smooth = FilterQuality.Medium
+        Canvas(Modifier.fillMaxSize().graphicsLayer()) {
             val dst = IntSize(this.size.width.toInt(), this.size.height.toInt())
-            val smooth = FilterQuality.Medium
             picture?.let { p ->
                 drawImage(p.haze, dstSize = dst, filterQuality = smooth)
                 drawImage(p.glow, dstSize = dst, filterQuality = smooth, alpha = 0.55f, colorFilter = ColorFilter.tint(Lit, BlendMode.SrcIn))
                 drawImage(p.lines, dstSize = dst, filterQuality = smooth)
             }
-            if (live != null && picture != null && live.tick >= 0) drawLiveGlass(live)
+        }
+        if (live != null && picture != null) {
+            Canvas(Modifier.fillMaxSize().graphicsLayer()) { if (live.stillTick >= 0) drawStillGlass(live) }
+            Canvas(Modifier.fillMaxSize().graphicsLayer()) { if (live.runTick >= 0) drawRunningDrops(live) }
+        }
+        Canvas(Modifier.fillMaxSize().graphicsLayer()) {
+            if (moveTick < 0) return@Canvas   // reads the tick: falling bits and the breath redraw this layer
             val s = session ?: return@Canvas
             if (s.breath.visible) {
                 // a few soft overlapping blobs at the bottom edge: an uneven, natural fog of a breath
@@ -215,6 +222,7 @@ fun GlassOverlay(
                 val px = c.size * density
                 drawRect(Color(ICE).copy(alpha = (c.life * 0.9f).coerceIn(0f, 1f)), Offset(c.x * density, c.y * density), Size(px, px))
             }
+        }
         }
         if (wiping) {
             Column(
