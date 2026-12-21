@@ -69,4 +69,13 @@ class PhotoFolderTest {
         assertEquals(setOf("a.jpg"), names())
         assertEquals(12L, File(dir, "a.jpg").length())
     }
+
+    @Test fun `looking whether a photo is here does not count as using it`() {
+        val folder = folder()
+        val file = folder.put("a.jpg", bytes(10))
+        now += 60_000
+        assertEquals(file, folder.peek("a.jpg"))
+        assertEquals(1_000_000L, file.lastModified())
+        assertNull(folder.peek("b.jpg"))
+    }
 }
