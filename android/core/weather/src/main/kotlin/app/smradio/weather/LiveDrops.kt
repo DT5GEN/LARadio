@@ -21,6 +21,7 @@ class LiveDrops(private val w: Float, private val h: Float, private val random: 
         internal var changeIn = 0f
         internal var beadIn = 0f
         internal var drift = 0f
+        internal var driftTo = 0f
         internal var trail: Trail? = null
     }
 
@@ -106,11 +107,13 @@ class LiveDrops(private val w: Float, private val h: Float, private val random: 
         if (d.changeIn <= 0f) {
             // it sticks, gives way, sticks again
             d.target = if (random.nextFloat() < 0.35f) uni(SLOW_V, 30f) else uni(60f, FAST_V)
-            d.drift = uni(-0.12f, 0.12f)
+            d.driftTo = uni(-0.14f, 0.14f)
             d.changeIn = uni(0.25f, 0.9f)
         }
         d.v += (d.target - d.v) * (s * 6f).coerceAtMost(1f)
         val dy = d.v * s
+        // it leans over little by little: the track bends, it has no corners
+        d.drift += (d.driftTo - d.drift) * (dy / 25f).coerceAtMost(1f)
         d.y += dy
         d.x = (d.x + dy * d.drift).coerceIn(0f, w)
         d.r -= dy * LOSS

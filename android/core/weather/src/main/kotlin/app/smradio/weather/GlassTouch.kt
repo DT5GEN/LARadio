@@ -8,7 +8,8 @@ import kotlin.math.hypot
  * only to a finger held still for [HOLD_MS]: a tap or a scroll must not tear it. Units are dp and milliseconds.
  */
 class GlassTouch(w: Float, h: Float) {
-    val marks = GlassWipe(w, h)
+    // finer than the scraped ice: a fingertip on a coarse grid comes out square
+    val marks = GlassWipe(w, h, cell = 3.5f)
     var touches = 0
         private set
 
