@@ -1,0 +1,87 @@
+package app.smradio.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.dp
+import app.smradio.weather.FrostStyle
+import app.smradio.weather.Glass
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/** The weather glass over the app: seen at once, marked by the finger, and never in the way of a touch. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], application = android.app.Application::class, qualifiers = "w360dp-h640dp-mdpi")
+class GlassOverlayTest {
+    @get:Rule val compose = createComposeRule()
+    private var clicks = 0
+
+    private fun show(glass: Glass) {
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            Box(Modifier.fillMaxSize().background(Color.Black).testTag("all")) {
+                Box(Modifier.align(Alignment.Center).size(120.dp).testTag("button").clickable { clicks++ })
+                GlassOverlay(glass, FrostStyle.AUTO)
+            }
+        }
+        // the picture is worked out on another thread
+        repeat(40) { run(100); Thread.sleep(25) }
+    }
+
+    private fun run(ms: Int) = repeat(ms / 16 + 1) { compose.mainClock.advanceTimeByFrame(); compose.waitForIdle() }
+
+    /** how light the glass is around the middle of the screen, where the finger goes */
+    private fun light(): Double {
+        val b = compose.onNodeWithTag("all").captureToImage().asAndroidBitmap()
+        var sum = 0L
+        for (y in 314..326) for (x in 174..186) sum += b.getPixel(x, y) shr 8 and 0xFF
+        return sum / 169.0
+    }
+
+    @Test fun `the glass is seen without opening its mode`() {
+        show(Glass(0f, 0.8f))
+        assertTrue("${light()}", light() > 15)
+    }
+
+    @Test fun `a touch goes to the button under the glass and wipes the mist`() {
+        show(Glass(0f, 0.8f))
+        val before = light()
+        compose.onNodeWithTag("button").performTouchInput { down(Offset(60f, 60f)) }
+        run(100)
+        compose.onNodeWithTag("button").performTouchInput { up() }
+        run(100)
+        assertEquals(1, clicks)
+        assertTrue("$before -> ${light()}", light() < before * 0.5)
+    }
+
+    @Test fun `a tap leaves the ice whole`() {
+        show(Glass(1f, 0f))
+        val before = light()
+        assertTrue("there is ice: $before", before > 3)
+        compose.onNodeWithTag("button").performTouchInput { down(Offset(60f, 60f)) }
+        run(100)
+        compose.onNodeWithTag("button").performTouchInput { up() }
+        run(100)
+        assertEquals(1, clicks)
+        assertEquals(before, light(), before * 0.05)
+    }
+}
