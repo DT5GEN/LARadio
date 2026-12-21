@@ -31,6 +31,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -293,6 +294,9 @@ private fun RecordingRow(
     onShare: () -> Unit,
     onDelete: () -> Unit,
 ) {
+    // the list is redrawn while a recording plays: new callbacks must not break off a press that has begun
+    val click by rememberUpdatedState(onClick)
+    val longClick by rememberUpdatedState(onLongClick)
     val shape = RoundedCornerShape(12.dp)
     val date = remember(r.timeMs) { SimpleDateFormat("d MMM HH:mm", Locale("ru")).format(Date(r.timeMs)) }
     val tags = listOf(
@@ -309,7 +313,7 @@ private fun RecordingRow(
             .clip(shape)
             .background(if (selected) Dim else if (active) Dim else Panel2)
             .border(BorderStroke(1.dp, if (selected) Lit else Color.Transparent), shape)
-            .pointerInput(onClick, onLongClick) { detectTapGestures(onTap = { onClick() }, onLongPress = { onLongClick() }) }
+            .pointerInput(Unit) { detectTapGestures(onTap = { click() }, onLongPress = { longClick() }) }
             .padding(start = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
