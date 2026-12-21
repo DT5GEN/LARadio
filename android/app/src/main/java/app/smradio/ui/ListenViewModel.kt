@@ -25,7 +25,8 @@ class ListenViewModel(private val store: RecOffsets) : ViewModel() {
     }
 
     companion object {
-        const val MAX_MS = 120_000L
+        /** a recording may begin near the end of the song */
+        const val MAX_MS = 600_000L
 
         fun factory(context: Context): ViewModelProvider.Factory = viewModelFactory {
             initializer { ListenViewModel(PrefsRecOffsets(context)) }

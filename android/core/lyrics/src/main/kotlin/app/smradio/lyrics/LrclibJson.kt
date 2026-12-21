@@ -6,17 +6,23 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.doubleOrNull
+import kotlin.math.abs
 
 /** Answers of the LRCLIB API (lrclib.net/docs): one record from /api/get, a list from /api/search. */
 object LrclibJson {
     fun record(body: String): Lyrics? =
         (runCatching { Json.parseToJsonElement(body) }.getOrNull() as? JsonObject)?.let(::toLyrics)
 
-    /** The first result with synced lyrics, otherwise the first with plain text. */
-    fun search(body: String): Lyrics? {
+    /**
+     * The first result with synced lyrics, otherwise the first with plain text. With a known length ([durationSec]) the
+     * version nearest to it: a concert version has other times.
+     */
+    fun search(body: String, durationSec: Int? = null): Lyrics? {
         val all = (runCatching { Json.parseToJsonElement(body) }.getOrNull() as? JsonArray ?: return null)
             .mapNotNull { (it as? JsonObject)?.let(::toLyrics) }
-        return all.firstOrNull { it.lines.isNotEmpty() } ?: all.firstOrNull { !it.plain.isNullOrBlank() }
+        val synced = all.filter { it.lines.isNotEmpty() }
+        val nearest = if (durationSec == null) synced.firstOrNull() else synced.minByOrNull { l -> l.durationSec?.let { abs(it - durationSec) } ?: Int.MAX_VALUE }
+        return nearest ?: all.firstOrNull { !it.plain.isNullOrBlank() }
     }
 
     /** All results of /api/search that have some text, in the order of the answer. */

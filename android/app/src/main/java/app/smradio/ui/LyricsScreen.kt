@@ -65,6 +65,7 @@ import app.smradio.R
 import app.smradio.ai.SongPrompts
 import app.smradio.debug.DebugLog
 import app.smradio.lyrics.LrcLine
+import app.smradio.lyrics.LyricsFit
 import app.smradio.lyrics.ParagraphClip
 import app.smradio.lyrics.Paragraphs
 import app.smradio.lyrics.SmoothClock
@@ -99,6 +100,8 @@ fun LyricsScreen(
     /** the reader: the saved recording of this song ("POWER 106 · 01.12") to play paragraphs from; null hides it */
     listenFrom: String? = null,
     listenDurationMs: Long? = null,
+    /** a recording from the middle: the line tapped (its time) is kept as the place; null: a clock starts for this visit */
+    onPlace: ((Long) -> Unit)? = null,
     onPlayClip: (ParagraphClip.Range) -> Unit = {},
     /** "the meaning of the song" / "the detailed analysis"; null: no buttons */
     notes: NoteState? = null,
@@ -368,12 +371,18 @@ fun LyricsScreen(
         var footerH by remember(landscape) { mutableIntStateOf(0) }
         val footerDp = with(LocalDensity.current) { footerH.toDp() }
         val topPad = with(LocalDensity.current) { overlayTopH.toDp() }
+        // the text sings on after the recording has ended: the light and "▶ СЛУШАТЬ" are at a wrong place
+        val timesOff = remember(lines, listenDurationMs, offsetMs) { LyricsFit.runsPast(lines, listenDurationMs, offsetMs) }
+        LaunchedEffect(timesOff, state.song) {
+            if (timesOff) DebugLog.w("Lyrics", "время текста не совпадает с записью: запись ${(listenDurationMs ?: 0) / 1000} с, последняя строка на ${lines.last { it.text.isNotBlank() }.timeMs / 1000} с, сдвиг $offsetMs мс")
+        }
         val hint: @Composable () -> Unit = {
             if (textLines.isNotEmpty() && !noteOpen) when {
                 lines.isEmpty() -> if (!reader) Note(stringResource(R.string.lyrics_plain_only))
-                listening -> if (hints.shows(LyricsHint.LISTEN)) Note(stringResource(R.string.lyrics_listen_hint, listenFrom.orEmpty()))
+                listening -> if (timesOff || hints.shows(LyricsHint.LISTEN)) Note(stringResource(R.string.lyrics_listen_hint, listenFrom.orEmpty()))
                 reader || translateMode -> Unit
                 pos == null && manual == null -> Note(stringResource(R.string.lyrics_no_position))
+                timesOff -> Note(stringResource(R.string.lyrics_times_off))
                 hints.shows(LyricsHint.TAP) -> Note(stringResource(R.string.lyrics_tap_hint))
             }
         }
@@ -423,6 +432,7 @@ fun LyricsScreen(
                                     onSetOffset(lineAt - heard)
                                     onHintUsed(LyricsHint.TAP)
                                 }
+                                onPlace != null -> onPlace(lineAt)
                                 else -> manual = TappedClock(lineAt, System.currentTimeMillis())
                             }
                         }
