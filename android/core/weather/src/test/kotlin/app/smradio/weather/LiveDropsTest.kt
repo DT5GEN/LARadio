@@ -102,11 +102,14 @@ class LiveDropsTest {
         assertTrue(d.drops.isEmpty() && d.trails.isEmpty())
     }
 
-    @Test fun `most of the time nothing moves - the screen may rest`() {
-        val d = drops()
-        var moving = 0L
-        var all = 0L
-        while (all < 300_000) { val dt = if (d.moving) 33L else LiveDrops.SLOW_MS; if (d.moving) moving += dt; d.step(dt); all += dt }
-        assertTrue("$moving of $all", moving < all / 2)
+    // on pause nothing else redraws the screen: every frame of a running drop is paid for (4 ms on the phone)
+    @Test fun `the screen rests - under two hundred and fifty steps a minute`() {
+        for (seed in 1L..5L) {
+            val d = drops(seed, fog = 0.64f)
+            var steps = 0
+            var all = 0L
+            while (all < 600_000) { val dt = if (d.moving) 33L else LiveDrops.SLOW_MS; d.step(dt); all += dt; steps++ }
+            assertTrue("seed $seed: ${steps / 10} a minute", steps / 10 < 250)
+        }
     }
 }
