@@ -182,6 +182,11 @@ fun AppRoot(
     val looks = HiddenLooks(segments, onSegments, boost, onBoost, palette, onPalette, otherAudio, onOtherAudio)
     val headerLook = HeaderLook(header, onHeaderSkin, onHeaderRotate, onHeaderPhoto)
 
+    // the search of the recordings: open only on their own screen, and its keyboard takes the place of the panel
+    val recSearch by recordingsVm.search.collectAsState()
+    LaunchedEffect(nav) { if (Destination.Recordings !in nav.entries) recordingsVm.setSearch(null) }
+    val typingSearch = recSearch != null && nav.top == Destination.Recordings && keyboardOpen()
+
     val body: @Composable () -> Unit = {
         Box(Modifier.fillMaxSize()) {
             // the lyrics page slides over the screen it was opened from
@@ -215,7 +220,7 @@ fun AppRoot(
     } else {
         PortraitFrame(
             m = m, ui = shownUi, controls = controls, recPlay = recPlay, debug = settings.debug, lyrics = lyricsButton,
-            onOfficial = { openOfficial(ui.stationId) }, corner = weatherOf(WeatherSize.SMALL), content = body,
+            onOfficial = { openOfficial(ui.stationId) }, corner = weatherOf(WeatherSize.SMALL), panel = !typingSearch, content = body,
         )
     }
 }
