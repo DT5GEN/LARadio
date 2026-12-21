@@ -1,6 +1,7 @@
 package app.smradio.ui
 
 import android.Manifest
+import android.animation.ValueAnimator
 import android.content.pm.PackageManager
 import android.os.SystemClock
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -63,20 +64,22 @@ import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
 /** The wiped places as a soft mask: one pixel per cell, scaled up smoothly. */
-private fun maskOf(w: GlassWipe): ImageBitmap {
+internal fun maskOf(w: GlassWipe): ImageBitmap {
     val px = IntArray(w.cols * w.rows) { ((w.clear[it] * 255).toInt().coerceIn(0, 255) shl 24) }
     return android.graphics.Bitmap.createBitmap(px, w.cols, w.rows, android.graphics.Bitmap.Config.ARGB_8888).asImageBitmap()
 }
 
 /**
- * The weather glass over the whole app: frost growing from the edges and fog. Drawn once per change (not every
- * frame: the equalizer under it moves all the time), at half the screen resolution and scaled up smoothly. Grows
- * and melts slowly (5 s, redrawn in 5 % steps).
+ * The weather glass over the whole app: frost growing from the edges and fog. Its pictures are worked out once per
+ * change (not every frame: the equalizer under it moves all the time), at half the screen resolution and scaled up
+ * smoothly. Grows and melts slowly (5 s, redrawn in 5 % steps). Over them live the marks of the finger and the
+ * running drops ([LiveGlass]).
  *
  * [wiping] (a tap on the weather corner) opens the "glass" mode: touches go to the glass, "breathe" listens to
  * [breathListener] for a few seconds (asks for the microphone the first time). What happens is decided by
  * [GlassSession] (plain Kotlin, tested); this function only passes it touches, time and the microphone, and draws.
- * The mode ends with "done" or after [GlassSession.IDLE_MS] without a touch. Otherwise the glass takes no touches.
+ * The mode ends with "done" or after [GlassSession.IDLE_MS] without a touch. Otherwise the glass only sees the
+ * touches ([seesTouches]): they go to the app.
  */
 @Composable
 fun GlassOverlay(
@@ -97,12 +100,14 @@ fun GlassOverlay(
         if (size.width < 2 || size.height < 2) return@LaunchedEffect
         if (qFrost < 0.01f && qFog < 0.01f) { picture = null; return@LaunchedEffect }
         picture = withContext(Dispatchers.Default) {
-            renderGlass(size.width / 2, size.height / 2, qFrost, qFog, style, density / 2)
+            renderGlass(size.width / 2, size.height / 2, qFrost, qFog, style, density / 2, live = ValueAnimator.areAnimatorsEnabled())
         }
     }
 
     // the glass mode; kept while the glass stays the same size
     val session = remember(size, density) { if (size.width < 2) null else GlassSession(size.width / density, size.height / density) }
+    val live = remember(session) { session?.let { LiveGlass(it.w, it.h) } }
+    if (live != null) LiveGlassFrames(live, shown = picture != null, frost, fog)
     var wipeTick by remember { mutableIntStateOf(0) }
     var moveTick by remember { mutableIntStateOf(0) }
     val mask = remember(session, wipeTick) { session?.wipe?.takeIf { !it.isUntouched() }?.let(::maskOf) }
@@ -148,7 +153,11 @@ fun GlassOverlay(
             if (s.regrow(1000)) wipeTick++
         }
     }
-    if (picture == null && !wiping && session?.breath?.visible != true) return
+    // measured even while there is nothing to show: without a size there would never be a picture
+    if (picture == null && !wiping && session?.breath?.visible != true) {
+        Box(Modifier.fillMaxSize().onSizeChanged { size = it })
+        return
+    }
 
     val touch = if (wiping && session != null) Modifier.pointerInput(session) {
         awaitEachGesture {
@@ -166,7 +175,8 @@ fun GlassOverlay(
         }
     } else Modifier
 
-    Box(Modifier.fillMaxSize()) {
+    // on the outermost box: only there Compose asks whether the touches also go to what lies under the glass
+    Box((if (!wiping && live != null) Modifier.seesTouches(live) else Modifier).fillMaxSize()) {
         Canvas(
             Modifier.fillMaxSize()
                 .onSizeChanged { size = it }
@@ -182,6 +192,7 @@ fun GlassOverlay(
                 drawImage(p.glow, dstSize = dst, filterQuality = smooth, alpha = 0.55f, colorFilter = ColorFilter.tint(Lit, BlendMode.SrcIn))
                 drawImage(p.lines, dstSize = dst, filterQuality = smooth)
             }
+            if (live != null && picture != null && live.tick >= 0) drawLiveGlass(live)
             val s = session ?: return@Canvas
             if (s.breath.visible) {
                 // a few soft overlapping blobs at the bottom edge: an uneven, natural fog of a breath

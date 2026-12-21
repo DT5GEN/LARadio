@@ -35,12 +35,13 @@ object FogDrops {
 
     private fun Random.uni(a: Float, b: Float) = a + nextFloat() * (b - a)
 
-    fun layout(w: Float, h: Float, fog: Float, seed: Int): Layout {
+    /** [still]: with the drops that ran down once and stay so; without, [LiveDrops] run over the picture. */
+    fun layout(w: Float, h: Float, fog: Float, seed: Int, still: Boolean = true): Layout {
         if (fog <= 0.01f || w <= 0 || h <= 0) return Layout(emptyList(), emptyList())
         // separate sequences: as the fog thickens, the drops already there stay where they were
         var rnd = Random(seed.toLong())
         val trickles = ArrayList<Trickle>()
-        val k = ((fog - 0.55f) / 0.45f).coerceIn(0f, 1f)
+        val k = if (still) ((fog - 0.55f) / 0.45f).coerceIn(0f, 1f) else 0f
         repeat(Math.round(k * 8)) {
             val x = rnd.uni(12f, w - 12f)
             val y0 = rnd.uni(0f, h * 0.6f)
