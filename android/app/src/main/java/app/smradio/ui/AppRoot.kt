@@ -95,13 +95,12 @@ fun AppRoot(
     val playingRec = NowPlaying.recording(recPlay, recordings)
     val songNow: () -> Song? = { NowPlaying.song(playingRec, vm::radioSong) }
     // lyrics are looked up ahead for every new song, so "TXT" appears only when there is a text
-    // (one small request per song, cached; not in the car)
+    // (one small request per song, cached)
     val onScreen = LocalOnScreen.current
-    LaunchedEffect(playingRec?.id, nav.inCar) {
-        if (nav.inCar) return@LaunchedEffect
+    LaunchedEffect(playingRec?.id) {
         while (true) {
             onScreen.awaitOnScreen()
-            if (BackgroundPolicy.lyricsAhead(isVisible(), nav.inCar)) lyricsVm.loadAhead(songNow())
+            if (BackgroundPolicy.lyricsAhead(isVisible())) lyricsVm.loadAhead(songNow())
             delay(1_000)
         }
     }
@@ -150,8 +149,13 @@ fun AppRoot(
         )
         return
     }
+    val songPosition: () -> Long? = {
+        NowPlaying.position(playingRec, vm.recPlay.value, vm::radioSong, placed = playingRec != null && playingRec.id in m.listen.offsets.value)
+    }
+    val songPlaying: () -> Boolean = { NowPlaying.playing(playingRec, vm.recPlay.value, vm.ui.value) }
     if (nav.inCar) {
         CarScreen(
+            lyrics = carLyrics(m, playingRec, songPosition, songPlaying),
             catalog = region.catalog, favorites = favorites, ui = ui,
             regions = region.tabs, regionId = region.regionId, onRegion = onRegion,
             onPlay = { station, list -> vm.play(station, list) },
@@ -193,8 +197,8 @@ fun AppRoot(
                     lyricsReady = lyricsReady,
                     landscape = landscape,
                     songNow = songNow,
-                    position = { NowPlaying.position(playingRec, vm.recPlay.value, vm::radioSong, placed = playingRec != null && playingRec.id in m.listen.offsets.value) },
-                    playing = { NowPlaying.playing(playingRec, vm.recPlay.value, vm.ui.value) },
+                    position = songPosition,
+                    playing = songPlaying,
                 )
             }
         }

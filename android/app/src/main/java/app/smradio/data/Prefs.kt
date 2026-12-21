@@ -57,6 +57,7 @@ class Prefs(private val context: Context) : CountrySelection, ListenerPrefs {
     private val debugKey = androidx.datastore.preferences.core.booleanPreferencesKey("debug_mode")
     private val healthScanKey = androidx.datastore.preferences.core.booleanPreferencesKey("health_scan")
     private val hideDeadKey = androidx.datastore.preferences.core.booleanPreferencesKey("hide_dead")
+    private val bigLyricsKey = androidx.datastore.preferences.core.booleanPreferencesKey("big_lyrics")
     private val crtKey = androidx.datastore.preferences.core.intPreferencesKey("crt_level")
 
     val settings: Flow<Settings> = context.settingsStore.data.map { prefs ->
@@ -68,6 +69,7 @@ class Prefs(private val context: Context) : CountrySelection, ListenerPrefs {
             debug = prefs[debugKey] ?: false,
             healthScan = prefs[healthScanKey] ?: true,
             hideDead = prefs[hideDeadKey] ?: true,
+            bigLyrics = prefs[bigLyricsKey] ?: true,
         )
     }
 
@@ -80,6 +82,7 @@ class Prefs(private val context: Context) : CountrySelection, ListenerPrefs {
             prefs[debugKey] = settings.debug
             prefs[healthScanKey] = settings.healthScan
             prefs[hideDeadKey] = settings.hideDead
+            prefs[bigLyricsKey] = settings.bigLyrics
         }
     }
 

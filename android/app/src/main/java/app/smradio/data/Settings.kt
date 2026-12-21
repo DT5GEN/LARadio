@@ -37,6 +37,8 @@ data class Settings(
     val healthScan: Boolean = true,
     /** hide stations that failed the last checks */
     val hideDead: Boolean = true,
+    /** the lyrics page in landscape: letters 18 % bigger */
+    val bigLyrics: Boolean = true,
 )
 
 /** In-process holder, shared by UI (writes) and PlaybackService (reads / observes). */

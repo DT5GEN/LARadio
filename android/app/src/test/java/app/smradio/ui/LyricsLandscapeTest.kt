@@ -87,6 +87,36 @@ class LyricsLandscapeTest {
         compose.onNodeWithText(tapHint).assertDoesNotExist()
     }
 
+    // ---- bigger letters in landscape (22.12)
+
+    private fun letters(t: String): Float {
+        val out = mutableListOf<TextLayoutResult>()
+        compose.onNodeWithText(t).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(out) }
+        return out.single().layoutInput.style.fontSize.value
+    }
+
+    private fun showBig(landscape: Boolean, big: Boolean) = compose.setContent {
+        LyricsScreen(
+            state = state, offsetMs = 0, position = { 2_000 }, playing = { true }, landscape = landscape,
+            onShift = {}, onSetOffset = {}, onRetry = {}, onBack = {}, big = big,
+        )
+    }
+
+    @Test fun `big letters in landscape are 18 percent bigger`() {
+        showBig(landscape = true, big = true)
+        assertEquals(17f * 1.18f, letters("Ти сама"), 0.1f)
+    }
+
+    @Test fun `usual letters stay as they were`() {
+        showBig(landscape = true, big = false)
+        assertEquals(17f, letters("Ти сама"), 0.01f)
+    }
+
+    @Test fun `portrait does not change`() {
+        showBig(landscape = false, big = true)
+        assertEquals(17f, letters("Ти сама"), 0.01f)
+    }
+
     // ---- the times of the text do not fit the recording (No Doubt, 21.12)
 
     private val context get() = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()

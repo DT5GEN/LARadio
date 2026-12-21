@@ -127,7 +127,10 @@ fun LyricsScreen(
     /** the hints over the text go away once the user has done what they say a couple of times (they take space) */
     hints: LyricsHints = LyricsHints(),
     onHintUsed: (LyricsHint) -> Unit = {},
+    /** landscape: the letters of the text are bigger (a setting) */
+    big: Boolean = false,
 ) {
+    val zoom = if (landscape && big) BIG_ZOOM else 1f
     val currentPosition by rememberUpdatedState(position)
     val isPlaying by rememberUpdatedState(playing)
     val clock = remember { SmoothClock() }
@@ -403,7 +406,7 @@ fun LyricsScreen(
                     lyrics?.instrumental == true -> Note(stringResource(R.string.lyrics_instrumental))
                     lines.isEmpty() -> {
                         if (!landscape) hint()
-                        SyncedLines(textLines, null, now, Modifier.weight(1f), overrides, busyLines, plain = true, bottomPad = footerDp, indent = textIndent) { i ->
+                        SyncedLines(textLines, null, now, Modifier.weight(1f), overrides, busyLines, plain = true, bottomPad = footerDp, indent = textIndent, zoom = zoom) { i ->
                             lineTapped()
                             if (translateMode) paragraphOf[i]?.let(onToggleParagraph)
                         }
@@ -419,7 +422,7 @@ fun LyricsScreen(
                         if (!landscape) hint()
                         val holdSung: (Int) -> Unit = { i -> heard?.let { onSetOffset(lines[i].timeMs - it) } }
                         val onHold = if (listening) holdSung else null
-                        SyncedLines(lines, if (reader && !listening) null else shown, now, Modifier.weight(1f), overrides, busyLines, plain = false, onLineHold = onHold, bottomPad = footerDp, follow = playingNow && !translateMode, focus = if (landscape) TEXT_FOCUS else null, timing = offsetMs to tapped, indent = textIndent) { i ->
+                        SyncedLines(lines, if (reader && !listening) null else shown, now, Modifier.weight(1f), overrides, busyLines, plain = false, onLineHold = onHold, bottomPad = footerDp, follow = playingNow && !translateMode, focus = if (landscape) TEXT_FOCUS else null, timing = offsetMs to tapped, indent = textIndent, zoom = zoom) { i ->
                             lineTapped()
                             val lineAt = lines[i].timeMs
                             when {
@@ -532,6 +535,7 @@ fun LyricsScreen(
 /** A tap that misses a button must not reach the line of the text under it: it would change the timing. */
 private fun Modifier.keepTaps() = pointerInput(Unit) { detectTapGestures { } }
 
+private const val BIG_ZOOM = 1.18f
 private const val TICK_MS = 200L
 private const val HIDE_TICK_MS = 100L
 

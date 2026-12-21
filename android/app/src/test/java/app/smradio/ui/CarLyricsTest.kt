@@ -1,0 +1,178 @@
+package app.smradio.ui
+
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.DpRect
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
+import app.smradio.data.Catalog
+import app.smradio.data.Genre
+import app.smradio.data.Station
+import app.smradio.data.Stream
+import app.smradio.lyrics.LrcLine
+import app.smradio.lyrics.Lyrics
+import app.smradio.lyrics.Song
+import app.smradio.playback.rec.RecState
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/** The lyrics on the car screen: big, only the lines around the sung one, nothing to read but them. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], application = android.app.Application::class, qualifiers = "w891dp-h411dp-land")
+class CarLyricsTest {
+    @get:Rule val compose = createComposeRule()
+
+    private val station = Station(id = "s", name = "KDAY", genres = listOf("g"), streams = listOf(Stream("http://x")))
+    private val catalog = Catalog(genres = listOf(Genre("g", "Pop", "Поп")), stations = listOf(station))
+    private val words = LyricsState(
+        song = Song("Sash!", "Stay"),
+        lyrics = Lyrics(List(12) { LrcLine(it * 4_000L, "Line $it") }, plain = null, instrumental = false),
+    )
+    private val offsets = mutableListOf<Long>()
+    private val shifts = mutableListOf<Long>()
+    private var exits = 0
+
+    @Composable private fun Car(landscape: Boolean, lyrics: CarLyrics?) = CarScreen(
+        catalog = catalog, favorites = setOf("s"), ui = PlayerUi(stationId = "s", stationName = "KDAY", track = "Sash! - Stay"),
+        regions = emptyList(), regionId = "la", onRegion = {},
+        onPlay = { _, _ -> }, onToggle = {}, onGoLive = null, onPrev = {}, onNext = {}, onExit = { exits++ },
+        landscape = landscape, rec = RecState(), onRec = {}, onRecs = {}, lyrics = lyrics,
+    )
+
+    private fun lyrics(state: LyricsState = words, position: Long? = 20_500) = CarLyrics(
+        state = state, offsetMs = 0, position = { position }, playing = { true }, onShift = { shifts += it }, onSetOffset = { offsets += it },
+    )
+
+    private fun show(landscape: Boolean = true, lyrics: CarLyrics? = lyrics()) {
+        compose.mainClock.autoAdvance = false
+        compose.setContent { Car(landscape, lyrics) }
+        run(300)
+    }
+
+    private fun run(ms: Int) = repeat(ms / 16) { compose.mainClock.advanceTimeByFrame(); compose.waitForIdle() }
+    private fun open() { compose.onNodeWithText("♪ ТЕКСТ").performClick(); run(1_500) }
+    private fun box(t: String): DpRect = compose.onNodeWithText(t, useUnmergedTree = true).getUnclippedBoundsInRoot()
+    private fun gone(t: String) = compose.onNodeWithText(t).assertDoesNotExist()
+
+    @Test fun `the button is there only when a text is found`() {
+        show(lyrics = lyrics(LyricsState(song = words.song, notFound = true)))
+        gone("♪ ТЕКСТ")
+    }
+
+    @Test fun `the text takes the place of the stations, the clock and the buttons stay`() {
+        show()
+        val play = box("▶")
+        open()
+        val right = compose.onRoot().getUnclippedBoundsInRoot().right
+        compose.onNodeWithText("Line 5").assertIsDisplayed()
+        gone("ИЗБРАННОЕ")
+        assertTrue("in the left block", box("Line 5").left < right / 3)
+        compose.onNodeWithTag("landscape-clock", useUnmergedTree = true).assertIsDisplayed()
+        assertEquals("nothing moves", play, box("▶"))
+    }
+
+    @Test fun `only the sung line and two around it are drawn`() {
+        show()
+        open()
+        for (i in 3..7) compose.onNodeWithText("Line $i").assertExists()
+        for (i in listOf(1, 2, 8, 9)) gone("Line $i")
+    }
+
+    @Test fun `the letters are a quarter bigger than on the lyrics page`() {
+        show()
+        open()
+        val out = mutableListOf<TextLayoutResult>()
+        compose.onNodeWithText("Line 6").performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(out) }
+        val size = out.single().layoutInput.style.fontSize.value
+        assertTrue("$size", size in 17f * 1.25f..17f * 1.31f)
+    }
+
+    @Test fun `on pause the sung line is in sight too`() {
+        val long = LyricsState(song = words.song, lyrics = Lyrics(List(40) { LrcLine(it * 4_000L, "Line $it") }, plain = null, instrumental = false))
+        show(lyrics = CarLyrics(state = long, offsetMs = 0, position = { 120_500 }, playing = { false }, onShift = {}, onSetOffset = {}))
+        open()
+        compose.onNodeWithText("Line 30").assertIsDisplayed()
+    }
+
+    @Test fun `scrolling by hand shows the other lines`() {
+        show()
+        open()
+        compose.onNodeWithText("Line 5").performTouchInput { swipeUp(startY = 0f, endY = -120f, durationMillis = 300) }
+        run(600)
+        compose.onNodeWithText("Line 8").assertExists()
+    }
+
+    @Test fun `nothing of the reading page is there`() {
+        show()
+        open()
+        for (t in listOf("⧉ КОПИЯ", "Аа ПЕРЕВОД", "▶ СЛУШАТЬ", "Текст песни")) gone(t)
+    }
+
+    @Test fun `the timing buttons are big and hide in four seconds, a tap on a line brings them back`() {
+        show()
+        open()
+        assertTrue("${box("−5").height}", box("−5").height >= 48.dp)
+        compose.onNodeWithText("+0,5").performClick()
+        assertEquals(listOf(500L), shifts)
+        run(5_000)
+        gone("−5")
+        compose.onNodeWithText("Line 6").performClick()
+        run(300)
+        assertEquals(1, offsets.size)
+        assertEquals(3_500f, offsets[0].toFloat(), 1_500f)
+        compose.onNodeWithText("−5").assertIsDisplayed()
+    }
+
+    @Test fun `exit goes back to the stations, not out of the car`() {
+        show()
+        open()
+        compose.onNodeWithText("‹ ВЫХОД").performClick()
+        run(300)
+        assertEquals(0, exits)
+        compose.onNodeWithText("ИЗБРАННОЕ").assertIsDisplayed()
+        compose.onNodeWithText("‹ ВЫХОД").performClick()
+        assertEquals(1, exits)
+    }
+
+    @Test fun `with an unknown place every line is there to be tapped`() {
+        show(lyrics = lyrics(position = null))
+        open()
+        for (i in 0..3) compose.onNodeWithText("Line $i").assertExists()
+    }
+
+    @Config(qualifiers = "w411dp-h891dp-port")
+    @Test fun `in portrait the same in one column`() {
+        show(landscape = false)
+        open()
+        compose.onNodeWithText("Line 5").assertIsDisplayed()
+        gone("ИЗБРАННОЕ")
+        assertTrue("over the player", box("Line 5").bottom < box("▶").top)
+    }
+
+    @Config(qualifiers = "w560dp-h320dp-land")
+    @Test fun `on a very low screen the buttons are not cut`() {
+        show()
+        val right = compose.onRoot().getUnclippedBoundsInRoot()
+        val button = box("♪ ТЕКСТ")
+        assertTrue("$button", button.right <= right.right && button.bottom <= box("▶").top + 0.5.dp)
+        assertTrue("beside ЗАПИСИ", button.left >= box("ЗАПИСИ").right - 0.5.dp)
+    }
+}

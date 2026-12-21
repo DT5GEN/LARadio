@@ -37,12 +37,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -82,8 +84,17 @@ internal fun SyncedLines(
     timing: Any? = null,
     /** room on the left, a share of the width */
     indent: Float = 0f,
+    /** bigger letters, the rows grow with them */
+    zoom: Float = 1f,
+    /**
+     * how many lines before and after the current one are drawn; null: all. With no current line, and while the
+     * reader moves on his own, all are.
+     */
+    around: Int? = null,
     onLineTap: (Int) -> Unit,
 ) {
+    val lineSize = LINE_SIZE * zoom
+    val lineHeight = LINE_HEIGHT * zoom
     val tracker = remember { LineTracker() }
     // the tracker keeps a memory: it moves only when the song, the position or the timing change,
     // not on every recomposition (a scroll, a touch, the clock)
@@ -101,7 +112,7 @@ internal fun SyncedLines(
     // the lit line grows to the right: every line wraps where it would then, so that the rows stay the same
     val rowWidth = if (plain) maxWidth - startPad else (maxWidth - startPad) / LIT_SCALE
     val rowWidthPx = with(density) { rowWidth.roundToPx() }.coerceAtLeast(0)
-    val focusPx = with(density) { (focus?.let { maxHeight * it } ?: (EDGE + (LINE_HEIGHT.toDp() + LINE_GAP * 2) * 2)).roundToPx() }
+    val focusPx = with(density) { (focus?.let { maxHeight * it } ?: (EDGE + (lineHeight.toDp() + LINE_GAP * 2) * 2)).roundToPx() }
     LaunchedEffect(current, following, focusPx) {
         if (!following || current < 0) return@LaunchedEffect
         val info = listState.layoutInfo
@@ -121,10 +132,12 @@ internal fun SyncedLines(
             if (translating) TranslatingWave(Modifier.matchParentSize())
             val text = translatedLine ?: line.text.ifEmpty { if (plain) "" else "♪" }
             // bold letters are wider and may need one row more: its room is kept from the start
-            val boldHeight = if (plain) 0.dp else remember(text, rowWidthPx, density, base) {
-                val bold = base.merge(TextStyle(fontSize = LINE_SIZE, lineHeight = LINE_HEIGHT, fontWeight = FontWeight.Bold))
+            val boldHeight = if (plain) 0.dp else remember(text, rowWidthPx, density, base, zoom) {
+                val bold = base.merge(TextStyle(fontSize = lineSize, lineHeight = lineHeight, fontWeight = FontWeight.Bold))
                 with(density) { measurer.measure(text, bold, constraints = Constraints(maxWidth = rowWidthPx)).size.height.toDp() }
             }
+            // a line too far from the current one keeps its room, but is neither seen nor tapped
+            val hidden = around != null && following && current >= 0 && kotlin.math.abs(i - current) > around
             val scale by animateFloatAsState(if (i == current) LIT_SCALE else 1f, tween(FOLLOW_MS), label = "lit-line")
             Text(
                 text,
@@ -135,11 +148,11 @@ internal fun SyncedLines(
                     current < 0 -> TextMain
                     else -> Muted
                 },
-                fontSize = LINE_SIZE,
-                lineHeight = LINE_HEIGHT,
+                fontSize = lineSize,
+                lineHeight = lineHeight,
                 fontWeight = if (i == current) FontWeight.Bold else FontWeight.Normal,
                 modifier = Modifier.fillMaxWidth()
-                    .combinedClickable(onLongClick = onLineHold?.let { hold -> { hold(i) } }) { onLineTap(i) }.padding(vertical = if (plain && line.text.isEmpty()) 2.dp else LINE_GAP)
+                    .then(if (hidden) Modifier.alpha(0f).clearAndSetSemantics { } else Modifier.combinedClickable(onLongClick = onLineHold?.let { hold -> { hold(i) } }) { onLineTap(i) }).padding(vertical = if (plain && line.text.isEmpty()) 2.dp else LINE_GAP)
                     .wrapContentWidth(Alignment.Start).width(rowWidth).heightIn(min = boldHeight)
                     .graphicsLayer { scaleX = scale; scaleY = scale; transformOrigin = TransformOrigin(0f, 0.5f) },
             )

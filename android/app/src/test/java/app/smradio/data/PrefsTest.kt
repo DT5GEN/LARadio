@@ -27,7 +27,7 @@ class PrefsTest {
         assertEquals("the first tab is open", "ru", prefs.region.first())
         assertEquals(EqState(), prefs.eq.first())
 
-        val s = Settings(quality = QualitySetting.values().last(), buffer = BufferProfile.values().last(), crt = 0, recMode = 1, debug = true, healthScan = false, hideDead = false)
+        val s = Settings(quality = QualitySetting.values().last(), buffer = BufferProfile.values().last(), crt = 0, recMode = 1, debug = true, healthScan = false, hideDead = false, bigLyrics = false)
         prefs.saveSettings(s)
         assertEquals(s, prefs.settings.first())
 
