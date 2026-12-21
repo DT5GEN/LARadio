@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
@@ -74,6 +75,8 @@ internal fun ScreenHeader(
     end: (@Composable () -> Unit)? = null,
 ) {
     val measurer = rememberTextMeasurer()
+    // the font of the theme, the same one the title is measured with
+    val font = LocalTextStyle.current
     val rects = cameraRects()
     val d = LocalDensity.current
     val statusBar = WindowInsets.statusBars.getTop(d)
@@ -91,11 +94,11 @@ internal fun ScreenHeader(
             width = limits.maxWidth, statusBar = statusBar, inset = inset,
             cuts = rects.map { HeaderFit.Cut(it.left, it.top, it.right, it.bottom) },
             gap = CAMERA_GAP.roundToPx(), start = startW,
-            titles = SIZES.map { measurer.measure(title, titleStyle(it), maxLines = 1, softWrap = false, density = this).size.width },
+            titles = SIZES.map { measurer.measure(title, font.sized(it), maxLines = 1, softWrap = false, density = this).size.width },
             end = endW,
         )
         val name = subcompose("title") {
-            Text(title, color = color, style = titleStyle(SIZES[place.size]), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+            Text(title, color = color, style = font.sized(SIZES[place.size]), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
         }.map { it.measure(Constraints(maxWidth = place.titleRoom)) }
         val line = maxOf(LINE.roundToPx(), (left + name + right).maxOfOrNull { it.height } ?: 0)
         layout(limits.maxWidth, place.top + line) {
@@ -153,7 +156,7 @@ internal fun Modifier.overMargins(side: Dp): Modifier = layout { measurable, lim
     layout(limits.maxWidth, wide.height) { wide.placeRelative(-px, 0) }
 }
 
-private fun titleStyle(size: Int) = TextStyle(fontSize = size.sp, lineHeight = (size + 4).sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.sp)
+private fun TextStyle.sized(size: Int) = copy(fontSize = size.sp, lineHeight = (size + 4).sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.sp)
 
 /** the sizes of the title in sp, from the biggest; beside the camera the first one is not used */
 private val SIZES = listOf(24, 20, 18, 16)

@@ -43,6 +43,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.smradio.R
@@ -131,7 +132,7 @@ fun RecordingsScreen(
                     stringResource(R.string.recs_title), onBack,
                     end = { Text("${shown.size}", color = Muted, fontFamily = FontFamily.Monospace, fontSize = 14.sp) },
                 )
-                if (onShuffle != null || onLyrics != null || onSchedule != null) ChipRow { listActions() }
+                if (onShuffle != null || onLyrics != null || onSchedule != null) ChipRow(gap = 2.dp) { listActions() }
             }
             selecting -> Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(chosen, color = TextMain, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
@@ -164,13 +165,13 @@ fun RecordingsScreen(
             }
         } else {
             if (genreChips.isNotEmpty()) {
-                ChipRow {
+                ChipRow(gap = if (landscape) 4.dp else 2.dp) {
                     FilterChip(stringResource(R.string.recs_all_genres), gf == null, Lit) { genreFilter = null }
                     for (g in genreChips) FilterChip(g.nameRu, gf == g.id, parseColor(g.color)) { genreFilter = if (gf == g.id) null else g.id }
                 }
             }
             if (stationChips.isNotEmpty()) {
-                ChipRow {
+                ChipRow(gap = if (landscape) 4.dp else 2.dp) {
                     FilterChip(stringResource(R.string.recs_all_stations), sf == null, Lit) { stationFilter = null }
                     for (s in stationChips) FilterChip(s, sf == s, Sand) { stationFilter = if (sf == s) null else s }
                 }
@@ -258,9 +259,9 @@ fun RecordingsScreen(
 }
 
 @Composable
-private fun ChipRow(content: @Composable () -> Unit) {
+private fun ChipRow(gap: Dp, content: @Composable () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 4.dp),
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = gap),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) { content() }
