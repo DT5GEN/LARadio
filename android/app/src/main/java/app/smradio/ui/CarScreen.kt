@@ -37,6 +37,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.smradio.R
@@ -44,6 +45,7 @@ import app.smradio.data.Catalog
 import app.smradio.data.Genre
 import app.smradio.data.Region
 import app.smradio.data.Station
+import app.smradio.debug.DebugLog
 import app.smradio.playback.LiveDelay
 import app.smradio.playback.rec.RecState
 import app.smradio.text.asString
@@ -53,6 +55,7 @@ import app.smradio.text.asString
  * screen stays on. Portrait: list on top, controls at the bottom.
  * Landscape: list on the left (2/3), on the right (1/3) a big clock over the controls; one status line at the very
  * bottom, the weather in it right under ▶.
+ * "♪ ТЕКСТ" puts the lyrics ([CarLyricsPage]) in place of the stations.
  * docs/CONCEPT.md 5.6 / 5.6a.
  */
 @Composable
@@ -75,6 +78,8 @@ fun CarScreen(
     onRecs: () -> Unit,
     /** the weather (big): tap — wipe the glass, hold — forecast */
     weather: (@Composable () -> Unit)? = null,
+    /** the lyrics of what sounds now; the button is there when a text is found */
+    lyrics: CarLyrics? = null,
 ) {
     val view = LocalView.current
     DisposableEffect(view) {
@@ -82,8 +87,18 @@ fun CarScreen(
         onDispose { view.keepScreenOn = false }
     }
     var genreId by rememberSaveable { mutableStateOf<String?>(null) }
-    BackHandler(enabled = genreId != null) { genreId = null }
-    BackHandler(enabled = genreId == null) { onExit() }
+    var lyricsOpen by rememberSaveable { mutableStateOf(false) }
+    val page = lyrics?.takeIf { lyricsOpen }
+    val showLyrics = { on: Boolean ->
+        DebugLog.i("Lyrics", if (on) "машина: текст открыт" else "машина: текст закрыт")
+        lyricsOpen = on
+    }
+    val leave: () -> Unit = { if (page != null) showLyrics(false) else if (genreId != null) genreId = null else onExit() }
+    BackHandler { leave() }
+    // while the text is open its button shows that and closes it
+    val lyricsButton: (@Composable () -> Unit)? = if (lyrics?.ready == true || page != null) ({
+        CarTextButton(stringResource(R.string.lyrics_button), { showLyrics(page == null) }, color = if (page != null) Lit else Sand, side = 8.dp)
+    }) else null
 
     val genre = catalog.genres.find { it.id == genreId }
     val playing = ui.isPlaying || ui.buffering || ui.reconnecting || ui.offline
@@ -108,7 +123,7 @@ fun CarScreen(
     if (landscape) {
         Column(Modifier.fillMaxSize().background(Color.Black).displayCutoutPadding().navigationBarsPadding()) {
             Row(Modifier.weight(1f).fillMaxWidth()) {
-                CarList(Modifier.weight(2f).fillMaxHeight(), catalog, favorites, ui, genre, compact = true, regions = regions, regionId = regionId, onRegion = onRegion, onPlay = onPlay, onGenre = { genreId = it })
+                if (page != null) CarLyricsPage(page, Modifier.weight(2f).fillMaxHeight()) else CarList(Modifier.weight(2f).fillMaxHeight(), catalog, favorites, ui, genre, compact = true, regions = regions, regionId = regionId, onRegion = onRegion, onPlay = onPlay, onGenre = { genreId = it })
                 Column(
                     Modifier.weight(1f).fillMaxHeight().padding(horizontal = 8.dp, vertical = 4.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -117,9 +132,13 @@ fun CarScreen(
                     // shrinks on a low screen, the buttons never move for it
                     Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { BigClock(most = CAR_CLOCK_HEIGHT) }
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        CarTextButton(if (genre != null) stringResource(R.string.car_genres) else stringResource(R.string.car_exit), { if (genre != null) genreId = null else onExit() })
+                        CarTextButton(if (genre != null && page == null) stringResource(R.string.car_genres) else stringResource(R.string.car_exit), leave)
                         CarTextButton(recLabel, onRec, color = ErrorRed)
-                        CarTextButton(stringResource(R.string.car_recs), onRecs)
+                        // side by side: a fourth row would take the room of the clock
+                        Row {
+                            CarTextButton(stringResource(R.string.car_recs), onRecs, side = 8.dp)
+                            lyricsButton?.invoke()
+                        }
                     }
                     // playback at the bottom, next to the status line, under the thumb
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
@@ -152,27 +171,32 @@ fun CarScreen(
 
     Column(Modifier.fillMaxSize().background(Color.Black).topInset().navigationBarsPadding()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            CarTextButton(stringResource(R.string.car_exit), onExit)
+            CarTextButton(stringResource(R.string.car_exit), { if (page != null) showLyrics(false) else onExit() })
             Spacer(Modifier.weight(1f))
             weather?.invoke()
             CarTextButton(recLabel, onRec, color = ErrorRed)
             CarTextButton(stringResource(R.string.car_recs), onRecs)
         }
-        if (genre != null) {
+        if (genre != null && page == null) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) { CarTextButton(stringResource(R.string.car_genres), { genreId = null }) }
         }
-        CarList(Modifier.weight(1f).fillMaxWidth(), catalog, favorites, ui, genre, compact = false, regions = regions, regionId = regionId, onRegion = onRegion, onPlay = onPlay, onGenre = { genreId = it })
+        if (page != null) CarLyricsPage(page, Modifier.weight(1f).fillMaxWidth()) else CarList(Modifier.weight(1f).fillMaxWidth(), catalog, favorites, ui, genre, compact = false, regions = regions, regionId = regionId, onRegion = onRegion, onPlay = onPlay, onGenre = { genreId = it })
         Column(Modifier.fillMaxWidth().background(Panel).padding(horizontal = 16.dp, vertical = 10.dp)) {
             if (ui.stationId != null) {
                 val lines = rememberMarqueeSequence(2)
-                MarqueeText(
-                    ui.stationName ?: "", color = TextMain, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold,
-                    modifier = Modifier.fillMaxWidth(), sequence = lines, slot = 0,
-                )
-                MarqueeText(
-                    sub ?: "", color = if (ui.failed || rec.recording) ErrorRed else Lit, fontFamily = FontFamily.Monospace, fontSize = 15.sp,
-                    modifier = Modifier.fillMaxWidth(), sequence = lines, slot = 1,
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        MarqueeText(
+                            ui.stationName ?: "", color = TextMain, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold,
+                            modifier = Modifier.fillMaxWidth(), sequence = lines, slot = 0,
+                        )
+                        MarqueeText(
+                            sub ?: "", color = if (ui.failed || rec.recording) ErrorRed else Lit, fontFamily = FontFamily.Monospace, fontSize = 15.sp,
+                            modifier = Modifier.fillMaxWidth(), sequence = lines, slot = 1,
+                        )
+                    }
+                    lyricsButton?.invoke()
+                }
             } else {
                 Text(stringResource(R.string.car_pick_station), color = Muted, fontSize = 18.sp)
             }
@@ -231,10 +255,10 @@ private fun CarList(
 }
 
 @Composable
-private fun CarTextButton(text: String, onClick: () -> Unit, color: Color = Sand) {
+private fun CarTextButton(text: String, onClick: () -> Unit, color: Color = Sand, side: Dp = 14.dp) {
     Text(
-        text, color = color, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 16.sp,
-        modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 16.dp),
+        text, color = color, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 16.sp, maxLines = 1,
+        modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable(onClick = onClick).padding(horizontal = side, vertical = 16.dp),
     )
 }
 

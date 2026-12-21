@@ -22,7 +22,7 @@ object BackgroundPolicy {
     fun healthScan(visible: Boolean) = visible
 
     /** looking up the lyrics of each new song ahead of time */
-    fun lyricsAhead(visible: Boolean, inCar: Boolean) = visible && !inCar
+    fun lyricsAhead(visible: Boolean) = visible
 
     /** the player's bookkeeping tick (buffer, position, stats) */
     fun statsTickMs(playWhenReady: Boolean, visible: Boolean) = if (playWhenReady || visible) 1_000L else 10_000L

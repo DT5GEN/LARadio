@@ -80,6 +80,10 @@
     <string name="settings_rec_track_hint">Пишется одна песня: запись сама останавливается, когда начинается джингл, реклама или другой трек. Если песня началась до того, как вы открыли станцию, она сохранится не с начала.</string>
     <string name="settings_rec_whole_hint">Только целые песни. Если нажали REC посреди песни, начало которой не поймано, кнопка «взводится» («ЖДУ») и записывает следующую песню с первой секунды, до её конца. Если песня началась уже после подключения, она пишется сразу целиком — начало берётся из буфера последних 15 минут. Повторное нажатие во время ожидания начинает запись сразу (с текущего момента), крестик рядом отменяет ожидание. Начало песни подтверждается вибрацией и красной строкой «● ЗАПИСЬ».</string>
     <string name="settings_rec_air_hint">Пишется эфир подряд, с песнями, джинглами и рекламой, начиная с текущего момента. Остановить — кнопкой СТОП (не дольше 3 часов). Сохраняется как «Эфир» в списке записей.</string>
+    <string name="settings_section_lyrics">ТЕКСТ ПЕСНИ ГОРИЗОНТАЛЬНО</string>
+    <string name="settings_lyrics_usual">Обычный</string>
+    <string name="settings_lyrics_big">Крупный</string>
+    <string name="settings_lyrics_hint">Размер букв на странице текста, когда телефон лежит на боку. Вертикально — без изменений.</string>
     <string name="settings_section_crt">СТИЛЬ ЭЛТ</string>
     <string name="settings_off">Выкл</string>
     <string name="settings_crt_light">Лёгкий</string>
@@ -236,6 +240,7 @@
     <string name="car_genres">‹ ЖАНРЫ</string>
     <string name="car_exit">‹ ВЫХОД</string>
     <string name="car_recs">ЗАПИСИ</string>
+    <string name="car_no_lyrics">Текста этой песни нет</string>
     <string name="car_pick_station">Выберите станцию</string>
     <string name="car_favorites">ИЗБРАННОЕ</string>
     <string name="car_genres_section">ЖАНРЫ</string>

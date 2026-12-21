@@ -36,7 +36,9 @@ internal fun NowLyricsPage(
     val translation by m.translation.state.collectAsState()
     val notes by m.notes.state.collectAsState()
     val aiConfig by m.ai.config.collectAsState()
+    val settings by m.settings.settings.collectAsState()
     LyricsScreen(
+        big = settings.bigLyrics,
         state = lyricsState,
         offsetMs = playingRec?.let { listenOffsets[it.id] ?: 0L } ?: lyricsOffset,
         position = position,
@@ -72,6 +74,23 @@ internal fun NowLyricsPage(
         onNoteAgain = m.notes::again,
         onNoteClose = m.notes::close,
         onNotesSeen = { lyricsState.song?.let { m.notes.check(it, translation.language) } },
+    )
+}
+
+/** The same lyrics for the car screen: the offset is the recording's own while one plays. */
+@Composable
+internal fun carLyrics(m: AppModels, playingRec: Recording?, position: () -> Long?, playing: () -> Boolean): CarLyrics {
+    val state by m.lyrics.state.collectAsState()
+    val offset by m.lyrics.offsetMs.collectAsState()
+    val offsets by m.listen.offsets.collectAsState()
+    return CarLyrics(
+        state = state,
+        offsetMs = playingRec?.let { offsets[it.id] ?: 0L } ?: offset,
+        position = position,
+        playing = playing,
+        onShift = { d -> if (playingRec != null) m.listen.shift(playingRec.id, d) else m.lyrics.shift(d) },
+        onSetOffset = { v -> if (playingRec != null) m.listen.set(playingRec.id, v) else m.lyrics.setOffset(v) },
+        onPlace = playingRec?.let { r -> { lineMs -> m.listen.set(r.id, lineMs - m.player.recPlay.value.posMs) } },
     )
 }
 

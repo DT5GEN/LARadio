@@ -214,7 +214,9 @@ private fun LyricsReaderSection(s: RootState) {
     val aiConfig by m.ai.config.collectAsState()
     // a saved recording of this song: a tap on a paragraph plays it from there
     val rec = remember(o.song, s.recordings) { RecordingMatch.find(o.song, s.recordings) }
+    val settings by m.settings.settings.collectAsState()
     LyricsScreen(
+        big = settings.bigLyrics,
         state = LyricsState(song = o.song, lyrics = o.lyrics),
         offsetMs = rec?.let { listenOffsets[it.id] } ?: 0,
         position = { rec?.let { r -> m.player.recPlay.value.takeIf { it.id == r.id }?.posMs?.toLong() } },
@@ -315,6 +317,7 @@ private fun SettingsSection(s: RootState, header: HeaderLook) {
         onSleep = vm::setSleepTimer,
         onCrt = vm::setCrt,
         onRecMode = vm::setRecMode,
+        onBigLyrics = vm::setBigLyrics,
         scan = scan,
         onHealthScan = diag::setHealthScan,
         onHideDead = diag::setHideDead,

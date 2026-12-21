@@ -95,6 +95,7 @@ fun SettingsScreen(
     weather: @Composable () -> Unit = {},
     /** the HEADER section: the look of the home header (its own view model, D-151) */
     header: @Composable () -> Unit = {},
+    onBigLyrics: (Boolean) -> Unit = {},
     /** the user's own keys for the AI functions */
     aiCount: Int = 0,
     onAi: () -> Unit = {},
@@ -157,6 +158,11 @@ fun SettingsScreen(
         )
         Spacer(Modifier.height(22.dp))
 
+
+        Section(stringResource(R.string.settings_section_lyrics))
+        Chips(listOf(stringResource(R.string.settings_lyrics_usual) to false, stringResource(R.string.settings_lyrics_big) to true), settings.bigLyrics, onBigLyrics)
+        Hint(stringResource(R.string.settings_lyrics_hint))
+        Spacer(Modifier.height(22.dp))
 
         Section(stringResource(R.string.settings_section_crt))
         Chips(listOf(stringResource(R.string.settings_off) to 0, stringResource(R.string.settings_crt_light) to 1, stringResource(R.string.settings_crt_full) to 2, stringResource(R.string.settings_crt_hardcore) to 3), settings.crt, onCrt)

@@ -24,6 +24,7 @@ class SettingsViewModel(
     fun setQuality(quality: QualitySetting) = repo.update { it.copy(quality = quality) }
     fun setBuffer(buffer: BufferProfile) = repo.update { it.copy(buffer = buffer) }
     fun setCrt(level: Int) = repo.update { it.copy(crt = level) }
+    fun setBigLyrics(on: Boolean) = repo.update { it.copy(bigLyrics = on) }
     fun setRecMode(mode: Int) = repo.update { it.copy(recMode = mode) }
 
     fun setDebug(on: Boolean) {
