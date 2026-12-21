@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -39,16 +40,17 @@ class TopSpaceTest {
     @get:Rule val compose = createComposeRule()
 
     /** A phone with a camera 30 dp deep at the top and a gesture bar of 24 dp at the bottom; the status bar is hidden. */
-    private fun show(content: @Composable () -> Unit) {
+    private fun show(panel: Boolean = true, keyboard: Int = 0, content: @Composable () -> Unit) {
         lateinit var view: View
         compose.setContent {
             view = LocalView.current
-            PortraitScaffold(bottomBar = { Box(Modifier.testTag("panel").fillMaxWidth().navigationBarsPadding().height(200.dp)) }, content = content)
+            PortraitScaffold(bottomBar = { if (panel) Box(Modifier.testTag("panel").fillMaxWidth().navigationBarsPadding().height(200.dp)) }, content = content)
         }
         compose.runOnUiThread {
             val insets = WindowInsetsCompat.Builder()
                 .setInsets(WindowInsetsCompat.Type.displayCutout(), Insets.of(0, 30, 0, 0))
                 .setInsets(WindowInsetsCompat.Type.navigationBars(), Insets.of(0, 0, 0, 24))
+                .setInsets(WindowInsetsCompat.Type.ime(), Insets.of(0, 0, 0, keyboard))
                 .build()
             // straight to the content: the window itself would take the bars away from it
             ViewCompat.dispatchApplyWindowInsets(view, insets)
@@ -71,6 +73,16 @@ class TopSpaceTest {
     @Test fun `a screen that keeps the room of the camera keeps it once`() {
         show { Box(Modifier.fillMaxSize().topInset()) { Text("first") } }
         assertEquals(30f, compose.onNodeWithText("first").getUnclippedBoundsInRoot().top.value, 0.5f)
+    }
+
+    @Test fun `without the panel the content reaches the gesture bar`() {
+        show(panel = false) { Box(Modifier.testTag("content").fillMaxSize()) }
+        assertEquals(808f, compose.onNodeWithTag("content").getUnclippedBoundsInRoot().bottom.value, 0.5f)
+    }
+
+    @Test fun `the keyboard is not counted twice with the panel`() {
+        show(keyboard = 300) { Box(Modifier.testTag("content").fillMaxSize().imePadding()) { Box(Modifier.testTag("above").fillMaxSize()) } }
+        assertEquals("right over the keyboard", 832f - 300, compose.onNodeWithTag("above").getUnclippedBoundsInRoot().bottom.value, 0.5f)
     }
 
     @Test fun `the content ends at the panel and the panel reaches the bottom`() {
