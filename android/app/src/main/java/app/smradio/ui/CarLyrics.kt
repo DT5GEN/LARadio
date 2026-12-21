@@ -64,7 +64,7 @@ internal fun CarLyricsPage(lyrics: CarLyrics, modifier: Modifier = Modifier) {
     val clock = remember { SmoothClock() }
     var pos by remember { mutableStateOf(clock.update(lyrics.position(), System.currentTimeMillis(), lyrics.playing())) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    var playing by remember { mutableStateOf(lyrics.playing()) }
+
     // the place in the song is unknown: a tap on the sung line starts a clock from it
     var tapped by remember(state.song) { mutableStateOf<TappedClock?>(null) }
     val autoHide = remember { AutoHide() }
@@ -75,8 +75,7 @@ internal fun CarLyricsPage(lyrics: CarLyrics, modifier: Modifier = Modifier) {
         while (true) {
             onScreen.awaitOnScreen()
             now = System.currentTimeMillis()
-            playing = isPlaying()
-            pos = clock.update(position(), now, playing)
+            pos = clock.update(position(), now, isPlaying())
             frameClock[0] = withFrameMillis { it }
             controls = autoHide.tick(frameClock[0], hold = false)
             delay(TICK_MS)
@@ -106,7 +105,8 @@ internal fun CarLyricsPage(lyrics: CarLyrics, modifier: Modifier = Modifier) {
         }
         SyncedLines(
             lines, shown, now, Modifier.fillMaxSize().padding(horizontal = 14.dp), overrides = emptyMap(), busy = emptySet(), plain = timed.isEmpty(),
-            follow = playing, focus = FOCUS, timing = lyrics.offsetMs to mark, zoom = CAR_ZOOM, around = AROUND,
+            // on pause too: with the other lines hidden, a list left elsewhere would be an empty screen
+            follow = true, focus = FOCUS, timing = lyrics.offsetMs to mark, zoom = CAR_ZOOM, around = AROUND,
         ) { i ->
             if (timed.isEmpty()) return@SyncedLines
             touched()

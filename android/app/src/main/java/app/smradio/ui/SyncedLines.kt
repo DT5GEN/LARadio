@@ -86,7 +86,10 @@ internal fun SyncedLines(
     indent: Float = 0f,
     /** bigger letters, the rows grow with them */
     zoom: Float = 1f,
-    /** how many lines before and after the current one are drawn; null: all. With no current line all are. */
+    /**
+     * how many lines before and after the current one are drawn; null: all. With no current line, and while the
+     * reader moves on his own, all are.
+     */
     around: Int? = null,
     onLineTap: (Int) -> Unit,
 ) {
@@ -134,7 +137,7 @@ internal fun SyncedLines(
                 with(density) { measurer.measure(text, bold, constraints = Constraints(maxWidth = rowWidthPx)).size.height.toDp() }
             }
             // a line too far from the current one keeps its room, but is neither seen nor tapped
-            val hidden = around != null && current >= 0 && kotlin.math.abs(i - current) > around
+            val hidden = around != null && following && current >= 0 && kotlin.math.abs(i - current) > around
             val scale by animateFloatAsState(if (i == current) LIT_SCALE else 1f, tween(FOLLOW_MS), label = "lit-line")
             Text(
                 text,
