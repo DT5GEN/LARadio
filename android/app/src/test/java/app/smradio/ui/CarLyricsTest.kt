@@ -10,6 +10,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
@@ -101,6 +103,21 @@ class CarLyricsTest {
         compose.onNodeWithText("Line 6").performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(out) }
         val size = out.single().layoutInput.style.fontSize.value
         assertTrue("$size", size in 17f * 1.25f..17f * 1.31f)
+    }
+
+    @Test fun `on pause the sung line is in sight too`() {
+        val long = LyricsState(song = words.song, lyrics = Lyrics(List(40) { LrcLine(it * 4_000L, "Line $it") }, plain = null, instrumental = false))
+        show(lyrics = CarLyrics(state = long, offsetMs = 0, position = { 120_500 }, playing = { false }, onShift = {}, onSetOffset = {}))
+        open()
+        compose.onNodeWithText("Line 30").assertIsDisplayed()
+    }
+
+    @Test fun `scrolling by hand shows the other lines`() {
+        show()
+        open()
+        compose.onNodeWithText("Line 5").performTouchInput { swipeUp(startY = 0f, endY = -120f, durationMillis = 300) }
+        run(600)
+        compose.onNodeWithText("Line 8").assertExists()
     }
 
     @Test fun `nothing of the reading page is there`() {
