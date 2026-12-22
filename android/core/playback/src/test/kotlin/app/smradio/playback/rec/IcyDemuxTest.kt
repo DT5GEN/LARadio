@@ -44,6 +44,24 @@ class IcyDemuxTest {
         assertEquals(listOf("StreamTitle='A - B';"), metas)
     }
 
+    @Test fun `a failure while the audio is taken does not lose the place in the stream`() {
+        val d = IcyDemux(metaint = 4)
+        val metas = mutableListOf<String>()
+        val keep = { raw: ByteArray -> metas += String(raw).trimEnd('\u0000'); true }
+        val whole = byteArrayOf(1, 2, 3, 4, 0) + stream
+        try { d.feed(whole, 0, whole.size, { _, _, _ -> error("disk full") }, keep) } catch (_: IllegalStateException) { }
+        val audio = ByteArrayOutputStream()
+        d.feed(stream, 0, stream.size, { b, o, n -> audio.write(b, o, n) }, keep)
+        assertEquals(listOf("StreamTitle='A - B';", "StreamTitle='A - B';"), metas)
+    }
+
+    @Test fun `a block that is not text says the place in the stream is lost`() {
+        assertEquals(true, IcyMetadata.isText("StreamTitle='A - B';".toByteArray() + ByteArray(12)))
+        assertEquals(true, IcyMetadata.isText("StreamTitle='Нічна';".toByteArray()))
+        assertEquals(true, IcyMetadata.isText(ByteArray(16)))
+        assertEquals(false, IcyMetadata.isText(ByteArray(160) { (it * 37).toByte() }))
+    }
+
     @Test fun `without metaint everything is audio`() {
         val d = IcyDemux(metaint = 0)
         val audio = ByteArrayOutputStream()

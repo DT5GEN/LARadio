@@ -45,6 +45,21 @@ class RecordingStoreTest {
         assertTrue(store.items.value.isEmpty())
     }
 
+    @Test fun `frames are looked at once, ten songs at a start, and a loss is remembered`() {
+        val frame = ByteArray(384).also { it[0] = 0xFF.toByte(); it[1] = 0xFB.toByte(); it[2] = 0x94.toByte() }
+        val whole = ByteArray(384 * 20) { frame[it % 384] }
+        val store = RecordingStore(context)
+        for (i in 1..12) store.add(rec("w$i", file("w$i.mp3").apply { writeBytes(whole) }))
+        store.add(rec("torn", file("torn.mp3").apply { writeBytes(whole + whole.copyOf(384 * 5 + 200) + whole) }))
+        store.auditFrames()
+        val seen = store.items.value.filter { it.lostFrames != null }
+        assertEquals(10, seen.size)
+        assertTrue((seen.first { it.id == "torn" }.lostFrames ?: 0) > 0)
+        assertTrue(seen.filter { it.id != "torn" }.all { it.lostFrames == 0 })
+        store.auditFrames()
+        assertTrue(store.items.value.all { it.lostFrames != null })
+    }
+
     @Test fun `prune forgets files deleted outside the app`() {
         val gone = file("gone.mp3")
         val store = RecordingStore(context)
