@@ -67,7 +67,7 @@ fun AppRoot(
     /** the colour of the whole interface (hidden menu, experimental) */
     palette: UiPalette = UiPalette.GREEN,
     onPalette: (UiPalette) -> Unit = {},
-    /** what the radio does when another app plays sound (hidden menu, experimental) */
+    /** what the radio does when another app plays sound */
     otherAudio: OtherAudio.Mode = OtherAudio.Mode.PAUSE,
     onOtherAudio: (OtherAudio.Mode) -> Unit = {},
     /** the header look with its photos (D-151) */
@@ -183,7 +183,8 @@ fun AppRoot(
         selectedIds = selectedIds, favorites = favorites, ui = ui, recordings = recordings, recPlay = recPlay,
         recShuffle = recShuffle, weather = weather, openOfficial = openOfficial, deleteRecording = deleteRecording,
     )
-    val looks = HiddenLooks(segments, onSegments, boost, onBoost, palette, onPalette, otherAudio, onOtherAudio)
+    val looks = HiddenLooks(segments, onSegments, boost, onBoost, palette, onPalette)
+    val sound = OtherAudioChoice(otherAudio, onOtherAudio)
     val headerLook = HeaderLook(header, onHeaderSkin, onHeaderRotate, onHeaderPhoto)
 
     // the search of the recordings: open only on their own screen, and its keyboard takes the place of the panel
@@ -194,7 +195,7 @@ fun AppRoot(
     val body: @Composable () -> Unit = {
         Box(Modifier.fillMaxSize()) {
             // the lyrics page slides over the screen it was opened from; it leaves as a picture, no longer alive
-            AppSection(if (nav.top == Destination.Lyrics) nav.back().top else nav.top, state, looks, headerLook)
+            AppSection(if (nav.top == Destination.Lyrics) nav.back().top else nav.top, state, looks, headerLook, sound)
             CapturedAnimatedVisibility(
                 visible = nav.top == Destination.Lyrics,
                 enter = slideInVertically { it } + fadeIn(),

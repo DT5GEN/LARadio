@@ -44,6 +44,12 @@ fun WeatherSettings(
         }
         Text(stringResource(R.string.weather_hint), color = Muted, fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(top = 8.dp, bottom = 8.dp))
         if (state.enabled) {
+            Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.weather_glass), color = Muted, fontFamily = FontFamily.Monospace, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                FilterChip(stringResource(R.string.weather_glass_on), state.glassOn, Lit) { onGlass(true) }
+                FilterChip(stringResource(R.string.weather_glass_off), !state.glassOn, Lit) { onGlass(false) }
+            }
+            Text(stringResource(R.string.weather_glass_hint), color = Muted.copy(alpha = 0.8f), fontSize = 11.sp, lineHeight = 15.sp, modifier = Modifier.padding(top = 4.dp, bottom = 12.dp))
             Text(
                 stringResource(R.string.weather_city, listOf(state.city.name, state.city.country).filter { it.isNotBlank() }.joinToString(", ")),
                 color = TextMain, fontFamily = FontFamily.Monospace, fontSize = 13.sp,
@@ -54,12 +60,6 @@ fun WeatherSettings(
                     color = Muted, fontFamily = FontFamily.Monospace, fontSize = 12.sp,
                 )
             }
-            Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.weather_glass), color = Muted, fontFamily = FontFamily.Monospace, fontSize = 12.sp, modifier = Modifier.weight(1f))
-                FilterChip(stringResource(R.string.weather_glass_on), state.glassOn, Lit) { onGlass(true) }
-                FilterChip(stringResource(R.string.weather_glass_off), !state.glassOn, Lit) { onGlass(false) }
-            }
-            Text(stringResource(R.string.weather_glass_hint), color = Muted.copy(alpha = 0.8f), fontSize = 11.sp, lineHeight = 15.sp, modifier = Modifier.padding(top = 4.dp))
             state.error?.let { Text(it.asString(), color = ErrorRed, fontFamily = FontFamily.Monospace, fontSize = 12.sp) }
             RetroField(query, stringResource(R.string.weather_search), Modifier.fillMaxWidth().padding(top = 8.dp))
             for (c in state.results) {

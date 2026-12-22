@@ -1,6 +1,5 @@
 package app.smradio
 
-import androidx.core.content.edit
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
@@ -28,7 +27,7 @@ import app.smradio.playback.dsp.SpectrumBus
 import app.smradio.ui.AiServicesViewModel
 import app.smradio.ui.AppRoot
 import app.smradio.ui.CountriesViewModel
-import app.smradio.ui.GlassOverlay
+import app.smradio.ui.WeatherGlass
 import app.smradio.ui.behindGlass
 import app.smradio.ui.outOfFocus
 import app.smradio.ui.LocalSegments
@@ -91,9 +90,9 @@ class MainActivity : ComponentActivity() {
                 var segments by remember { mutableStateOf(displayPrefs.segments) }
                 var boost by remember { mutableStateOf(displayPrefs.boostOnCharge) }
                 val palette = app.smradio.ui.ThemePalette.current
-                // another app's sound: duck or pause the radio (experimental, hidden menu); the service reads the same prefs
-                val audioPrefs = remember { getSharedPreferences(app.smradio.playback.PlaybackService.AUDIO_PREFS, MODE_PRIVATE) }
-                var otherAudio by remember { mutableStateOf(app.smradio.playback.OtherAudio.Mode.of(audioPrefs.getString(app.smradio.playback.PlaybackService.OTHER_AUDIO_KEY, null))) }
+                // another app's sound: pause or duck the radio; the service reads the same choice
+                val otherAudioChoice = remember { app.smradio.playback.SharedOtherAudio(this) }
+                var otherAudio by remember { mutableStateOf(otherAudioChoice.mode) }
                 val header by headerSkinViewModel.state.collectAsState()
                 CompositionLocalProvider(LocalSegments provides segments, app.smradio.ui.LocalOnScreen provides (application as App).container.visibility.visible, app.smradio.ui.LocalBackdrop provides remember { app.smradio.ui.Backdrop() }) {
                     Box(Modifier.fillMaxSize()) {
@@ -128,7 +127,11 @@ class MainActivity : ComponentActivity() {
                                     onHeaderRotate = headerSkinViewModel::rotate,
                                     onHeaderPhoto = headerSkinViewModel::open,
                                     otherAudio = otherAudio,
-                                    onOtherAudio = { otherAudio = it; audioPrefs.edit { putString(app.smradio.playback.PlaybackService.OTHER_AUDIO_KEY, it.name) } })
+                                    onOtherAudio = {
+                                        otherAudio = it
+                                        otherAudioChoice.mode = it
+                                        DebugLog.i("Settings", "чужой звук: ${it.name}")
+                                    })
                             }
                             // a header photo held open big, over everything but the weather glass (D-155)
                             app.smradio.ui.PhotoViewer(header.viewing, header.liked, headerSkinViewModel::toggleLike, headerSkinViewModel::close) { video, onPlaying ->
@@ -137,7 +140,7 @@ class MainActivity : ComponentActivity() {
                         }
                         // the weather glass lies over every screen, the settings and the weather test included
                         val weather by weatherViewModel.state.collectAsState()
-                        GlassOverlay(weather.shownGlass, weather.frostStyle, weather.wiping, weatherViewModel::stopWiping, breathMic, behind)
+                        WeatherGlass(weather, weatherViewModel::stopWiping, breathMic, behind)
                     }
                 }
             }

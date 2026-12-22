@@ -70,6 +70,12 @@ internal fun maskOf(w: GlassWipe): ImageBitmap {
     return android.graphics.Bitmap.createBitmap(px, w.cols, w.rows, android.graphics.Bitmap.Config.ARGB_8888).asImageBitmap()
 }
 
+/** The glass the weather [w] asks for. Switched off, there is no glass at all: no frames, no pictures of the screen. */
+@Composable
+fun WeatherGlass(w: WeatherUi, onWipeDone: () -> Unit, breathListener: BreathListener?, behind: BehindGlass) {
+    if (w.glassShown) GlassOverlay(w.shownGlass, w.frostStyle, w.wiping, onWipeDone, breathListener, behind)
+}
+
 /**
  * The weather glass over the whole app: frost growing from the edges and mist. The pictures of the frost are worked
  * out once per change (not every frame: the equalizer under it moves all the time), at half the screen resolution and

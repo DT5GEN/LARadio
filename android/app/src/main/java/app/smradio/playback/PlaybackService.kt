@@ -393,11 +393,12 @@ class PlaybackService : MediaLibraryService() {
     /** REC and TXT beside play/pause in the notification and on the lock screen (D-141). */
     private val sessionButtons by lazy { SessionButtonsController(this, container, scope) { session } }
 
-    /** Another app plays sound without asking for audio focus: duck or pause (hidden menu, D-122). */
+    /** Another app plays sound without asking for audio focus: duck or pause (settings, D-122). */
     private val otherAudio by lazy {
+        val choice = SharedOtherAudio(this)
         OtherAudioWatcher(
             this, handler,
-            mode = { OtherAudio.Mode.of(getSharedPreferences(AUDIO_PREFS, MODE_PRIVATE).getString(OTHER_AUDIO_KEY, null)) },
+            mode = { choice.mode },
             player = object : OtherAudioWatcher.Target {
                 override val isPlaying get() = player.isPlaying
                 override fun setVolume(v: Float) { player.volume = v }
@@ -711,9 +712,6 @@ class PlaybackService : MediaLibraryService() {
     }
 
     companion object {
-        /** hidden menu: what to do when another app plays sound ([OtherAudio.Mode]) */
-        const val AUDIO_PREFS = "audio"
-        const val OTHER_AUDIO_KEY = "other"
         const val START_TIMEOUT_MS = 8_000L
 
         /** Session command: drop the buffer and continue from the live broadcast. */

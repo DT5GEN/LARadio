@@ -73,6 +73,12 @@
     <string name="settings_section_quality">КАЧЕСТВО ПОТОКА</string>
     <string name="settings_section_buffer">БУФЕР И СВЯЗЬ</string>
     <string name="settings_buffer_note">Радио идёт в реальном времени, поэтому запас не накапливается быстрее воспроизведения. Главная защита от обрывов — автоматическое переподключение: при потере сети плеер ждёт её и сам продолжает эфир.</string>
+    <string name="other_audio_section">КОГДА ИГРАЕТ ДРУГОЕ ПРИЛОЖЕНИЕ</string>
+    <string name="other_audio_pause">ПАУЗА</string>
+    <string name="other_audio_duck">ТИШЕ 20 %</string>
+    <string name="other_audio_duck_quiet">ТИШЕ 10 %</string>
+    <string name="other_audio_off">НЕ ТРОГАТЬ</string>
+    <string name="other_audio_hint">Например, видео в YouTube или Telegram. После паузы радио продолжит само, если звук закончится за 10 минут. Звонки и голосовые сообщения ставят радио на паузу всегда.</string>
     <string name="settings_section_rec">ЗАПИСЬ (REC)</string>
     <string name="settings_rec_track">Один трек</string>
     <string name="settings_rec_whole">Целая песня</string>
@@ -410,7 +416,7 @@
     <string name="settings_section_weather">ПОГОДА</string>
     <string name="weather_on">ПОКАЗЫВАТЬ</string>
     <string name="weather_off">ВЫКЛ</string>
-    <string name="weather_hint">Погода в правом нижнем углу, под «⏭»: картинка и температура. Нажмите — протереть стекло, удерживайте 1,5 с — прогноз на неделю. Данные: Open-Meteo, без ключа и без геолокации.</string>
+    <string name="weather_hint">Погода в правом нижнем углу, под «⏭»: картинка и температура. Удерживайте 1,5 с — прогноз на неделю. Данные: Open-Meteo, без ключа и без геолокации.</string>
     <string name="weather_city">Город: %1$s</string>
     <string name="weather_now">Сейчас: %1$s, влажность %2$d %%</string>
     <string name="weather_search">Другой город (поиск)</string>
@@ -419,7 +425,7 @@
     <string name="weather_glass">СТЕКЛО ПО ПОГОДЕ</string>
     <string name="weather_glass_on">ВКЛ</string>
     <string name="weather_glass_off">ВЫКЛ</string>
-    <string name="weather_glass_hint">В мороз экран покрывается инеем от краёв (при −10 °C — весь), в туман и сырость запотевает. Нажмите на погоду в углу — стекло можно протереть пальцем, через несколько минут оно снова замёрзнет. Запотевшее стекло помнит касания: след пальца затягивается за полминуты, а крупные капли стекают вниз.</string>
+    <string name="weather_glass_hint">Иней, туман и капли на экране, когда на улице мороз или сырость. Нажмите на погоду в углу, чтобы протереть стекло.</string>
     <string name="weather_wipe_hint">Проведите пальцем — соскрести иней. Держите палец на месте — растопить (в сильный мороз дольше). «ПОДЫШАТЬ» — выдох на низ телефона запотевает стекло.</string>
     <string name="weather_wipe_done">ГОТОВО</string>
     <string name="weather_breath_hint">Подышите на стекло: нажмите «ПОДЫШАТЬ» и сделайте выдох на низ телефона, где микрофон. Микрофон слушает 6 секунд, ничего не записывается.</string>

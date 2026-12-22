@@ -67,9 +67,10 @@ internal data class HiddenLooks(
     val onBoost: (Boolean) -> Unit,
     val palette: UiPalette,
     val onPalette: (UiPalette) -> Unit,
-    val otherAudio: OtherAudio.Mode,
-    val onOtherAudio: (OtherAudio.Mode) -> Unit,
 )
+
+/** What the radio does when another app plays sound. */
+internal data class OtherAudioChoice(val mode: OtherAudio.Mode, val onMode: (OtherAudio.Mode) -> Unit)
 
 /** The header look with its photos (D-151). */
 internal data class HeaderLook(
@@ -81,7 +82,7 @@ internal data class HeaderLook(
 
 /** The screen of a section; the station list (by country, or of one genre) is the default. */
 @Composable
-internal fun AppSection(under: Destination?, s: RootState, looks: HiddenLooks, header: HeaderLook) {
+internal fun AppSection(under: Destination?, s: RootState, looks: HiddenLooks, header: HeaderLook, sound: OtherAudioChoice) {
     val m = s.m
     when (under) {
         Destination.Countries -> CountriesSection(s)
@@ -98,7 +99,7 @@ internal fun AppSection(under: Destination?, s: RootState, looks: HiddenLooks, h
         Destination.AiServices -> AiServicesSection(s)
         Destination.CountryRules -> CountryRulesSection(s)
         Destination.Proxy -> ProxySection(s, looks)
-        Destination.Settings -> SettingsSection(s, header)
+        Destination.Settings -> SettingsSection(s, header, sound)
         Destination.Eq -> {
             val eq by m.player.eq.collectAsState()
             EqScreen(state = eq, onChange = m.player::setEq, onBack = s.back)
@@ -300,14 +301,12 @@ private fun ProxySection(s: RootState, looks: HiddenLooks) {
         onBoost = looks.onBoost,
         palette = looks.palette,
         onPalette = looks.onPalette,
-        otherAudio = looks.otherAudio,
-        onOtherAudio = looks.onOtherAudio,
         onBack = s.back,
     )
 }
 
 @Composable
-private fun SettingsSection(s: RootState, header: HeaderLook) {
+private fun SettingsSection(s: RootState, header: HeaderLook, sound: OtherAudioChoice) {
     val vm = s.m.settings
     val diag = s.m.diag
     val weather = s.m.weather
@@ -337,6 +336,8 @@ private fun SettingsSection(s: RootState, header: HeaderLook) {
         onBack = s.back,
         aiCount = aiConfig.profiles.size,
         onAi = { s.open(Destination.AiServices) },
+        otherAudio = sound.mode,
+        onOtherAudio = sound.onMode,
         header = { HeaderSkinSettings(header.ui, header.onSkin) },
         weather = {
             WeatherSettings(s.weather, weather::setEnabled, weather::search, weather::pickCity, weather::stepInterval, weather::setGlass)

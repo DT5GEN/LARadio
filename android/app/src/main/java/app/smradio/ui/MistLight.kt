@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapShader
 import android.graphics.Shader
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -81,6 +82,8 @@ internal fun mistLight(behind: BehindGlass?, misty: Boolean, size: IntSize, live
     val density = LocalDensity.current
     val direction = LocalLayoutDirection.current
     val onScreen = LocalOnScreen.current
+    // the glass was switched off in the mist: nobody looks at the screen any more
+    DisposableEffect(behind) { onDispose { behind?.watched = false } }
     LaunchedEffect(behind, misty, size, live, density) {
         behind?.watched = misty
         if (!misty || size.width < 2 || size.height < 2) { light = null; return@LaunchedEffect }

@@ -37,6 +37,7 @@ import app.smradio.data.BufferProfile
 import app.smradio.data.QualitySetting
 import app.smradio.data.Settings
 import app.smradio.debug.DebugLog
+import app.smradio.playback.OtherAudio
 import kotlinx.coroutines.delay
 
 private val QUALITY_OPTIONS = listOf(
@@ -99,6 +100,9 @@ fun SettingsScreen(
     /** the user's own keys for the AI functions */
     aiCount: Int = 0,
     onAi: () -> Unit = {},
+    /** what the radio does when another app plays sound */
+    otherAudio: OtherAudio.Mode = OtherAudio.Mode.PAUSE,
+    onOtherAudio: (OtherAudio.Mode) -> Unit = {},
 ) {
     // the top line is pinned: it stays in place while the settings scroll; same action as the system back gesture
     HeadedScreen(stringResource(R.string.settings_title), onBack = { DebugLog.i("UI", "назад: стрелка (настройки)"); onBack() }) {
@@ -138,6 +142,14 @@ fun SettingsScreen(
             stringResource(R.string.settings_buffer_note),
             dim = true,
         )
+        Spacer(Modifier.height(22.dp))
+
+        Section(stringResource(R.string.other_audio_section))
+        // in two lines: four in one do not fit on a narrow phone
+        Chips(listOf(stringResource(R.string.other_audio_pause) to OtherAudio.Mode.PAUSE, stringResource(R.string.other_audio_duck) to OtherAudio.Mode.DUCK), otherAudio, onOtherAudio)
+        Spacer(Modifier.height(8.dp))
+        Chips(listOf(stringResource(R.string.other_audio_duck_quiet) to OtherAudio.Mode.DUCK_QUIET, stringResource(R.string.other_audio_off) to OtherAudio.Mode.OFF), otherAudio, onOtherAudio)
+        Hint(stringResource(R.string.other_audio_hint))
         Spacer(Modifier.height(22.dp))
 
         Section(stringResource(R.string.settings_section_rec))
