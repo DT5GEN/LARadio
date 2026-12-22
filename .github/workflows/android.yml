@@ -5,7 +5,7 @@ on:
   pull_request:
   push:
     branches: [main]
-    paths: ["android/**", ".github/workflows/android.yml"]
+    paths: ["android/**", ".github/workflows/android.yml", ".github/scripts/**"]
   workflow_dispatch:
 
 permissions:
@@ -37,6 +37,31 @@ jobs:
           java-version: 17
 
       - uses: gradle/actions/setup-gradle@v4
+
+      # Robolectric downloads its Android in the middle of the tests; here it comes from the cache or, the first time,
+      # with three tries beforehand. Saved at once: a failed test must not cost the next run the download.
+      - name: Android for the tests - which one
+        id: android
+        shell: bash
+        run: echo "key=$(bash ../.github/scripts/robolectric-android.sh key)" >> "$GITHUB_OUTPUT"
+
+      - name: Android for the tests - from the cache
+        id: android-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: ${{ steps.android.outputs.key }}
+
+      - name: Android for the tests - download what is missing
+        shell: bash
+        run: bash ../.github/scripts/robolectric-android.sh fetch
+
+      - name: Android for the tests - to the cache
+        if: steps.android-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: ${{ steps.android.outputs.key }}
 
       # koverVerifyCoverage goes last: below a coverage floor (android/**/build.gradle.kts, D-159) the check fails,
       # after the tests, the lint and the APK have already been built.
