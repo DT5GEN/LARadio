@@ -36,5 +36,11 @@ class RecShapeTest {
         assertTrue(inside(1f, Offset(30f, 1f)) && inside(1f, Offset(1f, 16f)))
     }
 
-    @Test fun `on the way it is in between`() = assertTrue(inside(0.5f, Offset(30f, 16f)))
+    @Test fun `on the way it is not lopsided`() {
+        for (p in listOf(0.2f, 0.5f, 0.8f)) for (x in 0..8) for (y in 0..8) {
+            val at = inside(p, Offset(x.toFloat(), y.toFloat()))
+            val near = (-1..1).any { inside(p, Offset(59f - x + it, y.toFloat())) == at }
+            assertTrue("$p: $x $y", near)
+        }
+    }
 }

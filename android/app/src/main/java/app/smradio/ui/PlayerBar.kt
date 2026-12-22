@@ -1,6 +1,6 @@
 package app.smradio.ui
 
-import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.CapturedAnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -39,6 +39,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -219,20 +220,20 @@ internal fun InfoLine(
         val recBusy = rec.recording || rec.armed || rec.backgroundHere
         InfoChip(
             if (rec.recording) T.STOP else if (rec.armed) T.NOW else if (rec.backgroundHere) T.STOP_BACKGROUND else T.REC,
-            recBusy, if (recBusy || rec.canRecord) ErrorRed else Dim, onRec,
+            recBusy, if (recBusy || rec.canRecord) ErrorRed else Dim, onRec, rememberRecShape(recBusy),
         )
         InfoChip("EQ", eqOn, if (eqOn) Lit else Muted, onEq)
     }
 }
 
 @Composable
-internal fun InfoChip(text: String, filled: Boolean, color: Color, onClick: () -> Unit) {
+internal fun InfoChip(text: String, filled: Boolean, color: Color, onClick: () -> Unit, shape: Shape = RoundedCornerShape(8.dp)) {
     Box(
         Modifier
             .padding(start = 6.dp)
             .height(CHIP_HEIGHT)
-            .clip(RoundedCornerShape(8.dp))
-            .border(BorderStroke(1.dp, color.copy(alpha = if (filled) 0.9f else 0.4f)), RoundedCornerShape(8.dp))
+            .clip(shape)
+            .border(BorderStroke(1.dp, color.copy(alpha = if (filled) 0.9f else 0.4f)), shape)
             .clickable(onClick = onClick)
             .padding(horizontal = 10.dp),
         contentAlignment = Alignment.Center,
@@ -379,7 +380,7 @@ internal fun LyricsTeaser(
     onOpen: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    AnimatedVisibility(
+    CapturedAnimatedVisibility(
         visible = visible, modifier = modifier,
         enter = slideInVertically { it } + fadeIn(), exit = slideOutVertically { it } + fadeOut(),
     ) {
