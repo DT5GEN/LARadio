@@ -143,6 +143,22 @@ class WeatherViewModelTest {
         vm.stop()
     }
 
+    @Test fun `there is a glass layer only with the weather on and the effects chosen, or for a test`() = runTest(dispatcher) {
+        prefs.glass = false
+        val vm = WeatherViewModel(source, prefs, io = dispatcher)
+        runCurrent()
+        assertFalse(vm.state.value.glassShown)
+        vm.setGlass(true)
+        assertTrue(vm.state.value.glassShown)
+        assertEquals("seen at once, no new request", 0.4f, vm.state.value.shownGlass.frost, 0.05f)
+        assertEquals(1, source.fetches)
+        vm.setEnabled(false)
+        assertFalse(vm.state.value.glassShown)
+        vm.setTest(TestWeather(tempC = -15.0, humidity = 90, fog = false))
+        assertTrue(vm.state.value.glassShown)
+        vm.stop()
+    }
+
     @Test fun `with the glass switched off a tap opens nothing`() = runTest(dispatcher) {
         prefs.glass = false
         val vm = WeatherViewModel(source, prefs, io = dispatcher)
