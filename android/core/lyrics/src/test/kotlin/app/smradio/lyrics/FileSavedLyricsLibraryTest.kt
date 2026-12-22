@@ -68,6 +68,9 @@ class FileSavedLyricsLibraryTest {
         assertEquals(listOf(100L, 2L), library.items.value.map { it.savedAt })
         library.dropRecorded(library.items.value.map { it.key }.toSet())
         assertEquals(listOf("Umbrella"), library.items.value.map { it.title })
+        library.keepRecorded(listOf(auto))
+        library.choose(auto.copy(key = "rihanna & drake|work", artist = "Rihanna & Drake", auto = false))
+        assertEquals(listOf("Rihanna" to "Umbrella", "Rihanna & Drake" to "Work"), library.items.value.map { it.artist to it.title })
     }
 
     @Test fun `no file yet means no starred lyrics`() = assertTrue(FileSavedLyricsLibrary(file).items.value.isEmpty())
@@ -75,6 +78,55 @@ class FileSavedLyricsLibraryTest {
     @Test fun `a broken file is read as empty instead of crashing the screen`() {
         file.writeText("{ not json")
         assertTrue(FileSavedLyricsLibrary(file).items.value.isEmpty())
+    }
+
+    private val bad = File(dir, "saved_lyrics.bad.json")
+    private val damaged = """[{"key":"rihanna|umbrella","artist":"Rih"""
+    private val auto get() = listOf(saved("Work", 1).copy(auto = true))
+
+    @Test fun `a damaged file is put aside before anything is written, and the log says so`() {
+        file.writeText(damaged)
+        val log = mutableListOf<String>()
+        FileSavedLyricsLibrary(file, log::add).keepRecorded(auto)
+        assertEquals(damaged, bad.readText())
+        assertTrue("$log", log.any { "saved_lyrics.bad.json" in it })
+        assertEquals(listOf("Work"), FileSavedLyricsLibrary(file).items.value.map { it.title })
+    }
+
+    @Test fun `a copy put aside earlier is not overwritten`() {
+        bad.writeText("first")
+        file.writeText(damaged)
+        FileSavedLyricsLibrary(file).keepRecorded(auto)
+        assertEquals("first", bad.readText())
+        assertEquals(damaged, File(dir, "saved_lyrics.bad2.json").readText())
+    }
+
+    @Test fun `a damaged file that cannot be put aside is never overwritten`() {
+        file.writeText(damaged)
+        val library = FileSavedLyricsLibrary(file, move = { _, _ -> false })
+        library.keepRecorded(auto)
+        library.dropRecorded(setOf(auto.single().key))
+        library.save(saved("Umbrella", 100))
+        assertEquals(damaged, file.readText())
+        assertEquals("on the screen until the restart", listOf("Umbrella"), library.items.value.map { it.title })
+    }
+
+    @Test fun `a file that only failed to open stays in place, a star puts it aside first`() {
+        file.writeText(damaged)
+        val library = FileSavedLyricsLibrary(file, read = { throw java.io.IOException("busy") })
+        library.keepRecorded(auto)
+        assertEquals(damaged, file.readText())
+        assertTrue(!bad.exists())
+        library.save(saved("Umbrella", 100))
+        assertEquals(damaged, bad.readText())
+        assertEquals(setOf("Work", "Umbrella"), FileSavedLyricsLibrary(file).items.value.map { it.title }.toSet())
+    }
+
+    @Test fun `a chosen text takes the place of the one of a recording under another spelling`() {
+        val library = FileSavedLyricsLibrary(file)
+        library.keepRecorded(listOf(saved("Umbrella", 1).copy(key = "rihanna & jay-z|umbrella", artist = "Rihanna & Jay-Z", auto = true)) + auto)
+        library.choose(saved("Umbrella", 5))
+        assertEquals(setOf("Umbrella" to false, "Work" to true), FileSavedLyricsLibrary(file).items.value.map { it.title to it.auto }.toSet())
     }
 
     @Test fun `when the file cannot be written the list on screen stays`() {

@@ -19,6 +19,9 @@ fun Lyrics.songLengthMs(): Long? =
 private const val OUTRO_MS = 30_000L
 
 /** Where the lyrics come from ([LrclibLyrics] in the app, a fake in tests). Blocking; null = not in the database. */
+/** The lines are at the same times, so a shift found for one text is right for the other. */
+fun Lyrics.sameTimes(other: Lyrics): Boolean = lines.map { it.timeMs } == other.lines.map { it.timeMs }
+
 interface LyricsRepository {
     suspend fun find(song: Song): Lyrics?
     /** What [find] would answer without the network; null: it would have to ask. */

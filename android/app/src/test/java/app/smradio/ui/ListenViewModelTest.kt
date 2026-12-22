@@ -9,12 +9,20 @@ class ListenViewModelTest {
     private class FakeOffsets(val saved: MutableMap<String, Long> = mutableMapOf()) : RecOffsets {
         override fun all(): Map<String, Long> = saved.toMap()
         override fun save(recordingId: String, offsetMs: Long) { saved[recordingId] = offsetMs }
+        override fun remove(recordingIds: Set<String>) { saved -= recordingIds }
     }
 
     private val store = FakeOffsets(mutableMapOf("old" to 3_000L))
     private val vm = ListenViewModel(store)
 
     @Test fun `offsets saved earlier are there from the start`() = assertEquals(3_000L, vm.offsets.value["old"])
+
+    @Test fun `a shift found for another text is forgotten, those of other recordings stay`() {
+        vm.set("a", 500)
+        vm.forget(setOf("a", "unknown"))
+        assertEquals(mapOf("old" to 3_000L), vm.offsets.value)
+        assertEquals(mapOf("old" to 3_000L), store.saved.toMap())
+    }
 
     @Test fun `the buttons move the offset of one recording and it is saved`() {
         vm.shift("a", 500)

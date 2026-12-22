@@ -53,6 +53,8 @@ fun SavedLyricsScreen(
     onOpenHit: (app.smradio.lyrics.LyricsHit) -> Unit,
     isSaved: (Song) -> Boolean,
     onToggleSave: (Song, Lyrics) -> Unit,
+    /** the star at a found text: this very one is wanted */
+    onChoose: (Song, Lyrics) -> Unit,
     onBack: () -> Unit,
 ) {
     var tab by rememberSaveable { mutableIntStateOf(if (saved.isEmpty()) TAB_SEARCH else TAB_SAVED) }
@@ -107,7 +109,7 @@ fun SavedLyricsScreen(
             }
             LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 items(results.hits) { h ->
-                    SongRow(h.song, h.album, h.lyrics.lines.isNotEmpty(), starred = isSaved(h.song), onStar = { onToggleSave(h.song, h.lyrics) }) { onOpenHit(h) }
+                    SongRow(h.song, h.album, h.lyrics.lines.isNotEmpty(), starred = isSaved(h.song), onStar = { onChoose(h.song, h.lyrics) }) { onOpenHit(h) }
                 }
             }
         }

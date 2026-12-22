@@ -46,6 +46,12 @@ data class SavedLyrics(
             return items.filter { !it.auto || SongMatch.same(it.song) !in add } + add.values
         }
 
+        /** [items] with the text [chosen] in place of the one of a recording. */
+        fun withChosen(items: List<SavedLyrics>, chosen: SavedLyrics): List<SavedLyrics> {
+            val song = SongMatch.same(chosen.song)
+            return items.filter { it.key != chosen.key && !(it.auto && SongMatch.same(it.song) == song) } + chosen
+        }
+
         /** Under exactly this name, otherwise under another spelling of it ([SongMatch]). */
         private fun pick(items: List<SavedLyrics>, song: Song): SavedLyrics? {
             val key = keyOf(song.artist, song.title)
@@ -80,6 +86,11 @@ interface SavedLyricsLibrary {
     val items: StateFlow<List<SavedLyrics>>
     fun save(item: SavedLyrics)
     fun remove(key: String)
+    /** The listener has chosen this very text: it becomes own, the one of a recording of the song goes, however its name is written. */
+    fun choose(item: SavedLyrics) {
+        SavedLyrics.withChosen(items.value, item).let { left -> items.value.filter { it !in left }.forEach { remove(it.key) } }
+        save(item)
+    }
     /** Texts of recordings, many at once; own texts stay as they are, even one starred a moment ago. */
     fun keepRecorded(texts: List<SavedLyrics>) = texts.forEach { t ->
         val before = items.value
@@ -92,22 +103,36 @@ interface SavedLyricsLibrary {
     fun dropRecorded(keys: Set<String>) = items.value.filter { it.auto && it.key in keys }.forEach { remove(it.key) }
 }
 
-/** One JSON file in the app's private storage; small (text only), read once at start. */
-class FileSavedLyricsLibrary(private val file: File) : SavedLyricsLibrary {
+/**
+ * One JSON file in the app's private storage; small (text only), read once at start. Texts of recordings are written
+ * without the listener, so a file that could not be read is never written over: a damaged one is put aside under
+ * another name, one that only failed to open waits for the next start.
+ */
+class FileSavedLyricsLibrary(
+    private val file: File,
+    private val log: (String) -> Unit = {},
+    private val read: (File) -> String = { it.readText() },
+    private val move: (File, File) -> Boolean = { from, to -> from.renameTo(to) },
+) : SavedLyricsLibrary {
     private val json = Json { ignoreUnknownKeys = true }
+    /** the file holds texts that are not in [items]; set by [load], so it stands before it */
+    private var unread = false
     private val _items = MutableStateFlow(load())
     override val items: StateFlow<List<SavedLyrics>> = _items.asStateFlow()
 
-    @Synchronized override fun save(item: SavedLyrics) = write(_items.value.filter { it.key != item.key } + item)
+    @Synchronized override fun save(item: SavedLyrics) = write(_items.value.filter { it.key != item.key } + item, byHand = true)
 
-    @Synchronized override fun remove(key: String) = write(_items.value.filter { it.key != key })
+    @Synchronized override fun remove(key: String) = write(_items.value.filter { it.key != key }, byHand = true)
+
+    @Synchronized override fun choose(item: SavedLyrics) = write(SavedLyrics.withChosen(_items.value, item), byHand = true)
 
     @Synchronized override fun keepRecorded(texts: List<SavedLyrics>) = write(SavedLyrics.withRecorded(_items.value, texts))
 
     @Synchronized override fun dropRecorded(keys: Set<String>) = write(_items.value.filter { !it.auto || it.key !in keys })
 
-    private fun write(list: List<SavedLyrics>) {
+    private fun write(list: List<SavedLyrics>, byHand: Boolean = false) {
         _items.value = list
+        if (unread && !(byHand && putAside())) return
         try {
             file.writeTextAtomically(json.encodeToString(ListSerializer(SavedLyrics.serializer()), list))
         } catch (_: java.io.IOException) {
@@ -115,9 +140,30 @@ class FileSavedLyricsLibrary(private val file: File) : SavedLyricsLibrary {
         }
     }
 
-    private fun load(): List<SavedLyrics> = try {
-        if (file.isFile) json.decodeFromString(ListSerializer(SavedLyrics.serializer()), file.readText()) else emptyList()
-    } catch (_: Throwable) {
-        emptyList()
+    private fun load(): List<SavedLyrics> {
+        if (!file.isFile) return emptyList()
+        val start = System.nanoTime()
+        return try {
+            json.decodeFromString(ListSerializer(SavedLyrics.serializer()), read(file)).also {
+                log("сохранённые тексты: ${it.size}, ${file.length() / 1024} КБ, прочитаны за ${(System.nanoTime() - start) / 1_000_000} мс")
+            }
+        } catch (e: Throwable) {
+            unread = true
+            log("файл сохранённых текстов не прочитан: ${e.javaClass.simpleName}, ${file.length()} байт")
+            // damaged for good; anything else (no memory, a busy disk) may be over at the next start
+            if (e is IllegalArgumentException) putAside()
+            emptyList()
+        }
+    }
+
+    /** Moves the unread file to "….bad.json", next to the copies put aside earlier; true: its place is free. */
+    private fun putAside(): Boolean {
+        val copy = generateSequence(1) { it + 1 }
+            .map { n -> File(file.parentFile, "${file.nameWithoutExtension}.bad${if (n == 1) "" else "$n"}.${file.extension}") }
+            .first { !it.exists() }
+        val moved = try { move(file, copy) } catch (_: Exception) { false }
+        if (moved) unread = false
+        log(if (moved) "файл сохранённых текстов отложен: ${copy.name}" else "файл сохранённых текстов не отложить, он остаётся как есть, новое не записывается")
+        return moved
     }
 }

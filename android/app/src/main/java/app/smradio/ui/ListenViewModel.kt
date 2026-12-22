@@ -26,6 +26,15 @@ class ListenViewModel(private val store: RecOffsets) : ViewModel() {
         DebugLog.i("Lyrics", "сдвиг записи $recordingId: $v мс")
     }
 
+    /** These recordings have got a text with other times: the shift found for the old one is wrong. */
+    fun forget(recordingIds: Set<String>) {
+        val gone = _offsets.value.filterKeys { it in recordingIds }
+        if (gone.isEmpty()) return
+        _offsets.value = _offsets.value - gone.keys
+        store.remove(gone.keys)
+        DebugLog.i("Lyrics", "выбран другой текст, прежний сдвиг записи снят: " + gone.entries.joinToString { "${it.key}: ${it.value} мс" })
+    }
+
     companion object {
         /** a recording may begin near the end of the song */
         const val MAX_MS = 600_000L

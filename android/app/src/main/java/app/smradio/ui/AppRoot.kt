@@ -104,6 +104,10 @@ fun AppRoot(
             delay(1_000)
         }
     }
+    // a text chosen in the search: the page of the song shows it, a shift found for the old text goes
+    LaunchedEffect(Unit) {
+        savedLyricsVm.chosen.collect { lyricsVm.show(it.song, it.lyrics); m.listen.forget(it.retimed) }
+    }
     val lyricsReady = lyricsState.lyrics?.let { !it.instrumental && (it.lines.isNotEmpty() || !it.plain.isNullOrBlank()) } == true
     val lyricsSynced = lyricsState.lyrics?.lines?.isNotEmpty() == true
     // the previous run crashed: offer to send the report

@@ -196,6 +196,7 @@ private fun SavedLyricsSection(s: RootState) {
         onOpenHit = { vm.open(it); s.open(Destination.LyricsReader) },
         isSaved = { vm.isSaved(it, saved) },
         onToggleSave = vm::toggleSave,
+        onChoose = vm::choose,
         onBack = s.back,
     )
 }
@@ -227,8 +228,8 @@ private fun LyricsReaderSection(s: RootState) {
         position = { rec?.let { r -> m.player.recPlay.value.takeIf { it.id == r.id }?.posMs?.toLong() } },
         playing = { rec != null && m.player.recPlay.value.let { it.id == rec.id && it.playing } },
         landscape = s.landscape,
-        onShift = { d -> rec?.let { m.listen.shift(it.id, d) } },
-        onSetOffset = { v -> rec?.let { m.listen.set(it.id, v) } },
+        onShift = { d -> rec?.let { m.listen.shift(it.id, d); m.savedLyrics.placed(it.id) } },
+        onSetOffset = { v -> rec?.let { m.listen.set(it.id, v); m.savedLyrics.placed(it.id) } },
         onRetry = {},
         onBack = s.back,
         reader = true,
@@ -243,7 +244,7 @@ private fun LyricsReaderSection(s: RootState) {
         onNoteClose = m.notes::close,
         onNotesSeen = { m.notes.check(o.song, translation.language) },
         saved = m.savedLyrics.isSaved(o.song, savedLyrics),
-        onToggleSave = { m.savedLyrics.toggleSave(o.song, o.lyrics) },
+        onToggleSave = { m.savedLyrics.toggleOpened() },
         translation = translation,
         onBindParagraphs = m.translation::bind,
         onToggleParagraph = m.translation::toggle,

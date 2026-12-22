@@ -135,6 +135,17 @@ class RecordedTextsTest {
         assertNull(texts.next(listOf(part, whole), wifi))
     }
 
+    @Test fun `a chosen text with other times takes the shift away, with the same times it stays`() {
+        val shown = object : LyricsRepository {
+            override suspend fun find(song: Song): Lyrics? = error("no requests")
+            override suspend fun known(song: Song) = if (song.durationSec == 90) null else text("old")
+        }
+        val a = rec("Нічна", 200, artist = "KAZKA & Хтось"); val b = rec("Нічна", 90); val c = rec("Інша")
+        fun changed(l: Lyrics) = runBlocking { RecordedTexts.retimed(Song("kazka", "нічна"), l, listOf(a, b, c), shown) }
+        assertEquals("of b it is not known what was shown", setOf(b.id), changed(text("the same times, a word corrected")))
+        assertEquals(setOf(a.id, b.id), changed(Lyrics(listOf(LrcLine(9_000, "x")), null, false)))
+    }
+
     @Test fun `the recording of a song is found under another spelling`() {
         val r = rec("Нічна (Radio Edit)", artist = "KAZKA & Хтось")
         assertEquals(r, RecordedTexts.recordingOf(Song("kazka", "нічна"), listOf(r)))

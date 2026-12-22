@@ -14,6 +14,8 @@ import app.smradio.debug.DebugLog
 import app.smradio.lyrics.Lyrics
 import app.smradio.lyrics.LyricsRepository
 import app.smradio.lyrics.Song
+import app.smradio.lyrics.SongMatch
+import app.smradio.lyrics.sameTimes
 import app.smradio.text.UiText
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -112,6 +114,15 @@ class LyricsViewModel(
             }
             if (_state.value.song == song) _state.value = next
         }
+    }
+
+    /** The listener has chosen [lyrics] for [song]: shown at once if it is the song on the page, however its name is written. */
+    fun show(song: Song, lyrics: Lyrics) {
+        val cur = _state.value.song ?: return
+        if (SongMatch.same(cur) != SongMatch.same(song)) return
+        job?.cancel()
+        if (_state.value.lyrics?.sameTimes(lyrics) != true) _offset.value = 0
+        _state.value = LyricsState(cur, lyrics = lyrics)
     }
 
     fun shift(deltaMs: Long) = setOffset(_offset.value + deltaMs)
