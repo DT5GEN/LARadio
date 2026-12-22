@@ -53,6 +53,26 @@ class LyricsViewModelTest {
         assertEquals("Ella ella", s.lyrics!!.lines.single().text)
     }
 
+    @Test fun `a text chosen in the search is shown at once for the song that plays, under any spelling`() {
+        vm.load(Song("Rihanna & Jay-Z", "Umbrella", 200))
+        vm.shift(3_000)
+        val chosen = Lyrics(listOf(LrcLine(9_000, "right")), null, false)
+        vm.show(Song("KAZKA", "Нічна"), chosen)
+        assertEquals("Ella ella", vm.state.value.lyrics!!.lines.single().text)
+        vm.show(umbrella, chosen)
+        assertEquals(chosen, vm.state.value.lyrics)
+        assertEquals("the shift was for the other text", 0L, vm.offsetMs.value)
+        vm.load(Song("Rihanna & Jay-Z", "Umbrella", 200))
+        assertEquals("not asked for again", 1, repo.asked.size)
+    }
+
+    @Test fun `a chosen text with the same times keeps the shift`() {
+        vm.load(umbrella)
+        vm.shift(3_000)
+        vm.show(umbrella, Lyrics(listOf(LrcLine(1_000, "Ella, ella!")), null, false))
+        assertEquals(3_000L, vm.offsetMs.value)
+    }
+
     @Test fun `the same song is not asked for twice`() {
         vm.load(umbrella)
         vm.load(umbrella)

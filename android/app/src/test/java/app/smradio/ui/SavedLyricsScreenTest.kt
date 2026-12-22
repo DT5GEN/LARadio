@@ -26,11 +26,13 @@ class SavedLyricsScreenTest {
         SavedLyrics.of(Song(artist, title, 200), Lyrics(emptyList(), "words", false), 1).copy(auto = auto)
 
     private val starred = mutableListOf<String>()
+    private val chosen = mutableListOf<String>()
+    private var results = LyricsSearchState()
 
     private fun show(vararg saved: SavedLyrics) = compose.setContent {
         SavedLyricsScreen(
-            saved = saved.toList(), results = LyricsSearchState(), landscape = false, onSearch = {}, onOpenSaved = {}, onOpenHit = {},
-            isSaved = { false }, onToggleSave = { s, _ -> starred += s.title }, onBack = {},
+            saved = saved.toList(), results = results, landscape = false, onSearch = {}, onOpenSaved = {}, onOpenHit = {},
+            isSaved = { false }, onToggleSave = { s, _ -> starred += s.title }, onChoose = { s, _ -> chosen += s.title }, onBack = {},
         )
     }
 
@@ -45,6 +47,15 @@ class SavedLyricsScreenTest {
         assertEquals(listOf("Нічна"), starred)
         compose.onNodeWithText("ВСЕ").performClick()
         assertTrue(has("Umbrella") && has("Нічна"))
+    }
+
+    @Test fun `the star in the search chooses that very text`() {
+        results = LyricsSearchState(hits = listOf(app.smradio.lyrics.LyricsHit(Song("KAZKA", "Плакала"), null, Lyrics(emptyList(), "words", false))))
+        show(text("KAZKA", "Нічна", true))
+        compose.onNodeWithText("ПОИСК В БАЗЕ").performClick()
+        compose.onNodeWithText("☆").performClick()
+        assertEquals(listOf("Плакала"), chosen)
+        assertEquals(emptyList<String>(), starred)
     }
 
     @Test fun `with texts of recordings only there is nothing to choose and they are shown`() {

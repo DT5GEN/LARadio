@@ -93,6 +93,14 @@ class SavedFirstLyricsTest {
         assertEquals("запись", find("KAZKA", "Нічна"))
     }
 
+    @Test fun `what a song shows is known without a request`() {
+        online.answer = text("база")
+        assertEquals(null, runBlocking { lyrics.known(Song("KAZKA", "Нічна", 171)) })
+        auto("Нічна", "запись", sec = 171)
+        assertEquals("запись", runBlocking { lyrics.known(Song("KAZKA", "Нічна", 171)) }!!.lines.single().text)
+        assertEquals(0, online.asked)
+    }
+
     @Test fun `nothing anywhere - not found, or the failure of the network`() {
         assertNull(find("Nobody", "Nothing"))
         online.fail = true
