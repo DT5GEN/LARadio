@@ -22,10 +22,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -255,9 +254,8 @@ private fun HintBubble(text: String, rowTop: Float, rowHeight: Int, onDismiss: (
 private fun CountryPickDialog(title: String, selected: List<String>, onDismiss: () -> Unit, onPick: (String) -> Unit) {
     val first = selected.mapNotNull { id -> ENTRIES.find { it.id == id } }
     val list = first + ENTRIES.filter { it.id !in selected }
-    AlertDialog(
+    RetroDialog(
         onDismissRequest = onDismiss,
-        containerColor = Panel,
         title = { Text(title, color = TextMain, fontSize = 16.sp) },
         text = {
             LazyColumn(Modifier.heightIn(max = 420.dp)) {
@@ -274,13 +272,6 @@ private fun CountryPickDialog(title: String, selected: List<String>, onDismiss: 
     )
 }
 
-@Composable
-private fun fieldColors() = OutlinedTextFieldDefaults.colors(
-    focusedTextColor = TextMain, unfocusedTextColor = TextMain,
-    focusedBorderColor = Lit, unfocusedBorderColor = Line,
-    focusedLabelColor = Lit, unfocusedLabelColor = Muted, cursorColor = Lit,
-)
-
 /** Manual form: country, name, stream address, genre, optional frequency; the address is checked before saving. */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
@@ -291,16 +282,15 @@ private fun AddStationDialog(
     onSave: (code: String, name: String, url: String, genre: String, freq: String) -> Unit,
 ) {
     var code by remember { mutableStateOf(selected.firstOrNull { it != "la" } ?: "la") }
-    var name by remember { mutableStateOf("") }
-    var url by remember { mutableStateOf("") }
-    var freq by remember { mutableStateOf("") }
+    val name = remember { TextFieldState() }
+    val url = remember { TextFieldState() }
+    val freq = remember { TextFieldState() }
     var genre by remember { mutableStateOf("eclectic") }
     var pickCountry by remember { mutableStateOf(false) }
     if (pickCountry) CountryPickDialog(stringResource(R.string.station_country_pick), selected, { pickCountry = false }) { code = it; pickCountry = false }
     val ent = ENTRIES.find { it.id == code }
-    AlertDialog(
+    RetroDialog(
         onDismissRequest = onDismiss,
-        containerColor = Panel,
         title = { Text(stringResource(R.string.station_new_title), color = TextMain, fontSize = 18.sp) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -308,9 +298,9 @@ private fun AddStationDialog(
                     stringResource(R.string.station_country, ent?.flag.orEmpty(), ent?.name ?: code), color = Lit, fontWeight = FontWeight.Bold,
                     modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Panel2).clickable { pickCountry = true }.padding(14.dp),
                 )
-                OutlinedTextField(name, { name = it }, label = { Text(stringResource(R.string.station_name)) }, singleLine = true, colors = fieldColors(), modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(url, { url = it }, label = { Text(stringResource(R.string.station_url)) }, colors = fieldColors(), modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(freq, { freq = it }, label = { Text(stringResource(R.string.station_freq)) }, singleLine = true, colors = fieldColors(), modifier = Modifier.fillMaxWidth())
+                RetroField(name, stringResource(R.string.station_name), Modifier.fillMaxWidth())
+                RetroField(url, stringResource(R.string.station_url), Modifier.fillMaxWidth(), lines = TextFieldLineLimits.MultiLine())
+                RetroField(freq, stringResource(R.string.station_freq), Modifier.fillMaxWidth())
                 Text(stringResource(R.string.station_genre), color = Muted, fontFamily = FontFamily.Monospace, fontSize = 12.sp)
                 val genres = DEFAULT_GENRES
                 androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -323,7 +313,7 @@ private fun AddStationDialog(
         confirmButton = {
             Text(
                 if (busy) "…" else stringResource(R.string.save), color = Lit, fontWeight = FontWeight.Bold,
-                modifier = Modifier.clickable(enabled = !busy) { onSave(code, name, url, genre, freq) }.padding(12.dp),
+                modifier = Modifier.clickable(enabled = !busy) { onSave(code, name.text.toString(), url.text.toString(), genre, freq.text.toString()) }.padding(12.dp),
             )
         },
         dismissButton = { Text(stringResource(R.string.cancel), color = Sand, fontWeight = FontWeight.Bold, modifier = Modifier.clickable(onClick = onDismiss).padding(12.dp)) },

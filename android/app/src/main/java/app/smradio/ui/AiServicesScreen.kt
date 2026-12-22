@@ -13,10 +13,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -31,7 +31,6 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.smradio.R
@@ -41,14 +40,6 @@ import app.smradio.ai.AiRoutes
 import app.smradio.debug.DebugLog
 import app.smradio.text.UiText
 import app.smradio.text.asString
-
-@Composable
-private fun aiFieldColors() = OutlinedTextFieldDefaults.colors(
-    focusedTextColor = TextMain, unfocusedTextColor = TextMain,
-    focusedBorderColor = Lit, unfocusedBorderColor = Line,
-    focusedLabelColor = Lit, unfocusedLabelColor = Muted, cursorColor = Lit,
-    focusedPlaceholderColor = Muted.copy(alpha = 0.6f), unfocusedPlaceholderColor = Muted.copy(alpha = 0.6f),
-)
 
 /** "sk-or-v1-184…523": enough to tell keys apart, never the whole key on screen. */
 private fun maskKey(k: String) = if (k.length <= 10) "•••" else k.take(9) + "…" + k.takeLast(3)
@@ -73,15 +64,18 @@ fun AiServicesScreen(
     showRoutes: Boolean = false,
 ) {
     var kind by remember { mutableStateOf(AiKinds.ALL.first().id) }
-    var name by remember { mutableStateOf("") }
-    var key by remember { mutableStateOf("") }
-    var model by remember { mutableStateOf("") }
-    var deep by remember { mutableStateOf("") }
-    var base by remember { mutableStateOf("") }
+    // a plain remember: nothing of this form, the key above all, goes into the saved state
+    val name = remember { TextFieldState() }
+    val key = remember { TextFieldState() }
+    val model = remember { TextFieldState() }
+    val deep = remember { TextFieldState() }
+    val base = remember { TextFieldState() }
     var report by remember { mutableStateOf<UiText?>(null) }
     var toRemove by remember { mutableStateOf<String?>(null) }
     var added by remember { mutableStateOf(false) }
     val clipboard = LocalClipboardManager.current
+    // a new key is typed: the word about the last one goes (emptied by the button, it stays)
+    OnTyped(key) { if (it.isNotEmpty()) { report = null; added = false } }
     val uri = LocalUriHandler.current
     val k = AiKinds.of(kind)
     HeadedScreen(stringResource(R.string.ai_title), onBack) {
@@ -139,9 +133,8 @@ fun AiServicesScreen(
                 }
             }
             config.profiles.firstOrNull { it.id == toRemove }?.let { p ->
-                AlertDialog(
+                RetroDialog(
                     onDismissRequest = { toRemove = null },
-                    containerColor = Panel,
                     title = { Text(stringResource(R.string.ai_remove_title), color = TextMain) },
                     text = { Text(stringResource(R.string.ai_remove_text, p.name, maskKey(p.apiKey)), color = Muted) },
                     confirmButton = {
@@ -173,30 +166,27 @@ fun AiServicesScreen(
                 modifier = Modifier.padding(bottom = 8.dp).clip(RoundedCornerShape(10.dp)).background(Panel2)
                     .clickable { DebugLog.i("AI", "страница ключей: ${k.id}"); runCatching { uri.openUri(k.keyPage) } }.padding(12.dp),
             )
-            OutlinedTextField(
-                key, { key = it; report = null; added = false }, label = { Text(stringResource(R.string.ai_key)) }, singleLine = true,
-                visualTransformation = PasswordVisualTransformation(), colors = aiFieldColors(), modifier = Modifier.fillMaxWidth(),
-            )
+            RetroSecretField(key, stringResource(R.string.ai_key), Modifier.fillMaxWidth())
             Text(
                 stringResource(R.string.ai_paste_key), color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 12.sp,
-                modifier = Modifier.padding(top = 4.dp).clip(RoundedCornerShape(8.dp)).clickable { key = clipboard.getText()?.text?.trim().orEmpty(); report = null }.padding(8.dp),
+                modifier = Modifier.padding(top = 4.dp).clip(RoundedCornerShape(8.dp)).clickable { key.setTextAndPlaceCursorAtEnd(clipboard.getText()?.text?.trim().orEmpty()); report = null }.padding(8.dp),
             )
-            OutlinedTextField(name, { name = it }, label = { Text(stringResource(R.string.ai_name)) }, placeholder = { Text(k.label) }, singleLine = true, colors = aiFieldColors(), modifier = Modifier.fillMaxWidth())
+            RetroField(name, stringResource(R.string.ai_name), Modifier.fillMaxWidth(), k.label)
             Spacer(Modifier.height(8.dp))
-            OutlinedTextField(model, { model = it }, label = { Text(stringResource(R.string.ai_model)) }, placeholder = { Text(k.model) }, singleLine = true, colors = aiFieldColors(), modifier = Modifier.fillMaxWidth())
+            RetroField(model, stringResource(R.string.ai_model), Modifier.fillMaxWidth(), k.model)
             Spacer(Modifier.height(8.dp))
-            OutlinedTextField(deep, { deep = it }, label = { Text(stringResource(R.string.ai_deep_model)) }, placeholder = { Text(k.deepModel.ifBlank { stringResource(R.string.ai_same_model) }) }, singleLine = true, colors = aiFieldColors(), modifier = Modifier.fillMaxWidth())
+            RetroField(deep, stringResource(R.string.ai_deep_model), Modifier.fillMaxWidth(), k.deepModel.ifBlank { stringResource(R.string.ai_same_model) })
             Spacer(Modifier.height(8.dp))
-            OutlinedTextField(base, { base = it }, label = { Text(stringResource(R.string.ai_address)) }, placeholder = { Text(k.baseUrl.ifBlank { "https://…/v1" }) }, singleLine = true, colors = aiFieldColors(), modifier = Modifier.fillMaxWidth())
+            RetroField(base, stringResource(R.string.ai_address), Modifier.fillMaxWidth(), k.baseUrl.ifBlank { "https://…/v1" })
             Spacer(Modifier.height(8.dp))
             Text(
                 stringResource(R.string.ai_add), color = Bg, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 14.sp,
                 modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Lit)
                     .clickable {
-                        val why = onAdd(kind, name, key, model, deep, base)
+                        val why = onAdd(kind, name.text.toString(), key.text.toString(), model.text.toString(), deep.text.toString(), base.text.toString())
                         report = why
                         added = why == null
-                        if (why == null) { name = ""; key = ""; model = ""; deep = ""; base = "" }
+                        if (why == null) for (field in listOf(name, key, model, deep, base)) field.clearText()
                     }.padding(14.dp),
             )
             if (added) Text(stringResource(R.string.ai_added), color = Lit, fontFamily = FontFamily.Monospace, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))

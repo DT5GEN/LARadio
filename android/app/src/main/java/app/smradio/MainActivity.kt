@@ -30,6 +30,7 @@ import app.smradio.ui.AppRoot
 import app.smradio.ui.CountriesViewModel
 import app.smradio.ui.GlassOverlay
 import app.smradio.ui.behindGlass
+import app.smradio.ui.outOfFocus
 import app.smradio.ui.LocalSegments
 import app.smradio.ui.ListenViewModel
 import app.smradio.ui.LyricsViewModel
@@ -94,37 +95,41 @@ class MainActivity : ComponentActivity() {
                 val audioPrefs = remember { getSharedPreferences(app.smradio.playback.PlaybackService.AUDIO_PREFS, MODE_PRIVATE) }
                 var otherAudio by remember { mutableStateOf(app.smradio.playback.OtherAudio.Mode.of(audioPrefs.getString(app.smradio.playback.PlaybackService.OTHER_AUDIO_KEY, null))) }
                 val header by headerSkinViewModel.state.collectAsState()
-                CompositionLocalProvider(LocalSegments provides segments, app.smradio.ui.LocalOnScreen provides (application as App).container.visibility.visible) {
+                CompositionLocalProvider(LocalSegments provides segments, app.smradio.ui.LocalOnScreen provides (application as App).container.visibility.visible, app.smradio.ui.LocalBackdrop provides remember { app.smradio.ui.Backdrop() }) {
                     Box(Modifier.fillMaxSize()) {
                         val behind = remember { app.smradio.ui.BehindGlass() }
+                        val backdrop = app.smradio.ui.LocalBackdrop.current
                         Box(Modifier.fillMaxSize().behindGlass(behind)) {
-                            AppRoot(viewModel, settingsViewModel, routingViewModel, recordingsViewModel, countriesViewModel, lyricsViewModel, savedLyricsViewModel, translationViewModel, listenViewModel, songNotesViewModel, aiServicesViewModel, weatherViewModel, navViewModel, diagnosticsViewModel,
-                                isVisible = { (application as App).container.visibility.visible.value },
-                                segments = segments,
-                                onSegments = {
-                                    segments = it
-                                    displayPrefs.segments = it
-                                    DebugLog.i("Settings", "табло: ${it.name}")
-                                },
-                                palette = palette,
-                                onPalette = {
-                                    app.smradio.ui.ThemePalette.current = it
-                                    displayPrefs.palette = it
-                                    DebugLog.i("Settings", "цвет интерфейса: ${it.name}")
-                                },
-                                boost = boost,
-                                onBoost = {
-                                    boost = it
-                                    displayPrefs.boostOnCharge = it
-                                    DebugLog.i("Settings", "ярче на зарядке: $it")
-                                    screenKeeper.check()
-                                },
-                                header = header,
-                                onHeaderSkin = headerSkinViewModel::setSkin,
-                                onHeaderRotate = headerSkinViewModel::rotate,
-                                onHeaderPhoto = headerSkinViewModel::open,
-                                otherAudio = otherAudio,
-                                onOtherAudio = { otherAudio = it; audioPrefs.edit { putString(app.smradio.playback.PlaybackService.OTHER_AUDIO_KEY, it.name) } })
+                            // a window or a photo held open is in focus, the screen behind it is not
+                            Box(Modifier.fillMaxSize().outOfFocus(backdrop.covered || header.viewing != null)) {
+                                AppRoot(viewModel, settingsViewModel, routingViewModel, recordingsViewModel, countriesViewModel, lyricsViewModel, savedLyricsViewModel, translationViewModel, listenViewModel, songNotesViewModel, aiServicesViewModel, weatherViewModel, navViewModel, diagnosticsViewModel,
+                                    isVisible = { (application as App).container.visibility.visible.value },
+                                    segments = segments,
+                                    onSegments = {
+                                        segments = it
+                                        displayPrefs.segments = it
+                                        DebugLog.i("Settings", "табло: ${it.name}")
+                                    },
+                                    palette = palette,
+                                    onPalette = {
+                                        app.smradio.ui.ThemePalette.current = it
+                                        displayPrefs.palette = it
+                                        DebugLog.i("Settings", "цвет интерфейса: ${it.name}")
+                                    },
+                                    boost = boost,
+                                    onBoost = {
+                                        boost = it
+                                        displayPrefs.boostOnCharge = it
+                                        DebugLog.i("Settings", "ярче на зарядке: $it")
+                                        screenKeeper.check()
+                                    },
+                                    header = header,
+                                    onHeaderSkin = headerSkinViewModel::setSkin,
+                                    onHeaderRotate = headerSkinViewModel::rotate,
+                                    onHeaderPhoto = headerSkinViewModel::open,
+                                    otherAudio = otherAudio,
+                                    onOtherAudio = { otherAudio = it; audioPrefs.edit { putString(app.smradio.playback.PlaybackService.OTHER_AUDIO_KEY, it.name) } })
+                            }
                             // a header photo held open big, over everything but the weather glass (D-155)
                             app.smradio.ui.PhotoViewer(header.viewing, header.liked, headerSkinViewModel::toggleLike, headerSkinViewModel::close) { video, onPlaying ->
                                 app.smradio.ui.PhotoVideo(video, (application as App).container.header.videoPlayers, onPlaying)

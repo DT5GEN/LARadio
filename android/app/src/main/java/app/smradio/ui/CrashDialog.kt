@@ -2,7 +2,6 @@ package app.smradio.ui
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -21,9 +20,8 @@ fun CrashDialog() {
     val appContext = LocalContext.current
     var crash by remember { mutableStateOf(CrashReports.pending(appContext)) }
     crash?.let { report ->
-        AlertDialog(
+        RetroDialog(
             onDismissRequest = {},
-            containerColor = Panel,
             title = { Text(T.CRASH_TITLE, color = TextMain) },
             text = {
                 Text(

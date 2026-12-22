@@ -3,7 +3,7 @@ package app.smradio.ui
 import android.content.Intent
 import android.content.res.Configuration
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.CapturedAnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -189,9 +189,9 @@ fun AppRoot(
 
     val body: @Composable () -> Unit = {
         Box(Modifier.fillMaxSize()) {
-            // the lyrics page slides over the screen it was opened from
+            // the lyrics page slides over the screen it was opened from; it leaves as a picture, no longer alive
             AppSection(if (nav.top == Destination.Lyrics) nav.back().top else nav.top, state, looks, headerLook)
-            AnimatedVisibility(
+            CapturedAnimatedVisibility(
                 visible = nav.top == Destination.Lyrics,
                 enter = slideInVertically { it } + fadeIn(),
                 exit = slideOutVertically { it } + fadeOut(),

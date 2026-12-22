@@ -3,7 +3,7 @@ package app.smradio.ui
 import android.animation.ValueAnimator
 import android.graphics.BitmapFactory
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.CapturedAnimatedVisibility
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -226,18 +226,16 @@ internal fun PhotoViewer(
     onClose: () -> Unit,
     videoLayer: @Composable (HeaderVideo, onPlaying: (Boolean) -> Unit) -> Unit = { _, _ -> },
 ) {
-    // the last photo stays drawn while the card shrinks away
-    var last by remember { mutableStateOf(view) }
-    if (view != null) last = view
-    AnimatedVisibility(
+    // the card shrinks away as a picture of itself: the photo and the player are let go at once
+    CapturedAnimatedVisibility(
         visible = view != null,
         enter = fadeIn() + scaleIn(initialScale = 0.5f),
         exit = fadeOut() + scaleOut(targetScale = 0.5f),
     ) {
-        val shown = last ?: return@AnimatedVisibility
-        BackHandler(enabled = view != null, onBack = onClose)
+        val shown = view ?: return@CapturedAnimatedVisibility
+        BackHandler(onBack = onClose)
         BoxWithConstraints(
-            Modifier.fillMaxSize().background(Bg.copy(alpha = 0.92f))
+            Modifier.fillMaxSize().background(Bg.copy(alpha = if (CAN_BLUR) 0.6f else 0.92f))
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClose),
             contentAlignment = Alignment.Center,
         ) {
@@ -267,8 +265,7 @@ internal fun PhotoViewer(
                             translationY = z.dy * size.height
                         },
                     )
-                    // closed: the player goes at once, not after the card has shrunk away
-                    view?.video?.let { videoLayer(it) { on -> playing = on } }
+                    shown.video?.let { videoLayer(it) { on -> playing = on } }
                 }
                 Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(seen?.let { "▶ " + it.clip.caption } ?: shown.photo.photo.caption, color = PolaroidInk, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 15.sp, modifier = Modifier.weight(1f))

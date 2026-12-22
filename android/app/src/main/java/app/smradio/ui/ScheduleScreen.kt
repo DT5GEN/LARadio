@@ -19,9 +19,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -101,7 +100,8 @@ fun ScheduleScreen(
     var duration by rememberSaveable { mutableIntStateOf(60) }
     var repeat by rememberSaveable { mutableStateOf(Repeat.NONE) }
     var pickRegion by rememberSaveable { mutableStateOf<String?>(null) }
-    var query by rememberSaveable { mutableStateOf("") }
+    val typed = rememberTextFieldState()
+    val query = typed.text.toString()
 
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().background(Bg)) {
@@ -132,16 +132,7 @@ fun ScheduleScreen(
                         for (t in tabs) FilterChip("${t.flag} ${t.nameRu.ifEmpty { t.name }}".trim(), region == t.id, Lit) { pickRegion = t.id }
                         FilterChip(stringResource(R.string.schedule_all_countries), region == StationPicker.ALL, Sand) { pickRegion = StationPicker.ALL }
                     }
-                    OutlinedTextField(
-                        query, { query = it }, singleLine = true,
-                        label = { Text(stringResource(R.string.schedule_search)) },
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedTextColor = TextMain, unfocusedTextColor = TextMain,
-                            focusedBorderColor = Lit, unfocusedBorderColor = Line,
-                            focusedLabelColor = Lit, unfocusedLabelColor = Muted, cursorColor = Lit,
-                        ),
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
-                    )
+                    RetroField(typed, stringResource(R.string.schedule_search), Modifier.fillMaxWidth().padding(horizontal = 12.dp))
                     LazyColumn(
                         Modifier.weight(1f).fillMaxWidth(),
                         contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 8.dp),
