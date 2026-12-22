@@ -106,6 +106,15 @@ class RecordedTexts(
         private fun best(same: List<RecordedSong>): RecordedSong =
             same.minWith(compareBy<RecordedSong> { it.partial }.thenByDescending { it.timeMs })
 
+        /**
+         * [chosen] becomes the text of [song]: its recordings whose lines now have other times than in the text they
+         * showed ([texts]). A shift found for the old text is wrong for them.
+         */
+        suspend fun retimed(song: Song, chosen: Lyrics, recs: List<RecordedSong>, texts: LyricsRepository): Set<String> {
+            val want = SongMatch.same(song)
+            return recs.filter { SongMatch.same(it.song) == want && texts.known(it.song)?.sameTimes(chosen) != true }.map { it.id }.toSet()
+        }
+
         /** The recording whose text [song] has, whatever way the name is written. */
         fun recordingOf(song: Song, recs: List<RecordedSong>): RecordedSong? {
             val want = SongMatch.same(song)
