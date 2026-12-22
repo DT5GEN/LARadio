@@ -13,12 +13,15 @@ data class SongTake(
     val kind: String,
     val broken: Boolean,
     val timeMs: Long,
+    /** so many frames are missing that it is heard ([FrameChain]) */
+    val gappy: Boolean = false,
 )
 
 /**
  * The same song recorded more than once (D-154): which take stays. An unreadable take always loses; then the
  * longer one (it is the more complete one), then the better quality (bytes per second), then a whole take over
- * one saved from the middle; when nothing differs the older one stays. Only songs with an artist are compared —
+ * one saved from the middle; when nothing differs the older one stays. A take with gaps in the sound gives way to one
+ * without them unless it is longer: then both stay, which of them is worth more is for the listener to say. Only songs with an artist are compared —
  * «Запись с 21:05» and whole broadcasts are never merged.
  */
 object SongTakes {
@@ -49,16 +52,24 @@ object SongTakes {
 
     /** The takes of the song of [id] that should be deleted, the best one kept. Empty for anything not comparable. */
     fun losers(takes: List<SongTake>, id: String): List<String> {
-        val new = takes.find { it.id == id } ?: return emptyList()
-        if (new.kind != "song") return emptyList()
-        val k = key(new.artist, new.title) ?: return emptyList()
-        val same = takes.filter { it.kind == "song" && key(it.artist, it.title) == k }
+        val same = sameSong(takes, id)
         if (same.size < 2) return emptyList()
-        val best = same.reduce { a, b -> if (better(b, a)) b else a }
-        return same.filter { it.id != best.id }.map { it.id }
+        val (gappy, whole) = same.filter { !it.broken }.ifEmpty { same }.partition { it.gappy }
+        val best = whole.best()
+        val longer = gappy.filter { best == null || it.durationSec - best.durationSec > SAME_LENGTH_SEC }.best()
+        return same.filter { it.id != best?.id && it.id != longer?.id }.map { it.id }
     }
 
-    /** Is [a] a better take than [b]? */
+    /** All takes of the song of [id], itself too. Empty for anything not comparable. */
+    fun sameSong(takes: List<SongTake>, id: String): List<SongTake> {
+        val new = takes.find { it.id == id }?.takeIf { it.kind == "song" } ?: return emptyList()
+        val k = key(new.artist, new.title) ?: return emptyList()
+        return takes.filter { it.kind == "song" && key(it.artist, it.title) == k }
+    }
+
+    private fun List<SongTake>.best(): SongTake? = reduceOrNull { a, b -> if (better(b, a)) b else a }
+
+    /** Is [a] a better take than [b]? Gaps are not looked at here. */
     fun better(a: SongTake, b: SongTake): Boolean {
         if (a.broken != b.broken) return !a.broken
         if (abs(a.durationSec - b.durationSec) > SAME_LENGTH_SEC) return a.durationSec > b.durationSec
