@@ -68,6 +68,9 @@ class FileSavedLyricsLibraryTest {
         assertEquals(listOf(100L, 2L), library.items.value.map { it.savedAt })
         library.dropRecorded(library.items.value.map { it.key }.toSet())
         assertEquals(listOf("Umbrella"), library.items.value.map { it.title })
+        library.keepRecorded(listOf(auto))
+        library.choose(auto.copy(key = "rihanna & drake|work", artist = "Rihanna & Drake", auto = false))
+        assertEquals(listOf("Rihanna" to "Umbrella", "Rihanna & Drake" to "Work"), library.items.value.map { it.artist to it.title })
     }
 
     @Test fun `no file yet means no starred lyrics`() = assertTrue(FileSavedLyricsLibrary(file).items.value.isEmpty())
