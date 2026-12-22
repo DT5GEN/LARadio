@@ -21,6 +21,7 @@ import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
+import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
 import androidx.media3.extractor.DefaultExtractorsFactory
@@ -41,6 +42,8 @@ import app.smradio.playback.dsp.FftTapProcessor
 import app.smradio.playback.dsp.SpectrumBus
 import app.smradio.playback.rec.IcyMetadata
 import app.smradio.playback.rec.IcyTeeDataSource
+import app.smradio.playback.rec.RecVerify
+import app.smradio.playback.rec.describe
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -96,7 +99,13 @@ class PlaybackService : MediaLibraryService() {
 
     private fun stateName(s: Int) = PlayerNames.state(s)
 
-    private fun nameOf(id: String?): String = id?.let { findStation(it)?.name?.let { n -> "$id «$n»" } ?: id } ?: "—"
+    private fun nameOf(id: String?): String = id?.let { (findStation(it)?.name ?: recordingName(it))?.let { n -> "$id «$n»" } ?: id } ?: "—"
+
+    /** The song of a recording's id, for the log. */
+    private fun recordingName(id: String): String? = recordingOf(id)?.let { listOfNotNull(it.artist, it.title).joinToString(" — ") }
+
+    private fun recordingOf(id: String) = if (!MediaIds.isRecording(id)) null
+        else container.recording.store.items.value.find { MediaIds.recording(it.id) == id }
 
     /** play was requested before the latest change (Android reports a focus loss also to an already paused player) */
     private var lastPlayWhenReady = false
@@ -163,7 +172,37 @@ class PlaybackService : MediaLibraryService() {
 
     private fun pwrReason(r: Int) = PlayerNames.playWhenReadyReason(r)
 
-    private val analytics = PlaybackAnalyticsLog(output = { AudioOutput.describe(this) }) { nameOf(currentId) }
+    /** which decoder goes first, see [onSoundLost] */
+    private val decoders = DecoderFallback()
+
+    private val analytics = PlaybackAnalyticsLog(output = { AudioOutput.describe(this) }, onSeries = ::onSoundLost) { nameOf(currentId) }
+
+    /**
+     * A recording stutters although nothing is missing (log 22.12): another decoder goes on from the same place. A live
+     * station keeps its decoder, a restart would drop its buffer.
+     */
+    private fun onSoundLost(mime: String, decoder: String) {
+        val id = currentId ?: return
+        val rec = recordingOf(id) ?: return
+        when (decoders.onSeries(id, mime, decoder)) {
+            DecoderFallback.Step.REPLACE -> {
+                DebugLog.w("Audio", "запись заикается, меняю декодер $decoder на программный: ${nameOf(id)}")
+                handler.post {
+                    if (currentId != id) return@post
+                    analytics.onSongOver(nameOf(id))
+                    player.stop()
+                    player.prepare()
+                }
+            }
+            DecoderFallback.Step.FILE -> DebugLog.w("Audio", "и программный декодер $decoder теряет звук — дело в файле: ${nameOf(id)}")
+            DecoderFallback.Step.NOTHING -> return
+        }
+        scope.launch(Dispatchers.IO) {
+            val chain = RecVerify.frames(this@PlaybackService, rec.uri, rec.fileName)
+            DebugLog.i("Audio", "файл ${rec.fileName}: ${chain?.describe() ?: "кадры не проверить"}")
+            if (chain != null) container.recording.store.update(rec.id) { it.copy(lostFrames = chain.lost) }
+        }
+    }
 
     private val playerListener = object : Player.Listener {
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
@@ -173,6 +212,7 @@ class PlaybackService : MediaLibraryService() {
                 "смена элемента (причина ${reasonName(reason)}): ${nameOf(id)} · было ${nameOf(currentId)} · индекс ${player.currentMediaItemIndex}/${player.mediaItemCount} · ${mediaItem?.localConfiguration?.uri}"
             )
             if (id != currentId) {
+                analytics.onSongOver(nameOf(currentId))
                 currentId = id
                 resetStationState(id)
                 // re-resolve with the current quality preference (playlist URLs may be older)
@@ -375,6 +415,12 @@ class PlaybackService : MediaLibraryService() {
         // radio streams go through the tee; saved recordings (content:// and file://) are read from the device
         val dataSourceFactory = DefaultDataSource.Factory(this, streamFactory)
         val renderersFactory = object : DefaultRenderersFactory(this) {
+            init {
+                setMediaCodecSelector { mime, secure, tunneling ->
+                    decoders.order(mime, MediaCodecSelector.DEFAULT.getDecoderInfos(mime, secure, tunneling)) { it.name }
+                }
+            }
+
             override fun buildAudioSink(
                 context: Context,
                 enableFloatOutput: Boolean,
