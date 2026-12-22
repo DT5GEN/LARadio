@@ -17,11 +17,16 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
+import app.smradio.R
+import app.smradio.weather.BreathListener
 import app.smradio.weather.FrostStyle
 import app.smradio.weather.Glass
 import app.smradio.weather.Mist
+import kotlinx.coroutines.delay
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -38,6 +43,7 @@ import org.robolectric.annotation.GraphicsMode
 class GlassOverlayTest {
     @get:Rule val compose = createComposeRule()
     private var clicks = 0
+    private var breath: BreathListener? = null
 
     private fun show(glass: Glass, screen: Color = Color.Black, shoot: () -> Bitmap = { solid(screen) }) {
         compose.mainClock.autoAdvance = false
@@ -47,7 +53,7 @@ class GlassOverlayTest {
                 Box(Modifier.fillMaxSize().behindGlass(behind).background(screen)) {
                     Box(Modifier.align(Alignment.Center).size(120.dp).testTag("button").clickable { clicks++ })
                 }
-                GlassOverlay(glass, FrostStyle.AUTO, behind = behind)
+                GlassOverlay(glass, FrostStyle.AUTO, wiping = breath != null, breathListener = breath, behind = behind)
             }
         }
         // the pictures are worked out on another thread; the mist comes slowly
@@ -121,6 +127,22 @@ class GlassOverlayTest {
         run(100)
         assertEquals(1, clicks)
         assertTrue("$before -> ${light()}", light() < before * 0.5)
+    }
+
+    @Test fun `a breath is a mist of the colour of the screen, at the bottom only`() {
+        val app = org.robolectric.RuntimeEnvironment.getApplication()
+        org.robolectric.Shadows.shadowOf(app).grantPermissions(android.Manifest.permission.RECORD_AUDIO)
+        breath = BreathListener { _, heard -> repeat(200) { heard(true); delay(16) } }
+        show(Glass.CLEAR, Color(0xFF004000))
+        compose.onNodeWithText(app.getString(R.string.weather_breath)).performClick()
+        repeat(30) { run(100); if (it % 10 == 5) light(); Thread.sleep(25) }
+        val b = compose.onNodeWithTag("all").captureToImage().asAndroidBitmap()
+        var red = 0; var green = 0
+        for (x in 170 until 190) for (y in 600 until 620) { red += b.getPixel(x, y) shr 16 and 0xFF; green += b.getPixel(x, y) shr 8 and 0xFF }
+        val r = red / 400.0
+        val g = green / 400.0 - 64
+        assertTrue("green $g, red $r", r > 3 && g > r)
+        assertEquals("the middle is clear", 64.0, light(), 1.0)
     }
 
     @Test fun `a tap leaves the ice whole`() {
