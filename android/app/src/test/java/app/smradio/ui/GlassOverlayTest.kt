@@ -88,6 +88,25 @@ class GlassOverlayTest {
         assertTrue("green $added, red ${light(16)}", added > light(16) + 6)
     }
 
+    @Test fun `amber stays amber under the mist`() {
+        show(Glass(0f, 0.8f), Color(0xFFFFB000))
+        // the green part of it is 0.69 of the red one
+        assertTrue("red ${light(16)}, green ${light()}", light() / light(16) < 0.82)
+    }
+
+    @Test fun `black on a bright tab stays readable - the mist adds less where it is bright`() {
+        show(Glass(0f, 0.8f), Color(0xFFE0E0E0))
+        assertTrue("${light()}", light() < 245)
+    }
+
+    @Test fun `after a failed picture of the screen another is taken`() {
+        var tries = 0
+        show(Glass(0f, 0.8f), Color(0xFF004000)) { if (tries++ == 0) error("no picture") else solid(Color(0xFF004000)) }
+        run(35_000); Thread.sleep(200); run(2_000); Thread.sleep(200); run(2_000)
+        assertTrue("tries $tries", tries > 1)
+        assertTrue("green ${light() - 56}, red ${light(16)}", light() - 56 > light(16) + 6)
+    }
+
     @Test fun `without a picture of the screen the mist is still there`() {
         show(Glass(0f, 0.8f), shoot = { error("no picture") })
         assertTrue("${light()}", light() in 9.0..26.0)

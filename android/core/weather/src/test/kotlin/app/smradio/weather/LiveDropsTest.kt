@@ -96,6 +96,16 @@ class LiveDropsTest {
         assertTrue("${d.drops.size}", d.drops.size in 6..20)
     }
 
+    @Test fun `half an hour later there are still only a few, the beads have dried`() {
+        for (seed in 1L..5L) {
+            val d = drops(seed, fog = 0.64f)
+            var most = 0
+            d.run(1_800_000) { most = maxOf(most, it.drops.size) }
+            assertTrue("seed $seed: $most", most <= 45)
+            assertTrue("seed $seed: ${d.drops.size}", d.drops.count { it.r > 1.2f } <= 20)
+        }
+    }
+
     @Test fun `when the fog goes, so do they`() {
         val d = drops()
         d.run(30_000)
