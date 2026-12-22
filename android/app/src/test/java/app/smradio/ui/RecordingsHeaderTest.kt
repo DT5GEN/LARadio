@@ -58,8 +58,9 @@ class RecordingsHeaderTest {
         }
         for ((a, b) in chips.map(::box).zipWithNext()) assertTrue("no overlap", a.right <= b.left || a.bottom <= b.top)
         assertTrue("the count is not covered", box("196").right <= box("МИКС").left || box("196").bottom <= box("МИКС").top)
-        // under the title the buttons start where the title starts
-        if (box("МИКС").top >= box("Записи").bottom) assertEquals("aligned", box("Записи").left.value, box("МИКС").left.value, 1f)
+        // the buttons have a line of their own under the title line, from the left edge
+        assertTrue("under the title", box("МИКС").top >= box("Записи").bottom)
+        assertEquals("from the edge", 12f, box("МИКС").left.value, 1f)
     }
 
     @Test fun `on this phone every button is read whole`() = check()

@@ -54,25 +54,20 @@ private val PRESETS = listOf(
 
 @Composable
 fun EqScreen(state: EqState, onChange: (enabled: Boolean, gains: List<Float>) -> Unit, onBack: () -> Unit) {
-    Column(Modifier.fillMaxSize().topInset().padding(horizontal = 16.dp, vertical = 8.dp)) {
-        Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                stringResource(R.string.back), color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold,
-                modifier = Modifier.clickable(onClick = onBack).padding(vertical = 10.dp, horizontal = 4.dp),
-            )
-            Spacer(Modifier.weight(1f))
-            val shape = RoundedCornerShape(10.dp)
-            Text(
-                if (state.enabled) stringResource(R.string.eq_on) else stringResource(R.string.eq_off),
-                color = if (state.enabled) Lit else Muted, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold,
-                modifier = Modifier
-                    .clip(shape)
-                    .border(BorderStroke(1.dp, if (state.enabled) Lit else Line), shape)
-                    .clickable { onChange(!state.enabled, state.gains) }
-                    .padding(horizontal = 14.dp, vertical = 10.dp),
-            )
-        }
-        Text(stringResource(R.string.eq_title), color = TextMain, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(top = 8.dp))
+    val switch: @Composable () -> Unit = {
+        val shape = RoundedCornerShape(10.dp)
+        Text(
+            if (state.enabled) stringResource(R.string.eq_on) else stringResource(R.string.eq_off),
+            color = if (state.enabled) Lit else Muted, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold,
+            modifier = Modifier
+                .clip(shape)
+                .border(BorderStroke(1.dp, if (state.enabled) Lit else Line), shape)
+                .clickable { onChange(!state.enabled, state.gains) }
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+        )
+    }
+    HeadedScreen(stringResource(R.string.eq_title), onBack, end = switch) {
+        ScrolledTitle(stringResource(R.string.eq_title))
         Text(stringResource(R.string.eq_subtitle), color = Muted, fontFamily = FontFamily.Monospace, fontSize = 12.sp)
 
         Row(Modifier.fillMaxWidth().padding(top = 20.dp), horizontalArrangement = Arrangement.SpaceEvenly) {

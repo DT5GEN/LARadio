@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -30,6 +31,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -42,6 +44,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.smradio.R
@@ -105,39 +108,52 @@ fun RecordingsScreen(
     val genreName = genres.associate { it.id to it.nameRu }
 
     Column(Modifier.fillMaxSize().background(Bg)) {
-        if (!landscape) {
-            Row(Modifier.fillMaxWidth().topInset().padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    stringResource(R.string.back_caps), color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 14.sp,
-                    modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable(onClick = onBack).padding(horizontal = 10.dp, vertical = 12.dp),
-                )
-            }
+        val chosen = stringResource(R.string.recs_selected, sel.size)
+        val chosenActions: @Composable () -> Unit = {
+            FilterChip(stringResource(R.string.recs_select_all), false, Sand) { selected = shown.map { it.id }.toSet() }
+            FilterChip(stringResource(R.string.recs_share), true, Lit) { doShare(recs.filter { it.id in sel }) }
         }
-        if (selecting) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(stringResource(R.string.recs_selected, sel.size), color = TextMain, fontSize = if (landscape) 18.sp else 22.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
-                FilterChip(stringResource(R.string.recs_select_all), false, Sand) { selected = shown.map { it.id }.toSet() }
-                FilterChip(stringResource(R.string.recs_share), true, Lit) { doShare(recs.filter { it.id in sel }) }
+        val listActions: @Composable () -> Unit = {
+            if (onShuffle != null) FilterChip(stringResource(R.string.recs_shuffle), shuffle, Lit) { onShuffle(!shuffle) }
+            if (onLyrics != null) FilterChip(stringResource(R.string.recs_lyrics), false, Star, onLyrics)
+            if (onSchedule != null) FilterChip(stringResource(R.string.recs_schedule), false, Sand, onSchedule)
+        }
+        when {
+            !landscape -> {
+                // choosing takes the same line, so the list does not move under the finger
+                if (selecting) ScreenHeader(
+                    chosen, onBack,
+                    start = {
+                        Box(Modifier.size(48.dp).clip(RoundedCornerShape(10.dp)).clickable { selected = emptySet() }, contentAlignment = Alignment.Center) {
+                            Text("✕", color = Sand, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                        }
+                    },
+                    end = { Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { chosenActions() } },
+                ) else ScreenHeader(
+                    stringResource(R.string.recs_title), onBack,
+                    end = { Text("${shown.size}", color = Muted, fontFamily = FontFamily.Monospace, fontSize = 14.sp) },
+                )
+                if (onShuffle != null || onLyrics != null || onSchedule != null) ChipRow(gap = 2.dp) { listActions() }
+            }
+            selecting -> Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(chosen, color = TextMain, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
+                chosenActions()
                 FilterChip("✕", false, Muted) { selected = emptySet() }
             }
-        } else FlowRow(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-            itemVerticalAlignment = Alignment.Bottom,
-        ) {
-            // the gap to the buttons is on the title's side, so the buttons moved under it start where it starts
-            Row(Modifier.padding(end = 10.dp), verticalAlignment = Alignment.Bottom) {
-                Text(stringResource(R.string.recs_title), color = TextMain, fontSize = if (landscape) 22.sp else 28.sp, fontWeight = FontWeight.ExtraBold)
-                Spacer(Modifier.padding(start = 10.dp))
-                Text("${shown.size}", color = Muted, fontFamily = FontFamily.Monospace, fontSize = 14.sp, modifier = Modifier.padding(bottom = 4.dp))
-            }
-            // the buttons stand at the right; when the title leaves too little room they go whole to the next line
-            // instead of being squeezed (the last one showed only its clock)
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (onShuffle != null) FilterChip(stringResource(R.string.recs_shuffle), shuffle, Lit) { onShuffle(!shuffle) }
-                if (onLyrics != null) FilterChip(stringResource(R.string.recs_lyrics), false, Star, onLyrics)
-                if (onSchedule != null) FilterChip(stringResource(R.string.recs_schedule), false, Sand, onSchedule)
+            else -> FlowRow(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+                itemVerticalAlignment = Alignment.Bottom,
+            ) {
+                // the gap to the buttons is on the title's side, so the buttons moved under it start where it starts
+                Row(Modifier.padding(end = 10.dp), verticalAlignment = Alignment.Bottom) {
+                    Text(stringResource(R.string.recs_title), color = TextMain, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
+                    Spacer(Modifier.padding(start = 10.dp))
+                    Text("${shown.size}", color = Muted, fontFamily = FontFamily.Monospace, fontSize = 14.sp, modifier = Modifier.padding(bottom = 4.dp))
+                }
+                // when the title leaves too little room the buttons go whole to the next line instead of being squeezed
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { listActions() }
             }
         }
 
@@ -150,13 +166,13 @@ fun RecordingsScreen(
             }
         } else {
             if (genreChips.isNotEmpty()) {
-                ChipRow {
+                ChipRow(gap = if (landscape) 4.dp else 2.dp) {
                     FilterChip(stringResource(R.string.recs_all_genres), gf == null, Lit) { genreFilter = null }
                     for (g in genreChips) FilterChip(g.nameRu, gf == g.id, parseColor(g.color)) { genreFilter = if (gf == g.id) null else g.id }
                 }
             }
             if (stationChips.isNotEmpty()) {
-                ChipRow {
+                ChipRow(gap = if (landscape) 4.dp else 2.dp) {
                     FilterChip(stringResource(R.string.recs_all_stations), sf == null, Lit) { stationFilter = null }
                     for (s in stationChips) FilterChip(s, sf == s, Sand) { stationFilter = if (sf == s) null else s }
                 }
@@ -244,9 +260,9 @@ fun RecordingsScreen(
 }
 
 @Composable
-private fun ChipRow(content: @Composable () -> Unit) {
+private fun ChipRow(gap: Dp, content: @Composable () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 4.dp),
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = gap),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) { content() }
@@ -278,6 +294,9 @@ private fun RecordingRow(
     onShare: () -> Unit,
     onDelete: () -> Unit,
 ) {
+    // the list is redrawn while a recording plays: new callbacks must not break off a press that has begun
+    val click by rememberUpdatedState(onClick)
+    val longClick by rememberUpdatedState(onLongClick)
     val shape = RoundedCornerShape(12.dp)
     val date = remember(r.timeMs) { SimpleDateFormat("d MMM HH:mm", Locale("ru")).format(Date(r.timeMs)) }
     val tags = listOf(
@@ -294,7 +313,7 @@ private fun RecordingRow(
             .clip(shape)
             .background(if (selected) Dim else if (active) Dim else Panel2)
             .border(BorderStroke(1.dp, if (selected) Lit else Color.Transparent), shape)
-            .pointerInput(onClick, onLongClick) { detectTapGestures(onTap = { onClick() }, onLongPress = { onLongClick() }) }
+            .pointerInput(Unit) { detectTapGestures(onTap = { click() }, onLongPress = { longClick() }) }
             .padding(start = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

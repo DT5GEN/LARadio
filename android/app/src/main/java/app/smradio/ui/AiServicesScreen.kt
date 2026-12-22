@@ -84,13 +84,9 @@ fun AiServicesScreen(
     val clipboard = LocalClipboardManager.current
     val uri = LocalUriHandler.current
     val k = AiKinds.of(kind)
-    Column(Modifier.fillMaxSize().topInset().padding(horizontal = 16.dp)) {
-        Text(
-            stringResource(R.string.back), color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold,
-            modifier = Modifier.fillMaxWidth().clickable(onClick = onBack).padding(vertical = 12.dp, horizontal = 4.dp),
-        )
+    HeadedScreen(stringResource(R.string.ai_title), onBack) {
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
-            Text(stringResource(R.string.ai_title), color = TextMain, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
+            ScrolledTitle(stringResource(R.string.ai_title))
             Text(stringResource(R.string.ai_intro), color = Muted, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 8.dp, bottom = 14.dp))
 
             // one route for all services, like the mode of the station routing; each card can still differ

@@ -29,12 +29,8 @@ import kotlin.math.roundToInt
 fun WeatherTestScreen(state: WeatherUi, onSet: (TestWeather?) -> Unit, onStyle: (app.smradio.weather.FrostStyle) -> Unit, onBack: () -> Unit) {
     val t = state.test ?: TestWeather(-10.0, 90, false)
     val on = state.test != null
-    Column(Modifier.fillMaxSize().background(Bg).topInset().padding(horizontal = 16.dp)) {
-        Text(
-            stringResource(R.string.back), color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold,
-            modifier = Modifier.fillMaxWidth().clickable(onClick = onBack).padding(vertical = 12.dp, horizontal = 4.dp),
-        )
-        Text(stringResource(R.string.weather_test_title), color = TextMain, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
+    HeadedScreen(stringResource(R.string.weather_test_title), onBack, Modifier.background(Bg)) {
+        ScrolledTitle(stringResource(R.string.weather_test_title))
         Text(stringResource(R.string.weather_test_intro), color = Muted, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 8.dp, bottom = 14.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(stringResource(R.string.weather_test_on), on, Lit) { onSet(t) }

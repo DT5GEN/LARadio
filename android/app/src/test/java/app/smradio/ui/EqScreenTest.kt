@@ -50,7 +50,7 @@ class EqScreenTest {
 
     @Test fun `back leaves the screen`() {
         show(EqState())
-        compose.onNodeWithText("‹ Назад").performClick()
+        compose.onNodeWithText("‹ НАЗАД").performClick()
         assertEquals(1, back)
     }
 }

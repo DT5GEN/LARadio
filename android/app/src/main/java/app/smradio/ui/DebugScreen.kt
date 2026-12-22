@@ -86,18 +86,8 @@ fun DebugScreen(
     val entries = rememberLogEntries(500, onlyProblems)
     val errors by DebugLog.errors.collectAsState()
     Column(Modifier.fillMaxSize().background(Bg)) {
-        if (!landscape) {
-            Text(
-                stringResource(R.string.back_caps), color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 14.sp,
-                modifier = Modifier
-                    .topInset()
-                    .padding(horizontal = 8.dp, vertical = 6.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .clickable(onClick = onBack)
-                    .padding(horizontal = 10.dp, vertical = 12.dp),
-            )
-        }
-        Text(stringResource(R.string.log_title), color = TextMain, fontSize = if (landscape) 22.sp else 28.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(horizontal = 16.dp))
+        if (landscape) Text(stringResource(R.string.log_title), color = TextMain, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(horizontal = 16.dp))
+        else ScreenHeader(stringResource(R.string.log_title), onBack)
         Text(
             stringResource(R.string.log_intro, errors),
             color = Muted, fontFamily = FontFamily.Monospace, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),

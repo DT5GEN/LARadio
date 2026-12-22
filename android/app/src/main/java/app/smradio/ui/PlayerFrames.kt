@@ -1,8 +1,14 @@
 package app.smradio.ui
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -54,8 +60,7 @@ internal fun PortraitFrame(
     val eq by vm.eq.collectAsState()
     val rec by vm.rec.collectAsState()
     val runningShows by m.recordings.running.collectAsState()
-    Scaffold(
-        containerColor = Bg,
+    PortraitScaffold(
         bottomBar = {
             MiniPlayer(
                 ui = ui,
@@ -88,6 +93,19 @@ internal fun PortraitFrame(
                 },
             )
         },
+        content = content,
+    )
+}
+
+/** The room of a portrait screen: the section above, the player panel below. */
+@Composable
+internal fun PortraitScaffold(bottomBar: @Composable () -> Unit, content: @Composable () -> Unit) {
+    Scaffold(
+        containerColor = Bg,
+        // the top belongs to the screens: they keep the room of the camera themselves, and the scaffold's own insets
+        // have it too since Material 3 1.4
+        contentWindowInsets = WindowInsets.systemBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom),
+        bottomBar = bottomBar,
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) { content() }
     }

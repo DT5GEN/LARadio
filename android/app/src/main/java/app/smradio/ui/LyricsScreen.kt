@@ -236,7 +236,7 @@ fun LyricsScreen(
             .fillMaxSize()
             .offset { IntOffset(0, shownDrag.roundToInt()) }
             .background(Bg)
-            .topInset()
+            .then(if (landscape) Modifier.topInset() else Modifier)
             .padding(horizontal = 16.dp)
             .then(if (landscape) Modifier.nestedScroll(scrollWatch) else Modifier)
             .pointerInput(landscape) {
@@ -254,54 +254,54 @@ fun LyricsScreen(
             },
     ) {
         // the title row: drag down to close; the star belongs to the title, the controls are at the bottom
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .pointerInput(Unit) {
-                    detectVerticalDragGestures(
-                        onDragStart = { dragging = true },
-                        onVerticalDrag = { change, dy -> change.consume(); drag = (drag + dy).coerceAtLeast(0f) },
-                        onDragEnd = { dragging = false; if (drag > closeAt) onBack() else drag = 0f },
-                        onDragCancel = { dragging = false; drag = 0f },
-                    )
-                }
-                .then(if (landscape) Modifier.heightIn(min = with(LocalDensity.current) { headerH.toDp() }).onSizeChanged { headerH = maxOf(headerH, it.height) } else Modifier)
-                .padding(top = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            val star: @Composable () -> Unit = {
-                if (saved != null) Text(
-                    if (saved) "★" else "☆", color = Star, fontSize = 26.sp,
-                    modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onToggleSave).padding(end = 8.dp),
-                )
-            }
-            if (landscape) {
-                // the title goes with the buttons, and the song moves to its place: a long name fits then
-                Box(Modifier.animateContentSize()) {
-                    Dissolving(showAll, dust, up = true) {
-                        Row(Modifier.padding(end = 24.dp), verticalAlignment = Alignment.CenterVertically) {
-                            star()
-                            Text(stringResource(R.string.lyrics_title), color = TextMain, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
-                        }
-                    }
-                }
-                // big enough to read from the driver's seat
-                Text(
-                    state.song?.let { "${it.artist} — ${it.title}" }.orEmpty(), color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold,
-                    fontSize = 18.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
-                )
-            } else {
-                star()
-                Text(
-                    stringResource(R.string.lyrics_title), color = TextMain, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold,
-                    maxLines = 1, modifier = Modifier.weight(1f),
-                )
-            }
+        val dragToClose = Modifier.pointerInput(Unit) {
+            detectVerticalDragGestures(
+                onDragStart = { dragging = true },
+                onVerticalDrag = { change, dy -> change.consume(); drag = (drag + dy).coerceAtLeast(0f) },
+                onDragEnd = { dragging = false; if (drag > closeAt) onBack() else drag = 0f },
+                onDragCancel = { dragging = false; drag = 0f },
+            )
+        }
+        val star: @Composable () -> Unit = {
+            if (saved != null) Text(
+                if (saved) "★" else "☆", color = Star, fontSize = 26.sp,
+                modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onToggleSave).padding(end = 8.dp),
+            )
+        }
+        val close: @Composable () -> Unit = {
             Text(
                 stringResource(R.string.lyrics_close), color = Sand, fontWeight = FontWeight.Bold, fontSize = 20.sp,
                 modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onBack).padding(horizontal = 12.dp, vertical = 4.dp),
             )
         }
+        if (landscape) Row(
+            Modifier
+                .fillMaxWidth()
+                .then(dragToClose)
+                .heightIn(min = with(LocalDensity.current) { headerH.toDp() })
+                .onSizeChanged { headerH = maxOf(headerH, it.height) }
+                .padding(top = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            // the title goes with the buttons, and the song moves to its place: a long name fits then
+            Box(Modifier.animateContentSize()) {
+                Dissolving(showAll, dust, up = true) {
+                    Row(Modifier.padding(end = 24.dp), verticalAlignment = Alignment.CenterVertically) {
+                        star()
+                        Text(stringResource(R.string.lyrics_title), color = TextMain, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+                    }
+                }
+            }
+            // big enough to read from the driver's seat
+            Text(
+                state.song?.let { "${it.artist} — ${it.title}" }.orEmpty(), color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold,
+                fontSize = 18.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
+            )
+            close()
+        } else ScreenHeader(
+            stringResource(R.string.lyrics_title), onBack, Modifier.overMargins(16.dp).then(dragToClose),
+            start = { Box(Modifier.padding(start = 4.dp)) { star() } }, end = close,
+        )
         if (!landscape) state.song?.let {
             // one line that scrolls like the station line in the player
             MarqueeText(
