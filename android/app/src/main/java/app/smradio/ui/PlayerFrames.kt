@@ -3,6 +3,7 @@ package app.smradio.ui
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.only
@@ -54,6 +55,8 @@ internal fun PortraitFrame(
     lyrics: LyricsButton,
     onOfficial: () -> Unit,
     corner: (@Composable () -> Unit)?,
+    /** false while something is typed: the room over the keyboard belongs to the screen */
+    panel: Boolean = true,
     content: @Composable () -> Unit,
 ) {
     val vm = m.player
@@ -62,7 +65,7 @@ internal fun PortraitFrame(
     val runningShows by m.recordings.running.collectAsState()
     PortraitScaffold(
         bottomBar = {
-            MiniPlayer(
+            if (panel) MiniPlayer(
                 ui = ui,
                 recPlay = recPlay,
                 onRecSeek = vm::seekRec,
@@ -107,7 +110,8 @@ internal fun PortraitScaffold(bottomBar: @Composable () -> Unit, content: @Compo
         contentWindowInsets = WindowInsets.systemBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom),
         bottomBar = bottomBar,
     ) { padding ->
-        Box(Modifier.fillMaxSize().padding(padding)) { content() }
+        // consumed: the keyboard is counted from here, not from the edge of the screen once more
+        Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) { content() }
     }
 }
 

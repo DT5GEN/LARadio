@@ -56,6 +56,14 @@ class RecordingsViewModelTest {
         assertEquals(listOf("r2"), vm.recordings.value.map { it.id })
     }
 
+    @Test fun `the search is kept while the screen is open and ends when it is left`() {
+        assertEquals(null, vm.search.value)
+        vm.setSearch("kazka")
+        assertEquals("kazka", vm.search.value)
+        vm.setSearch(null)
+        assertEquals(null, vm.search.value)
+    }
+
     @Test fun `a plan can be added, switched off and on, and deleted`() {
         vm.addPlan(plan("p1"))
         vm.togglePlan(vm.plans.value.single())

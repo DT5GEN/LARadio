@@ -176,6 +176,10 @@
     <string name="recs_selected" formatted="true">Выбрано: %1$s</string>
     <string name="recs_select_all">ВСЕ</string>
     <string name="recs_share">⇪ ОТПРАВИТЬ</string>
+    <string name="recs_search">Поиск по записям</string>
+    <string name="recs_search_hint">Исполнитель или название</string>
+    <string name="recs_search_clear">Очистить поиск</string>
+    <string name="recs_search_nothing" formatted="true">Ничего не нашлось по запросу «%1$s».\nПопробуй часть слова: исполнителя или название.</string>
     <string name="recs_title">Записи</string>
     <string name="recs_schedule">⏰ РАСПИСАНИЕ</string>
     <string name="recs_empty">Пока пусто.\nНажми ● REC во время песни — она сохранится сюда.</string>

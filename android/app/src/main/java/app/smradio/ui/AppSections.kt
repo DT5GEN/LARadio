@@ -157,7 +157,10 @@ private fun ScheduleSection(s: RootState) {
 @Composable
 private fun RecordingsSection(s: RootState) {
     val vm = s.m.player
+    val search by s.m.recordings.search.collectAsState()
     RecordingsScreen(
+        search = search,
+        onSearch = s.m.recordings::setSearch,
         showPlayer = false,
         recs = s.recordings,
         genres = s.catalog.genres,

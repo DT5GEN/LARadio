@@ -7,15 +7,16 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fitInside
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -39,7 +40,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.WindowInsetsRulers
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -51,6 +56,7 @@ import app.smradio.R
 import app.smradio.data.Genre
 import app.smradio.debug.DebugLog
 import app.smradio.playback.rec.RecPlayState
+import app.smradio.playback.rec.RecSearch
 import app.smradio.playback.rec.Recording
 import app.smradio.text.asString
 import java.text.SimpleDateFormat
@@ -80,7 +86,11 @@ fun RecordingsScreen(
     /** saved songs in a random order (D-126); null hides the switch */
     shuffle: Boolean = false,
     onShuffle: ((Boolean) -> Unit)? = null,
+    /** what is looked for (null: the search is closed); [onSearch] null hides the magnifier */
+    search: String? = null,
+    onSearch: ((String?) -> Unit)? = null,
 ) {
+    val searching = search != null && onSearch != null
     var genreFilter by rememberSaveable { mutableStateOf<String?>(null) }
     var stationFilter by rememberSaveable { mutableStateOf<String?>(null) }
     var toDelete by remember { mutableStateOf<Recording?>(null) }
@@ -88,8 +98,12 @@ fun RecordingsScreen(
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val sel = selected.filter { id -> recs.any { it.id == id } }.toSet()
     val selecting = sel.isNotEmpty()
+    // before the one below: while something is chosen, back ends the choice first
+    androidx.activity.compose.BackHandler(enabled = searching) { onSearch?.invoke(null) }
     androidx.activity.compose.BackHandler(enabled = selecting) { selected = emptySet() }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val keyboard = LocalSoftwareKeyboardController.current
+    val focus = LocalFocusManager.current
     val preparing = stringResource(R.string.share_preparing)
     val doShare: (List<Recording>) -> Unit = { list ->
         if (RecShare.needsRepack(list)) android.widget.Toast.makeText(ctx, preparing, android.widget.Toast.LENGTH_SHORT).show()
@@ -104,10 +118,12 @@ fun RecordingsScreen(
     // a filter whose recordings were all deleted must not leave an empty screen
     val gf = genreFilter?.takeIf { it in genreIds }
     val sf = stationFilter?.takeIf { it in stationChips }
-    val shown = recs.filter { (gf == null || gf in it.genres) && (sf == null || it.stationName == sf) }
+    // the search looks through everything, whatever genre and station are chosen
+    val shown = if (searching) remember(recs, search) { RecSearch.filter(recs, search.orEmpty()) { listOf(it.artist, it.title) } }
+    else recs.filter { (gf == null || gf in it.genres) && (sf == null || it.stationName == sf) }
     val genreName = genres.associate { it.id to it.nameRu }
 
-    Column(Modifier.fillMaxSize().background(Bg)) {
+    Column(Modifier.fillMaxSize().background(Bg).then(if (searching) Modifier.fitInside(WindowInsetsRulers.Ime.current) else Modifier)) {
         val chosen = stringResource(R.string.recs_selected, sel.size)
         val chosenActions: @Composable () -> Unit = {
             FilterChip(stringResource(R.string.recs_select_all), false, Sand) { selected = shown.map { it.id }.toSet() }
@@ -133,13 +149,15 @@ fun RecordingsScreen(
                     stringResource(R.string.recs_title), onBack,
                     end = { Text("${shown.size}", color = Muted, fontFamily = FontFamily.Monospace, fontSize = 14.sp) },
                 )
-                if (onShuffle != null || onLyrics != null || onSchedule != null) ChipRow(gap = 2.dp) { listActions() }
+                if (!searching && (onShuffle != null || onLyrics != null || onSchedule != null)) ChipRow(gap = 2.dp) { listActions() }
             }
             selecting -> Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(chosen, color = TextMain, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
                 chosenActions()
                 FilterChip("✕", false, Muted) { selected = emptySet() }
             }
+            // the keyboard leaves little room in landscape: it all goes to what is found
+            searching -> Unit
             else -> FlowRow(
                 Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -165,13 +183,13 @@ fun RecordingsScreen(
                 )
             }
         } else {
-            if (genreChips.isNotEmpty()) {
+            if (!searching && genreChips.isNotEmpty()) {
                 ChipRow(gap = if (landscape) 4.dp else 2.dp) {
                     FilterChip(stringResource(R.string.recs_all_genres), gf == null, Lit) { genreFilter = null }
                     for (g in genreChips) FilterChip(g.nameRu, gf == g.id, parseColor(g.color)) { genreFilter = if (gf == g.id) null else g.id }
                 }
             }
-            if (stationChips.isNotEmpty()) {
+            if (!searching && stationChips.isNotEmpty()) {
                 ChipRow(gap = if (landscape) 4.dp else 2.dp) {
                     FilterChip(stringResource(R.string.recs_all_stations), sf == null, Lit) { stationFilter = null }
                     for (s in stationChips) FilterChip(s, sf == s, Sand) { stationFilter = if (sf == s) null else s }
@@ -181,7 +199,8 @@ fun RecordingsScreen(
             // also brings it back into view after a rotation
             val listState = androidx.compose.foundation.lazy.rememberLazyListState()
             val playingIndex = shown.indexOfFirst { it.id == play.id }
-            androidx.compose.runtime.LaunchedEffect(play.id, playingIndex >= 0) {
+            androidx.compose.runtime.LaunchedEffect(play.id, playingIndex >= 0, searching) {
+                if (searching) return@LaunchedEffect
                 val target = ListFollow.firstVisibleOrNull(playingIndex) ?: return@LaunchedEffect
                 if (ListFollow.jumps(listState.firstVisibleItemIndex, target)) listState.scrollToItem(target)
                 else listState.animateScrollToItem(target)
@@ -193,24 +212,35 @@ fun RecordingsScreen(
                 }
                 DebugLog.i("UI", "записи: список к ${playingIndex + 1}-й из ${shown.size}, видно ${seen.firstOrNull()?.plus(1)}–${seen.lastOrNull()?.plus(1)}")
             }
-            LazyColumn(
-                Modifier.weight(1f).fillMaxWidth(),
-                state = listState,
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                items(shown, key = { it.id }) { r ->
-                    RecordingRow(
-                        r, genreName, r.id == play.id,
-                        selecting = selecting,
-                        selected = r.id in sel,
-                        onClick = { if (selecting) selected = if (r.id in sel) sel - r.id else sel + r.id else onPlay(r, shown) },
-                        onLongClick = { selected = if (r.id in sel) sel - r.id else sel + r.id },
-                        onShare = { doShare(listOf(r)) },
-                        onDelete = { toDelete = r },
-                    )
+            // the results start from the first one with every letter
+            androidx.compose.runtime.LaunchedEffect(search) { if (searching) listState.scrollToItem(0) }
+            val lens = onSearch != null && !searching && !selecting
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                LazyColumn(
+                    Modifier.fillMaxSize().testTag("rec-list"),
+                    state = listState,
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 12.dp, end = 12.dp, top = 6.dp, bottom = if (lens) LENS + LENS_GAP * 2 else 6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    items(shown, key = { it.id }) { r ->
+                        RecordingRow(
+                            r, genreName, r.id == play.id,
+                            selecting = selecting,
+                            selected = r.id in sel,
+                            onClick = { if (selecting) selected = if (r.id in sel) sel - r.id else sel + r.id else { keyboard?.hide(); focus.clearFocus(); onPlay(r, if (searching) recs else shown) } },
+                            onLongClick = { selected = if (r.id in sel) sel - r.id else sel + r.id },
+                            onShare = { doShare(listOf(r)) },
+                            onDelete = { toDelete = r },
+                        )
+                    }
                 }
+                if (searching && shown.isEmpty()) Text(
+                    stringResource(R.string.recs_search_nothing, search.orEmpty().trim()),
+                    color = Muted, fontFamily = FontFamily.Monospace, fontSize = 14.sp, modifier = Modifier.padding(24.dp),
+                )
+                if (lens) SearchLens(Modifier.align(Alignment.BottomEnd).padding(LENS_GAP)) { onSearch?.invoke("") }
             }
+            if (searching) SearchField(search.orEmpty(), onSearch ?: {})
         }
 
         if (showPlayer && play.id != null) {
