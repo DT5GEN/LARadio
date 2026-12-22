@@ -21,6 +21,9 @@ enum class FrostStyle { AUTO, FERN, STARS, MATTE }
  * Plain Kotlin, deterministic for a seed: the picture is drawn once per change (see the overlay), not every frame.
  */
 object FrostCrystals {
+    /** the glass is never quite opaque: the interface must stay readable */
+    const val MAX_ALPHA = 0.85f
+
     /** a feather's stem */
     const val FEATHER = 0
     /** a barb off a stem */

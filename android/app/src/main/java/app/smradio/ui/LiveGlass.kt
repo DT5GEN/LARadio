@@ -1,8 +1,10 @@
 package app.smradio.ui
 
 import android.animation.ValueAnimator
+import android.os.SystemClock
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -14,14 +16,15 @@ import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.input.pointer.PointerEvent
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerId
@@ -67,6 +70,11 @@ internal class LiveGlass(w: Float, h: Float) {
     private class TrailPath { val path = Path(); var used = 0 }
 
     var finger by mutableStateOf(false)
+    private var liftedAt = 0L
+    /** milliseconds since the finger left the glass */
+    fun sinceTouch() = SystemClock.uptimeMillis() - liftedAt
+    fun lifted() { touch.up(); finger = false; liftedAt = SystemClock.uptimeMillis() }
+
     var mask: ImageBitmap? = null
     var marksChanged = false
     var frost = 0f
@@ -78,12 +86,11 @@ internal class LiveGlass(w: Float, h: Float) {
  * glass or a drop runs, otherwise a step a second. With the system's animations off the drops stay still.
  */
 @Composable
-internal fun LiveGlassFrames(live: LiveGlass, shown: Boolean, frost: Float, fog: Float) {
+internal fun LiveGlassFrames(live: LiveGlass, shown: Boolean, frost: Float, fog: State<Float>) {
     val frostNow by rememberUpdatedState(frost)
-    val fogNow by rememberUpdatedState(fog)
     val onScreen = LocalOnScreen.current
     val animated = remember { ValueAnimator.areAnimatorsEnabled() }
-    LaunchedEffect(live, shown) {
+    LaunchedEffect(live, shown, fog) {
         if (!shown) return@LaunchedEffect
         var last = withFrameMillis { it }
         var minute = last
@@ -94,7 +101,7 @@ internal fun LiveGlassFrames(live: LiveGlass, shown: Boolean, frost: Float, fog:
         while (true) {
             onScreen.awaitOnScreen()
             live.frost = frostNow
-            live.fog = fogNow
+            live.fog = fog.value
             if (live.finger || live.drops.moving) delay(FRAME_MS)
             else withTimeoutOrNull(LiveDrops.SLOW_MS) { snapshotFlow { live.finger }.first { it } }
             val now = withFrameMillis { it }
@@ -123,44 +130,56 @@ internal fun LiveGlassFrames(live: LiveGlass, shown: Boolean, frost: Float, fog:
     }
 }
 
-/** What stands still over the pictures of the glass, in its layer: old tracks, the finger's marks, the resting drops. */
-internal fun DrawScope.drawStillGlass(live: LiveGlass) {
+/**
+ * What stands still on the glass, in its layer: old tracks, the finger's marks, the resting drops. Drawn twice: cut
+ * out of the light of the mist, and ([water]) over the frost, where the drops themselves are seen.
+ */
+internal fun DrawScope.drawStillGlass(live: LiveGlass, water: Boolean) {
     for (t in live.drops.trails) if (t.done) drawTrail(live, t)
-    live.mask?.let { m ->
-        val w = live.touch.marks
-        val size = IntSize((w.cols * w.cell * density).toInt(), (w.rows * w.cell * density).toInt())
-        drawImage(m, dstSize = size, filterQuality = FilterQuality.Medium, blendMode = BlendMode.DstOut)
-    }
-    for (d in live.drops.drops) if (!d.running) drawDrop(d)
+    live.mask?.let { drawWiped(it, live.touch.marks) }
+    for (d in live.drops.drops) if (!d.running) drawDrop(d, water)
 }
 
 /** The drops that run and their tracks: all that is drawn again with every frame. */
-internal fun DrawScope.drawRunningDrops(live: LiveGlass) {
+internal fun DrawScope.drawRunningDrops(live: LiveGlass, water: Boolean) {
     for (d in live.drops.drops) if (d.running) {
         d.trail?.let { drawTrail(live, it) }
-        drawDrop(d)
+        drawDrop(d, water)
     }
 }
 
+/** the way of a drop is clear glass with a soft edge */
 private fun DrawScope.drawTrail(live: LiveGlass, t: LiveDrops.Trail) {
     if (t.points.size < 4) return
     val path = live.pathOf(t, density)
-    fun stroke(widthDp: Float) = Stroke(widthDp * density, cap = StrokeCap.Round, join = StrokeJoin.Round)
-    // wet edges, then the clear way between them
-    drawPath(path, Color(ICE).copy(alpha = 0.22f * t.clear), style = stroke(t.width * 2 + 1f))
-    drawPath(path, Color.Black.copy(alpha = 0.9f * t.clear), style = stroke(t.width * 2), blendMode = BlendMode.DstOut)
+    fun cut(widthDp: Float, part: Float) =
+        drawPath(path, Color.Black.copy(alpha = part * t.clear), style = Stroke(widthDp * density, cap = StrokeCap.Round, join = StrokeJoin.Round), blendMode = BlendMode.DstOut)
+    cut(t.width * 2 + 1.6f, 0.4f)
+    cut(t.width * 2, 0.88f)
 }
 
-private fun DrawScope.drawDrop(d: LiveDrops.Drop) {
-    val ice = Color(ICE)
-    val c = Offset(d.x * density, d.y * density)
-    val r = d.r * density
-    // the mist is gone where the water is
-    drawCircle(Color.Black.copy(alpha = 0.6f), r, c, blendMode = BlendMode.DstOut)
-    drawCircle(ice.copy(alpha = 0.12f), r, c)
-    drawCircle(ice.copy(alpha = 0.45f), r, c, style = Stroke((r * 0.18f).coerceAtLeast(1f)))
-    drawCircle(ice.copy(alpha = 0.9f), r * 0.26f, Offset(c.x - r * 0.38f, c.y - r * 0.38f))
+/** Water: no mist where it is, a soft shadow under it, a faint gleam along its lower side and a small highlight. */
+private fun DrawScope.drawDrop(d: LiveDrops.Drop, water: Boolean) {
+    val px = density
+    withTransform({
+        translate(d.x * px, d.y * px)
+        scale(d.r * px, d.r * px * (if (d.running) 1.25f else 1f), Offset.Zero)
+    }) { drawWater(water) }
 }
+
+private fun DrawScope.drawWater(water: Boolean) {
+    if (water) drawCircle(DropShadow, 1.4f, Offset(0.16f, 0.24f))
+    drawCircle(DropClear, 1.1f, Offset.Zero, blendMode = BlendMode.DstOut)
+    if (!water) return
+    drawCircle(DropGleam, 1f, Offset.Zero)
+    drawCircle(DropLight, 0.3f, Offset(-0.36f, -0.42f))
+}
+
+// the drop's brushes, for a drop of radius 1
+private val DropShadow = Brush.radialGradient(0f to Color.Black.copy(alpha = 0.4f), 0.7f to Color.Black.copy(alpha = 0.32f), 1f to Color.Transparent, center = Offset(0.16f, 0.24f), radius = 1.4f)
+private val DropClear = Brush.radialGradient(0.86f to Color.Black, 1f to Color.Transparent, center = Offset.Zero, radius = 1.1f)
+private val DropGleam = Brush.radialGradient(0.62f to Color.Transparent, 0.88f to Color(ICE).copy(alpha = 0.3f), 1f to Color.Transparent, center = Offset(-0.24f, -0.36f), radius = 1.42f)
+private val DropLight = Brush.radialGradient(0f to Color(ICE).copy(alpha = 0.7f), 1f to Color.Transparent, center = Offset(-0.36f, -0.42f), radius = 0.3f)
 
 /** Lets [live] see the finger without taking it: the app under the glass gets the same touches. */
 internal fun Modifier.seesTouches(live: LiveGlass): Modifier = this then SeesTouches(live)
@@ -202,8 +221,7 @@ private class SeesTouchesNode(var live: LiveGlass) : Modifier.Node(), PointerInp
     private fun lifted() {
         if (id == null) return
         id = null
-        live.touch.up()
-        live.finger = false
+        live.lifted()
     }
 }
 

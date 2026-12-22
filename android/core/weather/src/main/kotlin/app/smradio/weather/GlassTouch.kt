@@ -73,7 +73,7 @@ class GlassTouch(w: Float, h: Float) {
         /** a drag is wiped in steps of this many dp */
         const val STEP = 3f
         const val HOLD_MS = 800L
-        const val REMIST_MS = 30_000L
+        const val REMIST_MS = 90_000L
         private const val THAW_SPEED = 4L
     }
 }

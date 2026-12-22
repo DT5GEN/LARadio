@@ -37,27 +37,23 @@ class LiveDropsTest {
         assertTrue(d.drops.sumOf { it.r.toDouble() } / d.drops.size > before)
     }
 
-    @Test fun `one or two run down in ten to twenty seconds`() {
+    @Test fun `now and then one runs down, not oftener than twice a minute`() {
         for (seed in 1L..5L) {
             val d = drops(seed)
             d.run(300_000)
-            assertTrue("seed $seed: ${d.runs} in five minutes", d.runs in 14..45)
+            assertTrue("seed $seed: ${d.runs} in five minutes", d.runs in 5..12)
         }
     }
 
     @Test fun `a running drop goes only down, now faster, now slower`() {
         val d = drops()
-        val path = ArrayList<Pair<Float, Float>>()
-        var drop: LiveDrops.Drop? = null
-        d.run(120_000) {
-            if (drop == null) drop = it.drops.firstOrNull { x -> x.running }
-            drop?.takeIf { x -> x.running }?.let { x -> path += x.y to x.v }
-        }
-        assertTrue(path.size > 20)
-        path.zipWithNext { a, b -> assertTrue(b.first >= a.first) }
-        val v = path.map { it.second }
+        val paths = java.util.IdentityHashMap<LiveDrops.Drop, ArrayList<Pair<Float, Float>>>()
+        d.run(600_000) { for (x in it.drops) if (x.running) paths.getOrPut(x) { ArrayList() } += x.y to x.v }
+        assertTrue(paths.size > 5)
+        for (path in paths.values) path.zipWithNext { a, b -> assertTrue(b.first >= a.first) }
+        val v = paths.values.flatten().map { it.second }
         assertTrue("${v.min()} ${v.max()}", v.max() > v.min() * 2)
-        assertTrue("it went somewhere", path.last().first - path.first().first > 40f)
+        assertTrue("they went somewhere", paths.values.maxOf { it.last().first - it.first().first } > 40f)
     }
 
     @Test fun `it takes the drops on its way and grows by them`() {
@@ -81,7 +77,7 @@ class LiveDropsTest {
         assertTrue(clear > 0.3f)
         d.run(10_000)
         assertTrue(t.clear < clear || t !in d.trails)
-        d.run(60_000)
+        d.run(100_000)
         assertFalse(t in d.trails)
         assertTrue("beads", d.beads > 0)
     }
@@ -91,6 +87,22 @@ class LiveDropsTest {
         d.run(600_000) {
             assertTrue(it.drops.size <= LiveDrops.MAX)
             assertTrue(it.trails.size <= 12)
+        }
+    }
+
+    @Test fun `on a thick fog there are only a few of them`() {
+        val d = drops()
+        d.step(33)
+        assertTrue("${d.drops.size}", d.drops.size in 6..20)
+    }
+
+    @Test fun `half an hour later there are still only a few, the beads have dried`() {
+        for (seed in 1L..5L) {
+            val d = drops(seed, fog = 0.64f)
+            var most = 0
+            d.run(1_800_000) { most = maxOf(most, it.drops.size) }
+            assertTrue("seed $seed: $most", most <= 45)
+            assertTrue("seed $seed: ${d.drops.size}", d.drops.count { it.r > 1.2f } <= 20)
         }
     }
 

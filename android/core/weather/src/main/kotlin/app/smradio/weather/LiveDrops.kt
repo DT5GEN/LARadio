@@ -5,7 +5,7 @@ import kotlin.math.cbrt
 import kotlin.math.hypot
 
 /**
- * The living drops of a fogged glass, over the still mist of [FogDrops]: they grow slowly, those that touch become
+ * The few living drops of a fogged glass, over the still suspension of [Mist]: they grow slowly, those that touch become
  * one, and every [GAP_MIN_MS]..[GAP_MAX_MS] the heaviest runs down — unevenly, taking the drops in its way — and
  * leaves a clear track with beads, which mists over in [TRAIL_MS]. Down is the lower edge of the screen. Units are
  * dp and milliseconds. Only a running drop needs smooth frames ([moving]); otherwise a step in [SLOW_MS] is enough.
@@ -20,6 +20,8 @@ class LiveDrops(private val w: Float, private val h: Float, private val random: 
         internal var target = 0f
         internal var changeIn = 0f
         internal var beadIn = 0f
+        /** a small one left on a track: it dries instead of growing */
+        internal var bead = false
         internal var drift = 0f
         internal var driftTo = 0f
         /** the way of a running drop so far */
@@ -71,8 +73,12 @@ class LiveDrops(private val w: Float, private val h: Float, private val random: 
         val wanted = (FULL * fog).toInt()
         // at first all at once; later a new one now and then in place of those that ran away
         if (_drops.isEmpty()) repeat(wanted) { put(Drop(uni(0f, w), uni(0f, h), uni(1.2f, 3f))) }
-        else if (_drops.size < wanted && random.nextFloat() < s) put(Drop(uni(0f, w), uni(0f, h), 0.8f))
-        for (d in _drops) if (!d.running && d.r < REST_R) d.r += GROW * fog * s
+        else if (_drops.count { !it.bead } < wanted && random.nextFloat() < s) put(Drop(uni(0f, w), uni(0f, h), 0.8f))
+        for (d in _drops) when {
+            d.bead -> d.r -= BEAD_DRY * s
+            !d.running && d.r < REST_R -> d.r += GROW * fog * s
+        }
+        _drops.removeAll { it.bead && it.r < BEAD_GONE }
         nextRun -= dtMs
         if (nextRun <= 0f) {
             nextRun = gap()
@@ -127,7 +133,7 @@ class LiveDrops(private val w: Float, private val h: Float, private val random: 
             d.beadIn = uni(14f, 45f)
             val r = uni(0.6f, 1.1f)
             // above the drop, or it would take the bead back at once
-            if (_drops.size < MAX) { put(Drop((d.x + uni(-1f, 1f)).coerceIn(0f, w), d.y - d.r - r - 1.5f, r)); beads++ }
+            if (_drops.size < MAX) { put(Drop((d.x + uni(-1f, 1f)).coerceIn(0f, w), d.y - d.r - r - 1.5f, r).apply { bead = true }); beads++ }
         }
         if (d.r < STOP_R || d.y - d.r > h) stop(d)
     }
@@ -143,6 +149,7 @@ class LiveDrops(private val w: Float, private val h: Float, private val random: 
                 // the running one goes on, of two still ones the bigger stays; the volumes add up
                 val (keep, gone) = if (b.running && !a.running || b.running == a.running && b.r > a.r) b to a else a to b
                 keep.r = cbrt(keep.r * keep.r * keep.r + gone.r * gone.r * gone.r).coerceAtMost(MAX_R)
+                keep.bead = keep.bead && gone.bead
                 if (gone.running) stop(gone)
                 if (keep === b) _drops[i] = b
                 _drops.removeAt(j)
@@ -156,13 +163,16 @@ class LiveDrops(private val w: Float, private val h: Float, private val random: 
         const val MIN_FOG = 0.1f
         const val SLOW_MS = 1_000L
         const val MAX = 90
-        const val GAP_MIN_MS = 10_000f
-        const val GAP_MAX_MS = 20_000f
-        const val TRAIL_MS = 28_000f
+        const val GAP_MIN_MS = 25_000f
+        const val GAP_MAX_MS = 50_000f
+        const val TRAIL_MS = 90_000f
         /** drops on a glass misted through and through */
-        private const val FULL = 60
+        private const val FULL = 16
         /** dp per second */
         private const val GROW = 0.05f
+        /** a bead loses so much of its radius a second, and is gone at this one */
+        private const val BEAD_DRY = 0.018f
+        private const val BEAD_GONE = 0.3f
         private const val REST_R = 3.6f
         private const val RUN_R = 3.8f
         private const val STOP_R = 1.9f
