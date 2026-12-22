@@ -43,4 +43,25 @@ class RecShapeTest {
             assertTrue("$p: $x $y", near)
         }
     }
+
+    // while the phone turns, the button may get no height at all, or just a few pixels (the phone, 23.12)
+    @Test fun `it can be drawn at any size`() {
+        val sides = listOf(0f, 0.01f, 0.5f, 1f, 2f, 5f, 9.372583f, 10f, 16f, 28f, 90f, 200f, 1_000f)
+        for (density in listOf(1f, 2.8125f, 3.75f)) for (w in sides) for (h in sides) for (p in listOf(0f, 0.5f, 1f)) {
+            val size = Size(w, h)
+            val bounds = try {
+                recShape { p }.createOutline(size, LayoutDirection.Ltr, Density(density)).bounds
+            } catch (e: IllegalArgumentException) {
+                throw AssertionError("$size, density $density, progress $p", e)
+            }
+            assertTrue("$size $p: $bounds", bounds.left >= -0.6f && bounds.top >= -0.6f && bounds.right <= w + 0.6f && bounds.bottom <= h + 0.6f)
+        }
+    }
+
+    @Test fun `the same button goes down to nothing and comes back`() {
+        val shape = recShape { 1f }
+        for (h in listOf(32f, 0f, 3f, 0f, 32f)) shape.createOutline(Size(60f, h), LayoutDirection.Ltr, Density(1f))
+        val o = shape.createOutline(Size(60f, 32f), LayoutDirection.Ltr, Density(1f)) as Outline.Generic
+        assertTrue(o.path.getBounds().height > 31f)
+    }
 }
