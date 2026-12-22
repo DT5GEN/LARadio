@@ -12,6 +12,9 @@ import app.smradio.debug.DebugLog
 import app.smradio.lyrics.Lyrics
 import app.smradio.lyrics.LyricsHit
 import app.smradio.lyrics.LyricsSearch
+import app.smradio.lyrics.RecLyricsKeeper
+import app.smradio.lyrics.RecordedSong
+import app.smradio.lyrics.RecordedTexts
 import app.smradio.lyrics.SavedLyrics
 import app.smradio.lyrics.SavedLyricsLibrary
 import app.smradio.lyrics.Song
@@ -38,6 +41,8 @@ class SavedLyricsViewModel(
     private val searcher: LyricsSearch,
     private val io: CoroutineDispatcher = Dispatchers.IO,
     private val clock: () -> Long = System::currentTimeMillis,
+    /** the recording of a song: its text stays with it when the star is taken off */
+    private val recordingOf: (Song) -> RecordedSong? = { null },
 ) : ViewModel() {
     val saved: StateFlow<List<SavedLyrics>> = library.items
 
@@ -49,12 +54,20 @@ class SavedLyricsViewModel(
 
     private var searchJob: Job? = null
 
-    fun isSaved(song: Song, items: List<SavedLyrics>): Boolean = SavedLyrics.find(items, song) != null
+    fun isSaved(song: Song, items: List<SavedLyrics>): Boolean = SavedLyrics.own(items, song) != null
 
     fun toggleSave(song: Song, lyrics: Lyrics) {
         viewModelScope.launch(io) {
             val kept = SavedLyrics.find(library.items.value, song)
-            if (kept != null) {
+            val rec = if (kept == null) null else recordingOf(song)
+            if (kept != null && kept.auto) {
+                // the text of a recording becomes own as it is, whatever version is on the screen: the recording is timed by it
+                library.save(kept.copy(auto = false, savedAt = clock()))
+                DebugLog.i("Lyrics", "текст записи отмечен звездой: ${song.artist} — ${song.title}")
+            } else if (kept != null && rec != null) {
+                library.save(kept.copy(auto = true, durationSec = rec.song.durationSec))
+                DebugLog.i("Lyrics", "звезда снята, текст остаётся при записи: ${song.artist} — ${song.title}")
+            } else if (kept != null) {
                 library.remove(kept.key)
                 DebugLog.i("Lyrics", "убран из сохранённых: ${song.artist} — ${song.title}")
             } else {
@@ -91,7 +104,11 @@ class SavedLyricsViewModel(
         private const val MIN_QUERY = 2
 
         fun factory(container: AppContainer): ViewModelProvider.Factory = viewModelFactory {
-            initializer { SavedLyricsViewModel(container.songs.savedLyrics, container.songs.lyricsSearch) }
+            initializer { SavedLyricsViewModel(
+                    container.songs.savedLyrics, container.songs.lyricsSearch,
+                    recordingOf = { RecordedTexts.recordingOf(it, RecLyricsKeeper.songs(container.recording.store.items.value)) },
+                )
+            }
         }
     }
 }

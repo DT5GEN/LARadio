@@ -32,5 +32,19 @@ class SavedLyricsTest {
         assertEquals(listOf("Nokia"), SavedLyrics.filter(listOf(umbrella, nokia), "phone drake").map { it.title })
     }
 
+    @Test fun `own texts and texts of recordings are told apart`() {
+        val both = listOf(umbrella, nokia.copy(auto = true))
+        assertEquals(listOf("Umbrella"), SavedLyrics.filter(both, "", SavedLyrics.Whose.OWN).map { it.title })
+        assertEquals(listOf("Nokia"), SavedLyrics.filter(both, "", SavedLyrics.Whose.RECORDED).map { it.title })
+        assertEquals(2, SavedLyrics.filter(both, "", SavedLyrics.Whose.ALL).size)
+    }
+
+    @Test fun `the own text of a song wins over the one of a recording`() {
+        val auto = umbrella.copy(key = "rihanna & jay-z|umbrella", artist = "Rihanna & Jay-Z", auto = true, savedAt = 900)
+        assertEquals(umbrella, SavedLyrics.find(listOf(auto, umbrella), Song("Rihanna, Jay-Z", "Umbrella")))
+        assertEquals(auto, SavedLyrics.find(listOf(auto), Song("Rihanna", "Umbrella")))
+        assertEquals(null, SavedLyrics.own(listOf(auto), Song("Rihanna", "Umbrella")))
+    }
+
     @Test fun `nothing matches, nothing shown`() = assertTrue(SavedLyrics.filter(listOf(umbrella, nokia), "zzz").isEmpty())
 }

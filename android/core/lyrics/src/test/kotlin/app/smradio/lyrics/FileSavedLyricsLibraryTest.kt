@@ -40,6 +40,36 @@ class FileSavedLyricsLibraryTest {
         assertEquals(listOf("Diamonds"), FileSavedLyricsLibrary(file).items.value.map { it.title })
     }
 
+    @Test fun `texts saved by an earlier version are the listener's own`() {
+        file.writeText("""[{"key":"rihanna|umbrella","artist":"Rihanna","title":"Umbrella","plain":"Ella","savedAt":5}]""")
+        assertEquals(false, FileSavedLyricsLibrary(file).items.value.single().auto)
+    }
+
+    @Test fun `texts of recordings come many at once and survive a restart, own ones are not touched`() {
+        val library = FileSavedLyricsLibrary(file)
+        library.save(saved("Umbrella", 100))
+        library.keepRecorded(listOf(saved("Umbrella", 500), saved("Diamonds", 500), saved("Work", 500)).map { it.copy(auto = true) })
+        library.dropRecorded(setOf(SavedLyrics.keyOf("Rihanna", "Umbrella"), SavedLyrics.keyOf("Rihanna", "Work")))
+        val again = FileSavedLyricsLibrary(file).items.value
+        assertEquals(listOf("Umbrella" to false, "Diamonds" to true), again.map { it.title to it.auto })
+        assertEquals(100L, again.first().savedAt)
+    }
+
+    @Test fun `a library that knows only save and remove treats texts of recordings the same way`() {
+        val library = object : SavedLyricsLibrary {
+            override val items = kotlinx.coroutines.flow.MutableStateFlow<List<SavedLyrics>>(emptyList())
+            override fun save(item: SavedLyrics) { items.value += item }
+            override fun remove(key: String) { items.value = items.value.filter { it.key != key } }
+        }
+        library.save(saved("Umbrella", 100))
+        val auto = saved("Work", 1).copy(auto = true)
+        library.keepRecorded(listOf(saved("Umbrella", 500).copy(auto = true), auto))
+        library.keepRecorded(listOf(auto.copy(savedAt = 2)))
+        assertEquals(listOf(100L, 2L), library.items.value.map { it.savedAt })
+        library.dropRecorded(library.items.value.map { it.key }.toSet())
+        assertEquals(listOf("Umbrella"), library.items.value.map { it.title })
+    }
+
     @Test fun `no file yet means no starred lyrics`() = assertTrue(FileSavedLyricsLibrary(file).items.value.isEmpty())
 
     @Test fun `a broken file is read as empty instead of crashing the screen`() {

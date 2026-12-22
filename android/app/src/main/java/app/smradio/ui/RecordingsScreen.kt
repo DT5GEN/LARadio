@@ -93,6 +93,8 @@ fun RecordingsScreen(
     /** what is looked for (null: the search is closed); [onSearch] null hides the magnifier */
     search: String? = null,
     onSearch: ((String?) -> Unit)? = null,
+    /** the words of the songs by recording id, for the search */
+    words: Map<String, String> = emptyMap(),
 ) {
     val searching = search != null && onSearch != null
     var genreFilter by rememberSaveable { mutableStateOf<String?>(null) }
@@ -123,7 +125,7 @@ fun RecordingsScreen(
     val gf = genreFilter?.takeIf { it in genreIds }
     val sf = stationFilter?.takeIf { it in stationChips }
     // the search looks through everything, whatever genre and station are chosen
-    val shown = if (searching) remember(recs, search) { RecSearch.filter(recs, search.orEmpty()) { listOf(it.artist, it.title) } }
+    val shown = if (searching) remember(recs, search, words) { RecSearch.filter(recs, search.orEmpty(), { words[it.id] }) { listOf(it.artist, it.title) } }
     else recs.filter { (gf == null || gf in it.genres) && (sf == null || it.stationName == sf) }
     val genreName = genres.associate { it.id to it.nameRu }
 

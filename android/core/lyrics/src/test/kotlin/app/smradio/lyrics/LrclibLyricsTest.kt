@@ -81,6 +81,16 @@ class LrclibLyricsTest {
         assertEquals("You have my heart", again?.plain)
     }
 
+    @Test fun `what is on the phone is known without a request, for the right length only`() = runBlocking {
+        assertNull(lyrics.known(umbrella))
+        answer(200, record)
+        find(Song("Rihanna", "Umbrella"))
+        assertEquals("You have my heart", lyrics.known(umbrella)?.lines?.single()?.text)
+        assertEquals("You have my heart", lyrics.known(Song("Rihanna", "Umbrella"))?.lines?.single()?.text)
+        assertNull(lyrics.known(umbrella.copy(durationSec = 90)))
+        assertEquals(1, asked.size)
+    }
+
     @Test fun `the same song in another case is the same cache entry`() {
         answer(200, record)
         find(umbrella)

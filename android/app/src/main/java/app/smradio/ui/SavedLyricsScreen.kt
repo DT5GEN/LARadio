@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -19,6 +20,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -54,6 +56,11 @@ fun SavedLyricsScreen(
     onBack: () -> Unit,
 ) {
     var tab by rememberSaveable { mutableIntStateOf(if (saved.isEmpty()) TAB_SEARCH else TAB_SAVED) }
+    var chosen by rememberSaveable { mutableStateOf(SavedLyrics.Whose.OWN) }
+    val own = saved.count { !it.auto }
+    val recorded = saved.size - own
+    // the choice is there only when there is something to choose from
+    val whose = if (own == 0 || recorded == 0) SavedLyrics.Whose.ALL else chosen
     val typed = rememberTextFieldState()
     val query = typed.text.toString()
     // the database is asked when the user stops typing
@@ -72,16 +79,23 @@ fun SavedLyricsScreen(
             FilterChip(stringResource(R.string.saved_lyrics_tab_saved, saved.size), tab == TAB_SAVED, Star) { tab = TAB_SAVED }
             FilterChip(stringResource(R.string.saved_lyrics_tab_search), tab == TAB_SEARCH, Lit) { tab = TAB_SEARCH }
         }
+        if (tab == TAB_SAVED && own > 0 && recorded > 0) FlowRow(
+            Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            FilterChip(stringResource(R.string.saved_lyrics_own, own), whose == SavedLyrics.Whose.OWN, Star) { chosen = SavedLyrics.Whose.OWN }
+            FilterChip(stringResource(R.string.saved_lyrics_recorded, recorded), whose == SavedLyrics.Whose.RECORDED, Sand) { chosen = SavedLyrics.Whose.RECORDED }
+            FilterChip(stringResource(R.string.saved_lyrics_all), whose == SavedLyrics.Whose.ALL, Lit) { chosen = SavedLyrics.Whose.ALL }
+        }
         RetroField(typed, stringResource(R.string.saved_lyrics_query), Modifier.fillMaxWidth().padding(top = 8.dp))
         if (tab == TAB_SAVED) {
-            val shown = SavedLyrics.filter(saved, query)
+            val shown = remember(saved, query, whose) { SavedLyrics.filter(saved, query, whose) }
             when {
                 saved.isEmpty() -> Hint(stringResource(R.string.saved_lyrics_empty))
                 shown.isEmpty() -> Hint(stringResource(R.string.saved_lyrics_nothing))
             }
             LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 items(shown, key = { it.key }) { s ->
-                    SongRow(s.song, null, s.lines.isNotEmpty(), starred = true, onStar = { onToggleSave(s.song, s.lyrics) }) { onOpenSaved(s) }
+                    SongRow(s.song, if (s.auto) stringResource(R.string.saved_lyrics_of_recording) else null, s.lines.isNotEmpty(), starred = !s.auto, onStar = { onToggleSave(s.song, s.lyrics) }) { onOpenSaved(s) }
                 }
             }
         } else {

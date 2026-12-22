@@ -50,6 +50,20 @@ class RecSearchTest {
 
     @Test fun `extra spaces do not matter`() = assertEquals(listOf(2), find("  doubt   speak "))
 
+    private val words = mapOf(3 to "Нічна дорога не спить", 5 to "I want you back for the rhythm", 2 to "you and me").mapValues { RecSearch.plain(it.value) }
+    private fun findText(query: String) = RecSearch.filter(recs, query, { words[it.id] }) { listOf(it.artist, it.title) }.map { it.id }
+
+    @Test fun `a song is found by its words, a name comes before a text`() {
+        assertEquals(listOf(3), findText("Дорога"))
+        assertEquals(listOf(3), findText("kazka спить"))
+        assertEquals("2 is only in the text of 5", listOf(1, 3), RecSearch.filter(recs, "ночь", { if (it.id == 1) null else words[it.id]?.plus(" ночь").takeIf { _ -> it.id == 3 } }) { listOf(it.artist, if (it.id == 1) "ночь" else it.title) }.map { it.id })
+    }
+
+    @Test fun `the words are looked through from three letters on`() {
+        assertEquals(emptyList<Int>(), findText("yo"))
+        assertEquals(listOf(2, 5), findText("you"))
+    }
+
     @Test fun `more fields can take part, such as the words of the song`() {
         val words = mapOf(3 to "Нічна дорога кличе")
         assertEquals(listOf(3), RecSearch.filter(recs, "kazka дорога") { listOf(it.artist, it.title, words[it.id]) }.map { it.id })

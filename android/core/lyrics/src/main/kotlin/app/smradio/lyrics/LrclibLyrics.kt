@@ -23,17 +23,22 @@ class LrclibLyrics(
 ) : LyricsRepository, LyricsSearch {
     override suspend fun find(song: Song): Lyrics? {
         dir.mkdirs()
-        val key = key(song)
-        cached(key, song.durationSec)?.let { return it }
-        // found when the song was on the radio, its length unknown
-        val anyLength = if (song.durationSec == null) null else cached(key(song.copy(durationSec = null)), song.durationSec)
-        if (anyLength?.durationSec?.let { abs(it - song.durationSec!!) <= SAME_LENGTH_SEC } == true) return anyLength
+        known(song)?.let { return it }
+        val anyLength = anyLength(song)
         return try {
-            ask(song, key)
+            ask(song, key(song))
         } catch (e: IOException) {
             anyLength ?: throw e
         } ?: anyLength
     }
+
+    override suspend fun known(song: Song): Lyrics? =
+        cached(key(song), song.durationSec)
+            ?: anyLength(song)?.takeIf { l -> l.durationSec?.let { abs(it - song.durationSec!!) <= SAME_LENGTH_SEC } == true }
+
+    /** Found when the song was on the radio, its length unknown. */
+    private fun anyLength(song: Song): Lyrics? =
+        if (song.durationSec == null) null else cached(key(song.copy(durationSec = null)), song.durationSec)
 
     private fun cached(key: String, durationSec: Int?): Lyrics? =
         File(dir, "$key.get").takeIf { it.isFile }?.let { LrclibJson.record(it.readText()) }

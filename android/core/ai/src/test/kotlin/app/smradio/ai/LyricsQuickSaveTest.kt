@@ -113,6 +113,17 @@ class LyricsQuickSaveTest {
         assertTrue(ai.asked.isEmpty())
     }
 
+    @Test fun `a text kept for a recording becomes the listener's own, word for word`() = runBlocking {
+        val saved = FakeSaved(); val repo = FakeRepo(null)
+        saved.save(SavedLyrics.of(song.copy(durationSec = 200), text, 1).copy(auto = true))
+        val quick = LyricsQuickSave(repo, saved, FakeExplainer(), FakeNotes()) { 9L }
+        assertFalse(quick.isSaved(song))
+        assertEquals(LyricsQuickSave.Text.SAVED, quick.saveText(song))
+        val own = saved.items.value.single()
+        assertEquals(listOf(false, 9L, 200, text.lines), listOf(own.auto, own.savedAt, own.durationSec, own.lyrics.lines))
+        assertEquals(0, repo.asked)
+    }
+
     @Test fun `no text in the base means nothing to keep`() = runBlocking {
         val saved = FakeSaved()
         assertEquals(LyricsQuickSave.Text.NOT_FOUND, LyricsQuickSave(FakeRepo(null), saved, FakeExplainer(), FakeNotes()).saveText(song))
