@@ -17,6 +17,8 @@ import app.smradio.lyrics.LrclibLyrics
 import app.smradio.lyrics.LyricsRepository
 import app.smradio.lyrics.LyricsSearch
 import app.smradio.lyrics.MlKitTranslator
+import app.smradio.lyrics.PrefsTextTries
+import app.smradio.lyrics.RecordedTexts
 import app.smradio.lyrics.SavedFirstLyrics
 import app.smradio.lyrics.SavedLyricsLibrary
 import app.smradio.lyrics.TrackName
@@ -40,6 +42,9 @@ class SongParts(context: Context, network: NetworkParts) {
     val savedLyrics: SavedLyricsLibrary = FileSavedLyricsLibrary(File(context.filesDir, "saved-lyrics.json"))
     /** the text of the song that plays: the saved one first, then the database */
     val lyrics: LyricsRepository = SavedFirstLyrics(savedLyrics, lrclib)
+
+    /** the texts of recorded songs, kept by themselves ([RecLyricsKeeper]); the database is asked past the saved ones */
+    val recordedTexts by lazy { RecordedTexts(savedLyrics, lrclib, PrefsTextTries(context)) }
 
     /** AI services for "the meaning of the song" and "the detailed analysis" (hidden screen; keys only on the phone) */
     val aiConfig: AiConfigStore = FileAiConfigStore(File(context.filesDir, "ai.json"))

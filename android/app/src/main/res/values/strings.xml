@@ -357,10 +357,14 @@
     <string name="recs_lyrics">♪ ТЕКСТЫ</string>
     <string name="recs_shuffle">МИКС</string>
     <string name="saved_lyrics_title">Тексты</string>
-    <string name="saved_lyrics_tab_saved" formatted="true">★ СОХРАНЁННЫЕ · %1$d</string>
+    <string name="saved_lyrics_tab_saved" formatted="true">СОХРАНЁННЫЕ · %1$d</string>
     <string name="saved_lyrics_tab_search">ПОИСК В БАЗЕ</string>
+    <string name="saved_lyrics_own" formatted="true">★ МОИ · %1$d</string>
+    <string name="saved_lyrics_recorded" formatted="true">ИЗ ЗАПИСЕЙ · %1$d</string>
+    <string name="saved_lyrics_all">ВСЕ</string>
+    <string name="saved_lyrics_of_recording">из записи</string>
     <string name="saved_lyrics_query">Исполнитель, название или слова</string>
-    <string name="saved_lyrics_empty">Здесь будут тексты, отмеченные звёздочкой ☆ на странице текста песни или в поиске.</string>
+    <string name="saved_lyrics_empty">Здесь будут тексты, отмеченные звёздочкой ☆ на странице текста песни или в поиске, и тексты записанных песен: они сохраняются сами.</string>
     <string name="saved_lyrics_nothing">Ничего не найдено.</string>
     <string name="saved_lyrics_search_hint">Введите хотя бы две буквы: исполнителя, название или строчку из песни.</string>
     <string name="saved_lyrics_search_error" formatted="true">Поиск не удался: %1$s</string>

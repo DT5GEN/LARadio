@@ -60,6 +60,12 @@ class RecLyricsKeeperTest {
         assertEquals(listOf("new"), asked)
     }
 
+    @Test fun `the text is asked for the way the player asks when the recording plays`() {
+        val whole = rec("a")
+        val part = rec("b").copy(partial = true)
+        for (r in listOf(whole, part)) assertEquals(app.smradio.ui.NowPlaying.song(r) { null to null }, RecLyricsKeeper.songs(listOf(r)).single().song)
+    }
+
     @Test fun `a deleted recording takes its text along`() = run {
         recs.value = listOf(rec("a"), rec("b"))
         advanceTimeBy(60_000)

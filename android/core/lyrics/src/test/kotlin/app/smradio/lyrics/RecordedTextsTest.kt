@@ -103,6 +103,7 @@ class RecordedTextsTest {
         val quiet = object : LyricsRepository { override suspend fun find(song: Song) = Lyrics(emptyList(), " ", true) }
         assertEquals(RecordedTexts.Result.NOT_FOUND, runBlocking { RecordedTexts(library, quiet, tries) { now }.keep(rec("Нічна")) })
         assertTrue(library.items.value.isEmpty())
+        assertEquals("a source without a cache knows nothing in advance", 0, runBlocking { RecordedTexts(library, quiet, tries) { now }.keepKnown(listOf(rec("Нічна"))) })
     }
 
     @Test fun `a recording is deleted - its own text goes, a starred one stays`() {

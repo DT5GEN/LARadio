@@ -75,6 +75,13 @@ class SavedFirstLyricsTest {
         assertEquals(0, online.asked)
     }
 
+    @Test fun `the text of a recording from the middle, found without a length, opens at once too`() {
+        library.save(SavedLyrics.of(Song("KAZKA", "Нічна"), text("запись"), 1).copy(auto = true))
+        online.fail = true
+        assertEquals("запись", runBlocking { lyrics.find(Song("KAZKA", "Нічна")) }!!.lines.single().text)
+        assertEquals(0, online.asked)
+    }
+
     @Test fun `for the radio and for another length the base answers as before, the kept text helps when it cannot`() {
         auto("Нічна", "запись", sec = 60)
         online.answer = text("база")

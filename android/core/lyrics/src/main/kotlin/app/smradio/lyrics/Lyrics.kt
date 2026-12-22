@@ -21,6 +21,8 @@ private const val OUTRO_MS = 30_000L
 /** Where the lyrics come from ([LrclibLyrics] in the app, a fake in tests). Blocking; null = not in the database. */
 interface LyricsRepository {
     suspend fun find(song: Song): Lyrics?
+    /** What [find] would answer without the network; null: it would have to ask. */
+    suspend fun known(song: Song): Lyrics? = null
 }
 
 /** One result of a search in the lyrics database: the song, its album and its text (the answer carries it). */

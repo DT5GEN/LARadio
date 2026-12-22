@@ -55,6 +55,21 @@ class FileSavedLyricsLibraryTest {
         assertEquals(100L, again.first().savedAt)
     }
 
+    @Test fun `a library that knows only save and remove treats texts of recordings the same way`() {
+        val library = object : SavedLyricsLibrary {
+            override val items = kotlinx.coroutines.flow.MutableStateFlow<List<SavedLyrics>>(emptyList())
+            override fun save(item: SavedLyrics) { items.value += item }
+            override fun remove(key: String) { items.value = items.value.filter { it.key != key } }
+        }
+        library.save(saved("Umbrella", 100))
+        val auto = saved("Work", 1).copy(auto = true)
+        library.keepRecorded(listOf(saved("Umbrella", 500).copy(auto = true), auto))
+        library.keepRecorded(listOf(auto.copy(savedAt = 2)))
+        assertEquals(listOf(100L, 2L), library.items.value.map { it.savedAt })
+        library.dropRecorded(library.items.value.map { it.key }.toSet())
+        assertEquals(listOf("Umbrella"), library.items.value.map { it.title })
+    }
+
     @Test fun `no file yet means no starred lyrics`() = assertTrue(FileSavedLyricsLibrary(file).items.value.isEmpty())
 
     @Test fun `a broken file is read as empty instead of crashing the screen`() {

@@ -158,7 +158,9 @@ private fun ScheduleSection(s: RootState) {
 private fun RecordingsSection(s: RootState) {
     val vm = s.m.player
     val search by s.m.recordings.search.collectAsState()
+    val words = if (search != null) s.m.recordings.words.collectAsState().value else emptyMap()
     RecordingsScreen(
+        words = words,
         search = search,
         onSearch = s.m.recordings::setSearch,
         showPlayer = false,

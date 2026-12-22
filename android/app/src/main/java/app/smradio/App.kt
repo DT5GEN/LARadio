@@ -6,6 +6,8 @@ import app.smradio.debug.CpuWatchdog
 import app.smradio.debug.CrashReports
 import app.smradio.debug.DebugLog
 import app.smradio.debug.PreviousExits
+import app.smradio.lyrics.Net
+import app.smradio.lyrics.RecLyricsKeeper
 import app.smradio.playback.NetworkLog
 import app.smradio.playback.rec.BackgroundRecordingService
 import app.smradio.playback.rec.RecKeepAlive
@@ -26,6 +28,7 @@ class App : Application() {
         NetworkLog(this, container.network.monitor).start()
         container.recording.schedule.armAll() // restore alarms of scheduled recordings
         keepBackgroundSongsAlive()
+        keepRecordedTexts()
         // who uses the CPU while folded away (D-129): the log names the thread before Android closes the app
         CpuWatchdog(container.appScope, container.visibility.visible).start()
     }
@@ -40,6 +43,15 @@ class App : Application() {
             DebugLog.flush()
             previous?.uncaughtException(t, e)
         }
+    }
+
+    /** The text of a recorded song is kept with the recording. */
+    private fun keepRecordedTexts() {
+        val monitor = container.network.monitor
+        RecLyricsKeeper(
+            container.songs.recordedTexts, container.recording.store.items, container.visibility.visible,
+            { visible -> Net(monitor.isOnline, monitor.isUnmetered, visible) }, container.appScope,
+        ).start()
     }
 
     /** A song finished in the background gets a foreground service, so the process is not killed mid-song (4б.8). */
