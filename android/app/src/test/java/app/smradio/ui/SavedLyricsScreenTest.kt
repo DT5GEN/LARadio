@@ -1,5 +1,6 @@
 package app.smradio.ui
 
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
@@ -62,5 +63,11 @@ class SavedLyricsScreenTest {
         show(text("KAZKA", "Нічна", true))
         assertTrue(has("Нічна"))
         assertFalse(has("★ МОИ"))
+    }
+
+    @Test fun `where the texts come from is said once, at the bottom`() {
+        show(text("Rihanna", "Umbrella", false))
+        val line = compose.onNodeWithText("LRCLIB (", substring = true).getUnclippedBoundsInRoot()
+        assertTrue("$line", line.top > compose.onNodeWithText("Umbrella").getUnclippedBoundsInRoot().bottom)
     }
 }

@@ -1,6 +1,5 @@
 package app.smradio.ui
 
-import android.graphics.Bitmap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -15,7 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asAndroidBitmap
-import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -48,10 +47,10 @@ class GlassOverlayTest {
     private var clicks = 0
     private var breath: BreathListener? = null
 
-    private fun show(glass: Glass, screen: Color = Color.Black, shoot: () -> Bitmap = { solid(screen) }) {
+    private fun show(glass: Glass, screen: Color = Color.Black, optics: MistOptics = MistOptics.SHADER) {
         compose.mainClock.autoAdvance = false
         compose.setContent {
-            val behind = remember { BehindGlass().apply { this.shoot = { shoot() } } }
+            val behind = remember { BehindGlass(optics) }
             Box(Modifier.fillMaxSize().testTag("all")) {
                 Box(Modifier.fillMaxSize().behindGlass(behind).background(screen)) {
                     Box(Modifier.align(Alignment.Center).size(120.dp).testTag("button").clickable { clicks++ })
@@ -68,9 +67,6 @@ class GlassOverlayTest {
         }
     }
 
-    /** Robolectric takes no pictures of layers (they come out empty): the screen here is of one colour anyway */
-    private fun solid(c: Color) = Bitmap.createBitmap(90, 160, Bitmap.Config.ARGB_8888).apply { eraseColor(c.toArgb()) }
-
     private fun run(ms: Int) = repeat(ms / 16 + 1) { compose.mainClock.advanceTimeByFrame(); compose.waitForIdle() }
 
     /** how light the glass is around the middle of the screen, where the finger goes: green, or the channel at [shift] */
@@ -86,11 +82,10 @@ class GlassOverlayTest {
         assertTrue("${light()}", light() > 9)
     }
 
-    @Test fun `switched off it takes no pictures of the screen, switched on it is seen at once`() {
-        var pictures = 0
+    @Test fun `switched off it does not look at the screen, switched on it is seen at once`() {
         val fog = WeatherUi(true, app.smradio.weather.City("Kyiv", "UA", 50.0, 30.0), 30, glass = Glass(0f, 0.8f), glassOn = true)
         var ui by mutableStateOf(fog.copy(glassOn = false))
-        val behind = BehindGlass().apply { shoot = { pictures++; solid(Color(0xFF004000)) } }
+        val behind = BehindGlass()
         compose.mainClock.autoAdvance = false
         compose.setContent {
             Box(Modifier.fillMaxSize().testTag("all")) {
@@ -98,21 +93,52 @@ class GlassOverlayTest {
                 WeatherGlass(ui, onWipeDone = {}, breathListener = null, behind = behind)
             }
         }
-        fun wait() = repeat(12) { run(500); light(); Thread.sleep(25) }
+        fun wait() = repeat(12) { run(500); light() }
         wait()
-        assertEquals(0, pictures)
+        assertEquals(false, behind.watched)
         assertEquals(64.0, light(), 0.5)
         ui = fog
         wait()
-        assertTrue("$pictures", pictures > 0)
+        assertEquals(true, behind.watched)
         assertTrue("${light()}", light() > 64 + 6)
         ui = fog.copy(glassOn = false)
         run(100)
         assertEquals("gone at once", 64.0, light(), 0.5)
         assertEquals(false, behind.watched)
-        val taken = pictures
-        wait()
-        assertEquals(taken, pictures)
+    }
+
+    @Test fun `the light moves with the screen, in the same frame`() {
+        var top by mutableStateOf(false)
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            val behind = remember { BehindGlass() }
+            Box(Modifier.fillMaxSize().testTag("all")) {
+                Box(Modifier.fillMaxSize().behindGlass(behind).background(Color.Black)) {
+                    // moved as a list moves its rows: the row itself is not drawn anew
+                    Box(Modifier.graphicsLayer { translationY = if (top) -200f else 0f }.align(Alignment.Center).size(160.dp, 40.dp).background(Color(0xFF00FF00)))
+                }
+                GlassOverlay(Glass(0f, 0.8f), FrostStyle.AUTO, behind = behind)
+            }
+        }
+        repeat(40) { run(Mist.GROW_MS / 30) }
+        /** the green beside the button: only the mist shines there */
+        fun beside(y: Int): Double {
+            val b = compose.onNodeWithTag("all").captureToImage().asAndroidBitmap()
+            var sum = 0L
+            for (py in y - 6..y + 6) for (px in 264..276) sum += b.getPixel(px, py) shr 8 and 0xFF
+            return sum / 169.0
+        }
+        val here = beside(320)
+        val there = beside(120)
+        assertTrue("$here, $there", here > there + 5)
+        for (up in listOf(true, false, true)) {
+            top = up
+            compose.mainClock.advanceTimeByFrame()
+            compose.waitForIdle()
+            val (lit, dark) = if (up) beside(120) to beside(320) else beside(320) to beside(120)
+            assertEquals("lit where the button is, up $up", here, lit, 2.5)
+            assertEquals("no stain where it was, up $up", there, dark, 2.5)
+        }
     }
 
     @Test fun `over a black screen the mist is almost black`() {
@@ -137,17 +163,24 @@ class GlassOverlayTest {
         assertTrue("${light()}", light() < 245)
     }
 
-    @Test fun `after a failed picture of the screen another is taken`() {
-        var tries = 0
-        show(Glass(0f, 0.8f), Color(0xFF004000)) { if (tries++ == 0) error("no picture") else solid(Color(0xFF004000)) }
-        run(35_000); Thread.sleep(200); run(2_000); Thread.sleep(200); run(2_000)
-        assertTrue("tries $tries", tries > 1)
-        assertTrue("green ${light() - 56}, red ${light(16)}", light() - 56 > light(16) + 6)
+    @Test fun `the way to light the mist depends on the Android`() {
+        assertEquals(listOf(MistOptics.ROOM, MistOptics.ROOM, MistOptics.MATRIX, MistOptics.MATRIX, MistOptics.SHADER), listOf(26, 30, 31, 32, 33).map(MistOptics::of))
     }
 
-    @Test fun `without a picture of the screen the mist is still there`() {
-        show(Glass(0f, 0.8f), shoot = { error("no picture") })
-        assertTrue("${light()}", light() in 9.0..26.0)
+    @Test fun `on Android 12 the mist is green by a green screen and amber by an amber one`() {
+        show(Glass(0f, 0.8f), Color(0xFF004000), MistOptics.MATRIX)
+        assertTrue("green ${light()}, red ${light(16)}", light() - 56 > light(16) + 3)
+    }
+
+    @Test fun `amber stays amber on Android 12 too`() {
+        show(Glass(0f, 0.8f), Color(0xFFFFB000), MistOptics.MATRIX)
+        assertTrue("red ${light(16)}, green ${light()}", light() / light(16) < 0.82)
+    }
+
+    @Test fun `an old Android cannot blur - the mist is lit by the room only`() {
+        show(Glass(0f, 0.8f), Color(0xFF004000), MistOptics.ROOM)
+        val added = light() - 56
+        assertTrue("$added, red ${light(16)}", light(16) > 6 && kotlin.math.abs(added - light(16)) < 5)
     }
 
     @Test fun `a touch goes to the button under the glass and wipes the mist`() {
