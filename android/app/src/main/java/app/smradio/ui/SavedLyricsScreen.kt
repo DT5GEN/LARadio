@@ -12,8 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -55,7 +54,8 @@ fun SavedLyricsScreen(
     onBack: () -> Unit,
 ) {
     var tab by rememberSaveable { mutableIntStateOf(if (saved.isEmpty()) TAB_SEARCH else TAB_SAVED) }
-    var query by rememberSaveable { mutableStateOf("") }
+    val typed = rememberTextFieldState()
+    val query = typed.text.toString()
     // the database is asked when the user stops typing
     LaunchedEffect(query, tab) {
         if (tab == TAB_SEARCH) {
@@ -72,16 +72,7 @@ fun SavedLyricsScreen(
             FilterChip(stringResource(R.string.saved_lyrics_tab_saved, saved.size), tab == TAB_SAVED, Star) { tab = TAB_SAVED }
             FilterChip(stringResource(R.string.saved_lyrics_tab_search), tab == TAB_SEARCH, Lit) { tab = TAB_SEARCH }
         }
-        OutlinedTextField(
-            query, { query = it }, singleLine = true,
-            label = { Text(stringResource(R.string.saved_lyrics_query)) },
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedTextColor = TextMain, unfocusedTextColor = TextMain,
-                focusedBorderColor = Lit, unfocusedBorderColor = Line,
-                focusedLabelColor = Lit, unfocusedLabelColor = Muted, cursorColor = Lit,
-            ),
-            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-        )
+        RetroField(typed, stringResource(R.string.saved_lyrics_query), Modifier.fillMaxWidth().padding(top = 8.dp))
         if (tab == TAB_SAVED) {
             val shown = SavedLyrics.filter(saved, query)
             when {

@@ -1,5 +1,10 @@
 package app.smradio.ui
 
+import androidx.compose.animation.CapturedAnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -25,7 +30,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -240,7 +244,10 @@ fun RecordingsScreen(
                 )
                 if (lens) SearchLens(Modifier.align(Alignment.BottomEnd).padding(LENS_GAP)) { onSearch?.invoke("") }
             }
-            if (searching) SearchField(search.orEmpty(), onSearch ?: {})
+            // the field leaves as a picture of itself: it is gone at once for the keyboard and does not flash its hint
+            CapturedAnimatedVisibility(searching, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
+                SearchField(search.orEmpty(), onSearch ?: {})
+            }
         }
 
         if (showPlayer && play.id != null) {
@@ -271,9 +278,8 @@ fun RecordingsScreen(
     }
 
     toDelete?.let { r ->
-        AlertDialog(
+        RetroDialog(
             onDismissRequest = { toDelete = null },
-            containerColor = Panel,
             title = { Text(stringResource(R.string.recs_delete_title), color = TextMain) },
             text = { Text((r.artist?.let { "$it — " } ?: "") + r.title, color = Muted) },
             confirmButton = {

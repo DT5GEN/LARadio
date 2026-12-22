@@ -13,10 +13,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -39,13 +39,6 @@ import app.smradio.text.UiText
 import app.smradio.text.asString
 import app.smradio.text.resolve
 import app.smradio.xray.XrayLinks
-
-@Composable
-private fun proxyFieldColors() = OutlinedTextFieldDefaults.colors(
-    focusedTextColor = TextMain, unfocusedTextColor = TextMain,
-    focusedBorderColor = Lit, unfocusedBorderColor = Line,
-    focusedLabelColor = Lit, unfocusedLabelColor = Muted, cursorColor = Lit,
-)
 
 private fun mask(url: String) = url.replace(Regex("//([^:@/]+):[^@/]*@"), "//$1:•••@")
 
@@ -79,9 +72,11 @@ fun ProxyScreen(
     onOtherAudio: (app.smradio.playback.OtherAudio.Mode) -> Unit = {},
     onBack: () -> Unit,
 ) {
-    var name by remember { mutableStateOf("") }
-    var url by remember { mutableStateOf("") }
+    // a plain remember: an address may hold a password, it must not go into the saved state
+    val name = remember { TextFieldState() }
+    val url = remember { TextFieldState() }
     var report by remember { mutableStateOf<String?>(null) }
+    OnTyped(url) { if (it.isNotEmpty()) report = null }
     val context = LocalContext.current
     // profiles are hard to get again, so removal always asks first
     var toRemove by remember { mutableStateOf<Int?>(null) }
@@ -135,9 +130,8 @@ fun ProxyScreen(
         }
         val removing = toRemove?.let { i -> config.profiles.getOrNull(i)?.let { i to it } }
         removing?.let { (i, p) ->
-            AlertDialog(
+            RetroDialog(
                 onDismissRequest = { toRemove = null },
-                containerColor = Panel,
                 title = { Text(stringResource(R.string.proxy_remove_title), color = TextMain) },
                 text = {
                     Text(
@@ -177,22 +171,19 @@ fun ProxyScreen(
         }
 
         Text(stringResource(R.string.proxy_section_manual), color = Muted, fontFamily = FontFamily.Monospace, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 8.dp))
-        OutlinedTextField(name, { name = it }, label = { Text(stringResource(R.string.proxy_name)) }, singleLine = true, colors = proxyFieldColors(), modifier = Modifier.fillMaxWidth())
+        RetroField(name, stringResource(R.string.proxy_name), Modifier.fillMaxWidth())
         Spacer(Modifier.height(8.dp))
-        OutlinedTextField(
-            url, { url = it; report = null }, label = { Text(stringResource(R.string.proxy_url)) },
-            minLines = 2, maxLines = 5, colors = proxyFieldColors(), modifier = Modifier.fillMaxWidth(),
-        )
+        RetroField(url, stringResource(R.string.proxy_url), Modifier.fillMaxWidth(), lines = TextFieldLineLimits.MultiLine(2, 5))
         Spacer(Modifier.height(8.dp))
         val linkMissing = stringResource(R.string.proxy_link_missing)
         Text(
             stringResource(R.string.proxy_add), color = Bg, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 14.sp,
             modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Sand)
                 .clickable {
-                    if (url.isBlank()) { report = linkMissing } else {
-                        val r = onImport(name, url).resolve(context)
+                    if (url.text.isBlank()) { report = linkMissing } else {
+                        val r = onImport(name.text.toString(), url.text.toString()).resolve(context)
                         report = r
-                        if (r.startsWith("✓")) { name = ""; url = "" }
+                        if (r.startsWith("✓")) { name.clearText(); url.clearText() }
                     }
                 }.padding(14.dp),
         )

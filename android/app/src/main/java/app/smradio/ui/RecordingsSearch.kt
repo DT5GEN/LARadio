@@ -17,8 +17,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -88,6 +91,10 @@ internal fun SearchLens(modifier: Modifier = Modifier, onClick: () -> Unit) {
 /** The line of the search, right over the keyboard. The cross clears it; on an empty line it closes the search. */
 @Composable
 internal fun SearchField(query: String, onSearch: (String?) -> Unit) {
+    val typed = rememberTextFieldState(query)
+    val call by rememberUpdatedState(onSearch)
+    // told at once, not with the next frame: a letter that comes after the search is closed would open it again
+    val tell = remember { InputTransformation { call(asCharSequence().toString()) } }
     val focus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     // the keyboard comes with the magnifier; a query that came through a turn of the phone is only shown
@@ -105,22 +112,23 @@ internal fun SearchField(query: String, onSearch: (String?) -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         BasicTextField(
-            query, { onSearch(it) }, singleLine = true,
+            typed, Modifier.weight(1f).focusRequester(focus).testTag("rec-search"),
+            inputTransformation = tell,
+            lineLimits = TextFieldLineLimits.SingleLine,
             textStyle = LocalTextStyle.current.copy(color = TextMain, fontSize = 18.sp, fontWeight = FontWeight.Bold),
             cursorBrush = SolidColor(Lit),
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false, imeAction = ImeAction.Search),
-            keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
-            modifier = Modifier.weight(1f).focusRequester(focus).testTag("rec-search"),
-            decorationBox = { field ->
+            onKeyboardAction = { keyboard?.hide() },
+            decorator = { field ->
                 Box(Modifier.heightIn(min = 52.dp), contentAlignment = Alignment.CenterStart) {
-                    if (query.isEmpty()) Text(stringResource(R.string.recs_search_hint), color = Muted, fontSize = 16.sp, maxLines = 1)
+                    if (typed.text.isEmpty()) Text(stringResource(R.string.recs_search_hint), color = Muted, fontSize = 16.sp, maxLines = 1)
                     field()
                 }
             },
         )
         val clear = stringResource(R.string.recs_search_clear)
         Box(
-            Modifier.size(52.dp).clickable(role = Role.Button) { onSearch(if (query.isEmpty()) null else "") }.semantics { contentDescription = clear },
+            Modifier.size(52.dp).clickable(role = Role.Button) { if (typed.text.isEmpty()) onSearch(null) else { typed.clearText(); onSearch("") } }.semantics { contentDescription = clear },
             contentAlignment = Alignment.Center,
         ) { Text("✕", color = Sand, fontSize = 18.sp, fontWeight = FontWeight.Bold) }
     }

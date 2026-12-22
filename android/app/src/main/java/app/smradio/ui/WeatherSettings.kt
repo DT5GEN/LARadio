@@ -6,8 +6,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -25,13 +25,6 @@ import app.smradio.R
 import app.smradio.text.asString
 import app.smradio.weather.City
 
-@Composable
-private fun fieldColors() = OutlinedTextFieldDefaults.colors(
-    focusedTextColor = TextMain, unfocusedTextColor = TextMain,
-    focusedBorderColor = Lit, unfocusedBorderColor = Line,
-    focusedLabelColor = Lit, unfocusedLabelColor = Muted, cursorColor = Lit,
-)
-
 /** The "WEATHER" section of the settings: on/off, the city (search), how often to update. */
 @Composable
 fun WeatherSettings(
@@ -42,7 +35,8 @@ fun WeatherSettings(
     onStep: (Int) -> Unit,
     onGlass: (Boolean) -> Unit,
 ) {
-    var query by remember { mutableStateOf("") }
+    val query = remember { TextFieldState() }
+    OnTyped(query, onSearch)
     Column(Modifier.fillMaxWidth()) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(stringResource(R.string.weather_on), state.enabled, Lit) { onEnabled(true) }
@@ -67,14 +61,11 @@ fun WeatherSettings(
             }
             Text(stringResource(R.string.weather_glass_hint), color = Muted.copy(alpha = 0.8f), fontSize = 11.sp, lineHeight = 15.sp, modifier = Modifier.padding(top = 4.dp))
             state.error?.let { Text(it.asString(), color = ErrorRed, fontFamily = FontFamily.Monospace, fontSize = 12.sp) }
-            OutlinedTextField(
-                query, { query = it; onSearch(it) }, label = { Text(stringResource(R.string.weather_search)) }, singleLine = true,
-                colors = fieldColors(), modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-            )
+            RetroField(query, stringResource(R.string.weather_search), Modifier.fillMaxWidth().padding(top = 8.dp))
             for (c in state.results) {
                 Text(
                     listOf(c.name, c.country).filter { it.isNotBlank() }.joinToString(", "), color = Sand, fontFamily = FontFamily.Monospace, fontSize = 13.sp,
-                    modifier = Modifier.fillMaxWidth().clickable { query = ""; onPick(c) }.padding(vertical = 8.dp),
+                    modifier = Modifier.fillMaxWidth().clickable { query.clearText(); onPick(c) }.padding(vertical = 8.dp),
                 )
             }
             Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {

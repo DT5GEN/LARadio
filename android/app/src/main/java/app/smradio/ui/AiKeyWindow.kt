@@ -3,7 +3,6 @@ package app.smradio.ui
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -15,9 +14,8 @@ import app.smradio.R
 
 /** An AI function was tapped and no service is connected: what it needs and the way to add it, not an error. */
 @Composable
-internal fun AiKeyWindow(onAdd: () -> Unit, onLater: () -> Unit) = AlertDialog(
+internal fun AiKeyWindow(onAdd: () -> Unit, onLater: () -> Unit) = RetroDialog(
     onDismissRequest = onLater,
-    containerColor = Panel,
     title = { Text(stringResource(R.string.ai_key_window_title), color = TextMain) },
     text = {
         Column {
