@@ -45,6 +45,54 @@ class RecordingStoreTest {
         assertTrue(store.items.value.isEmpty())
     }
 
+    @Test fun `frames are looked at once, ten songs at a start, and a loss is remembered`() {
+        val frame = ByteArray(384).also { it[0] = 0xFF.toByte(); it[1] = 0xFB.toByte(); it[2] = 0x94.toByte() }
+        val whole = ByteArray(384 * 20) { frame[it % 384] }
+        val store = RecordingStore(context)
+        for (i in 1..12) store.add(rec("w$i", file("w$i.mp3").apply { writeBytes(whole) }))
+        store.add(rec("torn", file("torn.mp3").apply { writeBytes(whole + whole.copyOf(384 * 5 + 200) + whole) }))
+        store.auditFrames()
+        val seen = store.items.value.filter { it.lostFrames != null }
+        assertEquals(10, seen.size)
+        assertTrue((seen.first { it.id == "torn" }.lostFrames ?: 0) > 0)
+        assertTrue(seen.filter { it.id != "torn" }.all { it.lostFrames == 0 })
+        store.auditFrames()
+        assertTrue(store.items.value.all { it.lostFrames != null })
+    }
+
+    @Test fun `a recording with many frames missing is marked, it is still readable`() {
+        val r = rec("a", file("a.mp3"))
+        assertFalse(r.gappy)
+        assertFalse(r.copy(lostFrames = 3).gappy)
+        assertTrue(r.copy(lostFrames = 341).gappy)
+        assertTrue(r.copy(lostFrames = 341).take().gappy)
+        assertFalse(r.copy(lostFrames = 341).take().broken)
+    }
+
+    @Test fun `a long recording with gaps and a short whole one keep both files`() {
+        val long = file("long.mp3")
+        val short = file("short.mp3")
+        val store = RecordingStore(context)
+        store.add(rec("long", long, title = "Same", durationSec = 240).copy(lostFrames = 10))
+        store.add(rec("short", short, title = "Same", durationSec = 40, partial = true).copy(lostFrames = 0))
+        assertTrue(store.keepBestTake("short").isEmpty())
+        assertTrue(long.exists() && short.exists())
+        assertEquals(2, store.items.value.size)
+    }
+
+    @Test fun `an old take nobody has looked at is checked for gaps before anything is deleted`() {
+        val frame = ByteArray(384).also { it[0] = 0xFF.toByte(); it[1] = 0xFB.toByte(); it[2] = 0x94.toByte() }
+        val torn = ByteArray(384 * 5 + 200) { frame[it % 384] }
+        val old = file("old.mp3").apply { writeBytes((1..12).fold(ByteArray(0)) { a, _ -> a + torn } + torn.copyOf(384 * 5)) }
+        val new = file("new.mp3")
+        val store = RecordingStore(context)
+        store.add(rec("old", old, title = "Same", durationSec = 240, timeMs = 1))
+        store.add(rec("new", new, title = "Same", durationSec = 200, timeMs = 2).copy(lostFrames = 0))
+        assertTrue(store.keepBestTake("new").isEmpty())
+        assertTrue(old.exists() && new.exists())
+        assertTrue(store.items.value.first { it.id == "old" }.gappy)
+    }
+
     @Test fun `prune forgets files deleted outside the app`() {
         val gone = file("gone.mp3")
         val store = RecordingStore(context)

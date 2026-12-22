@@ -189,6 +189,7 @@
     <string name="delete">УДАЛИТЬ</string>
     <string name="recs_tag_air">ЭФИР</string>
     <string name="recs_tag_broken">⚠ не читается</string>
+    <string name="recs_tag_gappy">⚠ звук с пропусками</string>
     <string name="cancel_back">‹ ОТМЕНА</string>
     <string name="schedule_pick_title">Станция</string>
     <string name="schedule_form_title">Новая запись</string>

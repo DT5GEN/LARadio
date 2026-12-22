@@ -119,8 +119,8 @@ class TrackRecorder(
     private var currentStation: String? = null
     private val backgroundExec = Executors.newSingleThreadExecutor()
 
-    /** ICY: audio and title blocks apart ([IcyDemux], plain Kotlin) */
-    private val demux = IcyDemux(0)
+    /** the connection the station's stream comes from; what an older one still brings is not recorded */
+    private var live: Any? = null
 
     // ------------------------------------------------------------------ public API
 
@@ -279,15 +279,26 @@ class TrackRecorder(
             metaint = metaintHeader?.toIntOrNull() ?: 0
             icyBitrate = br?.substringBefore(',')?.trim()?.toIntOrNull() ?: 0
             icyName = name?.trim()?.takeIf { it.isNotEmpty() }
-            demux.reset(metaint)
             publish(force = true)
-            return Stream()
+            return Stream(IcyDemux(metaint)).also { live = it }
         }
 
-        private inner class Stream : Connection() {
+        /** Each connection counts its own bytes: audio and title blocks come apart by their place in the stream. */
+        private inner class Stream(private val demux: IcyDemux) : Connection() {
+            private var warned = false
+
             override fun onBytes(b: ByteArray, off: Int, n: Int) = guard {
-                if (fmt == null) return@guard
-                synchronized(lock) { consume(b, off, n) }
+                synchronized(lock) {
+                    if (fmt == null || live !== this) return@synchronized
+                    demux.feed(b, off, n, ::appendAudio) { raw -> onBlock(raw); true }
+                    publish(force = false)
+                }
+            }
+
+            private fun onBlock(raw: ByteArray) {
+                if (IcyMetadata.isText(raw)) return onMetadata(raw)
+                if (!warned) DebugLog.w("REC", "на месте названия песни не текст (${raw.size} Б): счёт байтов эфира сбился, в записи будут пропуски")
+                warned = true
             }
         }
 
@@ -310,7 +321,7 @@ class TrackRecorder(
         }
 
         private fun guard(block: () -> Unit) {
-            try { block() } catch (t: Throwable) { Log.w(TAG, "tap error", t) }
+            try { block() } catch (t: Throwable) { DebugLog.w("REC", "сбой при записи куска эфира: ${t.javaClass.simpleName}: ${t.message}") }
         }
     }
 
@@ -356,11 +367,6 @@ class TrackRecorder(
     }
 
     // ------------------------------------------------------------------ stream parsing (under lock)
-
-    private fun consume(b: ByteArray, off: Int, n: Int) {
-        demux.feed(b, off, n, ::appendAudio) { raw -> onMetadata(raw); true }
-        publish(force = false)
-    }
 
     private fun onMetadata(raw: ByteArray) {
         IcyMetadata.streamTitle(raw)?.let(::onTitle)
@@ -676,7 +682,11 @@ class TrackRecorder(
                 val r = RecVerify.probe(context, uri)
                 if (r.ok) {
                     DebugLog.i("REC", "проверка файла ✓ $name · ${r.describe()}")
-                    store.update(recId) { it.copy(sizeBytes = r.diskBytes, durationSec = (r.durationMs / 1000).toInt(), broken = false) }
+                    val chain = RecVerify.frames(context, uri, saved.first)
+                    chain?.let { DebugLog.i("REC", "кадры: ${it.describe()}") }
+                    store.update(recId) {
+                        it.copy(sizeBytes = r.diskBytes, durationSec = (r.durationMs / 1000).toInt(), broken = false, lostFrames = chain?.lost ?: 0)
+                    }
                     keepBestTake(recId)
                 } else {
                     DebugLog.e("REC", "проверка файла ✗ $name · ${r.describe()}")

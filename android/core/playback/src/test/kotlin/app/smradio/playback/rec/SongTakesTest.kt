@@ -13,8 +13,10 @@ class SongTakesTest {
     private fun take(
         id: String, durationSec: Int, sizeBytes: Long = durationSec * 16_000L, partial: Boolean = false,
         artist: String? = "Kendrick Lamar", title: String = "Not Like Us", kind: String = "song", broken: Boolean = false,
-        timeMs: Long = id.removePrefix("r").toLong(),
-    ) = SongTake(id, artist, title, durationSec, sizeBytes, partial, kind, broken, timeMs)
+        timeMs: Long = id.removePrefix("r").toLong(), gappy: Boolean = false,
+    ) = SongTake(id, artist, title, durationSec, sizeBytes, partial, kind, broken, timeMs, gappy)
+
+    private fun losers(vararg takes: SongTake) = SongTakes.losers(takes.toList(), takes.last().id).toSet()
 
     @Test fun `the same song is found despite case, dashes and spaces`() =
         assertEquals(SongTakes.key("Kendrick Lamar", "Not Like Us"), SongTakes.key("kendrick  lamar", "Not like us!"))
@@ -41,6 +43,40 @@ class SongTakesTest {
 
     @Test fun `an unreadable take always goes`() =
         assertEquals(listOf("r1"), SongTakes.losers(listOf(take("r1", 240, broken = true), take("r2", 180)), "r2"))
+
+    @Test fun `with the same length the take without gaps stays, whatever the quality and the age`() {
+        assertEquals(setOf("r1"), losers(take("r1", 240, gappy = true), take("r2", 236, sizeBytes = 236 * 8_000L, partial = true)))
+        assertEquals(setOf("r2"), losers(take("r1", 240), take("r2", 245, gappy = true)))
+    }
+
+    @Test fun `a longer take without gaps stays alone`() =
+        assertEquals(setOf("r1"), losers(take("r1", 100, gappy = true), take("r2", 240)))
+
+    @Test fun `a longer take with gaps and a shorter one without them both stay`() {
+        assertEquals(emptySet<String>(), losers(take("r1", 240, gappy = true), take("r2", 40, partial = true)))
+        assertEquals(emptySet<String>(), losers(take("r1", 40, partial = true), take("r2", 240, gappy = true)))
+        assertEquals(emptySet<String>(), losers(take("r1", 240, gappy = true), take("r2", 234)))
+    }
+
+    @Test fun `takes with gaps are compared with each other as before`() {
+        assertEquals(setOf("r1"), losers(take("r1", 100, gappy = true), take("r2", 240, gappy = true)))
+        assertEquals(setOf("r2"), losers(take("r1", 240, gappy = true), take("r2", 240, gappy = true)))
+    }
+
+    @Test fun `an unreadable take goes even when the readable one has gaps`() =
+        assertEquals(setOf("r1"), losers(take("r1", 240, broken = true), take("r2", 60, gappy = true)))
+
+    @Test fun `of three takes the best with gaps and the best without them stay when the first is longer`() {
+        assertEquals(setOf("r2"), losers(take("r1", 240, gappy = true), take("r2", 40), take("r3", 90)))
+        assertEquals(setOf("r2"), losers(take("r1", 240, gappy = true), take("r2", 200, gappy = true), take("r3", 90)))
+        assertEquals(setOf("r3"), losers(take("r1", 240, gappy = true), take("r2", 90), take("r3", 300, broken = true)))
+    }
+
+    @Test fun `of three takes the one without gaps stays alone when none is longer`() =
+        assertEquals(setOf("r1", "r3"), losers(take("r1", 240, gappy = true), take("r2", 240), take("r3", 100, gappy = true)))
+
+    @Test fun `a longer take with gaps is not lost to a better one that is lost itself`() =
+        assertEquals(setOf("r2"), losers(take("r1", 240, sizeBytes = 240 * 8_000L, gappy = true), take("r2", 236, gappy = true), take("r3", 233)))
 
     @Test fun `three takes leave one`() =
         assertEquals(setOf("r1", "r3"), SongTakes.losers(listOf(take("r1", 100), take("r2", 200), take("r3", 150)), "r3").toSet())

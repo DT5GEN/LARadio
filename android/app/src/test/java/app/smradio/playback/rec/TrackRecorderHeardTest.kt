@@ -24,7 +24,7 @@ class TrackRecorderHeardTest {
     private val recorder = TrackRecorder(context, RecordingStore(context), OkHttpClient())
 
     /** three songs of 60 s of 128 kbps MP3 as a station sends them: a title every [METAINT] bytes of sound */
-    private fun play(vararg titles: String) {
+    private fun stream(vararg titles: String): ByteArray {
         val out = ByteArrayOutputStream()
         var sinceMeta = 0
         var said: String? = null
@@ -42,15 +42,35 @@ class TrackRecorderHeardTest {
                 sinceMeta++
             }
         }
+        return out.toByteArray()
+    }
+
+    private fun open(): TrackRecorder.Tap.Connection {
         val headers = mapOf("Content-Type" to listOf("audio/mpeg"), "icy-metaint" to listOf("$METAINT"), "icy-br" to listOf("128"))
-        val connection = recorder.tap.onOpen(headers, "http://radio.test/stream")
-        val bytes = out.toByteArray()
-        var at = 0
-        while (at < bytes.size) {
-            val n = minOf(8_192, bytes.size - at)
-            connection.onBytes(bytes, at, n)
+        return recorder.tap.onOpen(headers, "http://radio.test/stream")
+    }
+
+    private fun TrackRecorder.Tap.Connection.send(bytes: ByteArray, from: Int = 0, to: Int = bytes.size) {
+        var at = from
+        while (at < to) {
+            val n = minOf(8_192, to - at)
+            onBytes(bytes, at, n)
             at += n
         }
+    }
+
+    private fun play(vararg titles: String) = open().send(stream(*titles))
+
+    @Test fun `what the old connection still brings after a new one is open does not disturb it`() {
+        val old = open()
+        val bytes = stream("Artist - Song A", "Artist - Song B")
+        old.send(bytes, 0, 50_000)
+        val fresh = open()
+        fresh.send(bytes, 0, 50_000)
+        old.send(bytes, 50_000, 55_000)
+        old.onClose()
+        fresh.send(bytes, 50_000)
+        assertEquals("Artist - Song B", songNow())
     }
 
     private fun songNow(): String = recorder.songClock().also { assertNotNull("a song at the listening place", it) }!!.title

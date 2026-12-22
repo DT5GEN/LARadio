@@ -6,6 +6,10 @@ import android.media.MediaMetadataRetriever
 import android.net.Uri
 import java.io.File
 
+internal fun FrameChain.Report.describe(): String =
+    if (whole) "все кадры на месте ($frames)"
+    else "без звука $lost кадров из $frames, первый на ${(firstMs ?: 0) / 1000} с, лишних байтов $junk"
+
 /** Looks at a saved file the way a player would: real size on disk, first bytes, duration the system can read. */
 object RecVerify {
     data class Result(val diskBytes: Long, val durationMs: Long, val head: String, val error: String?) {
@@ -43,6 +47,15 @@ object RecVerify {
             }
         }
         return Result(size, dur, head, err)
+    }
+
+    /** Are all frames of the file there ([FrameChain]); null when it cannot be read or is of another kind. */
+    fun frames(context: Context, uriString: String, fileName: String): FrameChain.Report? = try {
+        context.contentResolver.openInputStream(uriString.toUri())
+            ?.use { FrameChain.check(fileName.substringAfterLast('.', "").lowercase(), it) }
+            ?.takeIf { it.frames > 0 }
+    } catch (t: Throwable) {
+        null
     }
 
     /**

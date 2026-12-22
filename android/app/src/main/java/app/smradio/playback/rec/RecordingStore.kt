@@ -35,10 +35,15 @@ data class Recording(
     val kind: String = "song",
     /** the system could not read the file when it was checked */
     val broken: Boolean = false,
-)
+    /** frames without their sound ([FrameChain]); null: the file has not been looked at yet */
+    val lostFrames: Int? = null,
+) {
+    /** so much is missing that it is heard; a frame or two at a reconnect are not */
+    val gappy: Boolean get() = (lostFrames ?: 0) >= 10
+}
 
 /** How [SongTakes] compares this recording with other takes of the same song. */
-fun Recording.take() = SongTake(id, artist, title, durationSec, sizeBytes, partial, kind, broken, timeMs)
+fun Recording.take() = SongTake(id, artist, title, durationSec, sizeBytes, partial, kind, broken, timeMs, gappy)
 
 /** Index of recordings (filesDir/recordings.json); the audio files themselves live in Music/SantaMonicaRadio. */
 /** Saved recordings as the screens see them ([RecordingStore] in the app, a fake in tests). */
@@ -117,7 +122,26 @@ class RecordingStore(private val context: Context) : RecordingLibrary {
                 DebugLog.e("RecAudit", "сбой проверки ${r.fileName}", t)
             }
         }
+        auditFrames()
         DebugLog.i("RecAudit", "проверено записей: ${list.size}, не читаются: $bad, починено: $fixed")
+    }
+
+    /**
+     * A file that opens may still lack frames in the middle. For that the whole file is read, so every song is looked at
+     * once and only a few at a start of the app; long broadcasts are left out.
+     */
+    internal fun auditFrames() {
+        val turn = _items.value.filter { it.lostFrames == null && !it.broken && it.sizeBytes <= FRAMES_MAX_BYTES }.take(FRAMES_AT_ONCE)
+        turn.forEach(::lookAtFrames)
+        if (turn.isEmpty()) return
+        val all = _items.value
+        DebugLog.i("RecAudit", "кадры просмотрены у ${all.count { it.lostFrames != null }} записей из ${all.size}, с потерями: ${all.count { (it.lostFrames ?: 0) > 0 }}")
+    }
+
+    private fun lookAtFrames(r: Recording) {
+        val chain = RecVerify.frames(context, r.uri, r.fileName)
+        if (chain != null && !chain.whole) DebugLog.w("RecAudit", "в записи не хватает звука: ${r.fileName} · ${chain.describe()}")
+        update(r.id) { it.copy(lostFrames = chain?.lost ?: 0) }
     }
 
     @Synchronized
@@ -134,6 +158,10 @@ class RecordingStore(private val context: Context) : RecordingLibrary {
      */
     @Synchronized
     fun keepBestTake(id: String): List<Recording> {
+        // an older take may not have been looked at yet: its gaps decide what may be deleted
+        val same = SongTakes.sameSong(_items.value.map { it.take() }, id).map { it.id }
+        if (same.size < 2) return emptyList()
+        _items.value.filter { it.id in same && it.lostFrames == null && !it.broken }.forEach(::lookAtFrames)
         val doomed = SongTakes.losers(_items.value.map { it.take() }, id).toSet()
         if (doomed.isEmpty()) return emptyList()
         val deleted = _items.value.filter { it.id in doomed && deleteFile(it) }
@@ -169,7 +197,11 @@ class RecordingStore(private val context: Context) : RecordingLibrary {
         false
     }
 
-    private companion object { const val TAG = "RecordingStore" }
+    private companion object {
+        const val TAG = "RecordingStore"
+        const val FRAMES_AT_ONCE = 10
+        const val FRAMES_MAX_BYTES = 30L * 1024 * 1024
+    }
 }
 
 data class RecPlayState(

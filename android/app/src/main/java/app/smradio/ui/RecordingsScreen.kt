@@ -336,6 +336,7 @@ private fun RecordingRow(
     val shape = RoundedCornerShape(12.dp)
     val date = remember(r.timeMs) { SimpleDateFormat("d MMM HH:mm", Locale("ru")).format(Date(r.timeMs)) }
     val tags = listOf(
+        if (r.gappy) stringResource(R.string.recs_tag_gappy) else null,
         if (r.kind == "show") stringResource(R.string.recs_tag_air) else null,
         r.stationName.takeIf { it.isNotEmpty() },
         r.genres.mapNotNull { genreName[it] }.take(2).joinToString(", ").takeIf { it.isNotEmpty() },
