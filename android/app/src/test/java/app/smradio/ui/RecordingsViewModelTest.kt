@@ -7,6 +7,7 @@ import app.smradio.schedule.RecPlan
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
@@ -62,6 +63,14 @@ class RecordingsViewModelTest {
         assertEquals("kazka", vm.search.value)
         vm.setSearch(null)
         assertEquals(null, vm.search.value)
+    }
+
+    @Test fun `the words of a recorded song are there for the search`() = kotlinx.coroutines.runBlocking {
+        library.items.value = listOf(rec("r1").copy(artist = "KAZKA", title = "Нічна"), rec("r2"))
+        val text = app.smradio.lyrics.Lyrics(emptyList(), "Дорога кличЁ", false)
+        val saved = MutableStateFlow(listOf(app.smradio.lyrics.SavedLyrics.of(app.smradio.lyrics.Song("kazka", "нічна"), text, 1)))
+        vm = RecordingsViewModel(library, plans, io = dispatcher, lyrics = saved, work = dispatcher)
+        assertEquals(mapOf("r1" to "дорога кличе"), vm.words.first { it.isNotEmpty() })
     }
 
     @Test fun `a plan can be added, switched off and on, and deleted`() {

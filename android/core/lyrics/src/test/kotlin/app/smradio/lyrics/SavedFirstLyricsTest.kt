@@ -65,6 +65,27 @@ class SavedFirstLyricsTest {
         assertEquals("saved", find("Ice Cube / Das Efx", "Check Yo Self"))
     }
 
+    private fun auto(title: String, t: String, sec: Int) =
+        library.save(SavedLyrics.of(Song("KAZKA", title, sec), text(t), 1).copy(auto = true))
+
+    @Test fun `the text of a recording opens at once for that recording`() {
+        auto("Нічна", "запись", sec = 171)
+        online.fail = true
+        assertEquals("запись", find("KAZKA", "Нічна"))
+        assertEquals(0, online.asked)
+    }
+
+    @Test fun `for the radio and for another length the base answers as before, the kept text helps when it cannot`() {
+        auto("Нічна", "запись", sec = 60)
+        online.answer = text("база")
+        assertEquals("база", find("KAZKA", "Нічна"))
+        assertEquals("база", runBlocking { lyrics.find(Song("KAZKA", "Нічна")) }!!.lines.single().text)
+        online.answer = null
+        assertEquals("запись", find("KAZKA", "Нічна"))
+        online.fail = true
+        assertEquals("запись", find("KAZKA", "Нічна"))
+    }
+
     @Test fun `nothing anywhere - not found, or the failure of the network`() {
         assertNull(find("Nobody", "Nothing"))
         online.fail = true
