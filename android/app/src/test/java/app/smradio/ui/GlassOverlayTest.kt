@@ -6,7 +6,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -81,6 +84,35 @@ class GlassOverlayTest {
     @Test fun `the glass is seen without opening its mode`() {
         show(Glass(0f, 0.8f))
         assertTrue("${light()}", light() > 9)
+    }
+
+    @Test fun `switched off it takes no pictures of the screen, switched on it is seen at once`() {
+        var pictures = 0
+        val fog = WeatherUi(true, app.smradio.weather.City("Kyiv", "UA", 50.0, 30.0), 30, glass = Glass(0f, 0.8f), glassOn = true)
+        var ui by mutableStateOf(fog.copy(glassOn = false))
+        val behind = BehindGlass().apply { shoot = { pictures++; solid(Color(0xFF004000)) } }
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            Box(Modifier.fillMaxSize().testTag("all")) {
+                Box(Modifier.fillMaxSize().behindGlass(behind).background(Color(0xFF004000)))
+                WeatherGlass(ui, onWipeDone = {}, breathListener = null, behind = behind)
+            }
+        }
+        fun wait() = repeat(12) { run(500); light(); Thread.sleep(25) }
+        wait()
+        assertEquals(0, pictures)
+        assertEquals(64.0, light(), 0.5)
+        ui = fog
+        wait()
+        assertTrue("$pictures", pictures > 0)
+        assertTrue("${light()}", light() > 64 + 6)
+        ui = fog.copy(glassOn = false)
+        run(100)
+        assertEquals("gone at once", 64.0, light(), 0.5)
+        assertEquals(false, behind.watched)
+        val taken = pictures
+        wait()
+        assertEquals(taken, pictures)
     }
 
     @Test fun `over a black screen the mist is almost black`() {

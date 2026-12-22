@@ -1,0 +1,80 @@
+package app.smradio.ui
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.dp
+import app.smradio.data.ProxyConfig
+import app.smradio.data.ScanState
+import app.smradio.data.Settings
+import app.smradio.playback.OtherAudio
+import app.smradio.text.UiText
+import app.smradio.weather.City
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/** What the listener finds in the usual settings: another app's sound and the glass effects of the weather. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], application = android.app.Application::class, qualifiers = "w360dp-h800dp")
+class SettingsSoundTest {
+    @get:Rule val compose = createComposeRule()
+    private var mode by mutableStateOf(OtherAudio.Mode.of(null))
+    private var weather by mutableStateOf(WeatherUi(true, City("Kyiv", "UA", 50.0, 30.0), 30, glassOn = false))
+
+    private fun settings() = compose.setContent {
+        SettingsScreen(
+            settings = Settings(), sleepEnd = null, onQuality = {}, onBuffer = {}, onSleep = {}, onCrt = {}, onRecMode = {}, scan = ScanState(),
+            onHealthScan = {}, onHideDead = {}, onScanNow = {}, onStopScan = {}, onDebug = {}, onOpenLog = {}, onShareLog = {}, onCountries = {},
+            onAdmin = {}, onBack = {}, otherAudio = mode, onOtherAudio = { mode = it },
+            weather = { WeatherSettings(weather, {}, {}, {}, {}, onGlass = { weather = weather.copy(glassOn = it) }) },
+        )
+    }
+
+    private fun bounds(text: String) = compose.onNodeWithText(text).getUnclippedBoundsInRoot()
+
+    @Test fun `another app's sound is a usual setting, the pause stands first`() {
+        settings()
+        compose.onNodeWithText("КОГДА ИГРАЕТ ДРУГОЕ ПРИЛОЖЕНИЕ").performScrollTo()
+        val pause = bounds("ПАУЗА")
+        for (other in listOf("ТИШЕ 20 %", "ТИШЕ 10 %", "НЕ ТРОГАТЬ")) {
+            val b = bounds(other)
+            assertTrue(other, b.top > pause.top || b.left > pause.left)
+            assertTrue("$other fits on a narrow phone", b.right <= 360.dp && b.left >= 0.dp)
+        }
+        compose.onNodeWithText("ТИШЕ 10 %").performScrollTo().performClick()
+        assertEquals(OtherAudio.Mode.DUCK_QUIET, mode)
+        compose.onNodeWithText("ПАУЗА").performScrollTo().performClick()
+        assertEquals(OtherAudio.Mode.PAUSE, mode)
+    }
+
+    @Test fun `the hidden menu has it no more`() {
+        compose.setContent {
+            ProxyScreen(
+                config = ProxyConfig(), tests = emptyMap(), onMode = {}, onImport = { _, _ -> UiText.Raw("") }, onRemove = {}, onTest = {},
+                onTestAll = {}, lockedCount = 0, onRules = {}, aiCount = 0, onAi = {}, onBack = {},
+            )
+        }
+        for (t in listOf("ТИШЕ", "ЧУЖОЙ ЗВУК")) assertTrue(t, compose.onAllNodesWithText(t, substring = true).fetchSemanticsNodes().isEmpty())
+    }
+
+    @Test fun `the glass switch comes before the city and says in a line what it is`() {
+        settings()
+        compose.onNodeWithText("СТЕКЛО ПО ПОГОДЕ").performScrollTo()
+        assertTrue(bounds("СТЕКЛО ПО ПОГОДЕ").top < bounds("Город: Kyiv, UA").top)
+        compose.onNodeWithText("Иней, туман и капли", substring = true).assertExists()
+        // the first "ВКЛ" switches the weather itself
+        compose.onNodeWithText("ВКЛ").performScrollTo().performClick()
+        assertTrue(weather.glassOn)
+    }
+}

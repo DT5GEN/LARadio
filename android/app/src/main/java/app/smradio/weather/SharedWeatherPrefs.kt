@@ -23,7 +23,7 @@ class SharedWeatherPrefs(context: Context) : WeatherPrefs {
         set(v) { p.edit { putInt("interval", v) } }
 
     override var glass: Boolean
-        get() = p.getBoolean("glass", true)
+        get() = p.getBoolean("glass", false)
         set(v) { p.edit { putBoolean("glass", v) } }
 
     override var frostStyle: FrostStyle

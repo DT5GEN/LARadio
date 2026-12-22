@@ -43,7 +43,7 @@ data class WeatherUi(
     val error: UiText? = null,
     val results: List<City> = emptyList(),
     val searching: Boolean = false,
-    val glassOn: Boolean = true,
+    val glassOn: Boolean = false,
     val frostStyle: app.smradio.weather.FrostStyle = app.smradio.weather.FrostStyle.AUTO,
     /** the "wipe the glass" mode: touches go to the glass, not to the app */
     val wiping: Boolean = false,
@@ -54,13 +54,13 @@ data class WeatherUi(
             ?: weather?.now
 
     /** what the glass layer draws: nothing when switched off (a test always shows) */
-    val shownGlass: Glass get() = if (glassOn || test != null) glass else Glass.CLEAR
+    val shownGlass: Glass get() = if (glassShown) glass else Glass.CLEAR
 
     /** is there anything on the glass to wipe off */
     val canWipe: Boolean get() = shownGlass.frost > 0.02f || shownGlass.fog > 0.02f
 
     /** the glass layer is on: the "glass" mode (wipe it, breathe on it) can open, even on a clear glass */
-    val glassShown: Boolean get() = glassOn || test != null
+    val glassShown: Boolean get() = enabled && glassOn || test != null
 }
 
 /**

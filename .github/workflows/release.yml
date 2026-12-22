@@ -60,6 +60,31 @@ jobs:
         run: |
           test -f "../docs/releases/$GITHUB_REF_NAME.md" || { echo "::error::write docs/releases/$GITHUB_REF_NAME.md before the tag"; exit 1; }
 
+      # Robolectric downloads its Android in the middle of the tests; here it comes from the cache or, the first time,
+      # with three tries beforehand. Saved at once: a failed test must not cost the next run the download.
+      - name: Android for the tests - which one
+        id: android
+        shell: bash
+        run: echo "key=$(bash ../.github/scripts/robolectric-android.sh key)" >> "$GITHUB_OUTPUT"
+
+      - name: Android for the tests - from the cache
+        id: android-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: ${{ steps.android.outputs.key }}
+
+      - name: Android for the tests - download what is missing
+        shell: bash
+        run: bash ../.github/scripts/robolectric-android.sh fetch
+
+      - name: Android for the tests - to the cache
+        if: steps.android-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: ${{ steps.android.outputs.key }}
+
       - name: Build
         shell: bash
         run: |
