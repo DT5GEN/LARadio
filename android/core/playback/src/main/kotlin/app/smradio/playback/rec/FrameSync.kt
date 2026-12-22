@@ -73,7 +73,16 @@ object FrameSync {
     /** Bytes of an MPEG audio frame header. */
     const val MPEG_HEADER = 4
 
-    /** One MPEG audio frame: its length in [bytes] with the header, and how much sound it holds. */
+    /** The ADTS (AAC) frame whose 7 header bytes are at [i], or null when it is not a header. */
+    fun adtsFrame(b: ByteArray, i: Int): MpegFrame? {
+        val len = adtsLen(b, i, b.size)
+        val rate = ADTS_RATE.getOrNull((b[i + 2].toInt() shr 2) and 0xF)
+        return if (len < 0 || rate == null) null else MpegFrame(len, 1024 * ((b[i + 6].toInt() and 3) + 1), rate)
+    }
+
+    private val ADTS_RATE = intArrayOf(96000, 88200, 64000, 48000, 44100, 32000, 24000, 22050, 16000, 12000, 11025, 8000, 7350)
+
+    /** One audio frame: its length in [bytes] with the header, and how much sound it holds. */
     class MpegFrame(val bytes: Int, val samples: Int, val sampleRate: Int)
 
     /** The MPEG audio frame whose [MPEG_HEADER] bytes are at [i], or null when it is not a header. */

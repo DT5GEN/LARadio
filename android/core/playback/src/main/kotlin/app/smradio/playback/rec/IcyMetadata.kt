@@ -23,6 +23,9 @@ object IcyMetadata {
         return title.takeIf { it.isNotEmpty() }
     }
 
+    /** Could [raw] be a metadata block at all: text has no control characters. Sound in its place means a lost count. */
+    fun isText(raw: ByteArray): Boolean = raw.none { it in 1..8 || it in 14..31 }
+
     private val WINDOWS_1251 = charset("windows-1251")
 
     /** More than half of the letters are 0xC0–0xFF: single-byte Cyrillic, not Latin with a few accents. */

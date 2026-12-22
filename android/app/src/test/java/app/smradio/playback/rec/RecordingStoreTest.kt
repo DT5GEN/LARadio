@@ -60,6 +60,14 @@ class RecordingStoreTest {
         assertTrue(store.items.value.all { it.lostFrames != null })
     }
 
+    @Test fun `a recording with many frames missing is marked and loses to a whole one`() {
+        val r = rec("a", file("a.mp3"))
+        assertFalse(r.gappy)
+        assertFalse(r.copy(lostFrames = 3).gappy)
+        assertTrue(r.copy(lostFrames = 341).gappy)
+        assertTrue(r.copy(lostFrames = 341).take().broken)
+    }
+
     @Test fun `prune forgets files deleted outside the app`() {
         val gone = file("gone.mp3")
         val store = RecordingStore(context)

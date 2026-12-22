@@ -48,10 +48,12 @@ class IcyDemuxTest {
         val d = IcyDemux(metaint = 4)
         val metas = mutableListOf<String>()
         val keep = { raw: ByteArray -> metas += String(raw).trimEnd('\u0000'); true }
-        val whole = byteArrayOf(1, 2, 3, 4, 0) + stream
-        try { d.feed(whole, 0, whole.size, { _, _, _ -> error("disk full") }, keep) } catch (_: IllegalStateException) { }
+        // the stream ends two bytes into the next piece of audio: two more and an empty block, then it repeats
+        try { d.feed(stream, 0, stream.size, { _, _, _ -> error("disk full") }, keep) } catch (_: IllegalStateException) { }
         val audio = ByteArrayOutputStream()
-        d.feed(stream, 0, stream.size, { b, o, n -> audio.write(b, o, n) }, keep)
+        val next = byteArrayOf(11, 12, 0) + stream
+        d.feed(next, 0, next.size, { b, o, n -> audio.write(b, o, n) }, keep)
+        assertArrayEquals(byteArrayOf(11, 12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10), audio.toByteArray())
         assertEquals(listOf("StreamTitle='A - B';", "StreamTitle='A - B';"), metas)
     }
 
