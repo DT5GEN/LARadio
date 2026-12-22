@@ -35,7 +35,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.CompositingStrategy
@@ -113,11 +112,12 @@ fun GlassOverlay(
     val session = remember(size, density) { if (size.width < 2) null else GlassSession(size.width / density, size.height / density) }
     val live = remember(session) { session?.let { LiveGlass(it.w, it.h) } }
     if (live != null) LiveGlassFrames(live, shown = picture != null || misty, frost, fog)
-    val light = mistLight(behind, misty, size, live)
+    var breathing by remember(session) { mutableStateOf(false) }
+    var listening by remember { mutableStateOf(false) }
+    val light = mistLight(behind, misty || listening || breathing, size, live)
     var wipeTick by remember { mutableIntStateOf(0) }
     var moveTick by remember { mutableIntStateOf(0) }
     val mask = remember(session, wipeTick) { session?.wipe?.takeIf { !it.isUntouched() }?.let(::maskOf) }
-    var listening by remember { mutableStateOf(false) }
     val frostNow by rememberUpdatedState(frost)
     val done by rememberUpdatedState(onWipeDone)
     val context = LocalContext.current
@@ -145,6 +145,7 @@ fun GlassOverlay(
             last = now
             if (step.wipe) wipeTick++
             if (step.crumbs || step.breath) moveTick++
+            breathing = s.breath.visible
             if (wiping && s.idle(SystemClock.uptimeMillis())) { done(); break }
             if (!wiping && !listening && !s.breath.visible && s.crumbs.isEmpty()) break
         }
@@ -183,12 +184,12 @@ fun GlassOverlay(
 
     // on the outermost box: only there Compose asks whether the touches also go to what lies under the glass
     Box((if (!wiping && live != null) Modifier.seesTouches(live) else Modifier).fillMaxSize()) {
-        if (light != null) {
+        if (light != null && misty) {
             // added to the screen: the droplets shine, they do not cover. What is wiped is cut out here too
             Box(
                 Modifier.fillMaxSize().graphicsLayer {
                     compositingStrategy = CompositingStrategy.Offscreen
-                    blendMode = BlendMode.Plus
+                    blendMode = MistBlend
                     alpha = Mist.strength(fog.value)
                 },
             ) {
@@ -198,6 +199,16 @@ fun GlassOverlay(
                     Canvas(Modifier.fillMaxSize().graphicsLayer()) { if (live.runTick >= 0) drawRunningDrops(live, water = false) }
                 }
                 if (mask != null && session != null) Canvas(Modifier.fillMaxSize().graphicsLayer()) { drawWiped(mask, session.wipe) }
+            }
+        }
+        if (light != null && breathing && session != null) {
+            // a breath is the same mist, only where it has reached
+            Box(Modifier.fillMaxSize().graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen; blendMode = MistBlend }) {
+                Canvas(Modifier.fillMaxSize().graphicsLayer()) { drawMist(light) }
+                Canvas(Modifier.fillMaxSize().graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen; blendMode = BlendMode.DstIn }) {
+                    if (moveTick >= 0) drawBreath(session.breath, Color.Black.copy(alpha = 0.6f))
+                }
+                if (mask != null) Canvas(Modifier.fillMaxSize().graphicsLayer()) { drawWiped(mask, session.wipe) }
             }
         }
         Box(
@@ -225,19 +236,7 @@ fun GlassOverlay(
         Canvas(Modifier.fillMaxSize().graphicsLayer()) {
             if (moveTick < 0) return@Canvas   // reads the tick: falling bits and the breath redraw this layer
             val s = session ?: return@Canvas
-            if (s.breath.visible) {
-                // a few soft overlapping blobs at the bottom edge: an uneven, natural fog of a breath
-                val r0 = s.breath.radius * this.size.width
-                for (k in 0 until 7) {
-                    val cx = this.size.width / 2 + kotlin.math.cos(k * 2.3f) * r0 * 0.35f
-                    val cy = this.size.height + kotlin.math.sin(k * 1.7f) * r0 * 0.12f - r0 * 0.15f
-                    val rr = (r0 * (0.7f + 0.3f * ((k * 37) % 10) / 10f)).coerceAtLeast(1f)
-                    drawCircle(
-                        Brush.radialGradient(listOf(Color(ICE).copy(alpha = 0.22f * s.breath.level), Color.Transparent), Offset(cx, cy), rr),
-                        radius = rr, center = Offset(cx, cy),
-                    )
-                }
-            }
+            if (s.breath.visible) drawBreath(s.breath, Color.Black.copy(alpha = Mist.DIM / 2))
             if (mask != null) drawWiped(mask, s.wipe)
             for (c in s.crumbs) {
                 val px = c.size * density

@@ -29,7 +29,7 @@ fun renderGlass(w: Int, h: Int, frost: Float, style: app.smradio.weather.FrostSt
         val y = j * cell.toFloat()
         val grain = ((i * 73856093) xor (j * 19349663)).let { ((it ushr 8) and 0xFFFF) / 65535f }
         val ice = app.smradio.weather.FrostCrystals.haze(x / scale, y / scale, wDp, hDp, frost, style, grain)
-        val a = ice.coerceIn(0f, app.smradio.weather.FrostPattern.MAX_ALPHA)
+        val a = ice.coerceIn(0f, app.smradio.weather.FrostCrystals.MAX_ALPHA)
         px[j * cols + i] = ((a * 255).toInt() shl 24) or (ICE and 0xFFFFFF)
     }
     val haze = android.graphics.Bitmap.createBitmap(px, cols, rows, android.graphics.Bitmap.Config.ARGB_8888)
