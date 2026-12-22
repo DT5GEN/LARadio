@@ -1,5 +1,6 @@
 package app.smradio.ui
 
+import android.graphics.Bitmap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -11,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -37,10 +39,10 @@ class GlassOverlayTest {
     @get:Rule val compose = createComposeRule()
     private var clicks = 0
 
-    private fun show(glass: Glass, screen: Color = Color.Black) {
+    private fun show(glass: Glass, screen: Color = Color.Black, shoot: () -> Bitmap = { solid(screen) }) {
         compose.mainClock.autoAdvance = false
         compose.setContent {
-            val behind = remember { BehindGlass() }
+            val behind = remember { BehindGlass().apply { this.shoot = { shoot() } } }
             Box(Modifier.fillMaxSize().testTag("all")) {
                 Box(Modifier.fillMaxSize().behindGlass(behind).background(screen)) {
                     Box(Modifier.align(Alignment.Center).size(120.dp).testTag("button").clickable { clicks++ })
@@ -49,8 +51,16 @@ class GlassOverlayTest {
             }
         }
         // the pictures are worked out on another thread; the mist comes slowly
-        repeat(40) { run(Mist.GROW_MS / 30); Thread.sleep(25) }
+        repeat(40) {
+            run(Mist.GROW_MS / 30)
+            // nothing is drawn here unless asked for, and the glass sees only what has been drawn
+            if (it == 5) light()
+            Thread.sleep(25)
+        }
     }
+
+    /** Robolectric takes no pictures of layers (they come out empty): the screen here is of one colour anyway */
+    private fun solid(c: Color) = Bitmap.createBitmap(90, 160, Bitmap.Config.ARGB_8888).apply { eraseColor(c.toArgb()) }
 
     private fun run(ms: Int) = repeat(ms / 16 + 1) { compose.mainClock.advanceTimeByFrame(); compose.waitForIdle() }
 
@@ -76,6 +86,11 @@ class GlassOverlayTest {
         show(Glass(0f, 0.8f), Color(0xFF004000))
         val added = light() - 64
         assertTrue("green $added, red ${light(16)}", added > light(16) + 6)
+    }
+
+    @Test fun `without a picture of the screen the mist is still there`() {
+        show(Glass(0f, 0.8f), shoot = { error("no picture") })
+        assertTrue("${light()}", light() in 9.0..26.0)
     }
 
     @Test fun `a touch goes to the button under the glass and wipes the mist`() {

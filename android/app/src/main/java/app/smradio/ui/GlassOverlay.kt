@@ -1,7 +1,6 @@
 package app.smradio.ui
 
 import android.Manifest
-import android.animation.ValueAnimator
 import android.content.pm.PackageManager
 import android.os.SystemClock
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -23,6 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -42,6 +42,7 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
@@ -58,6 +59,7 @@ import app.smradio.weather.FrostStyle
 import app.smradio.weather.Glass
 import app.smradio.weather.GlassSession
 import app.smradio.weather.GlassWipe
+import app.smradio.weather.Mist
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -70,10 +72,11 @@ internal fun maskOf(w: GlassWipe): ImageBitmap {
 }
 
 /**
- * The weather glass over the whole app: frost growing from the edges and fog. Its pictures are worked out once per
- * change (not every frame: the equalizer under it moves all the time), at half the screen resolution and scaled up
- * smoothly. Grows and melts slowly (5 s, redrawn in 5 % steps). Over them live the marks of the finger and the
- * running drops ([LiveGlass]).
+ * The weather glass over the whole app: frost growing from the edges and mist. The pictures of the frost are worked
+ * out once per change (not every frame: the equalizer under it moves all the time), at half the screen resolution and
+ * scaled up smoothly; it grows and melts in 5 s, redrawn in 5 % steps. The mist ([Mist]) is a layer of light added to
+ * the screen: it only gets more or less transparent, slowly. It is lit by what lies [behind] the glass. Over them live
+ * the marks of the finger and the running drops ([LiveGlass]).
  *
  * [wiping] (a tap on the weather corner) opens the "glass" mode: touches go to the glass, "breathe" listens to
  * [breathListener] for a few seconds (asks for the microphone the first time). What happens is decided by
@@ -88,26 +91,29 @@ fun GlassOverlay(
     wiping: Boolean = false,
     onWipeDone: () -> Unit = {},
     breathListener: BreathListener? = null,
+    behind: BehindGlass? = null,
 ) {
     val frost by animateFloatAsState(glass.frost, tween(5000), label = "frost")
-    val fog by animateFloatAsState(glass.fog, tween(5000), label = "fog")
+    // read only where it is drawn: fifteen seconds of new values must not recompose the glass
+    val fog = animateFloatAsState(glass.fog, tween(Mist.GROW_MS), label = "fog")
+    val misty by remember { derivedStateOf { fog.value > 0.005f } }
     var size by remember { mutableStateOf(IntSize.Zero) }
     val qFrost = (frost * 20).roundToInt() / 20f
-    val qFog = (fog * 20).roundToInt() / 20f
     val density = LocalDensity.current.density
     var picture by remember { mutableStateOf<GlassPicture?>(null) }
-    LaunchedEffect(size, qFrost, qFog, style, density) {
+    LaunchedEffect(size, qFrost, style, density) {
         if (size.width < 2 || size.height < 2) return@LaunchedEffect
-        if (qFrost < 0.01f && qFog < 0.01f) { picture = null; return@LaunchedEffect }
+        if (qFrost < 0.01f) { picture = null; return@LaunchedEffect }
         picture = withContext(Dispatchers.Default) {
-            renderGlass(size.width / 2, size.height / 2, qFrost, qFog, style, density / 2, live = ValueAnimator.areAnimatorsEnabled())
+            renderGlass(size.width / 2, size.height / 2, qFrost, style, density / 2)
         }
     }
 
     // the glass mode; kept while the glass stays the same size
     val session = remember(size, density) { if (size.width < 2) null else GlassSession(size.width / density, size.height / density) }
     val live = remember(session) { session?.let { LiveGlass(it.w, it.h) } }
-    if (live != null) LiveGlassFrames(live, shown = picture != null, frost, fog)
+    if (live != null) LiveGlassFrames(live, shown = picture != null || misty, frost, fog)
+    val light = mistLight(behind, misty, size, live)
     var wipeTick by remember { mutableIntStateOf(0) }
     var moveTick by remember { mutableIntStateOf(0) }
     val mask = remember(session, wipeTick) { session?.wipe?.takeIf { !it.isUntouched() }?.let(::maskOf) }
@@ -154,7 +160,7 @@ fun GlassOverlay(
         }
     }
     // measured even while there is nothing to show: without a size there would never be a picture
-    if (picture == null && !wiping && session?.breath?.visible != true) {
+    if (picture == null && !misty && !wiping && session?.breath?.visible != true) {
         Box(Modifier.fillMaxSize().onSizeChanged { size = it })
         return
     }
@@ -177,6 +183,23 @@ fun GlassOverlay(
 
     // on the outermost box: only there Compose asks whether the touches also go to what lies under the glass
     Box((if (!wiping && live != null) Modifier.seesTouches(live) else Modifier).fillMaxSize()) {
+        if (light != null) {
+            // added to the screen: the droplets shine, they do not cover. What is wiped is cut out here too
+            Box(
+                Modifier.fillMaxSize().graphicsLayer {
+                    compositingStrategy = CompositingStrategy.Offscreen
+                    blendMode = BlendMode.Plus
+                    alpha = Mist.strength(fog.value)
+                },
+            ) {
+                Canvas(Modifier.fillMaxSize().graphicsLayer()) { drawMist(light) }
+                if (live != null) {
+                    Canvas(Modifier.fillMaxSize().graphicsLayer()) { if (live.stillTick >= 0) drawStillGlass(live, water = false) }
+                    Canvas(Modifier.fillMaxSize().graphicsLayer()) { if (live.runTick >= 0) drawRunningDrops(live, water = false) }
+                }
+                if (mask != null && session != null) Canvas(Modifier.fillMaxSize().graphicsLayer()) { drawWiped(mask, session.wipe) }
+            }
+        }
         Box(
             Modifier.fillMaxSize()
                 .onSizeChanged { size = it }
@@ -186,6 +209,7 @@ fun GlassOverlay(
         ) {
         // a layer for each pace: what moves does not redraw what stands still
         val smooth = FilterQuality.Medium
+        if (misty) Canvas(Modifier.fillMaxSize().graphicsLayer { alpha = Mist.strength(fog.value) }) { drawRect(Color.Black.copy(alpha = Mist.DIM)) }
         Canvas(Modifier.fillMaxSize().graphicsLayer()) {
             val dst = IntSize(this.size.width.toInt(), this.size.height.toInt())
             picture?.let { p ->
@@ -194,9 +218,9 @@ fun GlassOverlay(
                 drawImage(p.lines, dstSize = dst, filterQuality = smooth)
             }
         }
-        if (live != null && picture != null) {
-            Canvas(Modifier.fillMaxSize().graphicsLayer()) { if (live.stillTick >= 0) drawStillGlass(live) }
-            Canvas(Modifier.fillMaxSize().graphicsLayer()) { if (live.runTick >= 0) drawRunningDrops(live) }
+        if (live != null && (picture != null || misty)) {
+            Canvas(Modifier.fillMaxSize().graphicsLayer()) { if (live.stillTick >= 0) drawStillGlass(live, water = true) }
+            Canvas(Modifier.fillMaxSize().graphicsLayer()) { if (live.runTick >= 0) drawRunningDrops(live, water = true) }
         }
         Canvas(Modifier.fillMaxSize().graphicsLayer()) {
             if (moveTick < 0) return@Canvas   // reads the tick: falling bits and the breath redraw this layer
@@ -214,10 +238,7 @@ fun GlassOverlay(
                     )
                 }
             }
-            if (mask != null) {
-                val md = IntSize((s.wipe.cols * s.wipe.cell * density).toInt(), (s.wipe.rows * s.wipe.cell * density).toInt())
-                drawImage(mask, dstSize = md, filterQuality = smooth, blendMode = BlendMode.DstOut)
-            }
+            if (mask != null) drawWiped(mask, s.wipe)
             for (c in s.crumbs) {
                 val px = c.size * density
                 drawRect(Color(ICE).copy(alpha = (c.life * 0.9f).coerceIn(0f, 1f)), Offset(c.x * density, c.y * density), Size(px, px))
@@ -248,6 +269,12 @@ fun GlassOverlay(
             }
         }
     }
+}
+
+/** Cuts the wiped places out of the layer. */
+internal fun DrawScope.drawWiped(mask: ImageBitmap, w: GlassWipe) {
+    val size = IntSize((w.cols * w.cell * density).toInt(), (w.rows * w.cell * density).toInt())
+    drawImage(mask, dstSize = size, filterQuality = FilterQuality.Medium, blendMode = BlendMode.DstOut)
 }
 
 private const val LISTEN_MS = 6_000L

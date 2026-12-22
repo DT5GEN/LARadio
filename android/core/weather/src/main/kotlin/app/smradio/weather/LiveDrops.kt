@@ -5,7 +5,7 @@ import kotlin.math.cbrt
 import kotlin.math.hypot
 
 /**
- * The living drops of a fogged glass, over the still mist of [FogDrops]: they grow slowly, those that touch become
+ * The few living drops of a fogged glass, over the still suspension of [Mist]: they grow slowly, those that touch become
  * one, and every [GAP_MIN_MS]..[GAP_MAX_MS] the heaviest runs down — unevenly, taking the drops in its way — and
  * leaves a clear track with beads, which mists over in [TRAIL_MS]. Down is the lower edge of the screen. Units are
  * dp and milliseconds. Only a running drop needs smooth frames ([moving]); otherwise a step in [SLOW_MS] is enough.
@@ -156,11 +156,11 @@ class LiveDrops(private val w: Float, private val h: Float, private val random: 
         const val MIN_FOG = 0.1f
         const val SLOW_MS = 1_000L
         const val MAX = 90
-        const val GAP_MIN_MS = 10_000f
-        const val GAP_MAX_MS = 20_000f
-        const val TRAIL_MS = 28_000f
+        const val GAP_MIN_MS = 25_000f
+        const val GAP_MAX_MS = 50_000f
+        const val TRAIL_MS = 90_000f
         /** drops on a glass misted through and through */
-        private const val FULL = 60
+        private const val FULL = 16
         /** dp per second */
         private const val GROW = 0.05f
         private const val REST_R = 3.6f
