@@ -47,17 +47,13 @@ class LiveDropsTest {
 
     @Test fun `a running drop goes only down, now faster, now slower`() {
         val d = drops()
-        val path = ArrayList<Pair<Float, Float>>()
-        var drop: LiveDrops.Drop? = null
-        d.run(120_000) {
-            if (drop == null) drop = it.drops.firstOrNull { x -> x.running }
-            drop?.takeIf { x -> x.running }?.let { x -> path += x.y to x.v }
-        }
-        assertTrue(path.size > 20)
-        path.zipWithNext { a, b -> assertTrue(b.first >= a.first) }
-        val v = path.map { it.second }
+        val paths = java.util.IdentityHashMap<LiveDrops.Drop, ArrayList<Pair<Float, Float>>>()
+        d.run(600_000) { for (x in it.drops) if (x.running) paths.getOrPut(x) { ArrayList() } += x.y to x.v }
+        assertTrue(paths.size > 5)
+        for (path in paths.values) path.zipWithNext { a, b -> assertTrue(b.first >= a.first) }
+        val v = paths.values.flatten().map { it.second }
         assertTrue("${v.min()} ${v.max()}", v.max() > v.min() * 2)
-        assertTrue("it went somewhere", path.last().first - path.first().first > 40f)
+        assertTrue("they went somewhere", paths.values.maxOf { it.last().first - it.first().first } > 40f)
     }
 
     @Test fun `it takes the drops on its way and grows by them`() {

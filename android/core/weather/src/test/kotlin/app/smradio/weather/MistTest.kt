@@ -51,7 +51,7 @@ class MistTest {
     @Test fun `over black the mist is almost black`() {
         val m = Mist.light(screen { _, _ -> 0xFF000000.toInt() }, cols, rows, cellDp = 8f)
         // what is added to the screen where the grain is 1
-        for (c in m) assertTrue("${g(c)}", g(c) * Mist.GRAIN_MAX / 255f in 0.04f..0.08f)
+        for (c in m) assertTrue("${g(c)}", g(c) / 255f / Mist.GRAIN_MAX in 0.04f..0.08f)
     }
 
     @Test fun `by a green button the mist is green, far from it is not`() {
