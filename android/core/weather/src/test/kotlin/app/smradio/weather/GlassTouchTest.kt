@@ -29,12 +29,12 @@ class GlassTouchTest {
         for (y in listOf(200f, 240f, 300f, 340f)) assertTrue("$y", g.marks.clearAt(100f, y) > 0.8f)
     }
 
-    @Test fun `the spot mists over again in twenty to forty seconds`() {
+    @Test fun `the spot mists over again in about a minute and a half`() {
         g.down(100f, 200f, fog = 0.8f)
         g.up()
-        g.frame(18_000, 0f, 0.8f)
+        g.frame(60_000, 0f, 0.8f)
         assertTrue("still seen", g.marks.clearAt(100f, 200f) > 0.15f)
-        g.frame(22_000, 0f, 0.8f)
+        g.frame(35_000, 0f, 0.8f)
         assertTrue(g.marks.isUntouched())
     }
 
@@ -74,7 +74,7 @@ class GlassTouchTest {
         assertTrue(g.busy)
         g.up()
         assertTrue("mists over", g.busy)
-        g.frame(60_000, 0f, 0.8f)
+        g.frame(100_000, 0f, 0.8f)
         assertFalse(g.busy)
     }
 }

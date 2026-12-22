@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -18,6 +19,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import app.smradio.weather.FrostStyle
 import app.smradio.weather.Glass
+import app.smradio.weather.Mist
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -35,31 +37,45 @@ class GlassOverlayTest {
     @get:Rule val compose = createComposeRule()
     private var clicks = 0
 
-    private fun show(glass: Glass) {
+    private fun show(glass: Glass, screen: Color = Color.Black) {
         compose.mainClock.autoAdvance = false
         compose.setContent {
-            Box(Modifier.fillMaxSize().background(Color.Black).testTag("all")) {
-                Box(Modifier.align(Alignment.Center).size(120.dp).testTag("button").clickable { clicks++ })
-                GlassOverlay(glass, FrostStyle.AUTO)
+            val behind = remember { BehindGlass() }
+            Box(Modifier.fillMaxSize().testTag("all")) {
+                Box(Modifier.fillMaxSize().behindGlass(behind).background(screen)) {
+                    Box(Modifier.align(Alignment.Center).size(120.dp).testTag("button").clickable { clicks++ })
+                }
+                GlassOverlay(glass, FrostStyle.AUTO, behind = behind)
             }
         }
-        // the picture is worked out on another thread
-        repeat(40) { run(100); Thread.sleep(25) }
+        // the pictures are worked out on another thread; the mist comes slowly
+        repeat(40) { run(Mist.GROW_MS / 30); Thread.sleep(25) }
     }
 
     private fun run(ms: Int) = repeat(ms / 16 + 1) { compose.mainClock.advanceTimeByFrame(); compose.waitForIdle() }
 
-    /** how light the glass is around the middle of the screen, where the finger goes */
-    private fun light(): Double {
+    /** how light the glass is around the middle of the screen, where the finger goes: green, or the channel at [shift] */
+    private fun light(shift: Int = 8): Double {
         val b = compose.onNodeWithTag("all").captureToImage().asAndroidBitmap()
         var sum = 0L
-        for (y in 314..326) for (x in 174..186) sum += b.getPixel(x, y) shr 8 and 0xFF
+        for (y in 314..326) for (x in 174..186) sum += b.getPixel(x, y) shr shift and 0xFF
         return sum / 169.0
     }
 
     @Test fun `the glass is seen without opening its mode`() {
         show(Glass(0f, 0.8f))
-        assertTrue("${light()}", light() > 15)
+        assertTrue("${light()}", light() > 9)
+    }
+
+    @Test fun `over a black screen the mist is almost black`() {
+        show(Glass(0f, 0.8f))
+        assertTrue("${light()}", light() < 26)
+    }
+
+    @Test fun `the mist shines with what is behind it`() {
+        show(Glass(0f, 0.8f), Color(0xFF004000))
+        val added = light() - 64
+        assertTrue("green $added, red ${light(16)}", added > light(16) + 6)
     }
 
     @Test fun `a touch goes to the button under the glass and wipes the mist`() {

@@ -37,11 +37,11 @@ class LiveDropsTest {
         assertTrue(d.drops.sumOf { it.r.toDouble() } / d.drops.size > before)
     }
 
-    @Test fun `one or two run down in ten to twenty seconds`() {
+    @Test fun `now and then one runs down, not oftener than twice a minute`() {
         for (seed in 1L..5L) {
             val d = drops(seed)
             d.run(300_000)
-            assertTrue("seed $seed: ${d.runs} in five minutes", d.runs in 14..45)
+            assertTrue("seed $seed: ${d.runs} in five minutes", d.runs in 5..12)
         }
     }
 
@@ -81,7 +81,7 @@ class LiveDropsTest {
         assertTrue(clear > 0.3f)
         d.run(10_000)
         assertTrue(t.clear < clear || t !in d.trails)
-        d.run(60_000)
+        d.run(100_000)
         assertFalse(t in d.trails)
         assertTrue("beads", d.beads > 0)
     }
@@ -92,6 +92,12 @@ class LiveDropsTest {
             assertTrue(it.drops.size <= LiveDrops.MAX)
             assertTrue(it.trails.size <= 12)
         }
+    }
+
+    @Test fun `on a thick fog there are only a few of them`() {
+        val d = drops()
+        d.step(33)
+        assertTrue("${d.drops.size}", d.drops.size in 6..20)
     }
 
     @Test fun `when the fog goes, so do they`() {
