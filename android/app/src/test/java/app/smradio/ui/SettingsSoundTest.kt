@@ -31,6 +31,7 @@ import org.robolectric.annotation.Config
 class SettingsSoundTest {
     @get:Rule val compose = createComposeRule()
     private var mode by mutableStateOf(OtherAudio.Mode.of(null))
+    private var afterMusic by mutableStateOf(true)
     private var icon by mutableStateOf(AppIcon.SUNSET)
     private var weather by mutableStateOf(WeatherUi(true, City("Kyiv", "UA", 50.0, 30.0), 30, glassOn = false))
 
@@ -38,7 +39,7 @@ class SettingsSoundTest {
         SettingsScreen(
             settings = Settings(), sleepEnd = null, onQuality = {}, onBuffer = {}, onSleep = {}, onCrt = {}, onRecMode = {}, scan = ScanState(),
             onHealthScan = {}, onHideDead = {}, onScanNow = {}, onStopScan = {}, onDebug = {}, onOpenLog = {}, onShareLog = {}, onCountries = {},
-            onAdmin = {}, onBack = {}, otherAudio = mode, onOtherAudio = { mode = it }, icon = icon, onIcon = { icon = it },
+            onAdmin = {}, onBack = {}, otherAudio = mode, onOtherAudio = { mode = it }, afterMusic = afterMusic, onAfterMusic = { afterMusic = it }, icon = icon, onIcon = { icon = it },
             weather = { WeatherSettings(weather, {}, {}, {}, {}, onGlass = { weather = weather.copy(glassOn = it) }) },
         )
     }
@@ -58,6 +59,18 @@ class SettingsSoundTest {
         assertEquals(OtherAudio.Mode.DUCK_QUIET, mode)
         compose.onNodeWithText("ПАУЗА").performScrollTo().performClick()
         assertEquals(OtherAudio.Mode.PAUSE, mode)
+    }
+
+    @Test fun `after music and YouTube - go on or wait, only where the radio steps back at all`() {
+        settings()
+        compose.onNodeWithText("ПОСЛЕ МУЗЫКИ И YOUTUBE").performScrollTo()
+        compose.onNodeWithText("ЖДАТЬ НАЖАТИЯ").performScrollTo().performClick()
+        assertEquals(false, afterMusic)
+        compose.onNodeWithText("ПРОДОЛЖАТЬ").performScrollTo().performClick()
+        assertEquals(true, afterMusic)
+        for (t in listOf("ПРОДОЛЖАТЬ", "ЖДАТЬ НАЖАТИЯ")) assertTrue(t, bounds(t).let { it.left >= 0.dp && it.right <= 360.dp })
+        compose.onNodeWithText("НЕ ТРОГАТЬ").performScrollTo().performClick()
+        compose.onNodeWithText("ПОСЛЕ МУЗЫКИ И YOUTUBE").assertDoesNotExist()
     }
 
     @Test fun `the hidden menu has it no more`() {
