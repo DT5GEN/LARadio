@@ -32,7 +32,9 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -41,11 +43,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.smradio.R
 import app.smradio.playback.LiveDelay
 import app.smradio.playback.rec.RecPlayState
 import app.smradio.playback.rec.RecState
@@ -61,7 +66,7 @@ internal fun MiniPlayer(
     onRecStop: () -> Unit,
     onToggle: () -> Unit,
     onGoLive: (() -> Unit)?,
-    /** play held 2.5 s: the radio is switched off (D-153) */
+    /** play held long: the radio is switched off (D-153) */
     onPowerOff: (() -> Unit)? = null,
     onPrev: () -> Unit,
     onNext: () -> Unit,
@@ -88,6 +93,7 @@ internal fun MiniPlayer(
     val txt: (@Composable () -> Unit)? = if (lyricsReady) ({ TxtTag(lyricsSynced, onLyrics) }) else null
     // station, track and the info line scroll one after another
     val lines = rememberMarqueeSequence(if (recPlay.id != null) 2 else 3)
+    val held = rememberPlayHeld(ui)
     Box(Modifier.fillMaxWidth().background(Panel).border(BorderStroke(1.dp, Line)).navigationBarsPadding()) {
     Column(
         Modifier
@@ -103,12 +109,20 @@ internal fun MiniPlayer(
         } else {
             InfoLine(ui.info.asString(), bufferedSec, sleepEnd, rec, onRec, eqOn, onEq, onCancelArm, lines, onStopBackground, txt, scheduled)
         }
-        if (debug) {
-            LogConsole(Modifier.fillMaxWidth().height(100.dp).padding(bottom = 8.dp), onLog)
-        } else SegmentBars(
-            active = ui.isPlaying,
-            modifier = Modifier.fillMaxWidth().height(56.dp).padding(bottom = 8.dp),
-        )
+        Box {
+            if (debug) {
+                LogConsole(Modifier.fillMaxWidth().height(100.dp).padding(bottom = 8.dp), onLog)
+            } else SegmentBars(
+                active = ui.isPlaying,
+                modifier = Modifier.fillMaxWidth().height(56.dp).padding(bottom = 8.dp),
+            )
+            // over the bars: the finger covers the button, and nothing moves for these words
+            held.text()?.let {
+                Box(Modifier.matchParentSize().padding(bottom = 8.dp).background(Panel), contentAlignment = Alignment.Center) {
+                    Text(it, color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 14.sp, textAlign = TextAlign.Center)
+                }
+            }
+        }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(10.dp).clip(CircleShape).background(lampColor(ui)))
             Spacer(Modifier.width(10.dp))
@@ -139,7 +153,7 @@ internal fun MiniPlayer(
                 )
             }
             PlayerButton("⏮", onPrev)
-            PlayButton(ui, onToggle, onGoLive, onPowerOff)
+            PlayButton(ui, onToggle, onGoLive, onPowerOff, held)
             PlayerButton("⏭", onNext)
         }
         if (ui.failed) {
@@ -282,16 +296,46 @@ internal fun PlayerButton(label: String, onClick: () -> Unit, big: Boolean = fal
 }
 
 /**
- * ▶/⏸ of the radio. Hold 1 s: back to the live broadcast; hold on to 2.5 s: switch the radio off (D-153) — the
- * button goes dark with OFF on it, a tap switches the radio on again.
+ * What the player says while ▶ is held and right after (D-198): "live, hold on to switch off", then "switched off"
+ * until the radio is on again. A radio put back after a restart is off too, but nobody has just held it: no words.
+ */
+internal class PlayHeld {
+    enum class Step { NONE, LIVE, OFF }
+
+    var step by mutableStateOf(Step.NONE)
+
+    @Composable fun text(): String? = when (step) {
+        Step.NONE -> null
+        Step.LIVE -> stringResource(R.string.hold_live_step)
+        Step.OFF -> stringResource(R.string.hold_off_step)
+    }
+}
+
+@Composable
+internal fun rememberPlayHeld(ui: PlayerUi): PlayHeld {
+    val held = remember { PlayHeld() }
+    LaunchedEffect(ui.off, ui.stationId) { if (!ui.off && held.step == PlayHeld.Step.OFF) held.step = PlayHeld.Step.NONE }
+    return held
+}
+
+/**
+ * ▶/⏸ of the radio. Hold 1 s: back to the live broadcast, if the sound is behind it; hold on for 3 s more (2.5 s in
+ * all on the air): switch the radio off (D-153, D-198) — the button goes dark with OFF on it, a tap switches the
+ * radio on again.
  */
 @Composable
-internal fun PlayButton(ui: PlayerUi, onToggle: () -> Unit, onGoLive: (() -> Unit)?, onPowerOff: (() -> Unit)?) {
+internal fun PlayButton(ui: PlayerUi, onToggle: () -> Unit, onGoLive: (() -> Unit)?, onPowerOff: (() -> Unit)?, held: PlayHeld = PlayHeld()) {
     if (!ui.off) {
+        val off = onPowerOff?.let { switchOff -> { switchOff(); held.step = PlayHeld.Step.OFF } }
+        val isBehind by rememberUpdatedState(behind(ui))
         val label = if (ui.isPlaying || ui.buffering || ui.reconnecting || ui.offline) "⏸" else "▶"
         Box(
             Modifier.size(52.dp).clip(CircleShape).background(Lit)
-                .then(if (onGoLive != null) Modifier.tapOrHold(onGoLive, onLongHold = onPowerOff, onTap = onToggle) else Modifier.clickable(onClick = onToggle)),
+                .then(if (onGoLive != null) Modifier.tapOrHold(
+                    onGoLive, onLongHold = off, canHold = { isBehind },
+                    onHolding = { on -> if (on) held.step = PlayHeld.Step.LIVE else if (held.step == PlayHeld.Step.LIVE) held.step = PlayHeld.Step.NONE },
+                    onTap = onToggle,
+                ) else Modifier.clickable(onClick = onToggle)),
             contentAlignment = Alignment.Center,
         ) {
             Text(label, color = Bg, fontSize = 22.sp)

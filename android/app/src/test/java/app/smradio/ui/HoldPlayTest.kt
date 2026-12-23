@@ -48,6 +48,12 @@ class HoldPlayTest {
         pass(300)
     }
 
+    /** the player reports a change from outside; the frame after the next one shows it */
+    private fun become(next: PlayerUi) {
+        compose.runOnIdle { ui = next }
+        repeat(3) { compose.waitForIdle(); pass(50) }
+    }
+
     private fun pass(ms: Long) = compose.mainClock.advanceTimeBy(ms)
     private fun has(text: String) = compose.onAllNodesWithText(text, substring = true, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
     private fun press(label: String = "▶") = compose.onAllNodesWithText(label, useUnmergedTree = true).onFirst().performTouchInput { down(center) }
@@ -112,14 +118,12 @@ class HoldPlayTest {
         ui = ui.copy(off = true, behindSec = 0)
         show()
         assertFalse(has("РАДИО ВЫКЛ"))
-        ui = ui.copy(off = false, behindSec = 743)
-        pass(100)
+        become(ui.copy(off = false, behindSec = 743))
         press()
         pass(4_300)
         release()
         assertTrue(has("РАДИО ВЫКЛ"))
-        ui = ui.copy(off = false, isPlaying = true)
-        pass(200)
+        become(ui.copy(off = false, isPlaying = true))
         assertFalse(has("РАДИО ВЫКЛ"))
     }
 

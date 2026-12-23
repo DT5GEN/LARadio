@@ -82,6 +82,7 @@ class OtherAudioWatcher(
             OtherAudio.Action.RESUME -> { DebugLog.i("Audio", "запись с микрофона закончилась — радио снова играет"); resume() }
             else -> Unit
         }
+        sayRefusal()
     }
 
     /**
@@ -102,6 +103,7 @@ class OtherAudioWatcher(
     /** The player was told to play: by the listener, unless the watcher did it. Sounds already there are no reason to pause. */
     fun played() {
         if (resuming) return
+        if (logic.expecting) DebugLog.i("Audio", "нажато ▶ — радио больше не ждёт конца чужого звука")
         val others = foreign()?.size ?: return
         logic.onUserPlay(others)
         // quieter because of a sound the listener has now agreed to: back to full volume
@@ -111,7 +113,7 @@ class OtherAudioWatcher(
 
     /** The listener pressed pause. The radio is silent already when it waits, so the player itself reports nothing. */
     fun pausedByListener() {
-        if (logic.waiting || logic.checkAt != null) DebugLog.i("Audio", "нажата пауза — радио больше не ждёт конца чужого звука")
+        if (logic.expecting) DebugLog.i("Audio", "нажата пауза — радио больше не ждёт конца чужого звука")
         logic.onUserPause()
         handler.removeCallbacks(check)
         handler.postDelayed(check, SETTLE_MS)
@@ -121,6 +123,8 @@ class OtherAudioWatcher(
         val why = when (logic.takeRefusal() ?: return) {
             OtherAudio.Refusal.TOO_LATE -> "прошло больше 10 минут"
             OtherAudio.Refusal.PRESS_ONLY -> "это музыка, выбрано «ждать нажатия»"
+            OtherAudio.Refusal.NOT_HEARD -> "за 15 с после потери фокуса чужого звука не было, этот звук — уже другой"
+            OtherAudio.Refusal.LEFT_ALONE -> "выбрано «не трогать»"
             OtherAudio.Refusal.TAKEN_AGAIN -> "перехваты: звук забирали сразу после возврата"
         }
         DebugLog.i("Audio", "радио само не продолжит: $why")

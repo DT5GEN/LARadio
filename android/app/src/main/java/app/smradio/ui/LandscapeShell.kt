@@ -64,6 +64,7 @@ internal fun LandscapeShell(
     weather: (@Composable () -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
+    val held = rememberPlayHeld(ui)
     Column(Modifier.fillMaxSize().background(Bg).displayCutoutPadding().navigationBarsPadding()) {
         Row(Modifier.weight(1f).fillMaxWidth()) {
             Box(Modifier.weight(3f).fillMaxHeight()) { content() }
@@ -85,7 +86,7 @@ internal fun LandscapeShell(
                 }
                 Row(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 2.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
                     PlayerButton("⏮", onPrev)
-                    PlayButton(ui, onToggle, onGoLive, onPowerOff)
+                    PlayButton(ui, onToggle, onGoLive, onPowerOff, held)
                     PlayerButton("⏭", onNext)
                 }
             }
@@ -105,8 +106,8 @@ internal fun LandscapeShell(
                     LyricsTag(lyricsReady, lyricsSynced, onLyrics)
                     Spacer(Modifier.width(10.dp))
                     MarqueeText(
-                        if (rec.recording) T.recording(clock(rec.seconds)) + (rec.title?.let { "  $it" } ?: "") else rec.message?.asString() ?: statusText(ui),
-                        color = if (ui.failed || rec.recording) ErrorRed else Lit, fontFamily = FontFamily.Monospace, fontSize = 12.sp, modifier = Modifier.weight(1f),
+                        held.text() ?: if (rec.recording) T.recording(clock(rec.seconds)) + (rec.title?.let { "  $it" } ?: "") else rec.message?.asString() ?: statusText(ui),
+                        color = if (held.step != PlayHeld.Step.NONE) Sand else if (ui.failed || rec.recording) ErrorRed else Lit, fontFamily = FontFamily.Monospace, fontSize = 12.sp, modifier = Modifier.weight(1f),
                         sequence = lines, slot = 1,
                     )
                     if (ui.failed) {
