@@ -14,6 +14,7 @@ import app.smradio.data.ProxyConfig
 import app.smradio.data.ScanState
 import app.smradio.data.Settings
 import app.smradio.playback.OtherAudio
+import app.smradio.skins.AppIcon
 import app.smradio.text.UiText
 import app.smradio.weather.City
 import org.junit.Assert.assertEquals
@@ -30,13 +31,14 @@ import org.robolectric.annotation.Config
 class SettingsSoundTest {
     @get:Rule val compose = createComposeRule()
     private var mode by mutableStateOf(OtherAudio.Mode.of(null))
+    private var icon by mutableStateOf(AppIcon.SUNSET)
     private var weather by mutableStateOf(WeatherUi(true, City("Kyiv", "UA", 50.0, 30.0), 30, glassOn = false))
 
     private fun settings() = compose.setContent {
         SettingsScreen(
             settings = Settings(), sleepEnd = null, onQuality = {}, onBuffer = {}, onSleep = {}, onCrt = {}, onRecMode = {}, scan = ScanState(),
             onHealthScan = {}, onHideDead = {}, onScanNow = {}, onStopScan = {}, onDebug = {}, onOpenLog = {}, onShareLog = {}, onCountries = {},
-            onAdmin = {}, onBack = {}, otherAudio = mode, onOtherAudio = { mode = it },
+            onAdmin = {}, onBack = {}, otherAudio = mode, onOtherAudio = { mode = it }, icon = icon, onIcon = { icon = it },
             weather = { WeatherSettings(weather, {}, {}, {}, {}, onGlass = { weather = weather.copy(glassOn = it) }) },
         )
     }
@@ -76,5 +78,15 @@ class SettingsSoundTest {
         // the first "ВКЛ" switches the weather itself
         compose.onNodeWithText("ВКЛ").performScrollTo().performClick()
         assertTrue(weather.glassOn)
+    }
+
+    @Test fun `the icon is chosen by hand, the time of day is not offered`() {
+        settings()
+        compose.onNodeWithText("ИКОНКА").performScrollTo()
+        compose.onNodeWithText("НОЧЬ").performScrollTo().performClick()
+        assertEquals(AppIcon.NIGHT, icon)
+        compose.onNodeWithText("ЗАКАТ").performScrollTo().performClick()
+        assertEquals(AppIcon.SUNSET, icon)
+        assertTrue(compose.onAllNodesWithText("СУТОК", substring = true).fetchSemanticsNodes().isEmpty())
     }
 }
