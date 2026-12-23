@@ -42,7 +42,7 @@ class HeaderPhotosScreenTest {
 
     @Test fun `a polaroid whose file is gone is not drawn`() {
         val shown = listOf(photo("Pier", onDisk = true), photo("Canals", onDisk = false))
-        compose.setContent { HomeHeader({}, {}, {}, {}, header = HeaderSkinUi(HeaderSkin.POLAROID, shown = shown)) }
+        compose.setContent { HomeHeader({}, {}, {}, header = HeaderSkinUi(HeaderSkin.POLAROID, shown = shown)) }
         compose.waitUntil(5_000) { count("Pier") == 1 }
         assertEquals(0, count("Canals"))
     }

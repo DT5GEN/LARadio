@@ -50,6 +50,14 @@ class SettingsViewModelTest {
         assertEquals(false, settings.settings.value.bigLyrics)
     }
 
+    @Test fun `the CRT disturbances and the way to the countries are as before until chosen`() {
+        assertEquals(listOf(null, null, true), vm.settings.value.let { listOf(it.crtBand, it.crtJumps, it.countriesButton) })
+        vm.setCrtBand(false)
+        vm.setCrtJumps(true)
+        vm.setCountriesButton(false)
+        assertEquals(listOf(false, true, false), settings.settings.value.let { listOf(it.crtBand, it.crtJumps, it.countriesButton) })
+    }
+
     @Test fun `changing one setting keeps the others`() {
         vm.setBuffer(BufferProfile.ROAD)
         vm.setDebug(true)
