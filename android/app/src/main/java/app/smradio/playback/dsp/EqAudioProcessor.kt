@@ -28,6 +28,9 @@ class EqAudioProcessor(private val controller: EqController) : BaseAudioProcesso
     private var started = false
     private var said = ""
     private var saying = ""
+    private var now = ""
+    private var seenOn = false
+    private var seenGains: FloatArray? = null
     /** frames until the changed settings are logged: a moved fader sends many of them */
     private var untilSaid = 0
 
@@ -89,8 +92,16 @@ class EqAudioProcessor(private val controller: EqController) : BaseAudioProcesso
         out.flip()
     }
 
+    /** Called for every buffer on the sound thread: the text is put together only when the settings have changed. */
     private fun say(frames: Int) {
-        val now = "${if (controller.enabled) "вкл" else "выкл"} · ${describe(controller.gains)}"
+        val on = controller.enabled
+        val gains = controller.gains
+        if (started && said == saying && on == seenOn && gains === seenGains) return
+        if (!started || on != seenOn || gains !== seenGains) {
+            seenOn = on
+            seenGains = gains
+            now = "${if (on) "вкл" else "выкл"} · ${describe(gains)}"
+        }
         if (!started) { started = true; said = ""; saying = now; untilSaid = 0 }
         else if (now != saying) { saying = now; untilSaid = sampleRate }
         if (saying == said) return
