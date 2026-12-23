@@ -71,7 +71,7 @@ internal data class HiddenLooks(
 )
 
 /** What the radio does when another app plays sound. */
-internal data class OtherAudioChoice(val mode: OtherAudio.Mode, val onMode: (OtherAudio.Mode) -> Unit)
+internal data class OtherAudioChoice(val mode: OtherAudio.Mode, val onMode: (OtherAudio.Mode) -> Unit, val afterMusic: Boolean, val onAfterMusic: (Boolean) -> Unit)
 
 /** The picture of the app on the home screen. */
 internal data class AppIconChoice(val icon: AppIcon, val onIcon: (AppIcon) -> Unit)
@@ -342,6 +342,8 @@ private fun SettingsSection(s: RootState, header: HeaderLook, sound: OtherAudioC
         onAi = { s.open(Destination.AiServices) },
         otherAudio = sound.mode,
         onOtherAudio = sound.onMode,
+        afterMusic = sound.afterMusic,
+        onAfterMusic = sound.onAfterMusic,
         icon = icon.icon,
         onIcon = icon.onIcon,
         header = { HeaderSkinSettings(header.ui, header.onSkin) },

@@ -93,6 +93,7 @@ class RadioActivity : ComponentActivity() {
                 // another app's sound: pause or duck the radio; the service reads the same choice
                 val otherAudioChoice = remember { app.smradio.playback.SharedOtherAudio(this) }
                 var otherAudio by remember { mutableStateOf(otherAudioChoice.mode) }
+                var afterMusic by remember { mutableStateOf(otherAudioChoice.afterMusic) }
                 val launcherIcon = remember { app.smradio.display.LauncherIcon(this) }
                 var icon by remember { mutableStateOf(launcherIcon.icon) }
                 val header by headerSkinViewModel.state.collectAsState()
@@ -133,6 +134,12 @@ class RadioActivity : ComponentActivity() {
                                         otherAudio = it
                                         otherAudioChoice.mode = it
                                         DebugLog.i("Settings", "чужой звук: ${it.name}")
+                                    },
+                                    afterMusic = afterMusic,
+                                    onAfterMusic = {
+                                        afterMusic = it
+                                        otherAudioChoice.afterMusic = it
+                                        DebugLog.i("Settings", "после музыки и YouTube: ${if (it) "продолжать" else "ждать нажатия"}")
                                     },
                                     icon = icon,
                                     onIcon = {

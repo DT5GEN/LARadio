@@ -104,6 +104,9 @@ fun SettingsScreen(
     /** what the radio does when another app plays sound */
     otherAudio: OtherAudio.Mode = OtherAudio.Mode.PAUSE,
     onOtherAudio: (OtherAudio.Mode) -> Unit = {},
+    /** after music and YouTube it plays again by itself */
+    afterMusic: Boolean = true,
+    onAfterMusic: (Boolean) -> Unit = {},
     /** the picture of the app on the home screen */
     icon: AppIcon = AppIcon.SUNSET,
     onIcon: (AppIcon) -> Unit = {},
@@ -153,6 +156,11 @@ fun SettingsScreen(
         Chips(listOf(stringResource(R.string.other_audio_pause) to OtherAudio.Mode.PAUSE, stringResource(R.string.other_audio_duck) to OtherAudio.Mode.DUCK), otherAudio, onOtherAudio)
         Spacer(Modifier.height(8.dp))
         Chips(listOf(stringResource(R.string.other_audio_duck_quiet) to OtherAudio.Mode.DUCK_QUIET, stringResource(R.string.other_audio_off) to OtherAudio.Mode.OFF), otherAudio, onOtherAudio)
+        if (otherAudio != OtherAudio.Mode.OFF) {
+            Spacer(Modifier.height(14.dp))
+            Section(stringResource(R.string.other_audio_after_music))
+            Chips(listOf(stringResource(R.string.other_audio_go_on) to true, stringResource(R.string.other_audio_press) to false), afterMusic, onAfterMusic)
+        }
         Hint(stringResource(R.string.other_audio_hint))
         Spacer(Modifier.height(22.dp))
 

@@ -71,6 +71,9 @@ fun AppRoot(
     /** what the radio does when another app plays sound */
     otherAudio: OtherAudio.Mode = OtherAudio.Mode.PAUSE,
     onOtherAudio: (OtherAudio.Mode) -> Unit = {},
+    /** after music and YouTube it plays again by itself */
+    afterMusic: Boolean = true,
+    onAfterMusic: (Boolean) -> Unit = {},
     /** the picture of the app on the home screen */
     icon: AppIcon = AppIcon.SUNSET,
     onIcon: (AppIcon) -> Unit = {},
@@ -188,7 +191,7 @@ fun AppRoot(
         recShuffle = recShuffle, weather = weather, openOfficial = openOfficial, deleteRecording = deleteRecording,
     )
     val looks = HiddenLooks(segments, onSegments, boost, onBoost, palette, onPalette)
-    val sound = OtherAudioChoice(otherAudio, onOtherAudio)
+    val sound = OtherAudioChoice(otherAudio, onOtherAudio, afterMusic, onAfterMusic)
     val iconChoice = AppIconChoice(icon, onIcon)
     val headerLook = HeaderLook(header, onHeaderSkin, onHeaderRotate, onHeaderPhoto)
 

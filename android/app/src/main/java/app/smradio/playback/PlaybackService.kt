@@ -287,7 +287,7 @@ class PlaybackService : MediaLibraryService() {
             if (playWhenReady) liveDelay.onResume(now) else liveDelay.onPause(now)
             if (playWhenReady) { pausedForNetwork = false; otherAudio.played() }
             if (!playWhenReady) {
-                // after a voice message or a video the radio plays again, after another player's music it does not (OtherAudio)
+                // after a voice message, a video or music the radio plays again (OtherAudio)
                 if (reason == Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS) otherAudio.focusLost(wasPlayWhenReady)
                 execute(recovery.onPaused()) // user paused or sleep timer
                 if (pendingProfile) handler.post { if (pendingProfile && !player.playWhenReady) rebuildPlayer() }
@@ -311,7 +311,7 @@ class PlaybackService : MediaLibraryService() {
         applyProfile()
         appliedQuality = settings.quality
         player = buildPlayer(builtBuffer)
-        session = MediaLibrarySession.Builder(this, TrackMetadataPlayer(player).also { shown = it }, PlaybackLibraryCallback(libraryHost))
+        session = MediaLibrarySession.Builder(this, forSession(player), PlaybackLibraryCallback(libraryHost))
             // a tap on the notification or the lock-screen player brings the app back (D-142)
             .apply { openAppIntent()?.let { setSessionActivity(it) } }
             // the retro cover is drawn here, not loaded from the network (D-143)
@@ -399,6 +399,7 @@ class PlaybackService : MediaLibraryService() {
         OtherAudioWatcher(
             this, handler,
             mode = { choice.mode },
+            afterMusic = { choice.afterMusic },
             player = object : OtherAudioWatcher.Target {
                 override val isPlaying get() = player.isPlaying
                 override fun setVolume(v: Float) { player.volume = v }
@@ -407,6 +408,9 @@ class PlaybackService : MediaLibraryService() {
             },
         )
     }
+
+    /** The player as the session sees it: with the song in its metadata; a pause pressed there is the listener's own. */
+    private fun forSession(p: Player) = TrackMetadataPlayer(p, onPause = { otherAudio.pausedByListener() }).also { shown = it }
 
     /** Audio goes through: equalizer -> spectrum tap -> speaker. Buffer behaviour follows [profile]. */
     private fun buildPlayer(profile: BufferProfile): ExoPlayer {
@@ -532,7 +536,7 @@ class PlaybackService : MediaLibraryService() {
         }
         player = fresh
         container.recording.recorder.onPlayerEmptied()
-        session?.player = TrackMetadataPlayer(fresh).also { shown = it }
+        session?.player = forSession(fresh)
         old.release()
         lastState = Player.STATE_IDLE
         liveDelay.onLive(android.os.SystemClock.elapsedRealtime(), play)
@@ -705,6 +709,7 @@ class PlaybackService : MediaLibraryService() {
                 delay(SleepFade.nextCheckMs(left))
             }
             player.pause()
+            otherAudio.pausedByListener()
             container.sleep.cancel()
         } finally {
             player.volume = 1f

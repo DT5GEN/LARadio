@@ -78,7 +78,10 @@
     <string name="other_audio_duck">ТИШЕ 20 %</string>
     <string name="other_audio_duck_quiet">ТИШЕ 10 %</string>
     <string name="other_audio_off">НЕ ТРОГАТЬ</string>
-    <string name="other_audio_hint">Например, видео в YouTube или Telegram. После паузы радио продолжит само, если звук закончится за 10 минут. Звонки и голосовые сообщения ставят радио на паузу всегда.</string>
+    <string name="other_audio_after_music">ПОСЛЕ МУЗЫКИ И YOUTUBE</string>
+    <string name="other_audio_go_on">ПРОДОЛЖАТЬ</string>
+    <string name="other_audio_press">ЖДАТЬ НАЖАТИЯ</string>
+    <string name="other_audio_hint">Например, видео в YouTube или Telegram. После паузы радио продолжит само, если чужой звук закончится за 10 минут: после видео в Telegram сразу, после YouTube и музыки — через 5 секунд тишины. Звонки и голосовые сообщения ставят радио на паузу всегда.</string>
     <string name="settings_section_rec">ЗАПИСЬ (REC)</string>
     <string name="settings_rec_track">Один трек</string>
     <string name="settings_rec_whole">Целая песня</string>
