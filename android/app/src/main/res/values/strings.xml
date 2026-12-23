@@ -93,6 +93,13 @@
     <string name="settings_lyrics_usual">Обычный</string>
     <string name="settings_lyrics_big">Крупный</string>
     <string name="settings_lyrics_hint">Размер букв на странице текста, когда телефон лежит на боку. Вертикально — без изменений.</string>
+    <string name="settings_countries_button">КНОПКА НА ГЛАВНОМ ЭКРАНЕ</string>
+    <string name="settings_countries_button_show">ПОКАЗЫВАТЬ</string>
+    <string name="settings_countries_button_hide">СКРЫТЬ</string>
+    <string name="home_countries">ВЫБРАТЬ СТРАНЫ</string>
+    <string name="home_countries_say">Выбрать страны</string>
+    <string name="settings_crt_band">БЕГУЩАЯ ПОЛОСА</string>
+    <string name="settings_crt_jumps">ПРЫЖКИ КАДРА</string>
     <string name="settings_section_crt">СТИЛЬ ЭЛТ</string>
     <string name="settings_off">Выкл</string>
     <string name="settings_crt_light">Лёгкий</string>
@@ -240,9 +247,15 @@
     <string name="eq_on">● ВКЛ</string>
     <string name="eq_off">○ ВЫКЛ</string>
     <string name="eq_title">ЭКВАЛАЙЗЕР</string>
-    <string name="eq_subtitle">5 полос · ±12 дБ · двойное касание = 0</string>
+    <string name="eq_subtitle">5 полос от 160 Гц до 6,5 кГц · ±12 дБ · двойное касание = 0</string>
     <string name="eq_presets">ПРЕСЕТЫ</string>
-    <string name="eq_hz">Гц</string>
+    <string name="eq_band_bass">БАС</string>
+    <string name="eq_band_low">НИЗ</string>
+    <string name="eq_band_middle">СЕРЕДИНА</string>
+    <string name="eq_band_voice">ГОЛОС</string>
+    <string name="eq_band_treble">ВЕРХ</string>
+    <string name="eq_compare">СРАВНИТЬ</string>
+    <string name="eq_compare_hint">Держите — звук без эквалайзера. Отпустите — снова с ним.</string>
     <string name="car_rec_armed">◌ ЖДУ</string>
     <string name="car_recording" formatted="true">● ЗАПИСЬ %1$s</string>
     <string name="car_waiting_song">◌ Жду начала следующей песни…</string>
@@ -341,6 +354,8 @@
     <string name="log_share_chooser">Отправить журнал</string>
     <string name="crash_share_chooser">Отправить отчёт о падении</string>
     <string name="hold_go_live">Вернуться в эфир</string>
+    <string name="hold_live_step">ПРЯМОЙ ЭФИР · держите дальше — ВЫКЛ</string>
+    <string name="hold_off_step">РАДИО ВЫКЛ</string>
     <string name="rec_stop_background">■ ФОН</string>
 
     <!-- Lyrics -->

@@ -93,11 +93,14 @@ jobs:
           args=(-PversionName="$name")
           [ "$GITHUB_REF_TYPE" = "tag" ] || args=()
           ./gradlew --no-daemon --stacktrace testDebugUnitTest :core:weather:test :core:lyrics:test :core:ai:test :core:playback:test :core:io:test :core:skins:test \
-            assembleRelease "${args[@]}" 2>&1 | tee build.log
+            assembleRelease -PtwoFiles "${args[@]}" 2>&1 | tee build.log
           mkdir -p out
           # 0.3.0-531: the same name as in the settings of the app
           built="$(python3 -c 'import json; print(json.load(open("app/build/outputs/apk/release/output-metadata.json"))["elements"][0]["versionName"])')"
-          cp app/build/outputs/apk/release/*.apk "out/SantaMonicaRadio-$built.apk"
+          # two files (D-201): for 64-bit processors only, and with both for old phones
+          cp app/build/outputs/apk/release/app-arm64-v8a-release*.apk "out/SantaMonicaRadio-$built.apk"
+          cp app/build/outputs/apk/release/app-universal-release*.apk "out/SantaMonicaRadio-$built-old-phones.apk"
+          (cd out && sha256sum *.apk | tee SHA256SUMS.txt)
 
       # Updates install only over the same key: a wrong one in the secrets would cut everybody off from them.
       - name: Check the signature
@@ -108,8 +111,29 @@ jobs:
           CERT_SHA256: 7fd1948a1c09c81a29e9bd7e2e2cfea408eb41784fa3928e1db69d179efcebc0
         run: |
           signer="$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)"
-          "$signer" verify --print-certs out/*.apk | tee certs.txt
-          grep -q "certificate SHA-256 digest: $CERT_SHA256" certs.txt || { echo "::error::the APK is signed with another key"; exit 1; }
+          align="$(ls -d "$ANDROID_HOME"/build-tools/*/zipalign | sort -V | tail -1)"
+          aapt="$(ls -d "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)"
+          version=""
+          for apk in "out/SantaMonicaRadio-"*.apk; do
+            echo "== $apk"
+            # Android 8 reads the v2 signature, 9 and newer read v3
+            "$signer" verify --verbose --min-sdk-version 26 --print-certs "$apk" | tee certs.txt
+            grep -q "certificate SHA-256 digest: $CERT_SHA256" certs.txt || { echo "::error::$apk is signed with another key"; exit 1; }
+            for scheme in v2 v3; do
+              grep -q "Verified using $scheme scheme.*: true" certs.txt || { echo "::error::$apk has no $scheme signature"; exit 1; }
+            done
+            "$align" -c -P 16 4 "$apk" || { echo "::error::$apk is not aligned"; exit 1; }
+            "$aapt" dump badging "$apk" > badging.txt
+            code="$(sed -n "s/^package:.* versionCode='\([0-9]*\)'.*/\1/p" badging.txt)"
+            [ -z "$version" ] || [ "$version" = "$code" ] || { echo "::error::the build numbers differ: $version and $code"; exit 1; }
+            version="$code"
+            case "$apk" in
+              *-old-phones.apk) want="native-code: 'arm64-v8a' 'armeabi-v7a'" ;;
+              *) want="native-code: 'arm64-v8a'" ;;
+            esac
+            grep -qx "$want" badging.txt || { echo "::error::$apk is for other processors: $(grep native-code badging.txt)"; exit 1; }
+          done
+          [ "$(ls out/*.apk | wc -l)" = 2 ] || { echo "::error::two files are expected"; exit 1; }
 
       - name: Mapping (to read obfuscated crash reports)
         uses: actions/upload-artifact@v4
@@ -127,11 +151,13 @@ jobs:
           # versions 0.x are betas
           prerelease: ${{ startsWith(github.ref_name, 'v0.') }}
           fail_on_unmatched_files: true
-          files: android/out/*.apk
+          files: |
+            android/out/*.apk
+            android/out/SHA256SUMS.txt
 
       - name: APK (manual run)
         if: github.ref_type != 'tag'
         uses: actions/upload-artifact@v4
         with:
           name: release-apk
-          path: android/out/*.apk
+          path: android/out/*

@@ -1,5 +1,6 @@
 package app.smradio.ui
 
+import android.os.Build
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
@@ -26,9 +27,14 @@ const val HOLD_MS = 1_000L
 /** Holding on past this runs the second action of [tapOrHold] (the play button: switch the radio off, D-153). */
 const val LONG_HOLD_MS = 2_500L
 
+/** The second action comes no sooner than this after the first one was seen: the listener must have time to let go (D-198). */
+const val AFTER_HOLD_MS = 3_000L
+
 /**
  * A tap runs [onTap]; holding for [holdMs] without lifting the finger runs [onHold] once (with a haptic tick) and the
- * release afterwards does nothing. Holding on to [longHoldMs] runs [onLongHold] as well (a second tick).
+ * release afterwards does nothing. Holding on for [AFTER_HOLD_MS] more runs [onLongHold] as well, with another
+ * vibration; [onHolding] tells when the finger is between the two. When [canHold] says there is nothing for the first
+ * action to do, it is left out: the second comes at [longHoldMs], and a release before that is a tap.
  * [onHold] = null makes the button a plain tap target.
  */
 fun Modifier.tapOrHold(
@@ -36,12 +42,16 @@ fun Modifier.tapOrHold(
     holdMs: Long = HOLD_MS,
     onLongHold: (() -> Unit)? = null,
     longHoldMs: Long = LONG_HOLD_MS,
+    canHold: () -> Boolean = { true },
+    onHolding: (Boolean) -> Unit = {},
     onTap: () -> Unit,
 ): Modifier = composed {
     val haptic = LocalHapticFeedback.current
     val tap by rememberUpdatedState(onTap)
     val hold by rememberUpdatedState(onHold)
     val longHold by rememberUpdatedState(onLongHold)
+    val can by rememberUpdatedState(canHold)
+    val holding by rememberUpdatedState(onHolding)
     var pressed by remember { mutableStateOf(false) }
     val goLiveLabel = stringResource(R.string.hold_go_live)
     this
@@ -61,14 +71,24 @@ fun Modifier.tapOrHold(
                         up != null -> { up.consume(); tap() }
                         !timedOut -> Unit // the gesture was cancelled
                         hold != null -> {
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            hold?.invoke()
+                            val first = can()
+                            if (first) {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                hold?.invoke()
+                                if (longHold != null) holding(true)
+                            }
                             var released = longHold == null
                             if (!released) {
-                                withTimeoutOrNull(longHoldMs - holdMs) { waitForUpOrCancellation()?.consume(); released = true }
+                                withTimeoutOrNull(if (first) AFTER_HOLD_MS else longHoldMs - holdMs) {
+                                    val late = waitForUpOrCancellation()
+                                    released = true
+                                    late?.consume()
+                                    if (late != null && !first) tap()
+                                }
                             }
                             if (!released) {
-                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                holding(false)
+                                haptic.performHapticFeedback(SWITCHED_OFF)
                                 longHold?.invoke()
                                 waitForUpOrCancellation()?.consume()
                             }
@@ -77,7 +97,11 @@ fun Modifier.tapOrHold(
                     }
                 } finally {
                     pressed = false
+                    holding(false)
                 }
             }
         }
 }
+
+/** felt differently from the first tick; phones before Android 11 have only that one */
+private val SWITCHED_OFF = if (Build.VERSION.SDK_INT >= 30) HapticFeedbackType.Reject else HapticFeedbackType.LongPress

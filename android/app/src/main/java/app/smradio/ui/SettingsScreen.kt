@@ -1,5 +1,6 @@
 package app.smradio.ui
 
+import android.os.Build
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -27,6 +28,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -110,6 +112,11 @@ fun SettingsScreen(
     /** the picture of the app on the home screen */
     icon: AppIcon = AppIcon.SUNSET,
     onIcon: (AppIcon) -> Unit = {},
+    /** the disturbances of the CRT look, each by itself */
+    onCrtBand: (Boolean) -> Unit = {},
+    onCrtJumps: (Boolean) -> Unit = {},
+    /** "choose countries" on the home screen */
+    onCountriesButton: (Boolean) -> Unit = {},
 ) {
     // the top line is pinned: it stays in place while the settings scroll; same action as the system back gesture
     HeadedScreen(stringResource(R.string.settings_title), onBack = { DebugLog.i("UI", "назад: стрелка (настройки)"); onBack() }) {
@@ -123,6 +130,9 @@ fun SettingsScreen(
             stringResource(R.string.settings_countries_open), color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 14.sp,
             modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Panel2).clickable(onClick = onCountries).padding(14.dp),
         )
+        Spacer(Modifier.height(14.dp))
+        Section(stringResource(R.string.settings_countries_button))
+        Chips(listOf(stringResource(R.string.settings_countries_button_show) to true, stringResource(R.string.settings_countries_button_hide) to false), settings.countriesButton, onCountriesButton)
         Spacer(Modifier.height(22.dp))
 
         Section(stringResource(R.string.ai_section))
@@ -193,6 +203,11 @@ fun SettingsScreen(
             }
         )
         Hint(stringResource(R.string.settings_crt_car_note), dim = true)
+        // the disturbances are drawn by the shader: from "full" up and from Android 13; the jumps only in "hardcore"
+        if (settings.crt >= 2 && Build.VERSION.SDK_INT >= 33) {
+            Switch(stringResource(R.string.settings_crt_band), CrtFx.on(settings.crtBand), "crt-band", onCrtBand)
+            if (settings.crt >= 3) Switch(stringResource(R.string.settings_crt_jumps), CrtFx.on(settings.crtJumps), "crt-jumps", onCrtJumps)
+        }
         CrtPreview()
         Spacer(Modifier.height(22.dp))
 
@@ -236,7 +251,7 @@ fun SettingsScreen(
             modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Panel2).clickable(onClick = onOpenLog).padding(14.dp),
         )
         Text(stringResource(R.string.settings_log_share), color = Muted, fontFamily = FontFamily.Monospace, fontSize = 12.sp, modifier = Modifier.padding(top = 10.dp, bottom = 4.dp))
-        Chips(listOf(stringResource(R.string.settings_log_3) to 3, stringResource(R.string.settings_log_5) to 5, stringResource(R.string.settings_log_15) to 15), -1) { onShareLog(it) }
+        Chips(listOf(stringResource(R.string.settings_log_3) to 3, stringResource(R.string.settings_log_5) to 5, stringResource(R.string.settings_log_15) to 15), -1, onShareLog)
         Spacer(Modifier.height(22.dp))
 
         Section(stringResource(R.string.settings_section_sleep))
@@ -288,6 +303,14 @@ private fun SleepLeft(endAtMs: Long) {
     Hint(stringResource(R.string.settings_sleep_left, left / 60, left % 60))
 }
 
+/** A named choice between on and off. */
+@Composable
+private fun Switch(name: String, on: Boolean, tag: String, onChange: (Boolean) -> Unit) {
+    Spacer(Modifier.height(14.dp))
+    Section(name)
+    Chips(listOf(stringResource(R.string.settings_on) to true, stringResource(R.string.settings_off) to false), on, onChange) { if (it) "$tag-on" else "$tag-off" }
+}
+
 @Composable
 private fun Section(text: String) {
     Text(text, color = Muted, fontFamily = FontFamily.Monospace, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 8.dp))
@@ -299,7 +322,7 @@ private fun Hint(text: String, dim: Boolean = false) {
 }
 
 @Composable
-private fun <T> Chips(options: List<Pair<String, T>>, selected: T, onSelect: (T) -> Unit) {
+private fun <T> Chips(options: List<Pair<String, T>>, selected: T, onSelect: (T) -> Unit, tag: (T) -> String = { "" }) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         for ((label, value) in options) {
             val on = value == selected
@@ -310,6 +333,7 @@ private fun <T> Chips(options: List<Pair<String, T>>, selected: T, onSelect: (T)
                     .clip(shape)
                     .background(if (on) Lit else Panel2)
                     .border(BorderStroke(1.dp, if (on) Lit else Line), shape)
+                    .testTag(tag(value))
                     .clickable { onSelect(value) }
                     .padding(vertical = 13.dp),
                 contentAlignment = Alignment.Center,

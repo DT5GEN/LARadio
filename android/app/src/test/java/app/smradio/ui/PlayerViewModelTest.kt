@@ -121,6 +121,7 @@ class PlayerViewModelTest {
     private class FakeEq : Equalizer {
         override val state = MutableStateFlow(EqState())
         override fun update(enabled: Boolean, gains: List<Float>) { state.value = EqState(enabled, gains) }
+        override fun compare(on: Boolean) = Unit
     }
 
     private class FakeSettings : SettingsRepository {

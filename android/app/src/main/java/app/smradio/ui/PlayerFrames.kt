@@ -76,7 +76,7 @@ internal fun PortraitFrame(
                 onPrev = controls.prev,
                 onNext = controls.next,
                 onOfficial = onOfficial,
-                eqOn = eq.enabled,
+                eqOn = eq.works,
                 onEq = { m.nav.open(Destination.Eq) },
                 rec = rec,
                 onRec = vm::toggleRecord,
@@ -134,7 +134,7 @@ internal fun LandscapeFrame(
     CompositionLocalProvider(LocalDensity provides Density(d.density * 0.85f, d.fontScale)) {
         LandscapeShell(
             ui = ui,
-            eqOn = eq.enabled,
+            eqOn = eq.works,
             rec = rec,
             onRec = vm::toggleRecord,
             canBack = canBack,

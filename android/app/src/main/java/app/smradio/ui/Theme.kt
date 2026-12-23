@@ -1,6 +1,7 @@
 package app.smradio.ui
 
 import androidx.core.graphics.toColorInt
+import android.animation.ValueAnimator
 import android.content.Context
 import android.content.ContextWrapper
 import android.graphics.RenderEffect
@@ -40,8 +41,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
-import kotlin.math.sin
-import kotlin.random.Random
+import app.smradio.skins.CrtGlitches
 
 // CRT-monitor skin: phosphor green on near-black, amber accents, white-hot peaks — or another palette chosen in the
 // hidden menu (D-126). The colours are read from [ThemePalette] every time, so the whole interface changes at once.
@@ -73,6 +73,13 @@ fun parseColor(hex: String, fallback: Color = Lit): Color = try {
 /** Screen effects level: 0 off, 1 light, 2 full. Forced to 0 in Car mode (nothing should distract the driver). */
 object CrtFx {
     var level by mutableIntStateOf(2)
+
+    /** the band of interference and the jumps of the picture ("hardcore"), each with its own switch */
+    var band by mutableStateOf(true)
+    var jumps by mutableStateOf(true)
+
+    /** Not chosen by hand: there, unless the animations are switched off in the system. */
+    fun on(chosen: Boolean?, animations: Boolean = ValueAnimator.areAnimatorsEnabled()): Boolean = chosen ?: animations
 }
 
 @Composable
@@ -134,7 +141,7 @@ private fun lightCrtModifier(level: Int): Modifier = remember(level) {
 /**
  * Levels 2 and 3: the whole screen goes through one AGSL shader: slightly convex glass (edges and corners pulled in by
  * up to ~15 px), vignette, scan lines, a trace of colour fringing, film grain, a faint wobble, and every 15-20 s a
- * short analog "interference" band that rolls down the screen. About 15 frames per second, paused in the background.
+ * short analog "interference" band that rolls down the screen ([CrtGlitches]). About 15 frames per second, paused in the background.
  *
  * Level 3 ("hardcore", [hard] = true) is an old monitor: monochrome in two phosphors (the palette's main colour and its accent), coarse grain,
  * heavy scan lines, a slow hum bar, more frequent interference and, now and then, a lost vertical sync: the picture
@@ -153,46 +160,18 @@ private fun crtShaderModifier(hard: Boolean): Modifier {
 
     LaunchedEffect(hard) {
         val t0 = System.nanoTime()
-        fun ms(from: Long, extra: Long) = (from + Random.nextLong(extra)) * 1_000_000L
-        fun glitchGap() = if (hard) ms(8_000, 6_000) else ms(15_000, 5_000)
-        fun rollGap() = ms(20_000, 25_000)
-        var nextGlitch = t0 + glitchGap()
-        var glitchStart = -1L
-        var nextRoll = t0 + rollGap()
-        var rollStart = -1L
-        var rollAmp = 0f
+        val glitches = CrtGlitches(hard, t0)
         while (true) {
             val visible = owner?.lifecycle?.currentState?.isAtLeast(Lifecycle.State.STARTED) ?: true
             // folded away: sleep until the activity is started again (no polling, D-131)
             if (!visible) { owner?.lifecycle?.currentStateFlow?.first { it.isAtLeast(Lifecycle.State.STARTED) }; continue }
             val now = System.nanoTime()
             time = ((now - t0) / 1e9f) % 1000f
-            if (glitchStart < 0 && now >= nextGlitch) glitchStart = now
-            if (glitchStart >= 0) {
-                val p = (now - glitchStart) / 1e9f / 0.9f
-                if (p >= 1f) {
-                    glitch = 0f; glitchStart = -1; nextGlitch = now + glitchGap()
-                } else {
-                    glitch = sin(p * Math.PI).toFloat(); gpos = p
-                }
-            }
-            if (hard) {
-                if (rollStart < 0 && now >= nextRoll) {
-                    rollStart = now
-                    rollAmp = (if (Random.nextBoolean()) 1f else -1f) * (15f + Random.nextFloat() * 25f) * density
-                }
-                if (rollStart >= 0) {
-                    val p = (now - rollStart) / 1e9f / 0.7f
-                    if (p >= 1f) {
-                        roll = 0f; rollStart = -1; nextRoll = now + rollGap()
-                    } else {
-                        roll = rollAmp * kotlin.math.exp(-5f * p) * kotlin.math.cos(14f * p)
-                    }
-                }
-            } else {
-                roll = 0f
-            }
-            delay(if (glitchStart >= 0 || rollStart >= 0) 33L else 66L)
+            glitches.step(now, CrtFx.band, CrtFx.jumps)
+            glitch = glitches.band
+            gpos = glitches.bandAt
+            roll = glitches.roll * density
+            delay(glitches.stepMs)
         }
     }
 

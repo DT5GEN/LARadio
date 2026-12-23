@@ -29,7 +29,7 @@ class OtherAudio {
     enum class Action { DUCK, RESTORE, PAUSE, RESUME, NONE }
 
     /** why the radio will not come back by itself; for the log */
-    enum class Refusal { TOO_LATE, PRESS_ONLY, TAKEN_AGAIN }
+    enum class Refusal { TOO_LATE, PRESS_ONLY, TAKEN_AGAIN, NOT_HEARD, LEFT_ALONE }
 
     private var ducked = false
     private var pausedAt: Long? = null
@@ -47,6 +47,9 @@ class OtherAudio {
 
     /** a lost focus waits for the end of the sound that took it (a voice at the ear counts as a sound then) */
     val waiting: Boolean get() = byFocus && pausedAt != null
+
+    /** the radio waits for anything at all: the end of a sound, with or without a lost focus, or of a recording with the mic */
+    val expecting: Boolean get() = pausedAt != null || micPausedAt != null
 
     /** call [onChange] again at this moment, if nothing changes before: the silence after music is counted */
     val checkAt: Long? get() = quietSince?.takeIf { pausedAt != null }?.plus(MUSIC_SILENCE_MS)
@@ -119,7 +122,13 @@ class OtherAudio {
             micOverridden = false
             val at = micPausedAt ?: return Action.NONE
             micPausedAt = null
-            return if (mode != Mode.OFF && !playing && now - at <= RESUME_WITHIN_MS) Action.RESUME else Action.NONE
+            if (playing) return Action.NONE
+            refusal = when {
+                mode == Mode.OFF -> Refusal.LEFT_ALONE
+                now - at > RESUME_WITHIN_MS -> Refusal.TOO_LATE
+                else -> return Action.RESUME
+            }
+            return Action.NONE
         }
         if (mode == Mode.OFF) return Action.NONE
         return when {
@@ -142,7 +151,7 @@ class OtherAudio {
         val ducking = mode == Mode.DUCK || mode == Mode.DUCK_QUIET
         if (waiting) {
             onForeignVoice(now)
-            if (music && !afterMusic) forget(Refusal.PRESS_ONLY) else if (!heard) forget()
+            if (music && !afterMusic) forget(Refusal.PRESS_ONLY) else if (!heard) forget(Refusal.NOT_HEARD)
         }
         if (!ducking && ducked) { ducked = false; return Action.RESTORE }
         return when (mode) {
@@ -165,11 +174,12 @@ class OtherAudio {
         // the app that took the focus has not begun yet: it still loads
         if (byFocus && !heard) return restore
         val refused = when {
+            mode == Mode.OFF -> Refusal.LEFT_ALONE
             now - at > RESUME_WITHIN_MS -> Refusal.TOO_LATE
             byMusic && !afterMusic -> Refusal.PRESS_ONLY
             else -> null
         }
-        if (playing || mode == Mode.OFF || refused != null) { forget(refused.takeIf { !playing }); return restore }
+        if (playing || refused != null) { forget(refused.takeIf { !playing }); return restore }
         if (byMusic) {
             val since = quietSince ?: now.also { quietSince = it }
             if (now - since < MUSIC_SILENCE_MS) return restore
