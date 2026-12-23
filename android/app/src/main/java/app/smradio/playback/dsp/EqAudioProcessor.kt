@@ -50,8 +50,9 @@ class EqAudioProcessor(private val controller: EqController) : BaseAudioProcesso
             applied = null
             frame = DoubleArray(channels)
             slide = 1.0 / (SLIDE_S * sampleRate)
-            started = false
         }
+        // another station may sound the same: it has its own line in the log
+        started = false
         chain?.reset()
         wet = if (wanted()) 1.0 else 0.0
     }
