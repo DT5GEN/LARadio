@@ -1,6 +1,8 @@
 package app.smradio.weather
 
+import java.util.Locale
 import kotlin.math.abs
+import kotlin.math.exp
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -62,6 +64,36 @@ class MistTest {
     @Test fun `the light is spread near and far, all of it together is one`() {
         assertEquals(1f, Mist.SPREAD.map { it.part }.sum(), 0.001f)
         assertTrue(Mist.SPREAD.map { it.dp }.zipWithNext().all { (a, b) -> b > a * 2 })
+    }
+
+    @Test fun `the blur keeps all the light and spreads it as far as it was asked to`() {
+        for (spread in listOf(listOf(Mist.Spread(1f, 1f)), listOf(Mist.Spread(0.9f, 0.3f), Mist.Spread(3.2f, 0.48f)))) {
+            val code = Mist.blurShader(spread)
+            val r = Regex("""int x = -(\d+)""").find(code)!!.groupValues[1].toInt()
+            // the bells of the shader: how high, how steep
+            val bells = Regex("""([\d.]+) \* exp\(-q \* ([\d.]+)\)""").findAll(code).map { it.groupValues[1].toDouble() to it.groupValues[2].toDouble() }.toList()
+            assertEquals(spread.size, bells.size)
+            var all = 0.0
+            var wide = 0.0
+            for (y in -r..r) for (x in -r..r) {
+                val w = bells.sumOf { (high, steep) -> high * exp(-(x * x + y * y) * steep) }
+                all += w
+                wide += w * x * x
+            }
+            assertEquals("all the light", 1.0, all, 0.001)
+            val asked = spread.sumOf { (it.part * it.dp * it.dp).toDouble() } / spread.sumOf { it.part.toDouble() }
+            assertEquals("as wide as asked", asked, wide, asked * 0.12)
+        }
+    }
+
+    @Test fun `the numbers of the shader have a point in every language`() {
+        val was = Locale.getDefault()
+        try {
+            Locale.setDefault(Locale.forLanguageTag("ru"))
+            assertTrue(!Regex("""\d,\d""").containsMatchIn(Mist.lightShader(Mist.Spread(1f, 1f)) + Mist.blurShader(Mist.SPREAD)))
+        } finally {
+            Locale.setDefault(was)
+        }
     }
 
     @Test fun `the plain colour matrix of Android 12 has the same room and never cuts a colour off`() {
