@@ -38,6 +38,7 @@ import app.smradio.data.QualitySetting
 import app.smradio.data.Settings
 import app.smradio.debug.DebugLog
 import app.smradio.playback.OtherAudio
+import app.smradio.skins.AppIcon
 import kotlinx.coroutines.delay
 
 private val QUALITY_OPTIONS = listOf(
@@ -103,6 +104,12 @@ fun SettingsScreen(
     /** what the radio does when another app plays sound */
     otherAudio: OtherAudio.Mode = OtherAudio.Mode.PAUSE,
     onOtherAudio: (OtherAudio.Mode) -> Unit = {},
+    /** after music and YouTube it plays again by itself */
+    afterMusic: Boolean = true,
+    onAfterMusic: (Boolean) -> Unit = {},
+    /** the picture of the app on the home screen */
+    icon: AppIcon = AppIcon.SUNSET,
+    onIcon: (AppIcon) -> Unit = {},
 ) {
     // the top line is pinned: it stays in place while the settings scroll; same action as the system back gesture
     HeadedScreen(stringResource(R.string.settings_title), onBack = { DebugLog.i("UI", "назад: стрелка (настройки)"); onBack() }) {
@@ -149,6 +156,11 @@ fun SettingsScreen(
         Chips(listOf(stringResource(R.string.other_audio_pause) to OtherAudio.Mode.PAUSE, stringResource(R.string.other_audio_duck) to OtherAudio.Mode.DUCK), otherAudio, onOtherAudio)
         Spacer(Modifier.height(8.dp))
         Chips(listOf(stringResource(R.string.other_audio_duck_quiet) to OtherAudio.Mode.DUCK_QUIET, stringResource(R.string.other_audio_off) to OtherAudio.Mode.OFF), otherAudio, onOtherAudio)
+        if (otherAudio != OtherAudio.Mode.OFF) {
+            Spacer(Modifier.height(14.dp))
+            Section(stringResource(R.string.other_audio_after_music))
+            Chips(listOf(stringResource(R.string.other_audio_go_on) to true, stringResource(R.string.other_audio_press) to false), afterMusic, onAfterMusic)
+        }
         Hint(stringResource(R.string.other_audio_hint))
         Spacer(Modifier.height(22.dp))
 
@@ -186,6 +198,11 @@ fun SettingsScreen(
 
         Section(stringResource(R.string.settings_section_header))
         header()
+        Spacer(Modifier.height(22.dp))
+
+        Section(stringResource(R.string.settings_section_icon))
+        Chips(listOf(stringResource(R.string.settings_icon_sunset) to AppIcon.SUNSET, stringResource(R.string.settings_icon_night) to AppIcon.NIGHT), icon, onIcon)
+        Hint(stringResource(R.string.settings_icon_hint))
         Spacer(Modifier.height(22.dp))
         Section(stringResource(R.string.settings_section_scan))
         Chips(listOf(stringResource(R.string.settings_on) to true, stringResource(R.string.settings_off) to false), settings.healthScan, onHealthScan)

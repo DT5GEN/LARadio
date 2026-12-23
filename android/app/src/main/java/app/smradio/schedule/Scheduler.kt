@@ -9,7 +9,7 @@ import android.os.Build
 import android.util.Log
 import androidx.core.content.ContextCompat
 import app.smradio.App
-import app.smradio.MainActivity
+import app.smradio.RadioActivity
 import app.smradio.debug.DebugLog
 
 /**
@@ -27,7 +27,7 @@ object Scheduler {
         val at = maxOf(next, now + 2_000) // already running (e.g. after a reboot): start right away
         try {
             val am = context.getSystemService(AlarmManager::class.java)
-            val show = PendingIntent.getActivity(context, 0, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+            val show = PendingIntent.getActivity(context, 0, Intent(context, RadioActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
             if (Build.VERSION.SDK_INT >= 31 && !am.canScheduleExactAlarms()) {
                 // no exact alarms allowed (should not happen with USE_EXACT_ALARM): start within a few minutes instead
                 DebugLog.w("Schedule", "точный будильник запрещён системой — запись «${plan.stationName}» начнётся с опозданием до нескольких минут")

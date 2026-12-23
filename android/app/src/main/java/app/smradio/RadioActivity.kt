@@ -43,7 +43,7 @@ import app.smradio.ui.SongNotesViewModel
 import app.smradio.ui.TranslationViewModel
 import app.smradio.ui.WeatherViewModel
 
-class MainActivity : ComponentActivity() {
+class RadioActivity : ComponentActivity() {
     private val viewModel: PlayerViewModel by viewModels { PlayerViewModel.factory((application as App).container, application) }
     private val diagnosticsViewModel: app.smradio.ui.DiagnosticsViewModel by viewModels { app.smradio.ui.DiagnosticsViewModel.factory((application as App).container, application) }
     private val settingsViewModel: SettingsViewModel by viewModels { SettingsViewModel.factory((application as App).container) }
@@ -93,6 +93,9 @@ class MainActivity : ComponentActivity() {
                 // another app's sound: pause or duck the radio; the service reads the same choice
                 val otherAudioChoice = remember { app.smradio.playback.SharedOtherAudio(this) }
                 var otherAudio by remember { mutableStateOf(otherAudioChoice.mode) }
+                var afterMusic by remember { mutableStateOf(otherAudioChoice.afterMusic) }
+                val launcherIcon = remember { app.smradio.display.LauncherIcon(this) }
+                var icon by remember { mutableStateOf(launcherIcon.icon) }
                 val header by headerSkinViewModel.state.collectAsState()
                 CompositionLocalProvider(LocalSegments provides segments, app.smradio.ui.LocalOnScreen provides (application as App).container.visibility.visible, app.smradio.ui.LocalBackdrop provides remember { app.smradio.ui.Backdrop() }) {
                     Box(Modifier.fillMaxSize()) {
@@ -131,6 +134,18 @@ class MainActivity : ComponentActivity() {
                                         otherAudio = it
                                         otherAudioChoice.mode = it
                                         DebugLog.i("Settings", "чужой звук: ${it.name}")
+                                    },
+                                    afterMusic = afterMusic,
+                                    onAfterMusic = {
+                                        afterMusic = it
+                                        otherAudioChoice.afterMusic = it
+                                        DebugLog.i("Settings", "после музыки и YouTube: ${if (it) "продолжать" else "ждать нажатия"}")
+                                    },
+                                    icon = icon,
+                                    onIcon = {
+                                        icon = it
+                                        DebugLog.i("Settings", "иконка: ${it.name}")
+                                        launcherIcon.icon = it
                                     })
                             }
                             // a header photo held open big, over everything but the weather glass (D-155)

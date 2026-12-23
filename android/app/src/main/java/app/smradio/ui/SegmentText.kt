@@ -14,7 +14,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.TextUnit
 import app.smradio.R
 
-/** The segment display style chosen in the hidden menu ([SegmentStyle]); provided by MainActivity. */
+/** The segment display style chosen in the hidden menu ([SegmentStyle]); provided by RadioActivity. */
 val LocalSegments = compositionLocalOf { SegmentStyle.OFF }
 
 /** DSEG7 Classic Bold by keshikan (SIL Open Font License 1.1, assets/licenses/DSEG-LICENSE.txt) */

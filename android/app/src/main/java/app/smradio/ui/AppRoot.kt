@@ -25,6 +25,7 @@ import app.smradio.data.DEFAULT_REGIONS
 import app.smradio.debug.DebugLog
 import app.smradio.lyrics.Song
 import app.smradio.playback.OtherAudio
+import app.smradio.skins.AppIcon
 import app.smradio.playback.rec.Recording
 import app.smradio.skins.HeaderSkin
 import app.smradio.skins.LoadedPhoto
@@ -70,6 +71,12 @@ fun AppRoot(
     /** what the radio does when another app plays sound */
     otherAudio: OtherAudio.Mode = OtherAudio.Mode.PAUSE,
     onOtherAudio: (OtherAudio.Mode) -> Unit = {},
+    /** after music and YouTube it plays again by itself */
+    afterMusic: Boolean = true,
+    onAfterMusic: (Boolean) -> Unit = {},
+    /** the picture of the app on the home screen */
+    icon: AppIcon = AppIcon.SUNSET,
+    onIcon: (AppIcon) -> Unit = {},
     /** the header look with its photos (D-151) */
     header: HeaderSkinUi = HeaderSkinUi(),
     onHeaderSkin: (HeaderSkin) -> Unit = {},
@@ -184,7 +191,8 @@ fun AppRoot(
         recShuffle = recShuffle, weather = weather, openOfficial = openOfficial, deleteRecording = deleteRecording,
     )
     val looks = HiddenLooks(segments, onSegments, boost, onBoost, palette, onPalette)
-    val sound = OtherAudioChoice(otherAudio, onOtherAudio)
+    val sound = OtherAudioChoice(otherAudio, onOtherAudio, afterMusic, onAfterMusic)
+    val iconChoice = AppIconChoice(icon, onIcon)
     val headerLook = HeaderLook(header, onHeaderSkin, onHeaderRotate, onHeaderPhoto)
 
     // the search of the recordings: open only on their own screen, and its keyboard takes the place of the panel
@@ -195,7 +203,7 @@ fun AppRoot(
     val body: @Composable () -> Unit = {
         Box(Modifier.fillMaxSize()) {
             // the lyrics page slides over the screen it was opened from; it leaves as a picture, no longer alive
-            AppSection(if (nav.top == Destination.Lyrics) nav.back().top else nav.top, state, looks, headerLook, sound)
+            AppSection(if (nav.top == Destination.Lyrics) nav.back().top else nav.top, state, looks, headerLook, sound, iconChoice)
             CapturedAnimatedVisibility(
                 visible = nav.top == Destination.Lyrics,
                 enter = slideInVertically { it } + fadeIn(),

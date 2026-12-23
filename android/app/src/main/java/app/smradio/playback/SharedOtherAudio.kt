@@ -10,4 +10,9 @@ class SharedOtherAudio(context: Context) {
     var mode: OtherAudio.Mode
         get() = OtherAudio.Mode.of(prefs.getString("other", null))
         set(m) { prefs.edit { putString("other", m.name) } }
+
+    /** after music and YouTube the radio plays again by itself; otherwise it waits for a press */
+    var afterMusic: Boolean
+        get() = prefs.getBoolean("afterMusic", true)
+        set(on) { prefs.edit { putBoolean("afterMusic", on) } }
 }

@@ -6,6 +6,7 @@ import app.smradio.debug.CpuWatchdog
 import app.smradio.debug.CrashReports
 import app.smradio.debug.DebugLog
 import app.smradio.debug.PreviousExits
+import app.smradio.display.LauncherIcon
 import app.smradio.lyrics.Net
 import app.smradio.lyrics.RecLyricsKeeper
 import app.smradio.playback.NetworkLog
@@ -29,6 +30,7 @@ class App : Application() {
         container.recording.schedule.armAll() // restore alarms of scheduled recordings
         keepBackgroundSongsAlive()
         keepRecordedTexts()
+        container.appScope.launch { LauncherIcon(this@App).followScreen(container.visibility.visible) }
         // who uses the CPU while folded away (D-129): the log names the thread before Android closes the app
         CpuWatchdog(container.appScope, container.visibility.visible).start()
     }

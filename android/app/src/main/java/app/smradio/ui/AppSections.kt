@@ -9,6 +9,7 @@ import androidx.compose.ui.platform.LocalContext
 import app.smradio.data.Catalog
 import app.smradio.lyrics.RecordingMatch
 import app.smradio.playback.OtherAudio
+import app.smradio.skins.AppIcon
 import app.smradio.playback.rec.RecPlayState
 import app.smradio.playback.rec.Recording
 import app.smradio.schedule.ScheduledRecordingService
@@ -70,7 +71,10 @@ internal data class HiddenLooks(
 )
 
 /** What the radio does when another app plays sound. */
-internal data class OtherAudioChoice(val mode: OtherAudio.Mode, val onMode: (OtherAudio.Mode) -> Unit)
+internal data class OtherAudioChoice(val mode: OtherAudio.Mode, val onMode: (OtherAudio.Mode) -> Unit, val afterMusic: Boolean, val onAfterMusic: (Boolean) -> Unit)
+
+/** The picture of the app on the home screen. */
+internal data class AppIconChoice(val icon: AppIcon, val onIcon: (AppIcon) -> Unit)
 
 /** The header look with its photos (D-151). */
 internal data class HeaderLook(
@@ -82,7 +86,7 @@ internal data class HeaderLook(
 
 /** The screen of a section; the station list (by country, or of one genre) is the default. */
 @Composable
-internal fun AppSection(under: Destination?, s: RootState, looks: HiddenLooks, header: HeaderLook, sound: OtherAudioChoice) {
+internal fun AppSection(under: Destination?, s: RootState, looks: HiddenLooks, header: HeaderLook, sound: OtherAudioChoice, icon: AppIconChoice) {
     val m = s.m
     when (under) {
         Destination.Countries -> CountriesSection(s)
@@ -99,7 +103,7 @@ internal fun AppSection(under: Destination?, s: RootState, looks: HiddenLooks, h
         Destination.AiServices -> AiServicesSection(s)
         Destination.CountryRules -> CountryRulesSection(s)
         Destination.Proxy -> ProxySection(s, looks)
-        Destination.Settings -> SettingsSection(s, header, sound)
+        Destination.Settings -> SettingsSection(s, header, sound, icon)
         Destination.Eq -> {
             val eq by m.player.eq.collectAsState()
             EqScreen(state = eq, onChange = m.player::setEq, onBack = s.back)
@@ -306,7 +310,7 @@ private fun ProxySection(s: RootState, looks: HiddenLooks) {
 }
 
 @Composable
-private fun SettingsSection(s: RootState, header: HeaderLook, sound: OtherAudioChoice) {
+private fun SettingsSection(s: RootState, header: HeaderLook, sound: OtherAudioChoice, icon: AppIconChoice) {
     val vm = s.m.settings
     val diag = s.m.diag
     val weather = s.m.weather
@@ -338,6 +342,10 @@ private fun SettingsSection(s: RootState, header: HeaderLook, sound: OtherAudioC
         onAi = { s.open(Destination.AiServices) },
         otherAudio = sound.mode,
         onOtherAudio = sound.onMode,
+        afterMusic = sound.afterMusic,
+        onAfterMusic = sound.onAfterMusic,
+        icon = icon.icon,
+        onIcon = icon.onIcon,
         header = { HeaderSkinSettings(header.ui, header.onSkin) },
         weather = {
             WeatherSettings(s.weather, weather::setEnabled, weather::search, weather::pickCity, weather::stepInterval, weather::setGlass)

@@ -12,7 +12,11 @@ import java.util.concurrent.CopyOnWriteArraySet
  * The station item itself keeps its name: the stream's raw titles are cleaned first ([NowPlayingText], IcyMetadata).
  */
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
-class TrackMetadataPlayer(player: Player) : ForwardingPlayer(player) {
+class TrackMetadataPlayer(
+    player: Player,
+    /** a pause pressed anywhere: the app, the notification, a headset; also when the radio is silent already */
+    private val onPause: () -> Unit = {},
+) : ForwardingPlayer(player) {
     private val listeners = CopyOnWriteArraySet<Player.Listener>()
     private var lines: NowPlayingText? = null
 
@@ -24,6 +28,16 @@ class TrackMetadataPlayer(player: Player) : ForwardingPlayer(player) {
     override fun removeListener(listener: Player.Listener) {
         super.removeListener(listener)
         listeners -= listener
+    }
+
+    override fun pause() {
+        onPause()
+        super.pause()
+    }
+
+    override fun setPlayWhenReady(playWhenReady: Boolean) {
+        if (!playWhenReady) onPause()
+        super.setPlayWhenReady(playWhenReady)
     }
 
     override fun getMediaMetadata(): MediaMetadata {

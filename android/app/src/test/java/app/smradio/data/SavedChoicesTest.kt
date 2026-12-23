@@ -24,6 +24,7 @@ class SavedChoicesTest {
     @Test fun `a new installation has no glass effects, another app pauses the radio`() {
         assertFalse(SharedWeatherPrefs(context).glass)
         assertEquals(OtherAudio.Mode.PAUSE, SharedOtherAudio(context).mode)
+        assertTrue("goes on after YouTube", SharedOtherAudio(context).afterMusic)
     }
 
     @Test fun `after an update without a choice the glass is off, the weather itself stays`() {
@@ -51,5 +52,7 @@ class SavedChoicesTest {
         SharedOtherAudio(context).mode = OtherAudio.Mode.OFF
         assertTrue(SharedWeatherPrefs(context).glass)
         assertEquals(OtherAudio.Mode.OFF, SharedOtherAudio(context).mode)
+        SharedOtherAudio(context).afterMusic = false
+        assertFalse(SharedOtherAudio(context).afterMusic)
     }
 }

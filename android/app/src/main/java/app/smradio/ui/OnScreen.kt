@@ -6,7 +6,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 
 /**
- * Is the app on screen ([app.smradio.AppVisibility], provided by MainActivity). Screen loops (clock, lyrics,
+ * Is the app on screen ([app.smradio.AppVisibility], provided by RadioActivity). Screen loops (clock, lyrics,
  * marquee, progress) call [awaitOnScreen] each turn: folded away they sleep until the app is back instead of waking
  * every fraction of a second for nobody (D-131).
  */

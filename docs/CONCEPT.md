@@ -99,7 +99,7 @@ catalog/ (Node.js + TS, GitHub Actions)              Radio Browser API          
           ▼                                                ▼                         ▼
 ┌──────────────────────────────── android/ ─────────────────────────────────────────────────┐
 │ :app                                                                                       │
-│   MainActivity → AppRoot (Compose) → экраны → ViewModel ──интерфейсы──► репозитории, плеер │
+│   RadioActivity → AppRoot (Compose) → экраны → ViewModel ─интерфейсы──► репозитории, плеер │
 │   PlaybackService (Media3 MediaLibraryService, ExoPlayer, EQ + спектр)                     │
 │     ├ PlaybackLibraryCallback (медиатека, Android Auto, возобновление)                     │
 │     ├ TrackRecorder ← IcyTeeDataSource (запись из того же потока)                          │
@@ -222,7 +222,9 @@ CI или на компьютере пользователя.
 
 ### 5.1 Базовые параметры
 
-`applicationId` `app.smradio`, `minSdk` 26, `targetSdk` 35. Одна Activity (`MainActivity`) с Compose.
+`applicationId` `app.smradio`, `minSdk` 26, `targetSdk` 35. Одна Activity (`RadioActivity`) с Compose. Входы с рабочего стола —
+псевдонимы в манифесте, по одному на иконку, включён ровно один (`LauncherIcon`, D-195): `.MainActivity` («Закат») и
+`.NightIcon` («Ночь»). Имя `.MainActivity` менять нельзя: его помнят ярлыки всех, у кого приложение стоит.
 Интерфейс на русском, все строки — в `res/values/strings.xml` (D-079…D-083), второй язык — вторая папка
 `values-xx` (открытый вопрос Q6). Строки журнала остаются в коде: это диагностика.
 
@@ -231,7 +233,7 @@ CI или на компьютере пользователя.
 ```
 android/
 ├── app/                 app.smradio
-│   ├── App, MainActivity, AppContainer (ручной DI) из частей NetworkParts, SongParts, RecordingParts, HeaderParts; BackgroundPolicy
+│   ├── App, RadioActivity, AppContainer (ручной DI) из частей NetworkParts, SongParts, RecordingParts, HeaderParts; BackgroundPolicy
 │   ├── data/            каталог и его кэш, страны (CountrySync), свои станции, настройки, проверка станций
 │   ├── playback/        PlaybackService, PlaybackLibraryCallback, PlayRequest, OtherAudioWatcher, NetworkMonitor
 │   │   ├── dsp/         EqAudioProcessor, FftTapProcessor, EqController
@@ -276,7 +278,9 @@ android/
   при запуске возвращаются на паузе без загрузки потока, Play с гарнитуры возобновляет (D-065, D-078).
 - Чужой звук (D-122…D-128): `OtherAudioWatcher` следит за чужими плеерами и записью с микрофона; решение —
   `OtherAudio`: приглушить до 20 % или 10 %, пауза с продолжением в течение 10 мин, или не трогать.
-  Выбор — в «Настройках» (D-192), без него — пауза (D-180). Пауза, поставленная вручную, не снимается.
+  Выбор — в «Настройках» (D-192), без него — пауза (D-180). После видео и голоса радио
+  продолжает сразу, после музыки (так помечает звук и YouTube) — через 5 с тишины или, по выбору, только по нажатию
+  (D-196). Пауза, поставленная вручную, не снимается.
 - Кнопки в уведомлении и на экране блокировки рядом с ⏮ ⏯ ⏭ (D-141): REC (или «■» во время записи; «записывать с этого места» и «отмена», пока ждём следующую песню) и TXT — сохранить текст песни в эфире и сразу запросить её смысл. Какие кнопки показать — `SessionButtons` (не больше двух), команды — `SessionButtonsController`, сохранение — `LyricsQuickSave`.
 - Обложка плеера в шторке и на экране блокировки — своя, в стиле приложения (D-143): столбики эквалайзера, частота цифрами DSEG с погасшими «8», ON AIR, развёртка, в цвете интерфейса. Рисует `RetroArtwork` через загрузчик сессии (`smradio-art://station/<id>`); важное — в средней полосе, широкая плашка обрезает верх и низ квадрата. Картинка неподвижная: система не даёт часто менять обложку.
 - Строки плеера в шторке, на экране блокировки, в машине: «Исполнитель — Песня» и станция, если станция присылает название, иначе станция и «частота · жанр» (D-144, `NowPlayingText`, `TrackMetadataPlayer`).

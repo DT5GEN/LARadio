@@ -20,6 +20,8 @@ class OtherAudioWatcher(
     private val handler: Handler,
     private val mode: () -> OtherAudio.Mode,
     private val player: Target,
+    /** come back after music and YouTube too; read each time, like the mode */
+    private val afterMusic: () -> Boolean = { true },
 ) {
     /** what the watcher may do with the player */
     interface Target {
@@ -89,7 +91,12 @@ class OtherAudioWatcher(
     fun focusLost(wasPlaying: Boolean) {
         logic.onFocusLost(mode(), wasPlaying, SystemClock.elapsedRealtime())
         if (wasPlaying) DebugLog.i("Audio", "фокус забрало другое приложение — " +
-            if (logic.waiting) "после голосового или видео радио продолжит, после музыки — только по нажатию" else "радио ждёт нажатия")
+            when {
+                !logic.waiting -> "радио ждёт нажатия"
+                afterMusic() -> "после голосового или видео радио продолжит сразу, после музыки и YouTube — через 5 с тишины"
+                else -> "после голосового или видео радио продолжит, после музыки — только по нажатию"
+            })
+        sayRefusal()
     }
 
     /** The player was told to play: by the listener, unless the watcher did it. Sounds already there are no reason to pause. */
@@ -100,6 +107,23 @@ class OtherAudioWatcher(
         // quieter because of a sound the listener has now agreed to: back to full volume
         player.setVolume(1f)
         if (others > 0) DebugLog.i("Audio", "радио включено при чужом звуке (плееров: $others) — он не помеха, пауза будет только из-за нового")
+    }
+
+    /** The listener pressed pause. The radio is silent already when it waits, so the player itself reports nothing. */
+    fun pausedByListener() {
+        if (logic.waiting || logic.checkAt != null) DebugLog.i("Audio", "нажата пауза — радио больше не ждёт конца чужого звука")
+        logic.onUserPause()
+        handler.removeCallbacks(check)
+        handler.postDelayed(check, SETTLE_MS)
+    }
+
+    private fun sayRefusal() {
+        val why = when (logic.takeRefusal() ?: return) {
+            OtherAudio.Refusal.TOO_LATE -> "прошло больше 10 минут"
+            OtherAudio.Refusal.PRESS_ONLY -> "это музыка, выбрано «ждать нажатия»"
+            OtherAudio.Refusal.TAKEN_AGAIN -> "перехваты: звук забирали сразу после возврата"
+        }
+        DebugLog.i("Audio", "радио само не продолжит: $why")
     }
 
     private fun resume() {
@@ -136,11 +160,19 @@ class OtherAudioWatcher(
         if (others != lastOthers) DebugLog.i("Audio", if (others > 0) "другое приложение играет ${if (music) "музыку" else "видео или голос"} (плееров: $others)" else "чужой звук закончился")
         lastOthers = others
         val m = mode()
-        when (logic.onChange(m, others, player.isPlaying, SystemClock.elapsedRealtime(), music)) {
+        val counted = logic.checkAt != null
+        val action = logic.onChange(m, others, player.isPlaying, SystemClock.elapsedRealtime(), music, afterMusic())
+        handler.removeCallbacks(check)
+        logic.checkAt?.let {
+            if (!counted) DebugLog.i("Audio", "после музыки радио ждёт 5 с тишины")
+            handler.postDelayed(check, (it - SystemClock.elapsedRealtime()).coerceAtLeast(1))
+        }
+        sayRefusal()
+        when (action) {
             OtherAudio.Action.DUCK -> { DebugLog.i("Audio", "приглушаю радио до ${(m.volume * 100).toInt()} %"); player.setVolume(m.volume) }
             OtherAudio.Action.RESTORE -> { DebugLog.i("Audio", "громкость радио — обратно"); player.setVolume(1f) }
             OtherAudio.Action.PAUSE -> { DebugLog.i("Audio", "пауза: играет другое приложение"); player.pause() }
-            OtherAudio.Action.RESUME -> { DebugLog.i("Audio", "чужой звук закончился — радио снова играет"); resume() }
+            OtherAudio.Action.RESUME -> { DebugLog.i("Audio", if (counted) "тишина 5 с после музыки — радио снова играет" else "чужой звук закончился — радио снова играет"); resume() }
             OtherAudio.Action.NONE -> Unit
         }
     }

@@ -430,5 +430,5 @@ internal fun statusText(ui: PlayerUi): String = when {
 
 /**
  * Landscape layout: list on the left (3/4), controls on the right (1/4, under the right thumb),
- * one thin "now playing" line at the very bottom. No visualizer, status bar hidden by MainActivity.
+ * one thin "now playing" line at the very bottom. No visualizer, status bar hidden by RadioActivity.
  */

@@ -78,7 +78,10 @@
     <string name="other_audio_duck">ТИШЕ 20 %</string>
     <string name="other_audio_duck_quiet">ТИШЕ 10 %</string>
     <string name="other_audio_off">НЕ ТРОГАТЬ</string>
-    <string name="other_audio_hint">Например, видео в YouTube или Telegram. После паузы радио продолжит само, если звук закончится за 10 минут. Звонки и голосовые сообщения ставят радио на паузу всегда.</string>
+    <string name="other_audio_after_music">ПОСЛЕ МУЗЫКИ И YOUTUBE</string>
+    <string name="other_audio_go_on">ПРОДОЛЖАТЬ</string>
+    <string name="other_audio_press">ЖДАТЬ НАЖАТИЯ</string>
+    <string name="other_audio_hint">Например, видео в YouTube или Telegram. После паузы радио продолжит само, если чужой звук закончится за 10 минут: после видео в Telegram сразу, после YouTube и музыки — через 5 секунд тишины. Звонки и голосовые сообщения ставят радио на паузу всегда.</string>
     <string name="settings_section_rec">ЗАПИСЬ (REC)</string>
     <string name="settings_rec_track">Один трек</string>
     <string name="settings_rec_whole">Целая песня</string>
@@ -100,6 +103,10 @@
     <string name="settings_crt_full_hint">Выпуклый экран, шум плёнки, лёгкая рябь и раз в 15–20 секунд телевизионная помеха. Нужен Android 13+, заметнее разряжает батарею.</string>
     <string name="settings_crt_hardcore_hint">Старый монитор: только зелёный и янтарный, крупное зерно, сильные строки, редкие «прыжки» картинки по вертикали и частые помехи. Нужен Android 13+, расходует заряд.</string>
     <string name="settings_section_header">ШАПКА</string>
+    <string name="settings_section_icon">ИКОНКА</string>
+    <string name="settings_icon_sunset">ЗАКАТ</string>
+    <string name="settings_icon_night">НОЧЬ</string>
+    <string name="settings_icon_hint">Рисунок приложения на рабочем столе. Сменится, когда вы выйдете из приложения. На некоторых телефонах ярлык может переместиться или пропасть: тогда добавьте его снова из списка приложений.</string>
     <string name="header_skin_polaroid">Полароиды</string>
     <string name="header_skin_collage">Коллаж</string>
     <string name="header_skin_off_hint">Обычная шапка без фото.</string>
