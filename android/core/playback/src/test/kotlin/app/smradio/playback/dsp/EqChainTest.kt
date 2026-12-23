@@ -132,6 +132,43 @@ class EqChainTest {
         }
     }
 
+    /** The size of the tone of [hz] in the last second of [x]; whole hertz only. */
+    private fun tone(x: DoubleArray, hz: Int, rate: Int): Double {
+        var re = 0.0
+        var im = 0.0
+        for (i in 0 until rate) { val v = x[x.size - rate + i]; val w = 2 * PI * hz * i / rate; re += v * cos(w); im += v * sin(w) }
+        return 2 * Math.hypot(re, im) / rate
+    }
+
+    /** All presets, and every fader at the top. */
+    private val sounds = EqPreset.entries.filter { it != EqPreset.FLAT }.associate { it.name to it.gains } + ("ALL +12" to List(5) { 12f })
+
+    @Test fun `a loud bass stays clean - and so does the voice over it`() {
+        for (rate in rates) for ((name, g) in sounds) {
+            fun play(bass: Double, voice: Double): DoubleArray {
+                val x = DoubleArray(rate * 3) { i -> bass * sin(2 * PI * 80 * i / rate) + voice * sin(2 * PI * 1_500 * i / rate) }
+                return run(EqChain(1, rate).apply { set(g.toFloatArray()) }, x)
+            }
+            val alone = play(0.99, 0.0)
+            val bass = Math.sqrt((2..12).sumOf { tone(alone, 80 * it, rate).pow(2) }) / tone(alone, 80, rate)
+            assertTrue("$name at $rate Hz, the bass: ${bass * 100} %", bass <= 0.03)
+            val both = play(0.8, 0.2)
+            val sides = (1..10).flatMap { listOf(1_500 - 80 * it, 1_500 + 80 * it) }
+            val voice = Math.sqrt(sides.sumOf { tone(both, it, rate).pow(2) }) / tone(both, 1_500, rate)
+            assertTrue("$name at $rate Hz, the voice: ${voice * 100} %", voice <= 0.05)
+        }
+    }
+
+    @Test fun `on a loud station more bass does not push the voice down, and is still more bass`() {
+        for (rate in rates) {
+            val x = loudAir(rate)
+            val y = run(EqChain(1, rate).apply { set(EqPreset.MORE_BASS.gains.toFloatArray()) }, x)
+            fun change(hz: Double) = levelDb(y, hz, rate) - levelDb(x, hz, rate)
+            assertTrue("$rate Hz, 1 kHz: ${change(1_000.0)} dB", change(1_000.0) >= -3.0)
+            assertTrue("$rate Hz, bass over the voice: ${change(100.0) - change(1_000.0)} dB", change(100.0) - change(1_000.0) >= 3.0)
+        }
+    }
+
     @Test fun `with every fader at zero the sound is the same to the last bit`() {
         val x = loudAir(44_100)
         val chain = EqChain(1, 44_100)
