@@ -14,7 +14,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import app.smradio.App
-import app.smradio.MainActivity
+import app.smradio.RadioActivity
 import app.smradio.R
 import app.smradio.debug.DebugLog
 import kotlinx.coroutines.CoroutineScope
@@ -91,12 +91,12 @@ class BackgroundRecordingService : Service() {
         if (nm.getNotificationChannel(CHANNEL) == null) {
             nm.createNotificationChannel(NotificationChannel(CHANNEL, getString(R.string.bg_rec_channel), NotificationManager.IMPORTANCE_LOW))
         }
-        val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+        val open = PendingIntent.getActivity(this, 0, Intent(this, RadioActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         val stop = PendingIntent.getService(
             this, 2, Intent(this, BackgroundRecordingService::class.java).setAction(ACTION_STOP), PendingIntent.FLAG_IMMUTABLE,
         )
         return NotificationCompat.Builder(this, CHANNEL)
-            .setSmallIcon(android.R.drawable.ic_btn_speak_now)
+            .setSmallIcon(R.drawable.ic_stat_boombox)
             .setContentTitle(getString(R.string.bg_rec_title))
             .setContentText(title.orEmpty())
             .setContentIntent(open)

@@ -1,7 +1,7 @@
 package app.smradio.display
 
 /**
- * When the screen stays on and when it gets brighter (D-125). Plain Kotlin; MainActivity feeds it every few
+ * When the screen stays on and when it gets brighter (D-125). Plain Kotlin; RadioActivity feeds it every few
  * seconds and applies the answer to its window.
  *  - playing on the charger: the screen never goes dark;
  *  - playing in landscape (a radio on the table): it stays on for [landscapeIdleMs] after the last touch;

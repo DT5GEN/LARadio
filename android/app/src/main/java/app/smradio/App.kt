@@ -6,6 +6,7 @@ import app.smradio.debug.CpuWatchdog
 import app.smradio.debug.CrashReports
 import app.smradio.debug.DebugLog
 import app.smradio.debug.PreviousExits
+import app.smradio.display.LauncherIcon
 import app.smradio.lyrics.Net
 import app.smradio.lyrics.RecLyricsKeeper
 import app.smradio.playback.NetworkLog
@@ -25,6 +26,7 @@ class App : Application() {
         reportCrashes()
         container = AppContainer(this)
         PreviousExits(this).log()
+        LauncherIcon(this).check()
         NetworkLog(this, container.network.monitor).start()
         container.recording.schedule.armAll() // restore alarms of scheduled recordings
         keepBackgroundSongsAlive()
