@@ -208,6 +208,12 @@ class PlayerViewModel(
         viewModelScope.launch { prefs.saveEq(equalizer.state.value) }
     }
 
+    /** Held: the sound without the equalizer. */
+    fun compareEq(on: Boolean) {
+        DebugLog.i("Eq", if (on) "сравнение: звук без эквалайзера" else "сравнение закончено")
+        equalizer.compare(on)
+    }
+
     /** The song on the radio for the lyrics screen and where the listener is in it (null: unknown). */
     fun radioSong(): Pair<Song?, Long?> {
         val clock = recorder.songClock()

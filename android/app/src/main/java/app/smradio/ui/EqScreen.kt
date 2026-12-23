@@ -5,6 +5,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.GestureCancellationException
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.horizontalScroll
@@ -18,11 +19,16 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -36,24 +42,24 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.smradio.R
+import app.smradio.playback.dsp.EqPreset
 import app.smradio.playback.dsp.EqState
 import kotlin.math.roundToInt
 
 private const val RANGE_DB = 12f
-private val BAND_LABELS = listOf("60", "230", "910", "3.6k", "14k")
+private val BANDS = listOf("160" to R.string.eq_band_bass, "400" to R.string.eq_band_low, "1.1k" to R.string.eq_band_middle, "3k" to R.string.eq_band_voice, "6.5k" to R.string.eq_band_treble)
 
-// Same presets as design/tokens.json
 private val PRESETS = listOf(
-    R.string.eq_preset_flat to listOf(0f, 0f, 0f, 0f, 0f),
-    R.string.eq_preset_less_bass to listOf(-6f, -3f, 0f, 0f, 0f),
-    R.string.eq_preset_more_bass to listOf(6f, 3f, 0f, 0f, 0f),
-    R.string.eq_preset_car to listOf(-3f, 0f, 1f, 3f, 4f),
-    R.string.eq_preset_voice to listOf(-2f, -1f, 3f, 3f, 1f),
-    R.string.eq_preset_treble to listOf(0f, 0f, 0f, 3f, 6f),
+    R.string.eq_preset_flat to EqPreset.FLAT,
+    R.string.eq_preset_less_bass to EqPreset.LESS_BASS,
+    R.string.eq_preset_more_bass to EqPreset.MORE_BASS,
+    R.string.eq_preset_car to EqPreset.CAR,
+    R.string.eq_preset_voice to EqPreset.VOICE,
+    R.string.eq_preset_treble to EqPreset.TREBLE,
 )
 
 @Composable
-fun EqScreen(state: EqState, onChange: (enabled: Boolean, gains: List<Float>) -> Unit, onBack: () -> Unit) {
+fun EqScreen(state: EqState, onChange: (enabled: Boolean, gains: List<Float>) -> Unit, onBack: () -> Unit, onCompare: (Boolean) -> Unit = {}) {
     val switch: @Composable () -> Unit = {
         val shape = RoundedCornerShape(10.dp)
         Text(
@@ -67,41 +73,74 @@ fun EqScreen(state: EqState, onChange: (enabled: Boolean, gains: List<Float>) ->
         )
     }
     HeadedScreen(stringResource(R.string.eq_title), onBack, end = switch) {
-        ScrolledTitle(stringResource(R.string.eq_title))
-        Text(stringResource(R.string.eq_subtitle), color = Muted, fontFamily = FontFamily.Monospace, fontSize = 12.sp)
+        // on the side and on a small phone the lower part is reached by scrolling
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
+            ScrolledTitle(stringResource(R.string.eq_title))
+            Text(stringResource(R.string.eq_subtitle), color = Muted, fontFamily = FontFamily.Monospace, fontSize = 12.sp)
 
-        Row(Modifier.fillMaxWidth().padding(top = 20.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
-            for (i in BAND_LABELS.indices) {
-                Fader(
-                    value = state.gains[i],
-                    label = BAND_LABELS[i],
-                    enabled = state.enabled,
-                    onValue = { v -> onChange(state.enabled, state.gains.toMutableList().also { it[i] = v }) },
-                )
+            Row(Modifier.fillMaxWidth().padding(top = 20.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+                for ((i, band) in BANDS.withIndex()) {
+                    Fader(
+                        value = state.gains[i],
+                        label = band.first,
+                        word = stringResource(band.second),
+                        enabled = state.enabled,
+                        onValue = { v -> onChange(state.enabled, state.gains.toMutableList().also { it[i] = v }) },
+                    )
+                }
             }
-        }
 
-        Text(stringResource(R.string.eq_presets), color = Muted, fontFamily = FontFamily.Monospace, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 24.dp, bottom = 8.dp))
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            for ((name, gains) in PRESETS) {
-                val active = state.gains == gains
-                val shape = RoundedCornerShape(10.dp)
-                Text(
-                    stringResource(name), color = if (active) Bg else TextMain, fontWeight = FontWeight.Bold, fontSize = 14.sp,
-                    modifier = Modifier
-                        .clip(shape)
-                        .background(if (active) Lit else Panel2)
-                        .border(BorderStroke(1.dp, if (active) Lit else Line), shape)
-                        .clickable { onChange(true, gains) }
-                        .padding(horizontal = 14.dp, vertical = 12.dp),
-                )
+            Text(stringResource(R.string.eq_presets), color = Muted, fontFamily = FontFamily.Monospace, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 24.dp, bottom = 8.dp))
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                for ((name, preset) in PRESETS) {
+                    val gains = preset.gains
+                    val active = state.gains == gains
+                    val shape = RoundedCornerShape(10.dp)
+                    Text(
+                        stringResource(name), color = if (active) Bg else TextMain, fontWeight = FontWeight.Bold, fontSize = 14.sp,
+                        modifier = Modifier
+                            .clip(shape)
+                            .background(if (active) Lit else Panel2)
+                            .border(BorderStroke(1.dp, if (active) Lit else Line), shape)
+                            .clickable { onChange(true, gains) }
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                    )
+                }
             }
+            CompareButton(state.works, onCompare)
         }
     }
 }
 
+/** Held: the sound as it is without the equalizer, to hear what the faders do. */
 @Composable
-private fun Fader(value: Float, label: String, enabled: Boolean, onValue: (Float) -> Unit) {
+private fun CompareButton(works: Boolean, onCompare: (Boolean) -> Unit) {
+    val compare by rememberUpdatedState(onCompare)
+    var held by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(10.dp)
+    // the screen is left with the finger still down: the equalizer comes back
+    DisposableEffect(Unit) { onDispose { if (held) compare(false) } }
+    Text(
+        stringResource(R.string.eq_compare), color = if (held) Bg else if (works) Sand else Muted, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 14.sp,
+        modifier = Modifier
+            .padding(top = 20.dp)
+            .clip(shape)
+            .background(if (held) Sand else Panel2)
+            .border(BorderStroke(1.dp, if (held) Sand else Line), shape)
+            .pointerInput(Unit) {
+                detectTapGestures(onPress = {
+                    held = true
+                    compare(true)
+                    try { awaitRelease() } catch (_: GestureCancellationException) { } finally { held = false; compare(false) }
+                })
+            }
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+    )
+    Text(stringResource(R.string.eq_compare_hint), color = Muted, fontFamily = FontFamily.Monospace, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+}
+
+@Composable
+private fun Fader(value: Float, label: String, word: String, enabled: Boolean, onValue: (Float) -> Unit) {
     val currentOnValue by rememberUpdatedState(onValue)
     val accent = if (enabled) Lit else Muted
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -151,7 +190,7 @@ private fun Fader(value: Float, label: String, enabled: Boolean, onValue: (Float
         }
         Spacer(Modifier.height(6.dp))
         Text(label, color = TextMain, fontFamily = FontFamily.Monospace, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-        Text(stringResource(R.string.eq_hz), color = Muted, fontFamily = FontFamily.Monospace, fontSize = 10.sp)
+        Text(word, color = Muted, fontFamily = FontFamily.Monospace, fontSize = 10.sp, maxLines = 1, softWrap = false)
     }
 }
 

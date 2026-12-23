@@ -106,7 +106,7 @@ internal fun AppSection(under: Destination?, s: RootState, looks: HiddenLooks, h
         Destination.Settings -> SettingsSection(s, header, sound, icon)
         Destination.Eq -> {
             val eq by m.player.eq.collectAsState()
-            EqScreen(state = eq, onChange = m.player::setEq, onBack = s.back)
+            EqScreen(state = eq, onChange = m.player::setEq, onBack = s.back, onCompare = m.player::compareEq)
         }
         else -> StationsSection(s, header)
     }

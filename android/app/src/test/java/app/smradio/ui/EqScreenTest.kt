@@ -65,6 +65,13 @@ class EqScreenTest {
         for (text in listOf("160", "400", "1.1k", "3k", "6.5k", "БАС", "НИЗ", "СЕРЕДИНА", "ГОЛОС", "ВЕРХ")) compose.onNodeWithText(text).assertIsDisplayed()
     }
 
+    @Test
+    @Config(qualifiers = "w891dp-h411dp-land")
+    fun `on the side everything down to "compare" is within reach`() {
+        show(EqState())
+        compose.onNodeWithText("СРАВНИТЬ").performScrollTo().assertIsDisplayed()
+    }
+
     @Test fun `"compare" works for as long as it is held`() {
         show(EqState(enabled = true, gains = EqPreset.VOICE.gains))
         val button = compose.onNodeWithText("СРАВНИТЬ").performScrollTo()
