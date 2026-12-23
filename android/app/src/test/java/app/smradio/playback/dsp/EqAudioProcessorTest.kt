@@ -114,6 +114,15 @@ class EqAudioProcessorTest {
         assertTrue(lines().last(), "выкл" in lines().last())
     }
 
+    @Test fun `the next station with the same sound has its own line`() {
+        DebugLog.clear()
+        open(44_100)
+        play(1_000.0, 44_100, ms = 200)
+        open(44_100)
+        play(1_000.0, 44_100, ms = 200)
+        assertEquals(2, lines().size)
+    }
+
     @Test fun `a sound it cannot work with is named in the log`() {
         DebugLog.clear()
         assertEquals(AudioFormat.NOT_SET, p.configure(AudioFormat(44_100, 2, C.ENCODING_PCM_FLOAT)))
