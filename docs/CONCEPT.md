@@ -99,7 +99,7 @@ catalog/ (Node.js + TS, GitHub Actions)              Radio Browser API          
           ▼                                                ▼                         ▼
 ┌──────────────────────────────── android/ ─────────────────────────────────────────────────┐
 │ :app                                                                                       │
-│   MainActivity → AppRoot (Compose) → экраны → ViewModel ──интерфейсы──► репозитории, плеер │
+│   RadioActivity → AppRoot (Compose) → экраны → ViewModel ─интерфейсы──► репозитории, плеер │
 │   PlaybackService (Media3 MediaLibraryService, ExoPlayer, EQ + спектр)                     │
 │     ├ PlaybackLibraryCallback (медиатека, Android Auto, возобновление)                     │
 │     ├ TrackRecorder ← IcyTeeDataSource (запись из того же потока)                          │
@@ -222,7 +222,9 @@ CI или на компьютере пользователя.
 
 ### 5.1 Базовые параметры
 
-`applicationId` `app.smradio`, `minSdk` 26, `targetSdk` 35. Одна Activity (`MainActivity`) с Compose.
+`applicationId` `app.smradio`, `minSdk` 26, `targetSdk` 35. Одна Activity (`RadioActivity`) с Compose. Входы с рабочего стола —
+псевдонимы в манифесте, по одному на иконку, включён ровно один (`LauncherIcon`, D-195): `.MainActivity` («Закат») и
+`.NightIcon` («Ночь»). Имя `.MainActivity` менять нельзя: его помнят ярлыки всех, у кого приложение стоит.
 Интерфейс на русском, все строки — в `res/values/strings.xml` (D-079…D-083), второй язык — вторая папка
 `values-xx` (открытый вопрос Q6). Строки журнала остаются в коде: это диагностика.
 
@@ -231,7 +233,7 @@ CI или на компьютере пользователя.
 ```
 android/
 ├── app/                 app.smradio
-│   ├── App, MainActivity, AppContainer (ручной DI) из частей NetworkParts, SongParts, RecordingParts, HeaderParts; BackgroundPolicy
+│   ├── App, RadioActivity, AppContainer (ручной DI) из частей NetworkParts, SongParts, RecordingParts, HeaderParts; BackgroundPolicy
 │   ├── data/            каталог и его кэш, страны (CountrySync), свои станции, настройки, проверка станций
 │   ├── playback/        PlaybackService, PlaybackLibraryCallback, PlayRequest, OtherAudioWatcher, NetworkMonitor
 │   │   ├── dsp/         EqAudioProcessor, FftTapProcessor, EqController
