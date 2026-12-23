@@ -297,7 +297,7 @@ class OtherAudioTest {
         for (gap in listOf(1_000L, 2_000L, 3_000L, 1_500L, 4_000L, 4_900L)) {
             r.stop(t)
             r.start(t + gap)
-            t += 90_000
+            t += 60_000
         }
         assertEquals(emptyList<Long>(), r.resumed)
         r.stop(t)
