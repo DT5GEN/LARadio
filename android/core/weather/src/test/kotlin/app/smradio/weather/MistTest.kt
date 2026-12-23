@@ -1,6 +1,8 @@
 package app.smradio.weather
 
+import java.util.Locale
 import kotlin.math.abs
+import kotlin.math.exp
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -40,37 +42,69 @@ class MistTest {
 
     @Test fun `the same seed gives the same grain`() = assertArrayEquals(tile, Mist.grain(n, seed = 7))
 
-    private val cols = 45
-    private val rows = 97
-    private val green = 0xFF3CFF64.toInt()
-    private fun screen(at: (Int, Int) -> Int) = IntArray(cols * rows) { at(it % cols, it / cols) }
-    private fun r(c: Int) = c shr 16 and 0xFF
-    private fun g(c: Int) = c shr 8 and 0xFF
-    private fun b(c: Int) = c and 0xFF
+    private val black = Mist.shine(0f, 0f, 0f)
 
     @Test fun `over black the mist is almost black`() {
-        val m = Mist.light(screen { _, _ -> 0xFF000000.toInt() }, cols, rows, cellDp = 8f)
         // what is added to the screen where the grain is 1
-        for (c in m) assertTrue("${g(c)}", g(c) / 255f / Mist.GRAIN_MAX in 0.04f..0.08f)
+        for (c in black) assertTrue("$c", c / Mist.GRAIN_MAX in 0.04f..0.08f)
     }
 
     @Test fun `by a green button the mist is green, far from it is not`() {
-        val m = Mist.light(screen { x, y -> if (y in 10..14 && x in 10..34) green else 0xFF000000.toInt() }, cols, rows, cellDp = 8f)
-        val by = m[16 * cols + 22]
-        val far = m[90 * cols + 22]
-        assertTrue("${g(by)} ${r(by)}", g(by) > r(by) * 1.5f)
-        assertTrue(g(by) > g(far) * 1.8f)
-        assertTrue("grey: ${g(far)} ${r(far)}", abs(g(far) - r(far)) < 6)
+        val by = Mist.shine(0.07f, 0.3f, 0.12f)
+        assertTrue("${by[1]} ${by[0]}", by[1] > by[0] * 1.5f && by[1] > black[1] * 1.8f)
+        assertTrue("grey: ${black.toList()}", abs(black[1] - black[0]) < 0.025f)
     }
 
-    @Test fun `the light keeps the colours in their places`() {
-        val m = Mist.light(screen { _, _ -> 0xFFFFB020.toInt() }, cols, rows, cellDp = 8f)
-        val c = m[40 * cols + 20]
-        assertTrue(r(c) > g(c) && g(c) > b(c))
+    @Test fun `too bright for a pixel it gets weaker, amber stays amber`() {
+        val c = Mist.shine(1f, 0.69f, 0.125f)
+        assertEquals(1f, c.max(), 0.001f)
+        assertTrue("${c.toList()}", c[1] / c[0] < 0.76f && c[1] > c[2])
     }
 
-    @Test fun `every pixel of the light is opaque`() =
-        assertTrue(Mist.light(screen { _, _ -> green }, cols, rows, cellDp = 8f).all { it ushr 24 == 255 })
+    @Test fun `the light is spread near and far, all of it together is one`() {
+        assertEquals(1f, Mist.SPREAD.map { it.part }.sum(), 0.001f)
+        assertTrue(Mist.SPREAD.map { it.dp }.zipWithNext().all { (a, b) -> b > a * 2 })
+    }
+
+    @Test fun `the blur keeps all the light and spreads it as far as it was asked to`() {
+        for (spread in listOf(listOf(Mist.Spread(1f, 1f)), listOf(Mist.Spread(0.9f, 0.3f), Mist.Spread(3.2f, 0.48f)))) {
+            val code = Mist.blurShader(spread)
+            val r = Regex("""int x = -(\d+)""").find(code)!!.groupValues[1].toInt()
+            // the bells of the shader: how high, how steep
+            val bells = Regex("""([\d.]+) \* exp\(-q \* ([\d.]+)\)""").findAll(code).map { it.groupValues[1].toDouble() to it.groupValues[2].toDouble() }.toList()
+            assertEquals(spread.size, bells.size)
+            var all = 0.0
+            var wide = 0.0
+            for (y in -r..r) for (x in -r..r) {
+                val w = bells.sumOf { (high, steep) -> high * exp(-(x * x + y * y) * steep) }
+                all += w
+                wide += w * x * x
+            }
+            assertEquals("all the light", 1.0, all, 0.001)
+            val asked = spread.sumOf { (it.part * it.dp * it.dp).toDouble() } / spread.sumOf { it.part.toDouble() }
+            assertEquals("as wide as asked", asked, wide, asked * 0.12)
+        }
+    }
+
+    @Test fun `the numbers of the shader have a point in every language`() {
+        val was = Locale.getDefault()
+        try {
+            Locale.setDefault(Locale.forLanguageTag("ru"))
+            assertTrue(!Regex("""\d,\d""").containsMatchIn(Mist.lightShader(Mist.Spread(1f, 1f)) + Mist.blurShader(Mist.SPREAD)))
+        } finally {
+            Locale.setDefault(was)
+        }
+    }
+
+    @Test fun `the plain colour matrix of Android 12 has the same room and never cuts a colour off`() {
+        val m = Mist.matrix()
+        fun out(vararg rgb: Float) = FloatArray(3) { r -> (0..2).map { m[r * 5 + it] * rgb[it] }.sum() + m[r * 5 + 4] / 255f }
+        assertArrayEquals(black, out(0f, 0f, 0f), 0.001f)
+        assertTrue(out(1f, 1f, 1f).all { it <= 1.001f })
+        val amber = out(1f, 0.69f, 0.125f)
+        assertTrue("${amber.toList()}", amber[1] / amber[0] < 0.76f)
+        assertEquals("opaque", 255f, m[19], 0f)
+    }
 
     @Test fun `a real fog is the whole mist, a damp day a part of it`() {
         assertEquals(0f, Mist.strength(0f), 0f)

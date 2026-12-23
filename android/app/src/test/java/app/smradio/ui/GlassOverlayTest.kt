@@ -15,10 +15,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asAndroidBitmap
-import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.captureToImage
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -29,6 +29,7 @@ import app.smradio.weather.BreathListener
 import app.smradio.weather.FrostStyle
 import app.smradio.weather.Glass
 import app.smradio.weather.Mist
+import kotlin.math.pow
 import kotlinx.coroutines.delay
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -39,19 +40,22 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** The weather glass over the app: seen at once, marked by the finger, and never in the way of a touch. */
+/**
+ * The weather glass over the app: seen at once, marked by the finger, and never in the way of a touch. Robolectric
+ * cannot put a shader on a layer, so the mist here is that of Android 12; the shader has a test of its own.
+ */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], application = android.app.Application::class, qualifiers = "w360dp-h640dp-mdpi")
 class GlassOverlayTest {
-    @get:Rule val compose = createComposeRule()
+    @get:Rule val compose = createAndroidComposeRule<androidx.activity.ComponentActivity>()
     private var clicks = 0
     private var breath: BreathListener? = null
 
-    private fun show(glass: Glass, screen: Color = Color.Black, shoot: () -> Bitmap = { solid(screen) }) {
+    private fun show(glass: Glass, screen: Color = Color.Black, optics: MistOptics = MistOptics.MATRIX) {
         compose.mainClock.autoAdvance = false
         compose.setContent {
-            val behind = remember { BehindGlass().apply { this.shoot = { shoot() } } }
+            val behind = remember { BehindGlass(optics) }
             Box(Modifier.fillMaxSize().testTag("all")) {
                 Box(Modifier.fillMaxSize().behindGlass(behind).background(screen)) {
                     Box(Modifier.align(Alignment.Center).size(120.dp).testTag("button").clickable { clicks++ })
@@ -63,19 +67,22 @@ class GlassOverlayTest {
         repeat(40) {
             run(Mist.GROW_MS / 30)
             // nothing is drawn here unless asked for, and the glass sees only what has been drawn
-            if (it == 5) light()
+            if (it in 5..7) light()
             Thread.sleep(25)
         }
     }
 
-    /** Robolectric takes no pictures of layers (they come out empty): the screen here is of one colour anyway */
-    private fun solid(c: Color) = Bitmap.createBitmap(90, 160, Bitmap.Config.ARGB_8888).apply { eraseColor(c.toArgb()) }
-
     private fun run(ms: Int) = repeat(ms / 16 + 1) { compose.mainClock.advanceTimeByFrame(); compose.waitForIdle() }
+
+    /** The screen as a phone draws it: before each frame the views are told of it; a picture taken here is not a frame. */
+    private fun picture(): Bitmap {
+        compose.runOnUiThread { compose.activity.window.decorView.viewTreeObserver.dispatchOnPreDraw() }
+        return compose.onNodeWithTag("all").captureToImage().asAndroidBitmap()
+    }
 
     /** how light the glass is around the middle of the screen, where the finger goes: green, or the channel at [shift] */
     private fun light(shift: Int = 8): Double {
-        val b = compose.onNodeWithTag("all").captureToImage().asAndroidBitmap()
+        val b = picture()
         var sum = 0L
         for (y in 314..326) for (x in 174..186) sum += b.getPixel(x, y) shr shift and 0xFF
         return sum / 169.0
@@ -86,11 +93,10 @@ class GlassOverlayTest {
         assertTrue("${light()}", light() > 9)
     }
 
-    @Test fun `switched off it takes no pictures of the screen, switched on it is seen at once`() {
-        var pictures = 0
+    @Test fun `switched off it does not look at the screen, switched on it is seen at once`() {
         val fog = WeatherUi(true, app.smradio.weather.City("Kyiv", "UA", 50.0, 30.0), 30, glass = Glass(0f, 0.8f), glassOn = true)
         var ui by mutableStateOf(fog.copy(glassOn = false))
-        val behind = BehindGlass().apply { shoot = { pictures++; solid(Color(0xFF004000)) } }
+        val behind = BehindGlass(MistOptics.MATRIX)
         compose.mainClock.autoAdvance = false
         compose.setContent {
             Box(Modifier.fillMaxSize().testTag("all")) {
@@ -98,21 +104,57 @@ class GlassOverlayTest {
                 WeatherGlass(ui, onWipeDone = {}, breathListener = null, behind = behind)
             }
         }
-        fun wait() = repeat(12) { run(500); light(); Thread.sleep(25) }
+        fun wait() = repeat(12) { run(500); light() }
         wait()
-        assertEquals(0, pictures)
+        assertEquals(false, behind.watched)
         assertEquals(64.0, light(), 0.5)
         ui = fog
         wait()
-        assertTrue("$pictures", pictures > 0)
+        assertEquals(true, behind.watched)
         assertTrue("${light()}", light() > 64 + 6)
         ui = fog.copy(glassOn = false)
         run(100)
         assertEquals("gone at once", 64.0, light(), 0.5)
         assertEquals(false, behind.watched)
-        val taken = pictures
-        wait()
-        assertEquals(taken, pictures)
+    }
+
+    @Test fun `the light goes with the screen and leaves no stain`() {
+        var top by mutableStateOf(false)
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            val behind = remember { BehindGlass(MistOptics.MATRIX) }
+            Box(Modifier.fillMaxSize().testTag("all")) {
+                Box(Modifier.fillMaxSize().behindGlass(behind).background(Color.Black)) {
+                    // moved as a list moves its rows: the row itself is not drawn anew
+                    Box(Modifier.graphicsLayer { translationY = if (top) -200f else 0f }.align(Alignment.Center).size(160.dp, 40.dp).background(Color(0xFF00FF00)))
+                }
+                GlassOverlay(Glass(0f, 0.8f), FrostStyle.AUTO, behind = behind)
+            }
+        }
+        /** one frame; the green beside the button and where the button may go: only the mist shines there */
+        fun frame(): Pair<Double, Double> {
+            val b = picture()
+            fun green(y: Int): Double {
+                var sum = 0L
+                for (py in y - 6..y + 6) for (px in 264..276) sum += b.getPixel(px, py) shr 8 and 0xFF
+                return sum / 169.0
+            }
+            return green(320) to green(120)
+        }
+        repeat(40) { run(Mist.GROW_MS / 30); if (it in 5..7 || it > 37) frame() }
+        val (here, there) = frame()
+        assertTrue("$here, $there", here > there + 5)
+        for (up in listOf(true, false, true)) {
+            top = up
+            compose.mainClock.advanceTimeByFrame()
+            compose.waitForIdle()
+            // a picture taken here still has the light of the one before it; on a phone they are of one frame (D-194)
+            frame()
+            val (middle, above) = frame()
+            val (lit, dark) = if (up) above to middle else middle to above
+            assertEquals("lit where the button is, up $up", here, lit, 2.5)
+            assertEquals("no stain where it was, up $up", there, dark, 2.5)
+        }
     }
 
     @Test fun `over a black screen the mist is almost black`() {
@@ -122,7 +164,8 @@ class GlassOverlayTest {
 
     @Test fun `the mist shines with what is behind it`() {
         show(Glass(0f, 0.8f), Color(0xFF004000))
-        val added = light() - 64
+        // the mist takes 12 % of the screen away before it adds its own
+        val added = light() - 56
         assertTrue("green $added, red ${light(16)}", added > light(16) + 6)
     }
 
@@ -137,17 +180,14 @@ class GlassOverlayTest {
         assertTrue("${light()}", light() < 245)
     }
 
-    @Test fun `after a failed picture of the screen another is taken`() {
-        var tries = 0
-        show(Glass(0f, 0.8f), Color(0xFF004000)) { if (tries++ == 0) error("no picture") else solid(Color(0xFF004000)) }
-        run(35_000); Thread.sleep(200); run(2_000); Thread.sleep(200); run(2_000)
-        assertTrue("tries $tries", tries > 1)
-        assertTrue("green ${light() - 56}, red ${light(16)}", light() - 56 > light(16) + 6)
+    @Test fun `the way to light the mist depends on the Android`() {
+        assertEquals(listOf(MistOptics.ROOM, MistOptics.ROOM, MistOptics.MATRIX, MistOptics.MATRIX, MistOptics.SHADER), listOf(26, 30, 31, 32, 33).map(MistOptics::of))
     }
 
-    @Test fun `without a picture of the screen the mist is still there`() {
-        show(Glass(0f, 0.8f), shoot = { error("no picture") })
-        assertTrue("${light()}", light() in 9.0..26.0)
+    @Test fun `an old Android cannot blur - the mist is lit by the room only`() {
+        show(Glass(0f, 0.8f), Color(0xFF004000), MistOptics.ROOM)
+        val added = light() - 56
+        assertTrue("$added, red ${light(16)}", light(16) > 6 && kotlin.math.abs(added - light(16)) < 5)
     }
 
     @Test fun `a touch goes to the button under the glass and wipes the mist`() {
@@ -167,13 +207,15 @@ class GlassOverlayTest {
         breath = BreathListener { _, heard -> repeat(200) { heard(true); delay(16) } }
         show(Glass.CLEAR, Color(0xFF004000))
         compose.onNodeWithText(app.getString(R.string.weather_breath)).performClick()
-        repeat(30) { run(100); if (it % 10 == 5) light(); Thread.sleep(25) }
-        val b = compose.onNodeWithTag("all").captureToImage().asAndroidBitmap()
+        repeat(30) { run(100); if (it % 10 >= 5) light(); Thread.sleep(25) }
+        repeat(3) { run(16); light() }
+        val b = picture()
         var red = 0; var green = 0
         for (x in 170 until 190) for (y in 600 until 620) { red += b.getPixel(x, y) shr 16 and 0xFF; green += b.getPixel(x, y) shr 8 and 0xFF }
         val r = red / 400.0
-        val g = green / 400.0 - 64
-        assertTrue("green $g, red $r", r > 3 && g > r)
+        // the seven blobs of a breath lie over each other here, and each takes a part of the screen away
+        val g = green / 400.0 - 64 * (1.0 - Mist.DIM / 2).pow(7)
+        assertTrue("green $g, red $r", r > 3 && g > r * 1.5)
         assertEquals("the middle is clear", 64.0, light(), 1.0)
     }
 

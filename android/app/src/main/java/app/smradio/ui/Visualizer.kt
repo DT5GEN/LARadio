@@ -13,6 +13,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import app.smradio.playback.dsp.SpectrumBus
 import androidx.compose.runtime.withFrameNanos
@@ -70,7 +71,8 @@ fun SegmentBars(
         }
     }
 
-    Canvas(modifier) {
+    // a layer of its own: otherwise the whole screen would be drawn anew with every move of the bars
+    Canvas(modifier.graphicsLayer()) {
         @Suppress("UNUSED_VARIABLE") val redraw = tick // reading the state schedules a redraw every frame
         val gap = 3.dp.toPx()
         val barW = (size.width - gap * (bars - 1)) / bars

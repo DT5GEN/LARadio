@@ -1,7 +1,6 @@
 package app.smradio.ui
 
 import android.animation.ValueAnimator
-import android.os.SystemClock
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
@@ -70,10 +69,7 @@ internal class LiveGlass(w: Float, h: Float) {
     private class TrailPath { val path = Path(); var used = 0 }
 
     var finger by mutableStateOf(false)
-    private var liftedAt = 0L
-    /** milliseconds since the finger left the glass */
-    fun sinceTouch() = SystemClock.uptimeMillis() - liftedAt
-    fun lifted() { touch.up(); finger = false; liftedAt = SystemClock.uptimeMillis() }
+    fun lifted() { touch.up(); finger = false }
 
     var mask: ImageBitmap? = null
     var marksChanged = false
