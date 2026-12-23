@@ -120,7 +120,7 @@ fun GlassOverlay(
     if (live != null) LiveGlassFrames(live, shown = picture != null || misty, frost, fog)
     var breathing by remember(session) { mutableStateOf(false) }
     var listening by remember { mutableStateOf(false) }
-    val light = mistLight(behind, misty || listening || breathing, size, live)
+    val light = mistLight(behind, misty || listening || breathing, size)
     var wipeTick by remember { mutableIntStateOf(0) }
     var moveTick by remember { mutableIntStateOf(0) }
     val mask = remember(session, wipeTick) { session?.wipe?.takeIf { !it.isUntouched() }?.let(::maskOf) }
@@ -199,18 +199,20 @@ fun GlassOverlay(
                     alpha = Mist.strength(fog.value)
                 },
             ) {
-                Canvas(Modifier.fillMaxSize().graphicsLayer()) { drawMist(light) }
-                if (live != null) {
-                    Canvas(Modifier.fillMaxSize().graphicsLayer()) { if (live.stillTick >= 0) drawStillGlass(live, water = false) }
-                    Canvas(Modifier.fillMaxSize().graphicsLayer()) { if (live.runTick >= 0) drawRunningDrops(live, water = false) }
+                Canvas(Modifier.fillMaxSize().graphicsLayer()) { drawMistLight(light) }
+                Canvas(Modifier.fillMaxSize().multiplies()) {
+                    drawWaterGrain()
+                    if (live != null && live.stillTick >= 0) drawStillGlass(live, water = false)
+                    if (mask != null && session != null) drawWiped(mask, session.wipe)
                 }
-                if (mask != null && session != null) Canvas(Modifier.fillMaxSize().graphicsLayer()) { drawWiped(mask, session.wipe) }
+                if (live != null) Canvas(Modifier.fillMaxSize().graphicsLayer()) { if (live.runTick >= 0) drawRunningDrops(live, water = false) }
             }
         }
         if (light != null && breathing && session != null) {
             // a breath is the same mist, only where it has reached
             Box(Modifier.fillMaxSize().graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen; blendMode = MistBlend }) {
-                Canvas(Modifier.fillMaxSize().graphicsLayer()) { drawMist(light) }
+                Canvas(Modifier.fillMaxSize().graphicsLayer()) { drawMistLight(light) }
+                Canvas(Modifier.fillMaxSize().multiplies()) { drawWaterGrain() }
                 Canvas(Modifier.fillMaxSize().graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen; blendMode = BlendMode.DstIn }) {
                     if (moveTick >= 0) drawBreath(session.breath, Color.Black.copy(alpha = 0.6f))
                 }
