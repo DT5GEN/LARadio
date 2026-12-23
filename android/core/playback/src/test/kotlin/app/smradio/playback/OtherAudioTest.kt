@@ -375,4 +375,60 @@ class OtherAudioTest {
         assertEquals(Action.NONE, o.onChange(Mode.OFF, 0, playing = false, now = 15_000))
         assertEquals(null, o.checkAt)
     }
+
+    // D-198: whenever the waiting ends without the radio, the log says why (log 23.12)
+
+    @Test fun `after YouTube the radio plays again - log 23-12, 23-16-40 and 23-17-01`() {
+        val r = Stage()
+        r.start(at(23, 16, 40.455))
+        r.stop(at(23, 16, 48.019))
+        r.start(at(23, 17, 1.352))
+        r.stop(at(23, 17, 5.779))
+        r.until(at(23, 18, 0.0))
+        assertEquals(listOf(at(23, 16, 53.019), at(23, 17, 10.779)), r.resumed)
+        assertEquals(null, r.o.takeRefusal())
+    }
+
+    @Test fun `the focus was taken without a sound - the next sound ends the waiting and it says so, log 23-12, 13-08-40`() {
+        val r = Stage()
+        r.o.onFocusLost(Mode.PAUSE, wasPlaying = true, now = at(13, 8, 40.358))
+        r.playing = false
+        r.start(at(13, 14, 3.048), music = false, focus = false)
+        assertEquals(OtherAudio.Refusal.NOT_HEARD, r.o.takeRefusal())
+        r.stop(at(13, 14, 20.0))
+        r.until(at(13, 30, 0.0))
+        assertEquals(false, r.playing)
+        assertEquals("said once", null, r.o.takeRefusal())
+    }
+
+    @Test fun `switched to "leave alone" while it waits - it says why it stays silent`() {
+        val o = OtherAudio()
+        o.onFocusLost(Mode.PAUSE, wasPlaying = true, now = 0)
+        o.onChange(Mode.PAUSE, 1, playing = false, now = 800)
+        assertEquals(Action.NONE, o.onChange(Mode.OFF, 0, playing = false, now = 15_000))
+        assertEquals(OtherAudio.Refusal.LEFT_ALONE, o.takeRefusal())
+    }
+
+    @Test fun `after a long recording with the mic it says why it stays silent`() {
+        val o = OtherAudio()
+        o.onRecording(Mode.PAUSE, recording = true, playing = true, now = 0)
+        o.onRecording(Mode.PAUSE, recording = false, playing = false, now = 11 * 60_000L)
+        assertEquals(OtherAudio.Refusal.TOO_LATE, o.takeRefusal())
+        o.onRecording(Mode.PAUSE, recording = true, playing = true, now = 12 * 60_000L)
+        o.onRecording(Mode.OFF, recording = false, playing = false, now = 13 * 60_000L)
+        assertEquals(OtherAudio.Refusal.LEFT_ALONE, o.takeRefusal())
+    }
+
+    @Test fun `it is known whether the radio waits for anything - a press then ends the waiting`() {
+        val o = OtherAudio()
+        assertEquals(false, o.expecting)
+        o.onChange(Mode.PAUSE, 1, playing = true, now = 0)
+        assertEquals("a sound that did not ask for the focus", true, o.expecting)
+        o.onUserPause()
+        assertEquals(false, o.expecting)
+        o.onRecording(Mode.PAUSE, recording = true, playing = true, now = 1_000)
+        assertEquals("the mic", true, o.expecting)
+        o.onUserPlay(others = 0)
+        assertEquals(false, o.expecting)
+    }
 }
