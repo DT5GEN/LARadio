@@ -325,6 +325,9 @@ private fun SettingsSection(s: RootState, header: HeaderLook, sound: OtherAudioC
         onBuffer = vm::setBuffer,
         onSleep = vm::setSleepTimer,
         onCrt = vm::setCrt,
+        onCrtBand = vm::setCrtBand,
+        onCrtJumps = vm::setCrtJumps,
+        onCountriesButton = vm::setCountriesButton,
         onRecMode = vm::setRecMode,
         onBigLyrics = vm::setBigLyrics,
         scan = scan,
@@ -360,6 +363,7 @@ private fun StationsSection(s: RootState, header: HeaderLook) {
     val genre = s.region.catalog.genres.find { it.id == s.nav.genre }
     if (genre == null) {
         val syncState by s.m.countries.syncState.collectAsState()
+        val settings by s.m.settings.settings.collectAsState()
         HomeScreen(
             catalog = s.region.catalog,
             regions = s.region.tabs,
@@ -381,6 +385,7 @@ private fun StationsSection(s: RootState, header: HeaderLook) {
             onHeaderPhoto = header.onPhoto,
             sync = syncState[s.region.regionId] ?: CountrySyncState(),
             onSync = { s.m.countries.syncCountry(s.region.regionId) },
+            countriesButton = settings.countriesButton,
         )
     } else {
         GenreScreen(

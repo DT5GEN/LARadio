@@ -59,12 +59,18 @@ class Prefs(private val context: Context) : CountrySelection, ListenerPrefs {
     private val hideDeadKey = androidx.datastore.preferences.core.booleanPreferencesKey("hide_dead")
     private val bigLyricsKey = androidx.datastore.preferences.core.booleanPreferencesKey("big_lyrics")
     private val crtKey = androidx.datastore.preferences.core.intPreferencesKey("crt_level")
+    private val crtBandKey = androidx.datastore.preferences.core.booleanPreferencesKey("crt_band")
+    private val crtJumpsKey = androidx.datastore.preferences.core.booleanPreferencesKey("crt_jumps")
+    private val countriesButtonKey = androidx.datastore.preferences.core.booleanPreferencesKey("countries_button")
 
     val settings: Flow<Settings> = context.settingsStore.data.map { prefs ->
         Settings(
             quality = runCatching { QualitySetting.valueOf(prefs[qualityKey] ?: "") }.getOrDefault(QualitySetting.AUTO),
             buffer = runCatching { BufferProfile.valueOf(prefs[bufferKey] ?: "") }.getOrDefault(BufferProfile.NORMAL),
             crt = prefs[crtKey] ?: 2,
+            crtBand = prefs[crtBandKey],
+            crtJumps = prefs[crtJumpsKey],
+            countriesButton = prefs[countriesButtonKey] ?: true,
             recMode = prefs[recModeKey] ?: 0,
             debug = prefs[debugKey] ?: false,
             healthScan = prefs[healthScanKey] ?: true,
@@ -78,6 +84,9 @@ class Prefs(private val context: Context) : CountrySelection, ListenerPrefs {
             prefs[qualityKey] = settings.quality.name
             prefs[bufferKey] = settings.buffer.name
             prefs[crtKey] = settings.crt
+            settings.crtBand?.let { prefs[crtBandKey] = it }
+            settings.crtJumps?.let { prefs[crtJumpsKey] = it }
+            prefs[countriesButtonKey] = settings.countriesButton
             prefs[recModeKey] = settings.recMode
             prefs[debugKey] = settings.debug
             prefs[healthScanKey] = settings.healthScan

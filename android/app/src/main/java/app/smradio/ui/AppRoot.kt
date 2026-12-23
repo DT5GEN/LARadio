@@ -124,7 +124,9 @@ fun AppRoot(
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     // read during composition (not inside the lambda): the effect level follows the setting at the moment of the tap
     val crtLevel = settings.crt
-    SideEffect { CrtFx.level = crtLevel }
+    val crtBand = CrtFx.on(settings.crtBand)
+    val crtJumps = CrtFx.on(settings.crtJumps)
+    SideEffect { CrtFx.level = crtLevel; CrtFx.band = crtBand; CrtFx.jumps = crtJumps }
 
     val region = RegionView.of(catalog, selectedIds, savedRegion)
     val onRegion: (String) -> Unit = { id ->

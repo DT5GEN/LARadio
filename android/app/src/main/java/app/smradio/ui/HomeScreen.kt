@@ -1,6 +1,7 @@
 package app.smradio.ui
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -16,9 +17,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -26,11 +29,25 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -66,11 +83,14 @@ internal fun HomeScreen(
     /** the download of this country's stations: what an empty tab says */
     sync: CountrySyncState = CountrySyncState(),
     onSync: () -> Unit = {},
+    /** "choose countries" in the line of the first heading; hidden in the settings */
+    countriesButton: Boolean = true,
 ) {
+    val choose = onCountries.takeIf { countriesButton }
     val favStations = catalog.stations.filter { it.id in favorites }
     Column(Modifier.fillMaxSize()) {
     // pinned: title and buttons stay in place, only the lists below scroll
-    if (!landscape) HomeHeader(onRecs, onCountries, onCar, onSettings, header, onHeaderRotate, onHeaderPhoto)
+    if (!landscape) HomeHeader(onRecs, onCar, onSettings, header, onHeaderRotate, onHeaderPhoto)
     LazyColumn(
         modifier = Modifier.weight(1f).fillMaxWidth(),
         contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 8.dp),
@@ -78,11 +98,12 @@ internal fun HomeScreen(
     ) {
         if (regions.size > 1) item { RegionTabs(regions, regionId, onRegion, textSize = if (landscape) 15.5.sp else 12.sp) }
         if (favStations.isNotEmpty()) {
-            item { SectionTitle(T.FAVORITES) }
+            item { FirstTitle(T.FAVORITES, choose) }
             items(favStations, key = { "fav-" + it.id }) { station ->
                 StationRow(station, station.id == currentId, true, { onPlay(station, favStations) }, { onFavorite(station.id) }, { onOfficial(station.id) }, far = landscape)
             }
         }
+        if (catalog.genres.isEmpty() && favStations.isEmpty() && choose != null) item { FirstTitle("", choose) }
         if (catalog.genres.isEmpty()) item {
             Column(Modifier.padding(vertical = 12.dp)) {
                 Text(
@@ -101,7 +122,7 @@ internal fun HomeScreen(
                 )
             }
         }
-        if (catalog.genres.isNotEmpty()) item { SectionTitle(T.GENRES) }
+        if (catalog.genres.isNotEmpty()) item { FirstTitle(T.GENRES, choose.takeIf { favStations.isEmpty() }) }
         val genres = catalog.genres.sortedBy { it.order }
         if (landscape) items(genres.chunked(GENRES_IN_ROW), key = { row -> row.first().id }) { row ->
             // a short last row keeps the width of the tiles and stands in the middle
@@ -137,7 +158,6 @@ private val TILE_GAP = 10.dp
 @Composable
 internal fun HomeHeader(
     onRecs: () -> Unit,
-    onCountries: () -> Unit,
     onCar: () -> Unit,
     onSettings: () -> Unit,
     header: HeaderSkinUi = HeaderSkinUi(),
@@ -281,6 +301,71 @@ fun RegionTabs(regions: List<Region>, selectedId: String, onSelect: (String) -> 
 internal fun SectionTitle(text: String) {
     Text(text, color = Muted, fontFamily = FontFamily.Monospace, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 6.dp))
 }
+
+/**
+ * The first heading under the countries; on the right of its line, in the same letters, the way to choose them. The line
+ * is as high as the heading alone. Where both do not fit (big letters of the system) only the globe is left.
+ */
+@Composable
+private fun FirstTitle(text: String, onCountries: (() -> Unit)?) {
+    if (onCountries == null) return SectionTitle(text)
+    val label = stringResource(R.string.home_countries)
+    val say = stringResource(R.string.home_countries_say)
+    val measurer = rememberTextMeasurer()
+    val style = LocalTextStyle.current.merge(TextStyle(fontFamily = FontFamily.Monospace, fontSize = 12.sp, fontWeight = FontWeight.Bold))
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val globe = with(LocalDensity.current) { 12.sp.toDp() }
+        val words = with(LocalDensity.current) { (measurer.measure(text, style, maxLines = 1).size.width + measurer.measure(label, style, maxLines = 1).size.width).toDp() }
+        val fits = words + globe + LINK_GAP + TITLE_GAP <= maxWidth
+        SectionTitle(text)
+        Row(
+            Modifier
+                .align(Alignment.TopEnd)
+                .reachingOut(LINK_REACH)
+                .clickable(onClickLabel = say, onClick = onCountries)
+                .clearAndSetSemantics {
+                    contentDescription = say
+                    role = Role.Button
+                    onClick(say) { onCountries(); true }
+                }
+                .widthIn(min = 40.dp)
+                .padding(vertical = LINK_REACH),
+            horizontalArrangement = Arrangement.End,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (fits) SectionTitle(label)
+            // without the words its line keeps the height of the heading
+            else SectionTitle("")
+            Globe(Modifier.padding(start = LINK_GAP, top = 6.dp).size(globe))
+        }
+    }
+}
+
+/** Takes no more room in the layout than without [by] above and below, which reach into the empty gaps around the line. */
+private fun Modifier.reachingOut(by: Dp): Modifier = layout { measurable, limits ->
+    val px = by.roundToPx()
+    val placed = measurable.measure(limits.copy(minHeight = 0, maxHeight = Constraints.Infinity))
+    layout(placed.width, (placed.height - 2 * px).coerceAtLeast(0)) { placed.place(0, -px) }
+}
+
+/** The outline of a globe in the colour of the headings. */
+@Composable
+private fun Globe(modifier: Modifier) {
+    val color = Muted
+    Canvas(modifier) {
+        val line = Stroke(1.dp.toPx())
+        val r = size.minDimension / 2 - line.width / 2
+        drawCircle(color, r, style = line)
+        // the middle meridian and the two parallels
+        drawOval(color, Offset(center.x - r * 0.45f, center.y - r), Size(r * 0.9f, r * 2), style = line)
+        drawLine(color, Offset(center.x - r, center.y), Offset(center.x + r, center.y), line.width)
+    }
+}
+
+/** how far the tap reaches above and below the line: up to the countries and to the first station, not over them */
+private val LINK_REACH = 10.dp
+private val LINK_GAP = 6.dp
+private val TITLE_GAP = 12.dp
 
 @Composable
 internal fun GenreTile(genre: Genre, count: Int, modifier: Modifier, centered: Boolean = false, onClick: () -> Unit) {

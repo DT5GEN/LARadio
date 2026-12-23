@@ -93,6 +93,13 @@
     <string name="settings_lyrics_usual">Обычный</string>
     <string name="settings_lyrics_big">Крупный</string>
     <string name="settings_lyrics_hint">Размер букв на странице текста, когда телефон лежит на боку. Вертикально — без изменений.</string>
+    <string name="settings_countries_button">КНОПКА НА ГЛАВНОМ ЭКРАНЕ</string>
+    <string name="settings_countries_button_show">ПОКАЗЫВАТЬ</string>
+    <string name="settings_countries_button_hide">СКРЫТЬ</string>
+    <string name="home_countries">ВЫБРАТЬ СТРАНЫ</string>
+    <string name="home_countries_say">Выбрать страны</string>
+    <string name="settings_crt_band">БЕГУЩАЯ ПОЛОСА</string>
+    <string name="settings_crt_jumps">ПРЫЖКИ КАДРА</string>
     <string name="settings_section_crt">СТИЛЬ ЭЛТ</string>
     <string name="settings_off">Выкл</string>
     <string name="settings_crt_light">Лёгкий</string>
