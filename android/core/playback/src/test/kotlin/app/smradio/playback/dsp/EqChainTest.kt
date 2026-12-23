@@ -1,0 +1,149 @@
+package app.smradio.playback.dsp
+
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.exp
+import kotlin.math.log10
+import kotlin.math.pow
+import kotlin.math.sin
+import kotlin.random.Random
+
+/** The whole equalizer measured on noise, as a listener's meter would: what each part of the sound gains and loses. */
+class EqChainTest {
+    private val rates = listOf(22_050, 24_000, 44_100, 48_000)
+
+    /** Pink noise, the same every time: like music, each octave as strong as the next. */
+    private fun pink(rate: Int, seconds: Double, level: Double): DoubleArray {
+        val r = Random(7)
+        val b = DoubleArray(7)
+        val out = DoubleArray((rate * seconds).toInt()) {
+            val w = r.nextDouble() * 2 - 1
+            b[0] = 0.99886 * b[0] + w * 0.0555179
+            b[1] = 0.99332 * b[1] + w * 0.0750759
+            b[2] = 0.96900 * b[2] + w * 0.1538520
+            b[3] = 0.86650 * b[3] + w * 0.3104856
+            b[4] = 0.55000 * b[4] + w * 0.5329522
+            b[5] = -0.7616 * b[5] - w * 0.0168980
+            val y = b.sum() + w * 0.5362
+            b[6] = w * 0.115926
+            y
+        }
+        val rms = Math.sqrt(out.sumOf { it * it } / out.size)
+        return DoubleArray(out.size) { out[it] * level / rms }
+    }
+
+    private fun run(chain: EqChain, x: DoubleArray, channels: Int = 1): DoubleArray {
+        val frame = DoubleArray(channels)
+        return DoubleArray(x.size) { i -> frame.fill(x[i]); chain.process(frame); frame[channels - 1] }
+    }
+
+    /** Power around [hz] (a third of an octave), by a handful of single-frequency meters over the second half. */
+    private fun levelDb(x: DoubleArray, hz: Double, rate: Int): Double {
+        val block = rate / 5
+        var sum = 0.0
+        for (k in -4..4) {
+            val f = hz * 2.0.pow(k / 24.0)
+            val c = 2 * cos(2 * PI * f / rate)
+            var from = x.size / 2
+            while (from + block <= x.size) {
+                var s1 = 0.0
+                var s2 = 0.0
+                for (i in from until from + block) { val s = x[i] + c * s1 - s2; s2 = s1; s1 = s }
+                sum += s1 * s1 + s2 * s2 - c * s1 * s2
+                from += block
+            }
+        }
+        return 10 * log10(sum)
+    }
+
+    private fun gains(rate: Int, g: List<Float>, channels: Int, at: List<Double>): List<Double> {
+        val x = pink(rate, 2.0, 0.05)
+        val y = run(EqChain(channels, rate).apply { set(g.toFloatArray()) }, x, channels)
+        return at.map { levelDb(y, it, rate) - levelDb(x, it, rate) }
+    }
+
+    @Test fun `each fader is heard at every sample rate, mono and stereo`() {
+        // where the band should be loudest and a place far from it
+        val far = listOf(100.0 to 3_000.0, 400.0 to 6_500.0, 1_100.0 to 100.0, 3_000.0 to 150.0, 8_500.0 to 500.0)
+        for (rate in rates) for (channels in 1..2) far.forEachIndexed { i, (near, away) ->
+            val g = List(5) { if (it == i) 12f else 0f }
+            val (a, b) = gains(rate, g, channels, listOf(near, away))
+            assertTrue("band $i at $rate Hz, $channels ch: $a against $b", a - b > 8.5)
+        }
+    }
+
+    @Test fun `every preset but the flat one changes what is heard by four decibels and more`() {
+        val heard = listOf(200.0, 400.0, 800.0, 1_600.0, 3_200.0, 6_000.0, 8_000.0)
+        for (rate in rates) for (p in EqPreset.entries) {
+            val g = gains(rate, p.gains, 1, heard)
+            val spread = g.max() - g.min()
+            if (p == EqPreset.FLAT) assertEquals(0.0, spread, 0.0) else assertTrue("$p at $rate Hz: $spread", spread >= 4.0)
+        }
+    }
+
+    /** A loud station of today: the noise of a full mix, a kick twice a second, everything pressed to the ceiling. */
+    private fun loudAir(rate: Int): DoubleArray {
+        val mix = pink(rate, 8.0, 0.22)
+        return DoubleArray(mix.size) { i ->
+            val t = (i % (rate / 2)) / rate.toDouble()
+            (mix[i] + 0.9 * exp(-t * 14) * sin(2 * PI * 62 * t)).let { if (abs(it) > 0.98) 0.98 * (it / abs(it)) else it }
+        }
+    }
+
+    /** How loud it is to the ear: the deep bass counts little. */
+    private fun loudness(x: DoubleArray, rate: Int): Double {
+        val hp = 1 - exp(-2 * PI * 120 / rate)
+        var low = 0.0
+        var sum = 0.0
+        for (i in x.indices) { low += (x[i] - low) * hp; if (i > x.size / 4) sum += (x[i] - low) * (x[i] - low) }
+        return 10 * log10(sum)
+    }
+
+    @Test fun `on a loud station no preset gets quieter in a way that is noticed, or louder than the ceiling`() {
+        for (rate in listOf(24_000, 44_100)) {
+            val x = loudAir(rate)
+            for (p in EqPreset.entries) {
+                val y = run(EqChain(1, rate).apply { set(p.gains.toFloatArray()) }, x)
+                val change = loudness(y, rate) - loudness(x, rate)
+                assertTrue("$p at $rate Hz: $change dB", change > -2.0 && change < 3.0)
+                assertTrue("$p: ${y.maxOf { abs(it) }}", y.all { abs(it) <= 1.0 })
+            }
+        }
+    }
+
+    @Test fun `the bass does not pump the music - the limiter holds between the beats`() {
+        for (p in listOf(EqPreset.MORE_BASS, EqPreset.CAR)) {
+            val rate = 44_100
+            val chain = EqChain(1, rate).apply { set(p.gains.toFloatArray()) }
+            val frame = DoubleArray(1)
+            var least = 0.0
+            var most = -100.0
+            loudAir(rate).forEachIndexed { i, v ->
+                frame[0] = v
+                chain.process(frame)
+                if (i > 3 * rate) { least = minOf(least, chain.limiterDb); most = maxOf(most, chain.limiterDb) }
+            }
+            assertTrue("$p: from $least to $most dB", most - least < 1.5)
+        }
+    }
+
+    @Test fun `with every fader at zero the sound is the same to the last bit`() {
+        val x = loudAir(44_100)
+        val chain = EqChain(1, 44_100)
+        assertTrue(chain.flat)
+        assertArrayEquals(x, run(chain, x), 0.0)
+    }
+
+    @Test fun `the presets keep to the scale of the faders`() {
+        for (p in EqPreset.entries) {
+            assertEquals(EQ_BANDS.size, p.gains.size)
+            assertTrue(p.gains.all { abs(it) <= 12f })
+        }
+        assertEquals("different sounds", EqPreset.entries.size, EqPreset.entries.map { it.gains }.toSet().size)
+    }
+}

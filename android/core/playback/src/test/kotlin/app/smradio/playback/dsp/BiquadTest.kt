@@ -54,9 +54,20 @@ class BiquadTest {
         for (x in listOf(0.5, -0.25, 1.0)) assertEquals(x, f.process(x, 0), 0.0)
     }
 
-    @Test fun `a band above what the sample rate can carry is left flat`() {
-        val f = Biquad(1).apply { configure(EQ_BANDS.last(), 12.0, 22_050) }
-        for (x in listOf(0.5, -0.25, 1.0)) assertEquals(x, f.process(x, 0), 0.0)
+    @Test fun `on a low sample rate the top band moves down, it is not switched off`() {
+        // POWER 106 sends 22 050 Hz and REAL 92.3 24 000 Hz (log 23.12): the old top band at 14 kHz did nothing there
+        for (low in listOf(8_000, 11_025, 16_000, 22_050, 24_000)) {
+            val f = Biquad(1).apply { configure(EQ_BANDS.last(), 12.0, low) }
+            assertTrue("$low Hz", f.gainDbAt(low * 0.45, low) > 9.0)
+        }
+        assertEquals(6_500.0, EQ_BANDS.last().hzAt(22_050), 0.0)
+        assertTrue(EQ_BANDS.last().hzAt(11_025) < 11_025 * 0.4)
+    }
+
+    @Test fun `the counted gain is the measured one`() {
+        for (spec in EQ_BANDS) for (hz in listOf(100.0, 1_000.0, 7_000.0)) {
+            assertEquals(gainDb(band(spec, 9.0), hz), band(spec, 9.0).gainDbAt(hz, rate), 0.1)
+        }
     }
 
     @Test fun `switching a band back to zero makes it flat again`() {
@@ -80,8 +91,9 @@ class BiquadTest {
         assertEquals(0.0, f.process(0.0, 0), 0.0)
     }
 
+    // where a phone speaker sounds and a 128K stream still has something; 60 Hz and 14 kHz were neither (D-199)
     @Test fun `five bands from bass to treble, shelves at the ends`() {
-        assertEquals(listOf(60.0, 230.0, 910.0, 3_600.0, 14_000.0), EQ_BANDS.map { it.hz })
+        assertEquals(listOf(160.0, 400.0, 1_100.0, 3_000.0, 6_500.0), EQ_BANDS.map { it.hz })
         assertEquals(listOf(BandType.LOW_SHELF, BandType.PEAKING, BandType.PEAKING, BandType.PEAKING, BandType.HIGH_SHELF), EQ_BANDS.map { it.type })
     }
 }

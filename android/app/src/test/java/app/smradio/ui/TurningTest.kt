@@ -205,7 +205,7 @@ class TurningTest {
         )
     }
 
-    @Test fun equaliser() = turn { EqScreen(state = EqState(enabled = true), onChange = { _, _ -> }, onBack = {}) }
+    @Test fun equaliser() = turn { EqScreen(state = EqState(enabled = true), onChange = { _, _ -> }, onBack = {}, onCompare = {}) }
 
     @Test fun forecast() = turn { ForecastScreen(weather, onBack = {}) }
 

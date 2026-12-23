@@ -4,8 +4,13 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
+import app.smradio.playback.dsp.EqPreset
 import app.smradio.playback.dsp.EqState
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -24,9 +29,10 @@ class EqScreenTest {
 
     private var changed: Pair<Boolean, List<Float>>? = null
     private var back = 0
+    private val compared = mutableListOf<Boolean>()
 
     private fun show(state: EqState) = compose.setContent {
-        EqScreen(state = state, onChange = { on, gains -> changed = on to gains }, onBack = { back++ })
+        EqScreen(state = state, onChange = { on, gains -> changed = on to gains }, onBack = { back++ }, onCompare = { compared += it })
     }
 
     @Test fun `the switch turns the equaliser on and keeps the gains`() {
@@ -39,7 +45,7 @@ class EqScreenTest {
     @Test fun `a preset sets its five gains and turns the equaliser on`() {
         show(EqState(enabled = false))
         compose.onNodeWithText("Больше баса").performClick()
-        assertEquals(true to listOf(6f, 3f, 0f, 0f, 0f), changed)
+        assertEquals(true to EqPreset.MORE_BASS.gains, changed)
     }
 
     @Test fun `each band shows its gain in decibels`() {
@@ -52,5 +58,25 @@ class EqScreenTest {
         show(EqState())
         compose.onNodeWithText("‹ НАЗАД").performClick()
         assertEquals(1, back)
+    }
+
+    @Test fun `under each fader its real frequency and a word`() {
+        show(EqState())
+        for (text in listOf("160", "400", "1.1k", "3k", "6.5k", "БАС", "НИЗ", "СЕРЕДИНА", "ГОЛОС", "ВЕРХ")) compose.onNodeWithText(text).assertIsDisplayed()
+    }
+
+    @Test fun `"compare" works for as long as it is held`() {
+        show(EqState(enabled = true, gains = EqPreset.VOICE.gains))
+        val button = compose.onNodeWithText("СРАВНИТЬ").performScrollTo()
+        button.performTouchInput { down(center) }
+        compose.runOnIdle { assertEquals(listOf(true), compared) }
+        button.performTouchInput { up() }
+        compose.runOnIdle { assertEquals(listOf(true, false), compared) }
+    }
+
+    @Test fun `EQ is lit only when it changes the sound`() {
+        assertFalse("nothing is moved", EqState(enabled = true).works)
+        assertFalse(EqState(enabled = false, gains = EqPreset.VOICE.gains).works)
+        assertTrue(EqState(enabled = true, gains = EqPreset.VOICE.gains).works)
     }
 }
