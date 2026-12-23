@@ -9,6 +9,10 @@ import androidx.core.content.edit
 import androidx.test.core.app.ApplicationProvider
 import app.smradio.RadioActivity
 import app.smradio.skins.AppIcon
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -29,6 +33,8 @@ class LauncherIconTest {
     private fun entries() = pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setPackage(context.packageName), 0)
         .map { it.activityInfo.name to it.activityInfo.targetActivity }
 
+    private fun switch(i: AppIcon) { LauncherIcon(context).icon = i; LauncherIcon(context).check() }
+
     private val screen = RadioActivity::class.java.name
 
     @Test fun `after an update the entry of the versions before is there, alone`() {
@@ -39,11 +45,28 @@ class LauncherIconTest {
     }
 
     @Test fun `each icon is one entry to the same screen, there and back`() {
-        LauncherIcon(context).set(AppIcon.NIGHT)
+        switch(AppIcon.NIGHT)
         assertEquals(listOf("app.smradio.NightIcon" to screen), entries())
         assertEquals("kept", AppIcon.NIGHT, LauncherIcon(context).icon)
-        LauncherIcon(context).set(AppIcon.SUNSET)
+        switch(AppIcon.SUNSET)
         assertEquals(listOf("app.smradio.MainActivity" to screen), entries())
+    }
+
+    @Test fun `the choice waits until the app has left the screen - the system closes the screen of an entry switched off`() = runTest {
+        val visible = MutableStateFlow(true)
+        backgroundScope.launch { LauncherIcon(context).followScreen(visible) }
+        LauncherIcon(context).icon = AppIcon.NIGHT
+        advanceTimeBy(60_000)
+        assertEquals("app.smradio.MainActivity", entries().single().first)
+        // a turn of the phone is not leaving
+        visible.value = false
+        advanceTimeBy(500)
+        visible.value = true
+        advanceTimeBy(60_000)
+        assertEquals("app.smradio.MainActivity", entries().single().first)
+        visible.value = false
+        advanceTimeBy(5_000)
+        assertEquals("app.smradio.NightIcon", entries().single().first)
     }
 
     @Test fun `a choice restored on another phone is applied, two entries become one`() {
@@ -58,7 +81,7 @@ class LauncherIconTest {
 
     @Test fun `the voice search does not depend on the icon`() {
         for (i in AppIcon.entries) {
-            LauncherIcon(context).set(i)
+            switch(i)
             val found = pm.queryIntentActivities(Intent(MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH).setPackage(context.packageName), PackageManager.MATCH_DEFAULT_ONLY)
             assertEquals(listOf(screen), found.map { it.activityInfo.name })
         }

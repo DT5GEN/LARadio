@@ -6,6 +6,9 @@ import android.content.pm.PackageManager
 import androidx.core.content.edit
 import app.smradio.debug.DebugLog
 import app.smradio.skins.AppIcon
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
 
 /** The icon on the home screen: one of the two entries of the manifest is on, both open the same screen. */
 class LauncherIcon(context: Context) {
@@ -13,10 +16,16 @@ class LauncherIcon(context: Context) {
     private val prefs = app.getSharedPreferences("app-icon", Context.MODE_PRIVATE)
     private val pm = app.packageManager
 
-    val icon: AppIcon get() = AppIcon.of(prefs.getString("icon", null))
+    /** the choice; it is applied when the app leaves the screen ([followScreen]) */
+    var icon: AppIcon
+        get() = AppIcon.of(prefs.getString("icon", null))
+        set(i) { prefs.edit { putString("icon", i.name) } }
 
-    fun set(icon: AppIcon) {
-        prefs.edit { putString("icon", icon.name) }
+    /** The system closes the screen of an entry that is switched off, so the icon waits until nobody looks at it. */
+    suspend fun followScreen(visible: StateFlow<Boolean>) = visible.collectLatest { onScreen ->
+        if (onScreen) return@collectLatest
+        // a turn of the phone takes the screen away for a moment too
+        delay(AWAY_MS)
         check()
     }
 
@@ -36,6 +45,10 @@ class LauncherIcon(context: Context) {
         } catch (t: Throwable) {
             DebugLog.w("Icon", "не удалось сменить иконку: ${t.message}")
         }
+    }
+
+    private companion object {
+        const val AWAY_MS = 1_500L
     }
 
     private fun isOn(icon: AppIcon) = when (pm.getComponentEnabledSetting(entry(icon))) {

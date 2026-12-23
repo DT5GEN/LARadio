@@ -138,7 +138,7 @@ class RadioActivity : ComponentActivity() {
                                     onIcon = {
                                         icon = it
                                         DebugLog.i("Settings", "иконка: ${it.name}")
-                                        launcherIcon.set(it)
+                                        launcherIcon.icon = it
                                     })
                             }
                             // a header photo held open big, over everything but the weather glass (D-155)

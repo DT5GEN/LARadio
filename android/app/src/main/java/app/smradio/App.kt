@@ -26,11 +26,11 @@ class App : Application() {
         reportCrashes()
         container = AppContainer(this)
         PreviousExits(this).log()
-        LauncherIcon(this).check()
         NetworkLog(this, container.network.monitor).start()
         container.recording.schedule.armAll() // restore alarms of scheduled recordings
         keepBackgroundSongsAlive()
         keepRecordedTexts()
+        container.appScope.launch { LauncherIcon(this@App).followScreen(container.visibility.visible) }
         // who uses the CPU while folded away (D-129): the log names the thread before Android closes the app
         CpuWatchdog(container.appScope, container.visibility.visible).start()
     }
