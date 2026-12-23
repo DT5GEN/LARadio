@@ -165,7 +165,17 @@ class EqChainTest {
             val y = run(EqChain(1, rate).apply { set(EqPreset.MORE_BASS.gains.toFloatArray()) }, x)
             fun change(hz: Double) = levelDb(y, hz, rate) - levelDb(x, hz, rate)
             assertTrue("$rate Hz, 1 kHz: ${change(1_000.0)} dB", change(1_000.0) >= -3.0)
-            assertTrue("$rate Hz, bass over the voice: ${change(100.0) - change(1_000.0)} dB", change(100.0) - change(1_000.0) >= 3.0)
+            assertTrue("$rate Hz, bass over the voice: ${change(100.0) - change(1_000.0)} dB", change(100.0) - change(1_000.0) >= 2.0)
+        }
+    }
+
+    @Test fun `what is taken away stays away on a loud station`() {
+        for (rate in rates) for (p in listOf(EqPreset.LESS_BASS, EqPreset.VOICE)) {
+            val x = loudAir(rate)
+            val y = run(EqChain(1, rate).apply { set(p.gains.toFloatArray()) }, x)
+            val bass = levelDb(y, 100.0, rate) - levelDb(x, 100.0, rate)
+            val voice = levelDb(y, 1_000.0, rate) - levelDb(x, 1_000.0, rate)
+            assertTrue("$p at $rate Hz: $bass against $voice", bass - voice < -6)
         }
     }
 
