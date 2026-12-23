@@ -23,6 +23,12 @@ fun git(vararg args: String): String = runCatching {
  * update always installs over the older one; the commit itself is in the log and in the crash reports.
  */
 val buildNumber = git("rev-list", "--count", "HEAD").toIntOrNull() ?: 1
+/*
+ * A release is two files (D-201): `-PtwoFiles` builds the usual one for 64-bit processors only, some 45 MB smaller to
+ * download, and "universal" with both, for old phones. Without it (Run, installDebug) there is one file with both.
+ */
+val twoFiles = project.hasProperty("twoFiles")
+
 val commit = git("rev-parse", "--short=7", "HEAD").ifEmpty { "?" } +
     if (git("status", "--porcelain", "--untracked-files=no").isEmpty()) "" else "-dirty"
 
@@ -38,11 +44,21 @@ android {
         targetSdk = 35
         // CI passes the version from the release tag (v0.3.0 → 0.3.0)
         versionCode = buildNumber
-        versionName = "${(project.findProperty("versionName") as String?) ?: "0.4.0"}-$buildNumber"
+        versionName = "${(project.findProperty("versionName") as String?) ?: "0.4.1"}-$buildNumber"
         buildConfigField("String", "COMMIT", "\"$commit\"")
         // the Xray core is ~33 MB per processor: only phones (no x86 emulators)
-        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
+        if (!twoFiles) ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
+    splits {
+        abi {
+            isEnable = twoFiles
+            reset()
+            include("arm64-v8a")
+            isUniversalApk = true
+        }
+    }
+    // the filter above does not go together with splits: the universal file would take the emulators' processors too
+    if (twoFiles) packaging { jniLibs { excludes += listOf("lib/x86/**", "lib/x86_64/**") } }
 
     /*
      * Release signing (docs/RELEASE.md). The key never goes into git: locally from keystore.properties (git-ignored),
@@ -58,6 +74,9 @@ android {
             storePassword = keystore.getProperty("storePassword")
             keyAlias = keystore.getProperty("keyAlias")
             keyPassword = keystore.getProperty("keyPassword")
+            // v3 beside v2, the same key: Android 9 and newer read v3, Android 8 reads v2
+            enableV2Signing = true
+            enableV3Signing = true
         }
     }
 
