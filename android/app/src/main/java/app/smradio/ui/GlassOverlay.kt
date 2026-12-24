@@ -44,6 +44,7 @@ import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -218,10 +219,10 @@ fun GlassOverlay(
                 Canvas(Modifier.fillMaxSize().graphicsLayer()) { drawMistLight(light) }
                 Canvas(Modifier.fillMaxSize().multiplies()) {
                     drawWaterGrain()
-                    if (live != null && live.stillTick >= 0) drawStillGlass(live, water = false)
+                    if (live != null && live.stillTick >= 0) drawStillGlass(live, DropLook.CLEAR)
                     if (mask != null && session != null) drawWiped(mask, session.wipe)
                 }
-                if (live != null) Canvas(Modifier.fillMaxSize().graphicsLayer()) { if (live.runTick >= 0) drawRunningDrops(live, water = false) }
+                if (live != null) Canvas(Modifier.fillMaxSize().graphicsLayer()) { if (live.runTick >= 0) drawRunningDrops(live, DropLook.CLEAR) }
             }
         }
         if (light != null && breathing && session != null) {
@@ -235,11 +236,17 @@ fun GlassOverlay(
                 if (mask != null) Canvas(Modifier.fillMaxSize().graphicsLayer()) { drawWiped(mask, session.wipe) }
             }
         }
+        // without ice and with a lens there is only the faint shade of the mist: not worth a layer of the size of the screen
+        val carved = picture != null || lens == null || mask != null || wiping || breathing
+        // over the light of the mist, under what is left of the ice on it
+        if (lens != null && live != null) Canvas(Modifier.fillMaxSize().graphicsLayer()) {
+            if (live.stillTick + live.runTick >= 0) scale(lens.scale, Offset.Zero) { drawLayer(lens.layer) }
+        }
         Box(
             Modifier.fillMaxSize()
                 .onSizeChanged { size = it }
                 // its own layer, so the wiped places can be cut out of the glass
-                .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                .graphicsLayer { compositingStrategy = if (carved) CompositingStrategy.Offscreen else CompositingStrategy.Auto }
                 .then(touch),
         ) {
         // a layer for each pace: what moves does not redraw what stands still
@@ -253,10 +260,9 @@ fun GlassOverlay(
                 drawImage(p.lines, dstSize = dst, filterQuality = smooth)
             }
         }
-        // with a lens the drops are only cut out here: nothing to do where there is neither ice nor mist
-        if (live != null && (picture != null || misty || wet && lens == null)) {
-            Canvas(Modifier.fillMaxSize().graphicsLayer()) { if (live.stillTick >= 0) drawStillGlass(live, water = lens == null) }
-            Canvas(Modifier.fillMaxSize().graphicsLayer()) { if (live.runTick >= 0) drawRunningDrops(live, water = lens == null) }
+        if (live != null && carved) {
+            Canvas(Modifier.fillMaxSize().graphicsLayer()) { if (live.stillTick >= 0) drawStillGlass(live, if (lens == null) DropLook.WATER else DropLook.THIN) }
+            Canvas(Modifier.fillMaxSize().graphicsLayer()) { if (live.runTick >= 0) drawRunningDrops(live, if (lens == null) DropLook.WATER else DropLook.THIN) }
         }
         Canvas(Modifier.fillMaxSize().graphicsLayer()) {
             if (moveTick < 0) return@Canvas   // reads the tick: falling bits and the breath redraw this layer
@@ -269,8 +275,6 @@ fun GlassOverlay(
             }
         }
         }
-        // over the mist and the ice: a drop shows the clear screen
-        if (lens != null && live != null) Canvas(Modifier.fillMaxSize().graphicsLayer()) { if (live.stillTick + live.runTick >= 0) drawLayer(lens) }
         // the ice lies in its water, so over it
         if (live != null && wet) {
             Canvas(Modifier.fillMaxSize().graphicsLayer()) { if (live.stillTick >= 0) drawFlakes(live, landed = true) }

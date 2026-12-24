@@ -9,11 +9,12 @@ import androidx.annotation.RequiresApi
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
-import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.layer.CompositingStrategy
 import androidx.compose.ui.graphics.layer.GraphicsLayer
@@ -30,54 +31,52 @@ import app.smradio.weather.WaterLens
 import kotlin.math.ceil
 import kotlin.math.hypot
 
+/** The water to draw over the screen, [scale] times enlarged. */
+internal class WaterPicture(val layer: GraphicsLayer, val scale: Float)
+
 /**
- * The water of [live] as magnifying glasses over what lies [behind] ([WaterLens]), a layer to draw over everything else;
- * null while there is none ([wet]) and before Android 13. The screen and the map of the water are drawn into one layer,
- * one under the other, and its shader bends the one by the other: so the picture in a drop is of the same frame as the
- * screen. The map is in two layers, what stands and what moves: only what has changed is drawn anew.
+ * The water of [live] as magnifying glasses over what lies [behind] ([WaterLens]); null while there is none ([wet]) and
+ * before Android 13. The screen and the map of the water are drawn into one layer, one under the other, and its shader
+ * bends the one by the other: so the picture in a drop is of the same frame as the screen. The drops that stand are kept
+ * in a layer of their own, only those that move are drawn anew. All of it at [MAP_DP] pixels in a dp: at the full size
+ * the glass took more video memory than the system keeps for an app, and textures were made anew in every frame.
  */
 @Composable
-internal fun waterLayer(behind: BehindGlass?, live: LiveGlass?, wet: Boolean, haze: Float, size: IntSize): GraphicsLayer? {
+internal fun waterLayer(behind: BehindGlass?, live: LiveGlass?, wet: Boolean, haze: Float, size: IntSize): WaterPicture? {
     val still = rememberGraphicsLayer()
-    val runs = rememberGraphicsLayer()
     val both = rememberGraphicsLayer()
     val density = LocalDensity.current
     val direction = LocalLayoutDirection.current
     val view = LocalView.current
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || behind?.optics != MistOptics.SHADER) return null
     val seen = wet && live != null && size.width >= 2 && size.height >= 2
+    val part = (MAP_DP / density.density).coerceAtMost(1f)
+    val map = IntSize(ceil(size.width * part).toInt(), ceil(size.height * part).toInt())
+    val scale = density.density * part
     val brush = remember { DropBrush() }
     val lens = remember { RuntimeShader(WaterLens.lensShader) }
-    DisposableEffect(seen, size, density, haze) {
+    DisposableEffect(seen, map, scale, haze) {
         if (seen) both.renderEffect = RenderEffect.createRuntimeShaderEffect(
             lens.apply {
-                setFloatUniform("size", size.width.toFloat(), size.height.toFloat())
-                setFloatUniform("px", density.density)
-                setFloatUniform("cell", (MAP_DP / density.density).coerceAtMost(1f))
+                setFloatUniform("size", map.width.toFloat(), map.height.toFloat())
+                setFloatUniform("px", scale)
                 setFloatUniform("haze", haze)
             },
             "content",
         ).asComposeRenderEffect()
         onDispose { }
     }
-    DisposableEffect(behind, live, seen, size, density, direction, view) {
+    DisposableEffect(behind, live, seen, map, scale, density, direction, view) {
         if (live == null || !seen) return@DisposableEffect onDispose { }
         behind.watch()
-        val cell = (MAP_DP / density.density).coerceAtMost(1f)
-        val map = IntSize(ceil(size.width * cell).toInt(), ceil(size.height * cell).toInt())
         still.compositingStrategy = CompositingStrategy.Offscreen
-        runs.compositingStrategy = CompositingStrategy.Offscreen
-        runs.blendMode = BlendMode.Plus
         var stillAt = -1
-        var runAt = -1
-        val scale = density.density * cell
         val beforeFrame = ViewTreeObserver.OnPreDrawListener {
             behind.layer?.let { screen ->
                 if (stillAt != live.stillTick) { stillAt = live.stillTick; still.record(density, direction, map) { drawMap(live, brush, scale, running = false) } }
-                if (runAt != live.runTick) { runAt = live.runTick; runs.record(density, direction, map) { drawMap(live, brush, scale, running = true) } }
-                both.record(density, direction, IntSize(size.width, size.height + WaterLens.GAP + map.height)) {
-                    clipRect(right = size.width.toFloat(), bottom = size.height.toFloat()) { drawLayer(screen) }
-                    translate(top = size.height + WaterLens.GAP.toFloat()) { drawLayer(still); drawLayer(runs) }
+                both.record(density, direction, IntSize(map.width, map.height * 2 + WaterLens.GAP)) {
+                    clipRect(right = map.width.toFloat(), bottom = map.height.toFloat()) { scale(part, Offset.Zero) { drawLayer(screen) } }
+                    translate(top = map.height + WaterLens.GAP.toFloat()) { drawLayer(still); drawMap(live, brush, scale, running = true) }
                 }
             }
             true
@@ -88,7 +87,7 @@ internal fun waterLayer(behind: BehindGlass?, live: LiveGlass?, wet: Boolean, ha
             behind.unwatch()
         }
     }
-    return both.takeIf { seen }
+    return remember(both, part) { WaterPicture(both, 1 / part) }.takeIf { seen }
 }
 
 /** Puts drops on the map. */
@@ -133,8 +132,11 @@ internal inline fun dropOnScreen(turn: GlassTurn, d: LiveDrops.Drop, draw: (x: F
     else draw(x, y, turn.screenDx(d.vx, d.vy) / v, turn.screenDy(d.vx, d.vy) / v, 1f + (v / FAST).coerceAtMost(1f) * STRETCH)
 }
 
-/** pixels of the map in a dp */
-private const val MAP_DP = 2f
+/**
+ * pixels of the lens and its map in a dp; textures are made in steps (2048, 3072, 4096 rows), and with two pixels a usual
+ * phone, 830 dp high, needed the next one
+ */
+private const val MAP_DP = 1.8f
 /** a drop that runs so fast (dp a second) is longest, by this part */
 private const val FAST = 160f
 private const val STRETCH = 0.5f

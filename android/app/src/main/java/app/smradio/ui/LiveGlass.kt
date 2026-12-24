@@ -217,23 +217,23 @@ internal fun LiveGlassFrames(live: LiveGlass, shown: Boolean, frost: Float, fog:
 
 /**
  * What stands still on the glass, in its layer: old tracks, the finger's marks, the resting drops. Drawn twice: cut
- * out of the light of the mist, and ([water]) over the frost, where the drops themselves are seen.
+ * out of the light of the mist, and over the frost.
  */
-internal fun DrawScope.drawStillGlass(live: LiveGlass, water: Boolean) {
+internal fun DrawScope.drawStillGlass(live: LiveGlass, look: DropLook) {
     val toScreen = live.matrix(density)
     withTransform({ transform(toScreen) }) {
         for (t in live.drops.trails) if (t.done) drawTrail(live, t)
         live.mask?.let { drawWiped(it, live.touch.marks) }
     }
-    for (d in live.drops.drops) if (!d.running) drawDrop(live.turn, d, water)
-    drawFlakeWater(live, water)
+    for (d in live.drops.drops) if (!d.running) drawDrop(live.turn, d, look)
+    drawFlakeWater(live, look)
 }
 
 /** The drops that run and their tracks: all that is drawn again with every frame. */
-internal fun DrawScope.drawRunningDrops(live: LiveGlass, water: Boolean) {
+internal fun DrawScope.drawRunningDrops(live: LiveGlass, look: DropLook) {
     val toScreen = live.matrix(density)
     withTransform({ transform(toScreen) }) { for (d in live.drops.drops) if (d.running) d.trail?.let { drawTrail(live, it) } }
-    for (d in live.drops.drops) if (d.running) drawDrop(live.turn, d, water)
+    for (d in live.drops.drops) if (d.running) drawDrop(live.turn, d, look)
 }
 
 /** the way of a drop is clear glass with a soft edge */
@@ -246,25 +246,31 @@ private fun DrawScope.drawTrail(live: LiveGlass, t: LiveDrops.Trail) {
     cut(t.width * 2, 0.88f)
 }
 
-/**
- * Water without a shader ([waterLayer]): clear, no mist where it is, a faint shadow, a bright crescent along its lower
- * side and a small glint. With one ([water] false) only the mist and the ice are cut out.
- */
-internal fun DrawScope.drawDrop(turn: GlassTurn, d: LiveDrops.Drop, water: Boolean) = dropOnScreen(turn, d) { x, y, wayX, wayY, tall ->
+/** How a drop is drawn where no shader bends the screen in it. */
+internal enum class DropLook {
+    /** a hole in the light of the mist */
+    CLEAR,
+    /** less ice and shade over the lens of [waterLayer]: with none of it the drop would be darker than what is around */
+    THIN,
+    /** no lens: clear water with a faint shadow, a bright crescent along its lower side and a small glint */
+    WATER,
+}
+
+internal fun DrawScope.drawDrop(turn: GlassTurn, d: LiveDrops.Drop, look: DropLook) = dropOnScreen(turn, d) { x, y, wayX, wayY, tall ->
     val px = density
     // longer the way it runs; the light stays above at the left
     val upright = abs(wayY)
     withTransform({
         translate(x * px, y * px)
         scale(d.r * px * (1 + (tall - 1) * (1 - upright)), d.r * px * (1 + (tall - 1) * upright), Offset.Zero)
-    }) { drawWater(water) }
+    }) { drawWater(look) }
 }
 
-private fun DrawScope.drawWater(water: Boolean) {
-    if (water) drawCircle(DropShadow, 1.4f, Offset(0.16f, 0.24f))
+private fun DrawScope.drawWater(look: DropLook) {
+    if (look == DropLook.WATER) drawCircle(DropShadow, 1.4f, Offset(0.16f, 0.24f))
     // over black a drop without any mist in it would be a black hole
-    drawCircle(if (water) DropThin else DropClear, 1.1f, Offset.Zero, blendMode = BlendMode.DstOut)
-    if (!water) return
+    drawCircle(if (look == DropLook.CLEAR) DropClear else DropThin, 1.1f, Offset.Zero, blendMode = BlendMode.DstOut)
+    if (look != DropLook.WATER) return
     drawCircle(DropGleam, 1f, Offset.Zero)
     drawCircle(DropLight, 0.3f, Offset(-0.36f, -0.42f))
 }

@@ -62,7 +62,7 @@ class WaterLookTest {
             c.translate(0f, (n + WaterLens.GAP).toFloat())
             c.drawRect(0f, 0f, n.toFloat(), n.toFloat(), Paint().apply { shader = drop; blendMode = BlendMode.PLUS })
         }
-        val lens = shader(WaterLens.lensShader, "size" to "$n.0, $n.0", "px" to "2.0", "cell" to "1.0", "haze" to "$haze")
+        val lens = shader(WaterLens.lensShader, "size" to "$n.0, $n.0", "px" to "2.0", "haze" to "$haze")
         lens.setInputShader("content", BitmapShader(pack, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP))
         return drawn(n, n) { screen(it); it.drawRect(0f, 0f, n.toFloat(), n.toFloat(), Paint().apply { shader = lens }) }
     }

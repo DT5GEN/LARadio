@@ -64,14 +64,13 @@ object WaterLens {
 
     /**
      * The water over the screen (AGSL): `content` is the screen and, [GAP] rows under it, the map; `size` of the screen
-     * in pixels, `px` in a dp, `cell`: pixels of the map in a pixel of the screen,
+     * in pixels, `px` in a dp, the map is as big;
      * `haze`: how much of the mist ([Mist.strength]) there is around. Where there is no water it is clear.
      */
     val lensShader = """
         uniform shader content;
         uniform float2 size;
         uniform float px;
-        uniform float cell;
         uniform float haze;
 
         float4 map(float2 m) { return float4(content.eval(float2(m.x, m.y + size.y + $GAP.0))); }
@@ -80,17 +79,9 @@ object WaterLens {
 
         half4 main(float2 p) {
             if (p.y >= size.y) return half4(0.0);
-            float2 m = p * cell;
-            float2 top = size * cell - float2(0.5);
-            float4 w = map(min(floor(m) + 0.5, top));
-            float2 lit = max(m - float2(0.5, 1.0) * px * cell, float2(0.5));
+            float4 w = map(p);
+            float2 lit = max(p - float2(0.5, 1.0) * px, float2(0.5));
             float shade = 0.16 * ease($EDGE - 0.1, $EDGE + 0.08, map(floor(lit) + 0.5).a);
-            if (w.a < 0.03) return half4(0.0, 0.0, 0.0, half(shade));
-            float2 f = fract(m - 0.5);
-            float2 i = floor(m - 0.5) + 0.5;
-            float2 j = min(i + 1.0, top);
-            i = max(i, float2(0.5));
-            w = mix(mix(map(i), map(float2(j.x, i.y)), f.x), mix(map(float2(i.x, j.y)), map(j), f.x), f.y);
             if (w.a < 0.03) return half4(0.0, 0.0, 0.0, half(shade));
 
             float r = w.b / w.a * $R_MAX * px;

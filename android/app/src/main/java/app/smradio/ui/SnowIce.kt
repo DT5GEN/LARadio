@@ -72,9 +72,9 @@ internal fun DrawScope.drawFlakes(live: LiveGlass, landed: Boolean) {
     }
 }
 
-/** The water round a melting flake where there is no shader to bend the screen ([waterLayer]). */
-internal fun DrawScope.drawFlakeWater(live: LiveGlass, water: Boolean) {
-    for (f in live.drops.flakes) if (f.landed) drawDrop(live.turn, LiveDrops.Drop(f.x, f.y, f.water), water)
+/** The water round a melting flake drawn as the drops are ([drawDrop]). */
+internal fun DrawScope.drawFlakeWater(live: LiveGlass, look: DropLook) {
+    for (f in live.drops.flakes) if (f.landed) drawDrop(live.turn, LiveDrops.Drop(f.x, f.y, f.water), look)
 }
 
 private val Snow = Color(0xFFEAF6FF)

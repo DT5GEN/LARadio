@@ -235,7 +235,7 @@ class GlassOverlayTest {
         compose.setContent {
             Box(Modifier.fillMaxSize().testTag("all").background(Color(0xFF00A040))) {
                 androidx.compose.foundation.Canvas(Modifier.fillMaxSize().graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }) {
-                    drawDrop(app.smradio.weather.GlassTurn.of(0, 360f, 640f), app.smradio.weather.LiveDrops.Drop(180f, 320f, 14f), water = true)
+                    drawDrop(app.smradio.weather.GlassTurn.of(0, 360f, 640f), app.smradio.weather.LiveDrops.Drop(180f, 320f, 14f), DropLook.WATER)
                 }
             }
         }
