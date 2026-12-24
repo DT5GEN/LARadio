@@ -138,7 +138,7 @@ class TurnKeepsStateTest {
         val phone = schedule(listOf(RecPlan("p", "power", "POWER 106", startMs = later, durationMin = 60)))
         compose.onNodeWithText("POWER 106").performClick()
         compose.onAllNodesWithText(":", substring = true).onFirst().performClick()
-        compose.onAllNodes(hasScrollToIndexAction())[2].performTouchInput { swipeUp(durationMillis = 400) }
+        compose.onAllNodes(hasScrollToIndexAction(), useUnmergedTree = true)[2].performTouchInput { swipeUp(durationMillis = 400) }
         compose.waitForIdle()
         phone.turn(landscape = true)
         phone.turn(landscape = false)

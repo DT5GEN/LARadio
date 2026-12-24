@@ -79,7 +79,8 @@ class LyricsTurnTest {
     }
 
     private fun load(song: Song?) = compose.runOnUiThread { vmOf(compose.activity).load(song) }
-    private fun frames(ms: Long = 600) { compose.mainClock.advanceTimeBy(ms); compose.waitForIdle() }
+    /** frame by frame: a page that has just opened is laid out between them */
+    private fun frames() = repeat(40) { compose.mainClock.advanceTimeByFrame(); compose.waitForIdle() }
     private fun later(ms: Long) { now += ms; frames() }
     private fun tap(line: Int) { compose.onNodeWithText("Line $line").performClick(); frames() }
 
