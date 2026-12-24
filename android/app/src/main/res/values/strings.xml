@@ -3,6 +3,7 @@
 
     <!-- player, main screen, landscape panel -->
     <string name="tagline">ЛОС-АНДЖЕЛЕС / LIVE</string>
+    <string name="tagline_short">ЛОС-АНДЖЕЛЕС</string>
     <string name="favorites">ИЗБРАННОЕ</string>
     <string name="genres">ЖАНРЫ</string>
     <string name="stations_suffix">ст.</string>

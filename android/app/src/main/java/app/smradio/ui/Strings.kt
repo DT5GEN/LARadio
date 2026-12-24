@@ -10,6 +10,7 @@ import app.smradio.R
  */
 internal object T {
     val TAGLINE: String @Composable get() = stringResource(R.string.tagline)
+    val TAGLINE_SHORT: String @Composable get() = stringResource(R.string.tagline_short)
     val FAVORITES: String @Composable get() = stringResource(R.string.favorites)
     val GENRES: String @Composable get() = stringResource(R.string.genres)
     val STATIONS_SUFFIX: String @Composable get() = stringResource(R.string.stations_suffix)

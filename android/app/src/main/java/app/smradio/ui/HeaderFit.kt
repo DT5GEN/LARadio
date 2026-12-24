@@ -43,6 +43,21 @@ internal object HeaderFit {
     }
 }
 
+/** The first line of the home screen, left of the clock: it is not laid under the camera. */
+internal object Tagline {
+    /**
+     * Which of the looks fits: [widths] are those of the whole line from the biggest size to the smallest, and from
+     * [short] on, those of the line without its second part. [clock]: where the clock begins; [height] of the line.
+     */
+    fun look(widths: List<Int>, short: Int, start: Int, clock: Int, gap: Int, cuts: List<HeaderFit.Cut>, height: Int): Int {
+        require(short in 1 until widths.size)
+        // a hole over the very beginning is not to be avoided by a smaller line
+        val camera = cuts.filter { it.top < height && it.left > start + widths.last() / 2 }.minOfOrNull { it.left - gap }
+        val room = minOf(clock, camera ?: clock) - start
+        return widths.indexOfFirst { it <= room }.let { if (it < 0) widths.lastIndex else it }
+    }
+}
+
 /** Where the clock stands in the top line, in pixels: [left] edge; not [full]: only the time and the percent. */
 internal data class ClockSpot(val left: Int, val full: Boolean) {
     companion object {
