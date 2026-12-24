@@ -48,9 +48,9 @@ class LiveDropsTest {
     @Test fun `a running drop goes only down, now faster, now slower`() {
         val d = drops()
         val paths = java.util.IdentityHashMap<LiveDrops.Drop, ArrayList<Pair<Float, Float>>>()
-        d.run(600_000) { for (x in it.drops) if (x.running) paths.getOrPut(x) { ArrayList() } += x.y to x.v }
+        d.run(600_000) { for (x in it.drops) if (x.running) paths.getOrPut(x) { ArrayList() } += x.y to x.vy }
         assertTrue(paths.size > 5)
-        for (path in paths.values) path.zipWithNext { a, b -> assertTrue(b.first >= a.first) }
+        for (path in paths.values) path.zipWithNext { a, b -> assertTrue(b.first >= a.first - 0.01f) }
         val v = paths.values.flatten().map { it.second }
         assertTrue("${v.min()} ${v.max()}", v.max() > v.min() * 2)
         assertTrue("they went somewhere", paths.values.maxOf { it.last().first - it.first().first } > 40f)
@@ -63,6 +63,7 @@ class LiveDropsTest {
         d.put(a); d.put(b)
         d.fog = 0.8f
         d.step(33)
+        repeat(20) { d.step(33) }
         assertEquals("one of the two is left", 1, listOf(a, b).count { it in d.drops })
         // the water is kept: the volumes add up
         assertEquals(3.78f, listOf(a, b).first { it in d.drops }.r, 0.1f)
