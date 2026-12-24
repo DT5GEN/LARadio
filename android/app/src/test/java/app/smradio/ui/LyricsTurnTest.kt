@@ -166,7 +166,7 @@ class LyricsTurnTest {
         car()
         phone.turn(landscape = true)
         assertEquals(listOf(2), lit())
-        assertFalse(has("ЖАНРЫ"))
+        assertFalse(has("Поп"))
         phone.turn(landscape = false)
         assertEquals(listOf(2), lit())
         systemBack()
@@ -182,16 +182,16 @@ class LyricsTurnTest {
         compose.runOnUiThread { nav.back() }
         frames()
         assertTrue(has("Line 0"))
-        assertFalse(has("ЖАНРЫ"))
+        assertFalse(has("Поп"))
     }
 
     @Test fun `closed in the car, the lyrics do not come back after it`() {
         open()
         car()
         press("♪ ТЕКСТ")
-        assertTrue(has("ЖАНРЫ"))
+        assertTrue(has("Поп"))
         phone.turn(landscape = true)
-        assertTrue(has("ЖАНРЫ"))
+        assertTrue(has("Поп"))
         press("‹ ВЫХОД")
         assertTrue(has("home"))
     }
@@ -204,7 +204,7 @@ class LyricsTurnTest {
         phone.turn(landscape = true)
         assertTrue("the genre is still open", has("‹ ЖАНРЫ"))
         systemBack()
-        assertTrue(has("ЖАНРЫ"))
+        assertTrue(has("Поп"))
         systemBack()
         assertTrue(has("home"))
     }
