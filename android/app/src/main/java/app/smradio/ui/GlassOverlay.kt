@@ -253,7 +253,8 @@ fun GlassOverlay(
                 drawImage(p.lines, dstSize = dst, filterQuality = smooth)
             }
         }
-        if (live != null && (picture != null || misty || wet)) {
+        // with a lens the drops are only cut out here: nothing to do where there is neither ice nor mist
+        if (live != null && (picture != null || misty || wet && lens == null)) {
             Canvas(Modifier.fillMaxSize().graphicsLayer()) { if (live.stillTick >= 0) drawStillGlass(live, water = lens == null) }
             Canvas(Modifier.fillMaxSize().graphicsLayer()) { if (live.runTick >= 0) drawRunningDrops(live, water = lens == null) }
         }
