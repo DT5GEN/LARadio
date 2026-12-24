@@ -32,7 +32,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import app.smradio.ui.nav.Destination
+import app.smradio.ui.nav.BackStack
 import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -94,7 +94,7 @@ internal class ClockPlace {
 internal val LocalClockPlace = staticCompositionLocalOf { ClockPlace() }
 
 /** The car screen and the landscape have clocks of their own. */
-internal fun clockShown(landscape: Boolean, top: Destination?) = !landscape && top != Destination.Car
+internal fun clockShown(landscape: Boolean, nav: BackStack) = !landscape && !nav.carScreen
 
 /**
  * The clock over the [content]: one for all the screens, so it neither moves nor blinks when they change. It is

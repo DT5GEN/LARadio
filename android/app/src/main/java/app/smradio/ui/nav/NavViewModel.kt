@@ -17,6 +17,9 @@ class NavViewModel(private val handle: SavedStateHandle) : ViewModel() {
 
     fun open(d: Destination) = set(_stack.value.open(d))
     fun back() = set(_stack.value.back())
+    fun openCar(readerSounds: Boolean = false) = set(_stack.value.openCar(readerSounds))
+    fun showCarText(on: Boolean) = set(_stack.value.showCarText(on))
+    fun leaveCar() = set(_stack.value.leaveCar())
     fun withoutGenres() = set(_stack.value.withoutGenres())
 
     private fun set(s: BackStack) {

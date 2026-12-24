@@ -55,6 +55,7 @@ internal class RootState(
     val weather: WeatherUi,
     val openOfficial: (String?) -> Unit,
     val deleteRecording: (Recording) -> Unit,
+    val openCar: () -> Unit,
 ) {
     val open: (Destination) -> Unit = m.nav::open
     val back: () -> Unit = m.nav::back
@@ -374,7 +375,7 @@ private fun StationsSection(s: RootState, header: HeaderLook) {
             landscape = s.landscape,
             onGenre = { s.open(Destination.Genre(it.id)) },
             onSettings = { s.open(Destination.Settings) },
-            onCar = { s.open(Destination.Car) },
+            onCar = s.openCar,
             onRecs = { s.open(Destination.Recordings) },
             onCountries = { s.open(Destination.Countries) },
             onPlay = { station, list -> vm.play(station, list) },

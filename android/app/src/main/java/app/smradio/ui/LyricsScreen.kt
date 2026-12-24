@@ -142,9 +142,9 @@ fun LyricsScreen(
     val heardAt by rememberUpdatedState(tap.heardAt)
     var heardNow by remember { mutableLongStateOf(tap.heardAt()) }
     // taps translate paragraphs instead of setting the timing
-    var translateMode by rememberSaveable { mutableStateOf(false) }
+    var translateMode by rememberTurnSaved("lyrics.translate") { false }
     // the reader with a recording: taps play paragraphs from it, a hold on the sung line sets the offset
-    var listenMode by rememberSaveable { mutableStateOf(false) }
+    var listenMode by rememberTurnSaved("lyrics.listen") { false }
     // the reader with a recording of the song, or the page of a saved recording that plays now
     val canListen = listenFrom != null && state.lyrics?.lines?.isNotEmpty() == true
     val listening = canListen && listenMode

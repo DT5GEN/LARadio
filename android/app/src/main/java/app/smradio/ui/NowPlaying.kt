@@ -1,6 +1,7 @@
 package app.smradio.ui
 
 import app.smradio.lyrics.Song
+import app.smradio.lyrics.SongMatch
 import app.smradio.lyrics.TrackName
 import app.smradio.playback.rec.RecPlayState
 import app.smradio.playback.rec.Recording
@@ -24,6 +25,9 @@ internal object NowPlaying {
      */
     fun position(rec: Recording?, play: RecPlayState, radio: () -> Pair<Song?, Long?>, placed: Boolean = false): Long? =
         if (rec != null) play.posMs.toLong().takeIf { !rec.partial || placed } else radio().second
+
+    /** is the [read] text of the song that sounds [now] */
+    fun sounds(read: Song?, now: Song?): Boolean = read != null && now != null && SongMatch.same(read) == SongMatch.same(now)
 
     fun playing(rec: Recording?, play: RecPlayState, ui: PlayerUi): Boolean =
         if (rec != null) play.playing else ui.isPlaying

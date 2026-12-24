@@ -105,7 +105,7 @@ class RadioActivity : ComponentActivity() {
                             // a window or a photo held open is in focus, the screen behind it is not
                             Box(Modifier.fillMaxSize().outOfFocus(backdrop.covered || header.viewing != null)) {
                                 val nav by navViewModel.stack.collectAsState()
-                                app.smradio.ui.WithClock(app.smradio.ui.clockShown(app.smradio.ui.isLandscape(), nav.top)) { AppRoot(viewModel, settingsViewModel, routingViewModel, recordingsViewModel, countriesViewModel, lyricsViewModel, savedLyricsViewModel, translationViewModel, listenViewModel, songNotesViewModel, aiServicesViewModel, weatherViewModel, navViewModel, diagnosticsViewModel,
+                                app.smradio.ui.WithClock(app.smradio.ui.clockShown(app.smradio.ui.isLandscape(), nav)) { AppRoot(viewModel, settingsViewModel, routingViewModel, recordingsViewModel, countriesViewModel, lyricsViewModel, savedLyricsViewModel, translationViewModel, listenViewModel, songNotesViewModel, aiServicesViewModel, weatherViewModel, navViewModel, diagnosticsViewModel,
                                     isVisible = { (application as App).container.visibility.visible.value },
                                     segments = segments,
                                     onSegments = {
