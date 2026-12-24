@@ -32,11 +32,12 @@ class SharedWeatherPrefs(context: Context) : WeatherPrefs {
 
     override var test: TestWeather?
         get() = if (!p.getBoolean("test", false)) null
-            else TestWeather(p.getFloat("testTemp", -10f).toDouble(), p.getInt("testHum", 90), p.getBoolean("testFog", false))
+            else TestWeather(p.getFloat("testTemp", -10f).toDouble(), p.getInt("testHum", 90), p.getBoolean("testFog", false),
+                TestFall.entries.firstOrNull { it.name == p.getString("testFall", null) } ?: TestFall.NONE)
         set(t) {
             p.edit {
                 putBoolean("test", t != null)
-                if (t != null) putFloat("testTemp", t.tempC.toFloat()).putInt("testHum", t.humidity).putBoolean("testFog", t.fog)
+                if (t != null) putFloat("testTemp", t.tempC.toFloat()).putInt("testHum", t.humidity).putBoolean("testFog", t.fog).putString("testFall", t.fall.name)
             }
         }
 }

@@ -37,7 +37,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -97,10 +97,10 @@ fun RecordingsScreen(
     words: Map<String, String> = emptyMap(),
 ) {
     val searching = search != null && onSearch != null
-    var genreFilter by rememberSaveable { mutableStateOf<String?>(null) }
-    var stationFilter by rememberSaveable { mutableStateOf<String?>(null) }
+    var genreFilter by rememberTurnSaved<String?>("recordings.genre") { null }
+    var stationFilter by rememberTurnSaved<String?>("recordings.station") { null }
     var toDelete by remember { mutableStateOf<Recording?>(null) }
-    var selected by remember { mutableStateOf(setOf<String>()) }
+    var selected by rememberTurnSaved("recordings.selected", listSaver({ it.toList() }, { it.toSet() })) { emptySet<String>() }
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val sel = selected.filter { id -> recs.any { it.id == id } }.toSet()
     val selecting = sel.isNotEmpty()

@@ -32,6 +32,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.FirstBaseline
+import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -174,7 +176,7 @@ internal fun HomeHeader(
             delay(ROTATE_CHECK_MS)
         }
     }
-    // the first line (tagline left, clock and battery right) is allowed into the camera cut-out band: the camera sits
+    // the first line (tagline left, clock and battery right: [WithClock]) is allowed into the camera cut-out band: the camera sits
     // in the middle and both texts stay at the sides; the title and the buttons start below the cut-out
     val band = topBandHeight()
     val photos = header.shown
@@ -182,9 +184,9 @@ internal fun HomeHeader(
     Column(Modifier.fillMaxWidth()) {
         // tagline, clock and battery stand on one baseline: the segment font sits higher in its box than the
         // monospace one, so centring them put the clock above the line (D-126); always on the plain background (D-153)
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 4.dp)) {
-            Text(T.TAGLINE, color = Sand, fontFamily = FontFamily.Monospace, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f).alignByBaseline())
-            RetroStatus(Modifier.alignByBaseline())
+        Row(Modifier.fillMaxWidth().padding(horizontal = CLOCK_SIDE).padding(top = CLOCK_TOP)) {
+            HomeTagline(Modifier.weight(1f).alignByBaseline())
+            ClockRoom(Modifier.alignByBaseline())
         }
         Spacer(Modifier.height(maxOf(band - 20.dp, 2.dp)))
         Box(Modifier.fillMaxWidth()) {
@@ -225,6 +227,27 @@ internal fun HomeHeader(
         }
     }
 }
+
+/** The tagline beside the camera: with big letters of the system it takes a smaller size, then goes without "/ LIVE". */
+@Composable
+private fun HomeTagline(modifier: Modifier) {
+    val looks = listOf(T.TAGLINE, T.TAGLINE_SHORT).flatMap { text -> TAGLINE_SIZES.map { text to it } }
+    val font = LocalTextStyle.current.merge(TextStyle(color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold))
+    val measurer = rememberTextMeasurer()
+    val cuts = cameraRects().map { HeaderFit.Cut(it.left, it.top, it.right, it.bottom) }
+    SubcomposeLayout(modifier) { limits ->
+        val sizes = looks.map { (text, size) -> measurer.measure(text, font.copy(fontSize = size), maxLines = 1, softWrap = false, density = this).size }
+        val start = CLOCK_SIDE.roundToPx()
+        val at = Tagline.look(
+            sizes.map { it.width }, TAGLINE_SIZES.size, start, clock = start + limits.maxWidth, gap = 4.dp.roundToPx(), cuts = cuts,
+            height = CLOCK_TOP.roundToPx() + sizes[0].height,
+        )
+        val line = subcompose(at) { Text(looks[at].first, style = font.copy(fontSize = looks[at].second), maxLines = 1, softWrap = false) }.first().measure(limits.copy(minWidth = 0, minHeight = 0))
+        layout(limits.maxWidth, line.height, mapOf(FirstBaseline to line[FirstBaseline])) { line.placeRelative(0, 0) }
+    }
+}
+
+private val TAGLINE_SIZES = listOf(12.sp, 11.sp, 10.sp, 9.sp)
 
 /** the band of the photos: the polaroids with the three-line title, or the collage with the title on top */
 private val ART_HEIGHT = 116.dp

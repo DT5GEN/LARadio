@@ -69,7 +69,6 @@ import app.smradio.lyrics.LyricsFit
 import app.smradio.lyrics.ParagraphClip
 import app.smradio.lyrics.Paragraphs
 import app.smradio.lyrics.SmoothClock
-import app.smradio.lyrics.TappedClock
 import app.smradio.text.asString
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -80,7 +79,7 @@ import kotlinx.coroutines.delay
  * dragging its top strip down (not the text, which scrolls the lines) or "˅" or the back gesture closes it.
  * [position] is how far into the song the listener is, null when unknown (the song began before the station was
  * opened); it is smoothed ([SmoothClock]) so the lit line does not hop. A tap on the line being sung sets the
- * timing exactly (with an unknown position it starts a clock from that line). Scrolling by hand stops following
+ * timing exactly (with an unknown position it starts a clock from that line, [LyricsTap]). Scrolling by hand stops following
  * for a few seconds. With "Аа ПЕРЕВОД" on, a tap on a paragraph shows its translation and the next tap the original
  * ([TranslationViewModel]); the mode is off when the page opens, everywhere: a text is opened to be read (D-174).
  */
@@ -100,7 +99,7 @@ fun LyricsScreen(
     /** the reader: the saved recording of this song ("POWER 106 · 01.12") to play paragraphs from; null hides it */
     listenFrom: String? = null,
     listenDurationMs: Long? = null,
-    /** a recording from the middle: the line tapped (its time) is kept as the place; null: a clock starts for this visit */
+    /** a recording from the middle: the line tapped (its time) is kept as the place; null: a clock starts from it ([tap]) */
     onPlace: ((Long) -> Unit)? = null,
     onPlayClip: (ParagraphClip.Range) -> Unit = {},
     /** "the meaning of the song" / "the detailed analysis"; null: no buttons */
@@ -129,6 +128,8 @@ fun LyricsScreen(
     onHintUsed: (LyricsHint) -> Unit = {},
     /** landscape: the letters of the text are bigger (a setting) */
     big: Boolean = false,
+    /** the place in the song from a tapped line, for a song whose [position] is unknown */
+    tap: LyricsTap = LyricsTap(),
 ) {
     val zoom = if (landscape && big) BIG_ZOOM else 1f
     val currentPosition by rememberUpdatedState(position)
@@ -137,8 +138,9 @@ fun LyricsScreen(
     // known from the first frame: after a rotation the lit line must not go out and come back
     var pos by remember { mutableStateOf(clock.update(position(), System.currentTimeMillis(), playing())) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    // the song began before we connected: a tap on the sung line starts a clock from it (line time, tap moment)
-    var manual by remember(state.song) { mutableStateOf<TappedClock?>(null) }
+    // the song began before we connected: a tap on the sung line starts a clock from it, it outlives this page
+    val heardAt by rememberUpdatedState(tap.heardAt)
+    var heardNow by remember { mutableLongStateOf(tap.heardAt()) }
     // taps translate paragraphs instead of setting the timing
     var translateMode by rememberSaveable { mutableStateOf(false) }
     // the reader with a recording: taps play paragraphs from it, a hold on the sung line sets the offset
@@ -171,6 +173,7 @@ fun LyricsScreen(
             val p = isPlaying()
             playingNow = p
             pos = clock.update(currentPosition(), now, p)
+            heardNow = heardAt()
             delay(TICK_MS)
         }
     }
@@ -216,13 +219,9 @@ fun LyricsScreen(
     }
     // the clock started by a tap has its own shift: the kept offset belongs to songs whose position is known
     val shift: (Long) -> Unit = { by ->
-        val tapped = manual
-        if (pos == null && tapped != null) {
-            manual = tapped.shifted(by)
-            DebugLog.i("Lyrics", "сдвиг от касания: ${tapped.shiftMs + by} мс")
-        } else onShift(by)
+        if (pos == null && tap.clock != null) tap.onShift(by) else onShift(by)
     }
-    val shownShift = manual?.takeIf { pos == null }?.shiftMs ?: offsetMs
+    val shownShift = tap.clock?.takeIf { pos == null }?.shiftMs ?: offsetMs
     // landscape: the controls lie over the text and never move it, so their biggest height is kept once they hide
     var headerH by remember(landscape) { mutableIntStateOf(0) }
     var overlayTopH by remember(landscape) { mutableIntStateOf(0) }
@@ -385,7 +384,7 @@ fun LyricsScreen(
                 lines.isEmpty() -> if (!reader) Note(stringResource(R.string.lyrics_plain_only))
                 listening -> if (timesOff || hints.shows(LyricsHint.LISTEN)) Note(stringResource(R.string.lyrics_listen_hint, listenFrom.orEmpty()))
                 reader || translateMode -> Unit
-                pos == null && manual == null -> Note(stringResource(R.string.lyrics_no_position))
+                pos == null && tap.clock == null -> Note(stringResource(R.string.lyrics_no_position))
                 timesOff -> Note(stringResource(R.string.lyrics_times_off))
                 hints.shows(LyricsHint.TAP) -> Note(stringResource(R.string.lyrics_tap_hint))
             }
@@ -413,10 +412,10 @@ fun LyricsScreen(
                     }
                     else -> {
                         val heard = pos
-                        val tapped = manual
+                        val tapped = tap.clock
                         val shown = when {
                             heard != null -> heard + offsetMs
-                            tapped != null -> tapped.at(now)
+                            tapped != null -> tapped.at(heardNow)
                             else -> null
                         }
                         if (!landscape) hint()
@@ -437,7 +436,7 @@ fun LyricsScreen(
                                     onHintUsed(LyricsHint.TAP)
                                 }
                                 onPlace != null -> onPlace(lineAt)
-                                else -> manual = TappedClock(lineAt, System.currentTimeMillis())
+                                else -> tap.onTap(i, lineAt)
                             }
                         }
                     }

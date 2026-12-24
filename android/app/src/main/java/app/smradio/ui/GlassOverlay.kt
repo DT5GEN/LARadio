@@ -2,6 +2,7 @@ package app.smradio.ui
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.hardware.display.DisplayManager
 import android.os.SystemClock
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -21,6 +22,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -42,11 +44,15 @@ import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntSize
@@ -54,9 +60,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.smradio.R
 import app.smradio.weather.BreathListener
+import app.smradio.weather.Fall
 import app.smradio.weather.FrostStyle
 import app.smradio.weather.Glass
 import app.smradio.weather.GlassSession
+import app.smradio.weather.GlassTurn
 import app.smradio.weather.GlassWipe
 import app.smradio.weather.Mist
 import kotlinx.coroutines.Dispatchers
@@ -72,8 +80,8 @@ internal fun maskOf(w: GlassWipe): ImageBitmap {
 
 /** The glass the weather [w] asks for. Switched off, there is no glass at all: no frames, no pictures of the screen. */
 @Composable
-fun WeatherGlass(w: WeatherUi, onWipeDone: () -> Unit, breathListener: BreathListener?, behind: BehindGlass) {
-    if (w.glassShown) GlassOverlay(w.shownGlass, w.frostStyle, w.wiping, onWipeDone, breathListener, behind)
+fun WeatherGlass(w: WeatherUi, onWipeDone: () -> Unit, breathListener: BreathListener?, behind: BehindGlass, keeper: GlassKeeper = remember { GlassKeeper() }) {
+    if (w.glassShown) GlassOverlay(w.shownGlass, w.frostStyle, w.wiping, onWipeDone, breathListener, behind, keeper)
 }
 
 /**
@@ -97,6 +105,7 @@ fun GlassOverlay(
     onWipeDone: () -> Unit = {},
     breathListener: BreathListener? = null,
     behind: BehindGlass? = null,
+    keeper: GlassKeeper = remember { GlassKeeper() },
 ) {
     val frost by animateFloatAsState(glass.frost, tween(5000), label = "frost")
     // read only where it is drawn: fifteen seconds of new values must not recompose the glass
@@ -115,11 +124,17 @@ fun GlassOverlay(
     }
 
     // the glass mode; kept while the glass stays the same size
-    val session = remember(size, density) { if (size.width < 2) null else GlassSession(size.width / density, size.height / density) }
-    val live = remember(session) { session?.let { LiveGlass(it.w, it.h) } }
-    if (live != null) LiveGlassFrames(live, shown = picture != null || misty, frost, fog)
+    val rotation = displayRotation()
+    val turn = remember(size, density, rotation) { if (size.width < 2) null else GlassTurn.of(rotation, size.width / density, size.height / density) }
+    val session = remember(turn) { turn?.let { GlassSession(it.screenW, it.screenH, keeper.iceOf(it)) } }
+    val live = remember(turn) { turn?.let(keeper::liveOf) }
+    if (live != null) LiveGlassFrames(live, shown = picture != null || misty || live.wet || glass.fall != Fall.NONE, frost, fog, glass.fall)
     var breathing by remember(session) { mutableStateOf(false) }
     var listening by remember { mutableStateOf(false) }
+    val wet = live?.wet == true
+    // in steps: every new value makes the shader anew
+    val haze by remember { derivedStateOf { (Mist.strength(fog.value) * 25).roundToInt() / 25f } }
+    val lens = waterLayer(behind, live, wet, haze, size)
     val light = mistLight(behind, misty || listening || breathing, size)
     var wipeTick by remember { mutableIntStateOf(0) }
     var moveTick by remember { mutableIntStateOf(0) }
@@ -167,21 +182,23 @@ fun GlassOverlay(
         }
     }
     // measured even while there is nothing to show: without a size there would never be a picture
-    if (picture == null && !misty && !wiping && session?.breath?.visible != true) {
+    if (picture == null && !misty && !wet && !wiping && session?.breath?.visible != true) {
         Box(Modifier.fillMaxSize().onSizeChanged { size = it })
         return
     }
 
-    val touch = if (wiping && session != null) Modifier.pointerInput(session) {
+    val touch = if (wiping && session != null) Modifier.pointerInput(session, live) {
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false)
             down.consume()
             session.down(down.position.x / density, down.position.y / density, SystemClock.uptimeMillis())
+            live?.wipeWater(down.position.x / density, down.position.y / density, down.position.x / density, down.position.y / density)
             while (true) {
                 val ev = awaitPointerEvent()
                 val c = ev.changes.firstOrNull { it.id == down.id } ?: break
                 if (!c.pressed) break
                 c.consume()
+                live?.wipeWater(c.previousPosition.x / density, c.previousPosition.y / density, c.position.x / density, c.position.y / density)
                 if (session.move(c.position.x / density, c.position.y / density, SystemClock.uptimeMillis(), frostNow)) wipeTick++
             }
             session.up(SystemClock.uptimeMillis())
@@ -202,10 +219,10 @@ fun GlassOverlay(
                 Canvas(Modifier.fillMaxSize().graphicsLayer()) { drawMistLight(light) }
                 Canvas(Modifier.fillMaxSize().multiplies()) {
                     drawWaterGrain()
-                    if (live != null && live.stillTick >= 0) drawStillGlass(live, water = false)
+                    if (live != null && live.stillTick >= 0) drawStillGlass(live, mistLook(lens != null))
                     if (mask != null && session != null) drawWiped(mask, session.wipe)
                 }
-                if (live != null) Canvas(Modifier.fillMaxSize().graphicsLayer()) { if (live.runTick >= 0) drawRunningDrops(live, water = false) }
+                if (live != null) Canvas(Modifier.fillMaxSize().graphicsLayer()) { if (live.runTick >= 0) drawRunningDrops(live, mistLook(lens != null)) }
             }
         }
         if (light != null && breathing && session != null) {
@@ -219,11 +236,17 @@ fun GlassOverlay(
                 if (mask != null) Canvas(Modifier.fillMaxSize().graphicsLayer()) { drawWiped(mask, session.wipe) }
             }
         }
+        // without ice and with a lens there is only the faint shade of the mist: not worth a layer of the size of the screen
+        val carved = picture != null || lens == null || mask != null || wiping || breathing
+        // over the light of the mist, under what is left of the ice on it
+        if (lens != null && live != null) Canvas(Modifier.fillMaxSize().graphicsLayer()) {
+            if (live.stillTick + live.runTick >= 0) scale(lens.scale, Offset.Zero) { drawLayer(lens.layer) }
+        }
         Box(
             Modifier.fillMaxSize()
                 .onSizeChanged { size = it }
                 // its own layer, so the wiped places can be cut out of the glass
-                .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                .graphicsLayer { compositingStrategy = if (carved) CompositingStrategy.Offscreen else CompositingStrategy.Auto }
                 .then(touch),
         ) {
         // a layer for each pace: what moves does not redraw what stands still
@@ -237,9 +260,9 @@ fun GlassOverlay(
                 drawImage(p.lines, dstSize = dst, filterQuality = smooth)
             }
         }
-        if (live != null && (picture != null || misty)) {
-            Canvas(Modifier.fillMaxSize().graphicsLayer()) { if (live.stillTick >= 0) drawStillGlass(live, water = true) }
-            Canvas(Modifier.fillMaxSize().graphicsLayer()) { if (live.runTick >= 0) drawRunningDrops(live, water = true) }
+        if (live != null && carved) {
+            Canvas(Modifier.fillMaxSize().graphicsLayer()) { if (live.stillTick >= 0) drawStillGlass(live, if (lens == null) DropLook.WATER else DropLook.THIN) }
+            Canvas(Modifier.fillMaxSize().graphicsLayer()) { if (live.runTick >= 0) drawRunningDrops(live, if (lens == null) DropLook.WATER else DropLook.THIN) }
         }
         Canvas(Modifier.fillMaxSize().graphicsLayer()) {
             if (moveTick < 0) return@Canvas   // reads the tick: falling bits and the breath redraw this layer
@@ -251,6 +274,11 @@ fun GlassOverlay(
                 drawRect(Color(ICE).copy(alpha = (c.life * 0.9f).coerceIn(0f, 1f)), Offset(c.x * density, c.y * density), Size(px, px))
             }
         }
+        }
+        // the ice lies in its water, so over it
+        if (live != null && wet) {
+            Canvas(Modifier.fillMaxSize().graphicsLayer()) { if (live.stillTick >= 0) drawFlakes(live, landed = true) }
+            Canvas(Modifier.fillMaxSize().graphicsLayer()) { if (live.runTick >= 0) drawFlakes(live, landed = false) }
         }
         if (wiping) {
             Column(
@@ -276,6 +304,26 @@ fun GlassOverlay(
             }
         }
     }
+}
+
+/** How the screen is turned on the phone, 0..3; a turn upside down changes nothing else in the window. */
+@Composable
+private fun displayRotation(): Int {
+    val view = LocalView.current
+    // a usual turn is seen here at once, before the display tells of it
+    val turned = LocalConfiguration.current
+    var tick by remember { mutableIntStateOf(0) }
+    DisposableEffect(view) {
+        val manager = view.context.getSystemService(DisplayManager::class.java)
+        val listener = object : DisplayManager.DisplayListener {
+            override fun onDisplayChanged(displayId: Int) { tick++ }
+            override fun onDisplayAdded(displayId: Int) = Unit
+            override fun onDisplayRemoved(displayId: Int) = Unit
+        }
+        manager.registerDisplayListener(listener, null)
+        onDispose { manager.unregisterDisplayListener(listener) }
+    }
+    return remember(turned, tick, view) { view.display?.rotation ?: 0 }
 }
 
 /** Cuts the wiped places out of the layer. */

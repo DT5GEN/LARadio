@@ -14,7 +14,7 @@ import androidx.annotation.RequiresApi
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -66,10 +66,13 @@ enum class MistOptics {
     }
 }
 
-/** What lies behind the weather glass: while there is mist on it, the glass looks at it to know the light. */
+/** What lies behind the weather glass: while there is mist or water on it, the glass looks at it. */
 class BehindGlass(internal val optics: MistOptics = MistOptics.of(Build.VERSION.SDK_INT)) {
-    /** the glass is misted; otherwise the screen is drawn as if there were no glass */
-    internal var watched by mutableStateOf(false)
+    /** the glass is misted or wet; otherwise the screen is drawn as if there were no glass */
+    internal val watched get() = watchers > 0
+    private var watchers by mutableIntStateOf(0)
+    internal fun watch() { watchers++ }
+    internal fun unwatch() { watchers-- }
     internal var layer: GraphicsLayer? = null
 }
 
@@ -114,7 +117,7 @@ internal fun mistLight(behind: BehindGlass?, misty: Boolean, size: IntSize): Mis
     val light = remember(copy, cell, looks) { MistLight(copy.takeIf { looks }, cell) }
     DisposableEffect(behind, looks, size, density, direction, view) {
         if (behind == null || !looks) return@DisposableEffect onDispose { }
-        behind.watched = true
+        behind.watch()
         val tiny = IntSize(ceil(size.width / cell / FAR).toInt(), ceil(size.height / cell / FAR).toInt())
         val small = IntSize(tiny.width * FAR, tiny.height * FAR)
         val shaders = optics == MistOptics.SHADER && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
@@ -141,7 +144,7 @@ internal fun mistLight(behind: BehindGlass?, misty: Boolean, size: IntSize): Mis
         view.viewTreeObserver.addOnPreDrawListener(beforeFrame)
         onDispose {
             view.viewTreeObserver.removeOnPreDrawListener(beforeFrame)
-            behind.watched = false
+            behind.unwatch()
         }
     }
     return light.takeIf { seen }

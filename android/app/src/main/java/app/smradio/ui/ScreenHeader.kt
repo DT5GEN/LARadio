@@ -46,7 +46,7 @@ import app.smradio.R
 internal val LocalCameraRects = compositionLocalOf<List<IntRect>?> { null }
 
 @Composable
-private fun cameraRects(): List<IntRect> {
+internal fun cameraRects(): List<IntRect> {
     LocalCameraRects.current?.let { return it }
     val view = LocalView.current
     // the inset is a state: the holes are read again when the window gets its insets or is turned
@@ -62,8 +62,8 @@ internal fun isLandscape(): Boolean = LocalConfiguration.current.orientation == 
 
 /**
  * The top line of a portrait screen: "back", the title right after it and [end] at the right edge, all level with the
- * camera; when the title or [end] does not fit beside the camera, the
- * line stands below it. [start] replaces "back".
+ * camera; when the title or [end] does not fit beside the camera, the line stands below it. The clock in the right
+ * corner ([WithClock]) stays free: [end] stands under it. [start] replaces "back".
  */
 @Composable
 internal fun ScreenHeader(
@@ -79,6 +79,7 @@ internal fun ScreenHeader(
     // the font of the theme, the same one the title is measured with
     val font = LocalTextStyle.current
     val rects = cameraRects()
+    val clock = LocalClockPlace.current
     val d = LocalDensity.current
     val statusBar = WindowInsets.statusBars.getTop(d)
     val inset = maxOf(statusBar, WindowInsets.displayCutout.getTop(d), rects.maxOfOrNull { it.bottom } ?: 0)
@@ -96,7 +97,7 @@ internal fun ScreenHeader(
             cuts = rects.map { HeaderFit.Cut(it.left, it.top, it.right, it.bottom) },
             gap = CAMERA_GAP.roundToPx(), start = startW,
             titles = SIZES.map { measurer.measure(title, font.sized(it), maxLines = 1, softWrap = false, density = this).size.width },
-            end = endW,
+            end = endW, clock = clock.box?.let { HeaderFit.Cut(it.left, 0, limits.maxWidth, it.bottom) },
         )
         val name = subcompose("title") {
             Text(title, color = color, style = font.sized(SIZES[place.size]), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)

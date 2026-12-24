@@ -58,7 +58,7 @@ class WeatherTest {
     }
 
     @Test fun `the glass follows the weather now and the hand-set test weather the same way`() {
-        assertEquals(Glass.of(-5.0, 90, Sky.SNOW, true), Glass.of(WeatherNow(-5.0, 90, 71, isDay = true, wetLately = true)))
+        assertEquals(Glass.of(-5.0, 90, Sky.SNOW, true, Fall.of(71)), Glass.of(WeatherNow(-5.0, 90, 71, isDay = true, wetLately = true)))
         assertEquals(Glass.of(2.0, 60, Sky.FOG, false), Glass.of(TestWeather(2.0, 60, fog = true)))
         assertEquals(Glass.of(2.0, 60, Sky.CLOUDY, false), Glass.of(TestWeather(2.0, 60, fog = false)))
     }

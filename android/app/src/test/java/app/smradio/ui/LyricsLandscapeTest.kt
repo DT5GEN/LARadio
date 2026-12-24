@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.dp
 import app.smradio.lyrics.LrcLine
 import app.smradio.lyrics.Lyrics
 import app.smradio.lyrics.Song
+import app.smradio.lyrics.TappedClock
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -214,6 +215,8 @@ class LyricsLandscapeTest {
     private val song = List(40) { LrcLine(it * 4_000L, "Line $it") }
     private var place by mutableStateOf<Long?>(40_000L)
     private val shifts = mutableListOf<Long>()
+    /** the page only shows the clock, it is kept by the view model */
+    private var clock by mutableStateOf<TappedClock?>(null)
 
     private fun showSong(notes: NoteState? = null) {
         compose.mainClock.autoAdvance = false
@@ -221,6 +224,7 @@ class LyricsLandscapeTest {
             LyricsScreen(
                 state = state.copy(lyrics = Lyrics(lines = song, plain = null, instrumental = false)), offsetMs = 0, position = { place }, playing = { true },
                 landscape = true, onShift = { shifts += it }, onSetOffset = { offsets += it }, onRetry = {}, onBack = {}, notes = notes,
+                tap = LyricsTap(clock, heardAt = { 0 }, onTap = { _, at -> clock = TappedClock(at, 0) }, onShift = { clock = clock?.shifted(it) }),
             )
         }
     }

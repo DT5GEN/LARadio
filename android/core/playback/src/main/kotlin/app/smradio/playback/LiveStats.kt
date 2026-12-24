@@ -12,4 +12,7 @@ object LiveStats {
 
     /** While paused: seconds of the broadcast the full buffer could not keep (see [LiveDelay.missedMs]). */
     val missedSec = MutableStateFlow(0)
+
+    /** The moment of the broadcast that is heard now. */
+    val air = AirClock()
 }

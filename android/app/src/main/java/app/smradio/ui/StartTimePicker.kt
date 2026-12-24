@@ -25,7 +25,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -65,9 +64,9 @@ internal fun StartTimeOverlay(startMs: Long, onDone: (Long) -> Unit, onDismiss: 
     val days = remember { StartTime.days(System.currentTimeMillis(), DAYS_AHEAD) }
     val dayLabel = remember { SimpleDateFormat("EEE d MMM", Locale("ru")) }
     val start = remember(startMs) { Calendar.getInstance().apply { timeInMillis = startMs } }
-    var day by remember { mutableIntStateOf(days.indexOf(StartTime.dayOf(startMs)).coerceAtLeast(0)) }
-    var hour by remember { mutableIntStateOf(start.get(Calendar.HOUR_OF_DAY)) }
-    var minute by remember { mutableIntStateOf(start.get(Calendar.MINUTE)) }
+    var day by rememberTurnSaved("start.day") { days.indexOf(StartTime.dayOf(startMs)).coerceAtLeast(0) }
+    var hour by rememberTurnSaved("start.hour") { start.get(Calendar.HOUR_OF_DAY) }
+    var minute by rememberTurnSaved("start.minute") { start.get(Calendar.MINUTE) }
     val shape = RoundedCornerShape(16.dp)
     BackHandler(onBack = onDismiss)
     // the dimmed screen behind the card: a tap there closes the picker, nothing under it reacts

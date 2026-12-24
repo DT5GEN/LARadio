@@ -38,7 +38,7 @@ kover {
             verify {
                 rule {
                     minBound(97)
-                    minBound(79, CoverageUnit.BRANCH)
+                    minBound(84, CoverageUnit.BRANCH)
                 }
             }
         }

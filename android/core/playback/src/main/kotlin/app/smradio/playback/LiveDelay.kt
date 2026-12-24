@@ -29,10 +29,10 @@ class LiveDelay {
         pausedSince = if (playing) null else now
     }
 
-    fun behindMs(now: Long, bufferedMs: Long): Long {
-        val paused = pausedSince?.let { (now - it).coerceAtLeast(0L) } ?: 0L
-        return minOf(accumulatedMs + paused, bufferedMs.coerceAtLeast(0L))
-    }
+    /** the time spent paused since the stream was last opened */
+    fun pausedMs(now: Long): Long = accumulatedMs + (pausedSince?.let { (now - it).coerceAtLeast(0L) } ?: 0L)
+
+    fun behindMs(now: Long, bufferedMs: Long): Long = minOf(pausedMs(now), bufferedMs.coerceAtLeast(0L))
 
     /**
      * While paused: the part of the pause the buffer could not hold (it filled up and the stream stopped). After the
