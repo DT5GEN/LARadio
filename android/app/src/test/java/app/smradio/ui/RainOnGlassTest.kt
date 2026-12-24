@@ -142,6 +142,23 @@ class RainOnGlassTest {
         assertTrue("whole it is white", look(0f).any { it ushr 24 > 230 })
     }
 
+    /** how much is left of a mist at the middle of a drop and beside it */
+    private fun mistIn(look: DropLook): Pair<Int, Int> {
+        val b = ImageBitmap(60, 60)
+        CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, Canvas(b), Size(60f, 60f)) {
+            drawRect(androidx.compose.ui.graphics.Color.White)
+            drawDrop(GlassTurn.of(0, 60f, 60f), LiveDrops.Drop(30f, 30f, 12f), look)
+        }
+        return b.asAndroidBitmap().let { (it.getPixel(30, 30) ushr 24) to (it.getPixel(3, 30) ushr 24) }
+    }
+
+    @Test fun `before Android 13 a drop in a mist is not a black hole - no lens fills it with light`() {
+        val (inside, beside) = mistIn(mistLook(lens = false))
+        assertEquals(255, beside)
+        assertTrue("$inside", inside in 150..230)
+        assertEquals("the lens has the mist in it", 0, mistIn(mistLook(lens = true)).first)
+    }
+
     @Test fun `with the animations of the system off nothing falls and the sensor is not asked`() {
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
         val manager = context.getSystemService(android.hardware.SensorManager::class.java)
