@@ -4,6 +4,7 @@ import app.smradio.lyrics.LrcLine
 import app.smradio.lyrics.Lyrics
 import app.smradio.lyrics.LyricsRepository
 import app.smradio.lyrics.Song
+import app.smradio.playback.AirMoment
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -37,10 +38,11 @@ class LyricsViewModelTest {
     private lateinit var vm: LyricsViewModel
     private val umbrella = Song("Rihanna", "Umbrella")
     private var clock = 0L
+    private var air = AirMoment("power", 100_000)
 
     @Before fun setUp() {
         Dispatchers.setMain(dispatcher)
-        vm = LyricsViewModel(repo, io = dispatcher, now = { clock })
+        vm = LyricsViewModel(repo, io = dispatcher, now = { clock }, air = { air })
     }
 
     @After fun tearDown() = Dispatchers.resetMain()
@@ -180,5 +182,79 @@ class LyricsViewModelTest {
         val vm = LyricsViewModel(repo, io = dispatcher, hintCounter = hints)
         assertFalse(vm.hints.value.shows(LyricsHint.LISTEN))
         assertTrue(vm.hints.value.shows(LyricsHint.TAP))
+    }
+
+    // ---- the clock from a tapped line: the radio does not know the place in the song (25.12)
+
+    private fun heard(ms: Long) { air = air.copy(atMs = air.atMs + ms) }
+    private fun place(): Long? = vm.tapped.value?.at(air.atMs)
+
+    @Test fun `a tap on the sung line starts a clock that runs with what is heard`() {
+        vm.load(umbrella)
+        assertNull(place())
+        vm.tapLine(line = 3, lineMs = 30_000)
+        heard(4_000)
+        assertEquals(34_000L, place())
+    }
+
+    @Test fun `the timing buttons move the clock and not the kept shift`() {
+        vm.load(umbrella)
+        vm.tapLine(3, 30_000)
+        vm.shiftTapped(500)
+        vm.shiftTapped(-5_000)
+        assertEquals(25_500L, place())
+        assertEquals(0L, vm.offsetMs.value)
+    }
+
+    @Test fun `another song begins without the clock, and it does not come back with the first one`() {
+        vm.load(umbrella)
+        vm.tapLine(3, 30_000)
+        vm.load(Song("Drake", "Nokia"))
+        assertNull(place())
+        vm.load(umbrella)
+        assertNull(place())
+    }
+
+    @Test fun `the name is gone for a moment and the same song is back - the clock has run on`() {
+        vm.load(umbrella)
+        vm.tapLine(3, 30_000)
+        vm.load(null)
+        assertNull(place())
+        heard(6_000); clock += 6_000
+        vm.load(Song("Rihanna & Jay-Z", "Umbrella"))
+        assertEquals(36_000L, place())
+    }
+
+    @Test fun `a name gone for long is another playing of the song`() {
+        vm.load(umbrella)
+        vm.tapLine(3, 30_000)
+        vm.load(null)
+        clock += 180_000
+        vm.load(null)
+        vm.load(umbrella)
+        assertNull(place())
+    }
+
+    @Test fun `the same song on another station has its own place`() {
+        vm.load(umbrella)
+        vm.tapLine(3, 30_000)
+        air = AirMoment("kroq", air.atMs)
+        vm.load(umbrella)
+        assertNull(place())
+    }
+
+    @Test fun `a chosen text with other times drops the clock, with the same times keeps it`() {
+        vm.load(umbrella)
+        vm.tapLine(1, 1_000)
+        vm.show(umbrella, Lyrics(listOf(LrcLine(1_000, "Ella, ella!")), null, false))
+        assertEquals(1_000L, place())
+        vm.show(umbrella, Lyrics(listOf(LrcLine(9_000, "right")), null, false))
+        assertNull(place())
+    }
+
+    @Test fun `without a song a tap starts nothing`() {
+        vm.tapLine(1, 1_000)
+        vm.shiftTapped(500)
+        assertNull(place())
     }
 }
