@@ -34,7 +34,6 @@ import app.smradio.R
 import app.smradio.debug.DebugLog
 import app.smradio.lyrics.LrcLine
 import app.smradio.lyrics.SmoothClock
-import app.smradio.lyrics.TappedClock
 import kotlinx.coroutines.delay
 
 /** What the car screen needs to show the lyrics of what sounds now; the meaning is that of [LyricsScreen]. */
@@ -46,6 +45,7 @@ class CarLyrics(
     val onShift: (Long) -> Unit,
     val onSetOffset: (Long) -> Unit,
     val onPlace: ((Long) -> Unit)? = null,
+    val tap: LyricsTap = LyricsTap(),
 ) {
     /** a text to show; without one there is no button */
     val ready: Boolean get() = state.lyrics?.let { !it.instrumental && (it.lines.isNotEmpty() || !it.plain.isNullOrBlank()) } == true
@@ -66,7 +66,8 @@ internal fun CarLyricsPage(lyrics: CarLyrics, modifier: Modifier = Modifier) {
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
 
     // the place in the song is unknown: a tap on the sung line starts a clock from it
-    var tapped by remember(state.song) { mutableStateOf<TappedClock?>(null) }
+    val heardAt by rememberUpdatedState(lyrics.tap.heardAt)
+    var heardNow by remember { mutableLongStateOf(lyrics.tap.heardAt()) }
     val autoHide = remember { AutoHide() }
     val frameClock = remember { longArrayOf(0L) }
     var controls by remember { mutableStateOf(LyricsControls.ALL) }
@@ -76,6 +77,7 @@ internal fun CarLyricsPage(lyrics: CarLyrics, modifier: Modifier = Modifier) {
             onScreen.awaitOnScreen()
             now = System.currentTimeMillis()
             pos = clock.update(position(), now, isPlaying())
+            heardNow = heardAt()
             frameClock[0] = withFrameMillis { it }
             controls = autoHide.tick(frameClock[0], hold = false)
             delay(TICK_MS)
@@ -97,11 +99,11 @@ internal fun CarLyricsPage(lyrics: CarLyrics, modifier: Modifier = Modifier) {
             return@Box
         }
         val heard = pos
-        val mark = tapped
+        val mark = lyrics.tap.clock
         val shown = when {
             timed.isEmpty() -> null
             heard != null -> heard + lyrics.offsetMs
-            else -> mark?.at(now)
+            else -> mark?.at(heardNow)
         }
         SyncedLines(
             lines, shown, now, Modifier.fillMaxSize().padding(horizontal = 14.dp), overrides = emptyMap(), busy = emptySet(), plain = timed.isEmpty(),
@@ -116,7 +118,7 @@ internal fun CarLyricsPage(lyrics: CarLyrics, modifier: Modifier = Modifier) {
             when {
                 heard != null -> lyrics.onSetOffset(at - heard)
                 place != null -> place(at)
-                else -> tapped = TappedClock(at, System.currentTimeMillis())
+                else -> lyrics.tap.onTap(i, at)
             }
         }
         if (timed.isNotEmpty() && controls != LyricsControls.NONE) {
@@ -126,7 +128,7 @@ internal fun CarLyricsPage(lyrics: CarLyrics, modifier: Modifier = Modifier) {
             ) {
                 for ((label, by) in STEPS) CarShiftButton(stringResource(label)) {
                     touched()
-                    if (pos == null && mark != null) tapped = mark.shifted(by) else lyrics.onShift(by)
+                    if (pos == null && mark != null) lyrics.tap.onShift(by) else lyrics.onShift(by)
                 }
             }
         }

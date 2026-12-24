@@ -1,6 +1,7 @@
 package app.smradio.ui
 
 import android.content.Context
+import android.os.SystemClock
 import androidx.core.content.edit
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -15,7 +16,10 @@ import app.smradio.lyrics.Lyrics
 import app.smradio.lyrics.LyricsRepository
 import app.smradio.lyrics.Song
 import app.smradio.lyrics.SongMatch
+import app.smradio.lyrics.TappedClock
 import app.smradio.lyrics.sameTimes
+import app.smradio.playback.AirMoment
+import app.smradio.playback.LiveStats
 import app.smradio.text.UiText
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -46,6 +50,8 @@ class LyricsViewModel(
     private val now: () -> Long = { System.currentTimeMillis() },
     /** how often each hint over the text was acted on, kept between launches */
     private val hintCounter: HintCounter = HintCounter.None,
+    /** the moment of the broadcast that is heard now ([app.smradio.playback.AirClock]) */
+    private val air: () -> AirMoment = { AirMoment(null, now()) },
 ) : ViewModel() {
     private val _state = MutableStateFlow(LyricsState())
     val state: StateFlow<LyricsState> = _state.asStateFlow()
@@ -64,6 +70,71 @@ class LyricsViewModel(
     private val _offset = MutableStateFlow(0L)
     /** added to the song position: positive shows the lines earlier */
     val offsetMs: StateFlow<Long> = _offset.asStateFlow()
+
+    /** the clock a tapped line has started, with the song and the station it belongs to */
+    private class Kept(val song: Song, val station: String?, val clock: TappedClock) {
+        fun of(other: Song) = SongMatch.same(song) == SongMatch.same(other)
+    }
+
+    private var kept: Kept? = null
+    /** since when the name of the song has been gone, null: it is there */
+    private var namelessSince: Long? = null
+
+    private val _tapped = MutableStateFlow<TappedClock?>(null)
+    /**
+     * The place in the song when the radio does not give it, from the line the listener tapped: one for the lyrics page
+     * and the car screen, and still there after a turn of the phone.
+     */
+    val tapped: StateFlow<TappedClock?> = _tapped.asStateFlow()
+
+    /** the time [tapped] runs by */
+    fun heardAt(): Long = air().atMs
+
+    /** The line number [line] (from 0), [lineMs] into the song, is being sung. */
+    fun tapLine(line: Int, lineMs: Long) {
+        val song = _state.value.song ?: return
+        val moment = air()
+        keep(Kept(song, moment.station, TappedClock(lineMs, moment.atMs)))
+        DebugLog.i("Lyrics", "часы от касания: строка ${line + 1}, песня ${song.artist} — ${song.title}")
+    }
+
+    fun shiftTapped(byMs: Long) {
+        val k = kept ?: return
+        keep(Kept(k.song, k.station, k.clock.shifted(byMs)))
+        DebugLog.i("Lyrics", "сдвиг от касания: ${k.clock.shiftMs + byMs} мс")
+    }
+
+    private fun keep(k: Kept) {
+        kept = k
+        _tapped.value = k.clock
+    }
+
+    private fun dropTapped(why: String) {
+        val k = kept ?: return
+        DebugLog.i("Lyrics", "часы от касания сброшены: $why (были для ${k.song.artist} — ${k.song.title})")
+        kept = null
+        namelessSince = null
+        _tapped.value = null
+    }
+
+    /** The clock goes with its song. The name may be gone for a moment (a reconnect): the same song goes on then. */
+    private fun followSong(song: Song?) {
+        val k = kept ?: return
+        val since = namelessSince
+        when {
+            air().station != k.station -> dropTapped("другая станция")
+            song == null -> {
+                if (since == null) namelessSince = now()
+                _tapped.value = null
+            }
+            !k.of(song) -> dropTapped("другая песня")
+            since != null && now() - since > NAMELESS_MS -> dropTapped("названия не было ${(now() - since) / 1000} с")
+            else -> {
+                namelessSince = null
+                _tapped.value = k.clock
+            }
+        }
+    }
 
     private var job: Job? = null
 
@@ -85,6 +156,7 @@ class LyricsViewModel(
 
     /** Called with the song that plays now (often, so the same song is loaded once; a failed load is retried). */
     fun load(song: Song?) {
+        followSong(song)
         val cur = _state.value
         if (song == cur.song && cur.error == null && (song == null || cur.loading || cur.lyrics != null || cur.notFound)) return
         if (song != cur.song) _offset.value = 0
@@ -121,7 +193,10 @@ class LyricsViewModel(
         val cur = _state.value.song ?: return
         if (SongMatch.same(cur) != SongMatch.same(song)) return
         job?.cancel()
-        if (_state.value.lyrics?.sameTimes(lyrics) != true) _offset.value = 0
+        if (_state.value.lyrics?.sameTimes(lyrics) != true) {
+            _offset.value = 0
+            dropTapped("другой текст")
+        }
         _state.value = LyricsState(cur, lyrics = lyrics)
     }
 
@@ -135,6 +210,9 @@ class LyricsViewModel(
     companion object {
         private const val MAX_SHIFT_MS = 120_000L
 
+        /** a name gone for longer: the song may have ended and begun again */
+        private const val NAMELESS_MS = 120_000L
+
         /** 30 s after the first failure, 2 min after the second, then 10 min */
         internal fun retryAfterMs(failures: Int): Long = when {
             failures <= 1 -> 30_000L
@@ -143,7 +221,9 @@ class LyricsViewModel(
         }
 
         fun factory(container: AppContainer, context: Context): ViewModelProvider.Factory = viewModelFactory {
-            initializer { LyricsViewModel(container.songs.lyrics, hintCounter = PrefsHints(context)) }
+            initializer { LyricsViewModel(
+                container.songs.lyrics, hintCounter = PrefsHints(context), air = { LiveStats.air.heard(SystemClock.elapsedRealtime()) },
+            ) }
         }
     }
 }

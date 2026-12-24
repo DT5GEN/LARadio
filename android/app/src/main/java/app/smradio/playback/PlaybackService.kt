@@ -226,6 +226,7 @@ class PlaybackService : MediaLibraryService() {
         }
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
+            LiveStats.air.onSound(isPlaying, android.os.SystemClock.elapsedRealtime())
             DebugLog.i("Player", if (isPlaying) "звук идёт: ${nameOf(currentId)} · вывод: ${AudioOutput.describe(this@PlaybackService)}" else "звук остановлен (${stateName(player.playbackState)}, playWhenReady=${player.playWhenReady})")
         }
 
@@ -260,7 +261,7 @@ class PlaybackService : MediaLibraryService() {
         override fun onPlaybackStateChanged(playbackState: Int) {
             DebugLog.i("Player", "состояние ${stateName(playbackState)} · ${nameOf(currentId)}")
             if (lastState == Player.STATE_IDLE && playbackState != Player.STATE_IDLE) {
-                liveDelay.onLive(android.os.SystemClock.elapsedRealtime(), player.playWhenReady)
+                onStreamOpened(player.playWhenReady)
             }
             lastState = playbackState
             if (playbackState == Player.STATE_IDLE) container.recording.recorder.onPlayerEmptied()
@@ -539,7 +540,7 @@ class PlaybackService : MediaLibraryService() {
         session?.player = forSession(fresh)
         old.release()
         lastState = Player.STATE_IDLE
-        liveDelay.onLive(android.os.SystemClock.elapsedRealtime(), play)
+        onStreamOpened(play)
     }
 
     // ---------------------------------------------------------------- stream choice
@@ -569,9 +570,16 @@ class PlaybackService : MediaLibraryService() {
         }
         player.prepare()
         player.play()
-        liveDelay.onLive(android.os.SystemClock.elapsedRealtime(), true)
+        onStreamOpened(true)
         publish(station, stream)
         execute(recovery.onOpened())
+    }
+
+    /** What comes next is the live broadcast; [playing]: play was requested. */
+    private fun onStreamOpened(playing: Boolean) {
+        val now = android.os.SystemClock.elapsedRealtime()
+        liveDelay.onLive(now, playing)
+        LiveStats.air.onOpened(now, sounding = player.isPlaying)
     }
 
     private fun publish(station: Station, stream: Stream) {
@@ -596,7 +604,8 @@ class PlaybackService : MediaLibraryService() {
     private fun resetStationState(stationId: String? = null) {
         container.recording.recorder.onStationChanged(stationId)
         execute(recovery.onReset())
-        liveDelay.onLive(android.os.SystemClock.elapsedRealtime(), player.playWhenReady)
+        LiveStats.air.onStation(stationId)
+        onStreamOpened(player.playWhenReady)
         extras = SessionExtras()
         pushExtras()
     }

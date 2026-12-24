@@ -6,6 +6,7 @@ import androidx.compose.runtime.getValue
 import app.smradio.ai.SongPrompts
 import app.smradio.lyrics.Lyrics
 import app.smradio.lyrics.Song
+import app.smradio.lyrics.TappedClock
 import app.smradio.playback.rec.Recording
 import app.smradio.ui.nav.Destination
 import java.text.SimpleDateFormat
@@ -74,6 +75,7 @@ internal fun NowLyricsPage(
         onNoteAgain = m.notes::again,
         onNoteClose = m.notes::close,
         onNotesSeen = { lyricsState.song?.let { m.notes.check(it, translation.language) } },
+        tap = m.lyrics.tap(radio = playingRec == null),
     )
 }
 
@@ -91,7 +93,26 @@ internal fun carLyrics(m: AppModels, playingRec: Recording?, position: () -> Lon
         onShift = { d -> if (playingRec != null) m.listen.shift(playingRec.id, d) else m.lyrics.shift(d) },
         onSetOffset = { v -> if (playingRec != null) m.listen.set(playingRec.id, v) else m.lyrics.setOffset(v) },
         onPlace = playingRec?.let { r -> { lineMs -> m.listen.set(r.id, lineMs - m.player.recPlay.value.posMs) } },
+        tap = m.lyrics.tap(radio = playingRec == null),
     )
+}
+
+/**
+ * The place in a radio song that the radio does not give, from the line the listener tapped: [clock] runs by [heardAt]
+ * (the moment of the broadcast that is heard). Kept by [LyricsViewModel], the pages only show it.
+ */
+class LyricsTap(
+    val clock: TappedClock? = null,
+    val heardAt: () -> Long = { 0L },
+    val onTap: (line: Int, lineMs: Long) -> Unit = { _, _ -> },
+    val onShift: (Long) -> Unit = {},
+)
+
+/** [radio]: false while a saved recording plays, its place is kept with the recording. */
+@Composable
+internal fun LyricsViewModel.tap(radio: Boolean): LyricsTap {
+    val clock by tapped.collectAsState()
+    return LyricsTap(clock.takeIf { radio }, ::heardAt, ::tapLine, ::shiftTapped)
 }
 
 /** Asks the AI about the song; the lyrics go with the question as plain text. */
