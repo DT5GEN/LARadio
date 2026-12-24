@@ -26,6 +26,19 @@ class GlassWipe(val w: Float, val h: Float, val cell: Float = CELL) {
         return clear[j * cols + i]
     }
 
+    /** The same places of the glass on a screen turned [from] one way [to] another. */
+    fun turned(from: GlassTurn, to: GlassTurn): GlassWipe {
+        val out = GlassWipe(to.screenW, to.screenH, cell)
+        for (j in 0 until out.rows) for (i in 0 until out.cols) {
+            val sx = (i + 0.5f) * cell
+            val sy = (j + 0.5f) * cell
+            val x = to.glassX(sx, sy)
+            val y = to.glassY(sx, sy)
+            out.clear[j * out.cols + i] = clearAt(from.screenX(x, y), from.screenY(x, y))
+        }
+        return out
+    }
+
     /** cells around ([x], [y]) within [r] (and a soft rim out to 1.4 r) */
     private fun around(x: Float, y: Float, r: Float, apply: (index: Int, d: Float) -> Unit) {
         val rim = r * 1.4f

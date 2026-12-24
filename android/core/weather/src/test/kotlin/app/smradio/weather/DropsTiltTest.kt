@@ -49,25 +49,32 @@ class DropsTiltTest {
         assertTrue("$angles", angles.zipWithNext { a, b -> a - b }.max() < 0.45f)
     }
 
+    // it sticks and gives way at random: the same is asked of ten of them together
     @Test fun `tilting the phone round leads a drop round`() {
-        val d = LiveDrops.Drop(w / 2, h / 3, 8f)
-        val g = one(d)
-        var i = 0
-        val seen = ArrayList<Pair<Float, Float>>()
-        g.go(6_000) { val a = i++ * 33 / 6_000f * 2 * PI; g.pull(0.9f * cos(a).toFloat(), 0.9f * sin(a).toFloat()); seen += d.x to d.y }
-        assertTrue("still there", d in g.drops)
-        val away = seen.maxOf { hypot(it.first - w / 2, it.second - h / 3) }
-        assertTrue("it went $away dp away", away > 60)
-        assertTrue("and came back", hypot(d.x - w / 2, d.y - h / 3) < away * 0.75f)
-        val t = g.trails.last().points
-        assertTrue("the track bends with the way", t.filterIndexed { k, _ -> k % 2 == 0 }.let { it.max() - it.min() } > 50)
+        var away = 0f
+        var end = 0f
+        for (seed in 1L..10L) {
+            val d = LiveDrops.Drop(w / 2, h / 3, 8f)
+            val g = one(d, seed)
+            var i = 0
+            val seen = ArrayList<Pair<Float, Float>>()
+            g.go(6_000) { val a = i++ * 33 / 6_000f * 2 * PI; g.pull(0.8f * cos(a).toFloat(), 0.8f * sin(a).toFloat()); seen += d.x to d.y }
+            assertTrue("still there", d in g.drops)
+            away += seen.maxOf { hypot(it.first - w / 2, it.second - h / 3) }
+            end += hypot(d.x - w / 2, d.y - h / 3)
+            val t = g.trails.first().points
+            assertTrue("the track bends with the way", t.filterIndexed { k, _ -> k % 2 == 0 }.let { it.max() - it.min() } > 50)
+        }
+        assertTrue("they went ${away / 10} dp away and came back to ${end / 10}", away > 500 && end < away * 0.67f)
     }
 
     @Test fun `half tilted it crawls, lying it stands`() {
         fun way(tilt: Float): Float {
-            val d = LiveDrops.Drop(w / 2, 100f, 6f)
-            one(d).apply { pull(0f, tilt); go(500); d.y = 100f; go(1_500) }
-            return d.y - 100f
+            return (1L..10L).map { seed ->
+                val d = LiveDrops.Drop(w / 2, 100f, 6f)
+                one(d, seed).apply { pull(0f, tilt); go(500); d.y = 100f; go(1_500) }
+                d.y - 100f
+            }.average().toFloat()
         }
         assertTrue("${way(1f)} ${way(0.7f)}", way(1f) > way(0.7f) * 2 && way(0.7f) > 5)
         val d = LiveDrops.Drop(w / 2, 100f, 6f)

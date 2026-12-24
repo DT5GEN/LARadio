@@ -75,6 +75,9 @@ class WeatherViewModel(
     private val _state = MutableStateFlow(WeatherUi(prefs.enabled, prefs.city, prefs.intervalMin, test = prefs.test, glassOn = prefs.glass, frostStyle = prefs.frostStyle).withGlass())
     val state: StateFlow<WeatherUi> = _state.asStateFlow()
 
+    /** the water on the glass lives as long as this: longer than the screen, which a turn of the phone makes anew */
+    val glass = GlassKeeper()
+
     private var loop: Job? = null
     private var searchJob: Job? = null
 

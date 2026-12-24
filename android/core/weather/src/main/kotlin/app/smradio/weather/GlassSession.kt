@@ -9,14 +9,13 @@ import kotlin.math.hypot
  * heard breath fogs the bottom of the glass ([BreathFog]); the mode goes idle [IDLE_MS] after the last touch.
  * Units are dp and milliseconds; [random] only scatters the crumbs.
  */
-class GlassSession(val w: Float, val h: Float, private val random: Random = Random()) {
+class GlassSession(val w: Float, val h: Float, val wipe: GlassWipe = GlassWipe(w, h), private val random: Random = Random()) {
     /** a bit of scraped-off ice: position in dp, speed in dp per second, [life] 1 → 0 */
     class Crumb(var x: Float, var y: Float, var vx: Float, var vy: Float, var life: Float, val size: Float)
 
     /** what changed in one frame: the wiped places, the falling crumbs, the breath fog */
     class Step(val wipe: Boolean, val crumbs: Boolean, val breath: Boolean)
 
-    val wipe = GlassWipe(w, h)
     val breath = BreathFog()
     private val _crumbs = ArrayList<Crumb>()
     val crumbs: List<Crumb> get() = _crumbs

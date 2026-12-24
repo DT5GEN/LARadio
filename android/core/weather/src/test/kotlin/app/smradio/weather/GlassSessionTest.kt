@@ -8,7 +8,7 @@ import java.util.Random
 
 /** The "glass" mode as plain logic: touches, thawing, ice crumbs, breath, idle — the screen only draws it. */
 class GlassSessionTest {
-    private fun session() = GlassSession(360f, 780f, Random(1))
+    private fun session() = GlassSession(360f, 780f, random = Random(1))
     private val frost = 0.6f
 
     @Test fun `a finger held still thaws only after a short moment`() {

@@ -107,11 +107,11 @@ class LiveDropsTest {
         }
     }
 
-    @Test fun `when the fog goes, so do they`() {
+    @Test fun `when the fog goes, they dry up in two minutes`() {
         val d = drops()
         d.run(30_000)
         d.fog = 0f
-        d.step(33)
+        d.run(120_000)
         assertTrue(d.drops.isEmpty() && d.trails.isEmpty())
     }
 

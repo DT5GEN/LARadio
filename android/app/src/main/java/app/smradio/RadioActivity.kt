@@ -156,7 +156,7 @@ class RadioActivity : ComponentActivity() {
                         }
                         // the weather glass lies over every screen, the settings and the weather test included
                         val weather by weatherViewModel.state.collectAsState()
-                        WeatherGlass(weather, weatherViewModel::stopWiping, breathMic, behind)
+                        WeatherGlass(weather, weatherViewModel::stopWiping, breathMic, behind, weatherViewModel.glass)
                     }
                 }
             }

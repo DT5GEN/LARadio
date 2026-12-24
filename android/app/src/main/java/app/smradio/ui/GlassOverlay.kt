@@ -2,6 +2,7 @@ package app.smradio.ui
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.hardware.display.DisplayManager
 import android.os.SystemClock
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -21,6 +22,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -45,8 +47,10 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntSize
@@ -57,6 +61,7 @@ import app.smradio.weather.BreathListener
 import app.smradio.weather.FrostStyle
 import app.smradio.weather.Glass
 import app.smradio.weather.GlassSession
+import app.smradio.weather.GlassTurn
 import app.smradio.weather.GlassWipe
 import app.smradio.weather.Mist
 import kotlinx.coroutines.Dispatchers
@@ -72,8 +77,8 @@ internal fun maskOf(w: GlassWipe): ImageBitmap {
 
 /** The glass the weather [w] asks for. Switched off, there is no glass at all: no frames, no pictures of the screen. */
 @Composable
-fun WeatherGlass(w: WeatherUi, onWipeDone: () -> Unit, breathListener: BreathListener?, behind: BehindGlass) {
-    if (w.glassShown) GlassOverlay(w.shownGlass, w.frostStyle, w.wiping, onWipeDone, breathListener, behind)
+fun WeatherGlass(w: WeatherUi, onWipeDone: () -> Unit, breathListener: BreathListener?, behind: BehindGlass, keeper: GlassKeeper = remember { GlassKeeper() }) {
+    if (w.glassShown) GlassOverlay(w.shownGlass, w.frostStyle, w.wiping, onWipeDone, breathListener, behind, keeper)
 }
 
 /**
@@ -97,6 +102,7 @@ fun GlassOverlay(
     onWipeDone: () -> Unit = {},
     breathListener: BreathListener? = null,
     behind: BehindGlass? = null,
+    keeper: GlassKeeper = remember { GlassKeeper() },
 ) {
     val frost by animateFloatAsState(glass.frost, tween(5000), label = "frost")
     // read only where it is drawn: fifteen seconds of new values must not recompose the glass
@@ -115,8 +121,10 @@ fun GlassOverlay(
     }
 
     // the glass mode; kept while the glass stays the same size
-    val session = remember(size, density) { if (size.width < 2) null else GlassSession(size.width / density, size.height / density) }
-    val live = remember(session) { session?.let { LiveGlass(it.w, it.h) } }
+    val rotation = displayRotation()
+    val turn = remember(size, density, rotation) { if (size.width < 2) null else GlassTurn.of(rotation, size.width / density, size.height / density) }
+    val session = remember(turn) { turn?.let { GlassSession(it.screenW, it.screenH, keeper.iceOf(it)) } }
+    val live = remember(turn) { turn?.let(keeper::liveOf) }
     if (live != null) LiveGlassFrames(live, shown = picture != null || misty, frost, fog)
     var breathing by remember(session) { mutableStateOf(false) }
     var listening by remember { mutableStateOf(false) }
@@ -276,6 +284,26 @@ fun GlassOverlay(
             }
         }
     }
+}
+
+/** How the screen is turned on the phone, 0..3; a turn upside down changes nothing else in the window. */
+@Composable
+private fun displayRotation(): Int {
+    val view = LocalView.current
+    // a usual turn is seen here at once, before the display tells of it
+    val turned = LocalConfiguration.current
+    var tick by remember { mutableIntStateOf(0) }
+    DisposableEffect(view) {
+        val manager = view.context.getSystemService(DisplayManager::class.java)
+        val listener = object : DisplayManager.DisplayListener {
+            override fun onDisplayChanged(displayId: Int) { tick++ }
+            override fun onDisplayAdded(displayId: Int) = Unit
+            override fun onDisplayRemoved(displayId: Int) = Unit
+        }
+        manager.registerDisplayListener(listener, null)
+        onDispose { manager.unregisterDisplayListener(listener) }
+    }
+    return remember(turned, tick, view) { view.display?.rotation ?: 0 }
 }
 
 /** Cuts the wiped places out of the layer. */

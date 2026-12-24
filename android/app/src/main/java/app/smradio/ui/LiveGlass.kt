@@ -2,6 +2,7 @@ package app.smradio.ui
 
 import android.animation.ValueAnimator
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
@@ -10,7 +11,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -18,6 +18,7 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Matrix
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
@@ -31,18 +32,79 @@ import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.node.PointerInputModifierNode
 import androidx.compose.ui.node.requireDensity
 import androidx.compose.ui.platform.InspectorInfo
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.IntSize
 import app.smradio.debug.DebugLog
 import app.smradio.weather.GlassTouch
+import app.smradio.weather.GlassTurn
+import app.smradio.weather.GlassWipe
 import app.smradio.weather.LiveDrops
+import app.smradio.weather.TiltSensor
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.math.abs
+
+/**
+ * Keeps the water on the glass while the phone is turned: the screen is made anew then, the water stays where it was.
+ * A window of another size (two windows, a folding phone) gets a new glass.
+ */
+class GlassKeeper {
+    private var live: LiveGlass? = null
+    private var ice: GlassWipe? = null
+    private var iceTurn: GlassTurn? = null
+
+    internal fun liveOf(turn: GlassTurn): LiveGlass {
+        val old = live
+        if (old != null && same(old.turn, turn)) return old.also { it.turn = turn }
+        return LiveGlass(turn).also { live = it }
+    }
+
+    /** the scraped ice, turned with the screen */
+    internal fun iceOf(turn: GlassTurn): GlassWipe {
+        val old = ice
+        val was = iceTurn
+        if (old != null && was != null && same(was, turn) && was.rotation == turn.rotation) return old
+        val now = if (old != null && was != null && same(was, turn)) old.turned(was, turn) else GlassWipe(turn.screenW, turn.screenH)
+        ice = now; iceTurn = turn
+        return now
+    }
+
+    private fun same(a: GlassTurn, b: GlassTurn) = abs(a.w - b.w) < 1f && abs(a.h - b.h) < 1f
+}
 
 /** What lives on the weather glass while the app is used: marks of the finger ([GlassTouch]) and drops ([LiveDrops]). */
-internal class LiveGlass(w: Float, h: Float) {
-    val touch = GlassTouch(w, h)
-    val drops = LiveDrops(w, h)
+internal class LiveGlass(turn: GlassTurn) {
+    /** how the screen is turned over the glass now; the water knows nothing of it */
+    var turn by mutableStateOf(turn)
+    val touch = GlassTouch(turn.w, turn.h)
+    val drops = LiveDrops(turn.w, turn.h)
+
+    /** wakes the loop of frames before its slow step: a finger, a phone tilted so that something runs */
+    val wake = Channel<Unit>(Channel.CONFLATED)
+
+    /** the sensor says where the phone is tilted; without one the water runs down the screen */
+    var sensed = false
+        private set
+
+    fun tilted(x: Float, y: Float) {
+        sensed = true
+        drops.pull(x, y)
+        if (!drops.moving && drops.restless) wake.trySend(Unit)
+    }
+
+    fun downTheScreen() { sensed = false; drops.pull(turn.downX, turn.downY) }
+
+    /** from pixels of the glass to those of the screen */
+    fun matrix(density: Float): Matrix {
+        val t = turn
+        val x0 = t.screenX(0f, 0f); val y0 = t.screenY(0f, 0f)
+        return Matrix().apply {
+            this[0, 0] = t.screenX(1f, 0f) - x0; this[0, 1] = t.screenY(1f, 0f) - y0
+            this[1, 0] = t.screenX(0f, 1f) - x0; this[1, 1] = t.screenY(0f, 1f) - y0
+            this[3, 0] = x0 * density; this[3, 1] = y0 * density
+        }
+    }
 
     /**
      * Read while drawing, each by its own layer: the running drops change with every frame, the marks of the finger
@@ -68,7 +130,7 @@ internal class LiveGlass(w: Float, h: Float) {
 
     private class TrailPath { val path = Path(); var used = 0 }
 
-    var finger by mutableStateOf(false)
+    var finger = false
     fun lifted() { touch.up(); finger = false }
 
     var mask: ImageBitmap? = null
@@ -83,9 +145,14 @@ internal class LiveGlass(w: Float, h: Float) {
  */
 @Composable
 internal fun LiveGlassFrames(live: LiveGlass, shown: Boolean, frost: Float, fog: State<Float>) {
+    val context = LocalContext.current
+    val sensor = remember { TiltSensor(context.applicationContext) }
+    DisposableEffect(live, shown) { onDispose { sensor.stop() } }
     val frostNow by rememberUpdatedState(frost)
     val onScreen = LocalOnScreen.current
     val animated = remember { ValueAnimator.areAnimatorsEnabled() }
+    // at once: the loop below waits for a frame, and in the background there are none
+    LaunchedEffect(sensor) { onScreen.collect { if (!it) sensor.stop() } }
     LaunchedEffect(live, shown, fog) {
         if (!shown) return@LaunchedEffect
         var last = withFrameMillis { it }
@@ -95,11 +162,14 @@ internal fun LiveGlassFrames(live: LiveGlass, shown: Boolean, frost: Float, fog:
         var touches = live.touch.touches
         var runs = live.drops.runs
         while (true) {
-            onScreen.awaitOnScreen()
+            if (!onScreen.value) { sensor.stop(); onScreen.awaitOnScreen(); last = withFrameMillis { it } }
+            // no water, no sensor
+            if (animated && !live.drops.empty && sensor.works) sensor.start(live::tilted)
+            else { sensor.stop(); live.downTheScreen() }
             live.frost = frostNow
             live.fog = fog.value
             if (live.finger || live.drops.moving) delay(FRAME_MS)
-            else withTimeoutOrNull(LiveDrops.SLOW_MS) { snapshotFlow { live.finger }.first { it } }
+            else withTimeoutOrNull(LiveDrops.SLOW_MS) { live.wake.receive() }
             val now = withFrameMillis { it }
             val dt = now - last
             last = now
@@ -131,17 +201,19 @@ internal fun LiveGlassFrames(live: LiveGlass, shown: Boolean, frost: Float, fog:
  * out of the light of the mist, and ([water]) over the frost, where the drops themselves are seen.
  */
 internal fun DrawScope.drawStillGlass(live: LiveGlass, water: Boolean) {
-    for (t in live.drops.trails) if (t.done) drawTrail(live, t)
-    live.mask?.let { drawWiped(it, live.touch.marks) }
-    for (d in live.drops.drops) if (!d.running) drawDrop(d, water)
+    val toScreen = live.matrix(density)
+    withTransform({ transform(toScreen) }) {
+        for (t in live.drops.trails) if (t.done) drawTrail(live, t)
+        live.mask?.let { drawWiped(it, live.touch.marks) }
+    }
+    for (d in live.drops.drops) if (!d.running) drawDrop(live.turn, d, water)
 }
 
 /** The drops that run and their tracks: all that is drawn again with every frame. */
 internal fun DrawScope.drawRunningDrops(live: LiveGlass, water: Boolean) {
-    for (d in live.drops.drops) if (d.running) {
-        d.trail?.let { drawTrail(live, it) }
-        drawDrop(d, water)
-    }
+    val toScreen = live.matrix(density)
+    withTransform({ transform(toScreen) }) { for (d in live.drops.drops) if (d.running) d.trail?.let { drawTrail(live, it) } }
+    for (d in live.drops.drops) if (d.running) drawDrop(live.turn, d, water)
 }
 
 /** the way of a drop is clear glass with a soft edge */
@@ -155,10 +227,10 @@ private fun DrawScope.drawTrail(live: LiveGlass, t: LiveDrops.Trail) {
 }
 
 /** Water: no mist where it is, a soft shadow under it, a faint gleam along its lower side and a small highlight. */
-private fun DrawScope.drawDrop(d: LiveDrops.Drop, water: Boolean) {
+private fun DrawScope.drawDrop(turn: GlassTurn, d: LiveDrops.Drop, water: Boolean) {
     val px = density
     withTransform({
-        translate(d.x * px, d.y * px)
+        translate(turn.screenX(d.x, d.y) * px, turn.screenY(d.x, d.y) * px)
         scale(d.r * px, d.r * px * (if (d.running) 1.25f else 1f), Offset.Zero)
     }) { drawWater(water) }
 }
@@ -196,13 +268,16 @@ private class SeesTouchesNode(var live: LiveGlass) : Modifier.Node(), PointerInp
         if (pass != PointerEventPass.Initial) return
         val density = requireDensity().density
         for (c in pointerEvent.changes) {
-            val x = c.position.x / density
-            val y = c.position.y / density
+            val sx = c.position.x / density
+            val sy = c.position.y / density
+            val x = live.turn.glassX(sx, sy)
+            val y = live.turn.glassY(sx, sy)
             when {
                 id == null && c.pressed && !c.previousPressed -> {
                     id = c.id
                     if (live.touch.down(x, y, live.fog)) live.marksChanged = true
                     live.finger = true
+                    live.wake.trySend(Unit)
                 }
                 c.id != id -> Unit
                 c.pressed -> if (live.touch.move(x, y, live.fog)) live.marksChanged = true
