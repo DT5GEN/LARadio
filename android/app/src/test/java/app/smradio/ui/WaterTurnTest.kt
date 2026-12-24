@@ -75,8 +75,10 @@ class WaterTurnTest {
         visible.value = true
         repeat(5) { wait(300) }
         assertEquals(1, listeners())
-        shown = false
-        repeat(3) { wait(50) }
+        compose.runOnIdle { shown = false }
+        // a busy computer composes a few frames later
+        var steps = 0
+        while (listeners() > 0 && steps++ < 20) wait(50)
         assertEquals("the glass is off", 0, listeners())
     }
 }

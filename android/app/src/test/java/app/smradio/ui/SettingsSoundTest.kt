@@ -87,7 +87,7 @@ class SettingsSoundTest {
         settings()
         compose.onNodeWithText("СТЕКЛО ПО ПОГОДЕ").performScrollTo()
         assertTrue(bounds("СТЕКЛО ПО ПОГОДЕ").top < bounds("Город: Kyiv, UA").top)
-        compose.onNodeWithText("Иней, туман и капли", substring = true).assertExists()
+        compose.onNodeWithText("Иней, туман, капли дождя и снежинки", substring = true).assertExists()
         // the first "ВКЛ" switches the weather itself
         compose.onNodeWithText("ВКЛ").performScrollTo().performClick()
         assertTrue(weather.glassOn)
