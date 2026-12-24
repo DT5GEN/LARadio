@@ -8,7 +8,12 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Canvas
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -16,6 +21,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.test.core.app.ApplicationProvider
 import app.smradio.weather.City
 import app.smradio.weather.Fall
@@ -34,8 +41,11 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowSensor
+import org.robolectric.shadows.ShadowValueAnimator
 
 /** Rain and snow in the app: they begin and end with the weather, the finger wipes them and still presses the buttons. */
 @RunWith(RobolectricTestRunner::class)
@@ -96,7 +106,43 @@ class RainOnGlassTest {
             val all = listOf(0f, 0.3f, 0.6f, 0.9f).map { ink(pictures.of(p, it).asAndroidBitmap()) }
             all.zipWithNext { a, b -> assertTrue("$p: $all", b < a) }
         }
-        assertTrue("made once", pictures.of(1, 0.31f) === pictures.of(1, 0.32f))
+        assertTrue("made once", pictures.of(1, 0.31f) === pictures.of(1, 0.31f))
+    }
+
+    /** the biggest flake, drawn as it melts: what changes from one look to the next, a tenth of a second later */
+    @Test fun `a big flake melts without steps`() {
+        val pictures = IcePictures(2f)
+        val side = 70
+        fun look(melt: Float): IntArray {
+            val b = ImageBitmap(side, side)
+            CanvasDrawScope().draw(Density(2f), LayoutDirection.Ltr, Canvas(b), Size(side.toFloat(), side.toFloat())) {
+                translate(side / 2f, side / 2f) { drawIce(pictures, 3, melt, 14f * 2 * IcePictures.ROOM, 1f) }
+            }
+            return IntArray(side * side).also { b.readPixels(it) }
+        }
+        var last = look(0f)
+        val changes = (1..100).map { i -> look(i / 100f).let { now -> now.indices.sumOf { kotlin.math.abs((now[it] ushr 24) - (last[it] ushr 24)) }.also { last = now } } }
+        val usual = changes.sorted()[50]
+        assertTrue("it always melts: $changes", changes.take(90).all { it > 0 })
+        assertTrue("$usual, at most ${changes.max()}", changes.max() < usual * 3)
+        assertTrue("whole it is white", look(0f).any { it ushr 24 > 240 })
+    }
+
+    @Test fun `with the animations of the system off nothing falls and the sensor is not asked`() {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val manager = context.getSystemService(android.hardware.SensorManager::class.java)
+        shadowOf(manager).addSensor(ShadowSensor.newInstance(android.hardware.Sensor.TYPE_GRAVITY))
+        ShadowValueAnimator.setDurationScale(0f)
+        try {
+            val keeper = GlassKeeper()
+            compose.mainClock.autoAdvance = false
+            compose.setContent { GlassOverlay(Glass(0.4f, 0f, Fall(1f, 1f)), FrostStyle.AUTO, keeper = keeper) }
+            pass(500)
+            repeat(50) { pass(200) }
+            val drops = keeper.liveOf(GlassTurn.of(0, 360f, 640f)).drops
+            assertTrue(drops.empty && drops.flakes.isEmpty())
+            assertEquals(0, shadowOf(manager).listeners.size)
+        } finally { ShadowValueAnimator.setDurationScale(1f) }
     }
 
     @Test fun `the test weather keeps what falls and tells it to the corner`() {

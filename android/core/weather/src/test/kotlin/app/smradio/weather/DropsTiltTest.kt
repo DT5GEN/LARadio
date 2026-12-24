@@ -21,7 +21,7 @@ class DropsTiltTest {
     private fun LiveDrops.go(ms: Int, each: () -> Unit = {}) = repeat(ms / 33) { step(33); each() }
 
     @Test fun `a big drop runs, a small one holds on`() {
-        val big = LiveDrops.Drop(100f, 100f, 5f)
+        val big = LiveDrops.Drop(100f, 100f, 12f)
         val small = LiveDrops.Drop(250f, 100f, 1.5f)
         val g = one(big).apply { put(small) }
         g.go(1_500)
@@ -31,7 +31,7 @@ class DropsTiltTest {
 
     @Test fun `it goes where the phone is tilted, and turns smoothly with it`() {
         for ((x, y) in listOf(1f to 0f, -1f to 0f, 0f to -1f, 0.7f to 0.7f)) {
-            val d = LiveDrops.Drop(w / 2, h / 2, 5f)
+            val d = LiveDrops.Drop(w / 2, h / 2, 12f)
             val g = one(d)
             g.pull(x, y)
             g.go(1_200)
@@ -39,7 +39,7 @@ class DropsTiltTest {
             assertTrue("$x $y: $dx $dy", dx * x + dy * y > 25 && hypot(dx, dy) * 0.93f < dx * x + dy * y)
         }
         // straight down, then to the right: the way bends, it has no corner
-        val d = LiveDrops.Drop(100f, 200f, 6f)
+        val d = LiveDrops.Drop(100f, 200f, 12f)
         val g = one(d)
         g.go(700)
         g.pull(1f, 0f)
@@ -54,7 +54,7 @@ class DropsTiltTest {
         var away = 0f
         var end = 0f
         for (seed in 1L..10L) {
-            val d = LiveDrops.Drop(w / 2, h / 3, 8f)
+            val d = LiveDrops.Drop(w / 2, h / 3, 14f)
             val g = one(d, seed)
             var i = 0
             val seen = ArrayList<Pair<Float, Float>>()
@@ -71,13 +71,13 @@ class DropsTiltTest {
     @Test fun `half tilted it crawls, lying it stands`() {
         fun way(tilt: Float): Float {
             return (1L..10L).map { seed ->
-                val d = LiveDrops.Drop(w / 2, 100f, 6f)
+                val d = LiveDrops.Drop(w / 2, 100f, 14f)
                 one(d, seed).apply { pull(0f, tilt); go(500); d.y = 100f; go(1_500) }
                 d.y - 100f
             }.average().toFloat()
         }
         assertTrue("${way(1f)} ${way(0.7f)}", way(1f) > way(0.7f) * 2 && way(0.7f) > 5)
-        val d = LiveDrops.Drop(w / 2, 100f, 6f)
+        val d = LiveDrops.Drop(w / 2, 100f, 14f)
         val g = one(d)
         g.go(500)
         g.pull(0.02f, 0.03f)
@@ -90,11 +90,11 @@ class DropsTiltTest {
 
     @Test fun `it leaves the glass over any edge`() {
         for ((x, y) in listOf(1f to 0f, -1f to 0f, 0f to 1f, 0f to -1f)) {
-            val d = LiveDrops.Drop(w / 2, h / 2, 8f)
+            val d = LiveDrops.Drop(w / 2, h / 2, 12f)
             val g = one(d)
             g.pull(x, y)
             // fed on the way: a long way eats a drop up
-            g.go(12_000) { if (d in g.drops) d.volume = 8f * 8f * 8f }
+            g.go(12_000) { if (d in g.drops) d.volume = 12f * 12f * 12f }
             assertFalse("$x $y: ${d.x} ${d.y}", d in g.drops)
             assertFalse(g.moving && g.drops.none { it.running })
         }

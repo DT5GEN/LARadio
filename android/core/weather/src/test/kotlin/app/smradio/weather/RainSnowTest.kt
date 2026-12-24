@@ -57,7 +57,7 @@ class RainSnowTest {
             assertTrue(g.drops.size <= LiveDrops.MAX)
             val covered = g.drops.sumOf { 3.14 * it.r * it.r } / (w * h)
             assertTrue("$covered of the screen", covered < 0.05)
-            assertTrue(g.drops.count { it.r > 4.5f } <= 12)
+            assertTrue(g.drops.count { it.r > 8f } <= 14)
         }
     }
 
@@ -111,19 +111,19 @@ class RainSnowTest {
         assertTrue(abs(f.x - x) + abs(f.y - y) < 25)
     }
 
-    @Test fun `not more than fourteen flakes, neighbours differ, small ones dry and big ones run`() {
+    @Test fun `not more than twelve flakes, neighbours differ, small ones dry and big ones run`() {
         for (seed in 1L..4L) {
             val g = glass(snow = 1f, seed = seed)
             var most = 0
             g.go(90_000) {
                 most = maxOf(most, g.flakes.size)
                 for (f in g.flakes) {
-                    assertTrue(f.r in 3f..7f)
+                    assertTrue(f.r in 6f..14f)
                     val near = g.flakes.filter { it !== f }.minByOrNull { abs(it.x - f.x) + abs(it.y - f.y) }
                     if (near != null) assertTrue("the same pattern at the same angle", near.pattern != f.pattern || abs(near.angle - f.angle) > 5)
                 }
             }
-            assertTrue("$most", most in 8..14)
+            assertTrue("$most", most in 8..12)
             assertTrue("some run", g.runs > 0)
         }
     }

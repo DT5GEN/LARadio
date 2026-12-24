@@ -54,7 +54,7 @@ class WaterTurnTest {
     @Test fun `the sensor works on screen while there is water, and no longer`() {
         shadowOf(manager).addSensor(gravity)
         val live = GlassKeeper().liveOf(GlassTurn.of(0, 360f, 640f))
-        live.drops.put(LiveDrops.Drop(100f, 200f, 5f))
+        live.drops.put(LiveDrops.Drop(200f, 200f, 12f))
         val visible = MutableStateFlow(true)
         var shown by mutableStateOf(true)
         val fog = mutableFloatStateOf(0f)

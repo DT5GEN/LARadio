@@ -88,6 +88,19 @@ class HeaderFitTest {
         assertEquals("under the clock, before the camera", HeaderFit.Place(top = 21, size = 1, titleRoom = 261), withClock(clock = clock, cuts = listOf(corner), titles = listOf(160, 150, 140, 130)))
     }
 
+    @Test fun `the tagline gets smaller before the camera, then loses its second part`() {
+        fun look(vararg w: Int, cuts: List<Cut> = listOf(camera), clock: Int = 251) = Tagline.look(widths = w.toList(), short = 4, start = 16, clock = clock, gap = 4, cuts = cuts, height = 21)
+        // whole at four sizes, then without its end at the same sizes
+        assertEquals("as it always was", 0, look(137, 126, 114, 103, 86, 79, 72, 65))
+        assertEquals(1, look(178, 163, 149, 134, 112, 103, 93, 84))
+        assertEquals(4, look(230, 210, 190, 172, 144, 132, 120, 108))
+        assertEquals(6, look(290, 270, 250, 230, 180, 170, 160, 150))
+        assertEquals("the least of all", 7, look(400, 380, 360, 340, 330, 320, 310, 300))
+        assertEquals("no camera: up to the clock", 0, look(178, 163, 149, 134, 112, 103, 93, 84, cuts = emptyList()))
+        assertEquals("a camera over the start of the line changes nothing", 0, look(137, 126, 114, 103, 86, 79, 72, 65, cuts = listOf(Cut(14, 0, 40, 27))))
+        assertEquals("a camera below the line neither", 0, look(178, 163, 149, 134, 112, 103, 93, 84, cuts = listOf(Cut(183, 21, 201, 40))))
+    }
+
     @Test fun `the clock steps aside from a camera in its corner, and is short when there is no room`() {
         fun spot(cuts: List<Cut>, width: Int = 384, full: Int = 117) = ClockSpot.place(width = width, margin = 16, gap = 4, cuts = cuts, height = 21, full = full, short = 78)
         assertEquals(ClockSpot(left = 251, full = true), spot(emptyList()))

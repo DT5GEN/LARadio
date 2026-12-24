@@ -104,6 +104,20 @@ class ClockEverywhereTest {
         assertTrue("the tagline is level with it", kotlin.math.abs((box("LIVE").bottom - battery.bottom).value) < 3)
     }
 
+    private fun tagline(fontScale: Float, cut: IntRect? = middle): DpRect {
+        show(fontScale, cut)
+        val t = box("АНДЖЕЛЕС")
+        assertFalse("$t under the clock $clock", t.meets(clock))
+        if (cut != null) assertFalse("$t under the camera $cut", t.meets(cut))
+        assertTrue("one line: $t", t.height < 13.dp * fontScale * 1.6f)
+        assertTrue("level with the clock", kotlin.math.abs((t.bottom - battery.bottom).value) < 6)
+        return t
+    }
+
+    @Test fun `the line of the home screen, big letters`() { tagline(1.3f); box("LIVE") }
+    @Test fun `the line of the home screen, huge letters`() { tagline(2f) }
+    @Test @Config(qualifiers = "w320dp-h640dp-mdpi") fun `the line of the home screen, big letters, narrow`() { tagline(1.3f, IntRect(151, 0, 169, 27)) }
+
     private fun nothingUnder(cut: IntRect?, fontScale: Float) {
         show(fontScale, cut)
         for (s in listOf("genre", "long", "eq")) {
