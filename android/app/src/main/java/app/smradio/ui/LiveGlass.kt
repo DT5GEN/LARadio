@@ -131,6 +131,9 @@ internal class LiveGlass(turn: GlassTurn) {
     private class TrailPath { val path = Path(); var used = 0 }
 
     var finger = false
+
+    /** there is water on the glass */
+    var wet by mutableStateOf(!drops.empty)
     fun lifted() { touch.up(); finger = false }
 
     var mask: ImageBitmap? = null
@@ -183,6 +186,7 @@ internal fun LiveGlassFrames(live: LiveGlass, shown: Boolean, frost: Float, fog:
             val stepped = live.drops.step(dt)
             val runs1 = ran || live.drops.moving
             if (runs1) live.runTick++
+            live.wet = !live.drops.empty
             // beads and drops taken on the way may show a moment later than the drop that runs
             if (marks || stepped && (!live.drops.moving || now - stillAt >= STILL_MS)) { live.stillTick++; stillAt = now; live.forgetOldPaths() }
             if (runs1 || marks || stepped) frames++
@@ -226,27 +230,34 @@ private fun DrawScope.drawTrail(live: LiveGlass, t: LiveDrops.Trail) {
     cut(t.width * 2, 0.88f)
 }
 
-/** Water: no mist where it is, a soft shadow under it, a faint gleam along its lower side and a small highlight. */
-private fun DrawScope.drawDrop(turn: GlassTurn, d: LiveDrops.Drop, water: Boolean) {
+/**
+ * Water without a shader ([waterLayer]): clear, no mist where it is, a faint shadow, a bright crescent along its lower
+ * side and a small glint. With one ([water] false) only the mist and the ice are cut out.
+ */
+internal fun DrawScope.drawDrop(turn: GlassTurn, d: LiveDrops.Drop, water: Boolean) = dropOnScreen(turn, d) { x, y, wayX, wayY, tall ->
     val px = density
+    // longer the way it runs; the light stays above at the left
+    val upright = abs(wayY)
     withTransform({
-        translate(turn.screenX(d.x, d.y) * px, turn.screenY(d.x, d.y) * px)
-        scale(d.r * px, d.r * px * (if (d.running) 1.25f else 1f), Offset.Zero)
+        translate(x * px, y * px)
+        scale(d.r * px * (1 + (tall - 1) * (1 - upright)), d.r * px * (1 + (tall - 1) * upright), Offset.Zero)
     }) { drawWater(water) }
 }
 
 private fun DrawScope.drawWater(water: Boolean) {
     if (water) drawCircle(DropShadow, 1.4f, Offset(0.16f, 0.24f))
-    drawCircle(DropClear, 1.1f, Offset.Zero, blendMode = BlendMode.DstOut)
+    // over black a drop without any mist in it would be a black hole
+    drawCircle(if (water) DropThin else DropClear, 1.1f, Offset.Zero, blendMode = BlendMode.DstOut)
     if (!water) return
     drawCircle(DropGleam, 1f, Offset.Zero)
     drawCircle(DropLight, 0.3f, Offset(-0.36f, -0.42f))
 }
 
 // the drop's brushes, for a drop of radius 1
-private val DropShadow = Brush.radialGradient(0f to Color.Black.copy(alpha = 0.4f), 0.7f to Color.Black.copy(alpha = 0.32f), 1f to Color.Transparent, center = Offset(0.16f, 0.24f), radius = 1.4f)
+private val DropShadow = Brush.radialGradient(0f to Color.Transparent, 0.62f to Color.Black.copy(alpha = 0.14f), 1f to Color.Transparent, center = Offset(0.16f, 0.24f), radius = 1.4f)
 private val DropClear = Brush.radialGradient(0.86f to Color.Black, 1f to Color.Transparent, center = Offset.Zero, radius = 1.1f)
-private val DropGleam = Brush.radialGradient(0.62f to Color.Transparent, 0.88f to Color(ICE).copy(alpha = 0.3f), 1f to Color.Transparent, center = Offset(-0.24f, -0.36f), radius = 1.42f)
+private val DropThin = Brush.radialGradient(0.86f to Color.Black.copy(alpha = 0.4f), 1f to Color.Transparent, center = Offset.Zero, radius = 1.1f)
+private val DropGleam = Brush.radialGradient(0.62f to Color.Transparent, 0.88f to Color(ICE).copy(alpha = 0.5f), 1f to Color.Transparent, center = Offset(-0.24f, -0.36f), radius = 1.42f)
 private val DropLight = Brush.radialGradient(0f to Color(ICE).copy(alpha = 0.7f), 1f to Color.Transparent, center = Offset(-0.36f, -0.42f), radius = 0.3f)
 
 /** Lets [live] see the finger without taking it: the app under the glass gets the same touches. */

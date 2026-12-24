@@ -5,9 +5,14 @@ import android.graphics.BitmapShader
 import android.graphics.BlendMode
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.HardwareRenderer
 import android.graphics.Paint
+import android.graphics.PixelFormat
+import android.graphics.RenderNode
 import android.graphics.RuntimeShader
 import android.graphics.Shader
+import android.hardware.HardwareBuffer
+import android.media.ImageReader
 import app.smradio.weather.WaterLens
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -22,25 +27,44 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], application = android.app.Application::class)
 class WaterLookTest {
-    // Robolectric is a little older than AGSL: it reads a picture by another word
-    private fun shader(agsl: String) = RuntimeShader(Regex("content\\.eval\\(").replace(agsl, "sample(content, "))
+    /**
+     * Robolectric is a little older than AGSL: it reads a picture by another word. And it loses the uniforms on their way
+     * to the shader, so here they are written into it.
+     */
+    private fun shader(agsl: String, vararg uniforms: Pair<String, String>): RuntimeShader {
+        var text = agsl.replace("content.eval(", "sample(content, ")
+        for ((name, value) in uniforms) {
+            val before = text
+            text = Regex("uniform (\\w+) $name;").replace(text) { "const ${it.groupValues[1]} $name = ${it.groupValues[1]}($value);" }
+            check(text != before) { name }
+        }
+        return RuntimeShader(text)
+    }
 
-    private fun look(screen: (Canvas) -> Unit): Bitmap {
+    /** Shaders are only drawn by the graphics processor, or what stands for it here. */
+    private fun drawn(w: Int, h: Int, draw: (Canvas) -> Unit): Bitmap {
+        val node = RenderNode("look").apply { setPosition(0, 0, w, h) }
+        draw(node.beginRecording(w, h)); node.endRecording()
+        val reader = ImageReader.newInstance(w, h, PixelFormat.RGBA_8888, 1, HardwareBuffer.USAGE_GPU_SAMPLED_IMAGE or HardwareBuffer.USAGE_GPU_COLOR_OUTPUT)
+        val renderer = HardwareRenderer().apply { setSurface(reader.surface); setContentRoot(node); isOpaque = false }
+        renderer.createRenderRequest().setWaitForPresent(true).syncAndDraw()
+        return reader.acquireNextImage().use { image ->
+            val plane = image.planes[0]
+            Bitmap.createBitmap(plane.rowStride / plane.pixelStride, h, Bitmap.Config.ARGB_8888).also { it.copyPixelsFromBuffer(plane.buffer) }
+        }.also { renderer.destroy(); reader.close() }
+    }
+
+    private fun look(haze: Float = 0f, screen: (Canvas) -> Unit): Bitmap {
         val n = 100
-        val pack = Bitmap.createBitmap(n, n * 2 + WaterLens.GAP, Bitmap.Config.ARGB_8888)
-        val c = Canvas(pack)
-        c.save(); c.clipRect(0, 0, n, n); screen(c); c.restore()
-        val drop = shader(WaterLens.dropShader)
-        drop.setFloatUniform("at", 50f, 50f); drop.setFloatUniform("r", 20f); drop.setFloatUniform("size", 10f / WaterLens.R_MAX)
-        drop.setFloatUniform("way", 0f, 1f); drop.setFloatUniform("tall", 1f); drop.setFloatUniform("shape", 0f)
-        c.translate(0f, (n + WaterLens.GAP).toFloat())
-        c.drawRect(0f, 0f, n.toFloat(), n.toFloat(), Paint().apply { shader = drop; blendMode = BlendMode.PLUS })
-        val lens = shader(WaterLens.lensShader)
+        val pack = drawn(n, n * 2 + WaterLens.GAP) { c ->
+            c.save(); c.clipRect(0, 0, n, n); screen(c); c.restore()
+            val drop = shader(WaterLens.dropShader, "at" to "50.0, 50.0", "r" to "20.0", "size" to "${10f / WaterLens.R_MAX}", "way" to "0.0, 1.0", "tall" to "1.0", "shape" to "0.0")
+            c.translate(0f, (n + WaterLens.GAP).toFloat())
+            c.drawRect(0f, 0f, n.toFloat(), n.toFloat(), Paint().apply { shader = drop; blendMode = BlendMode.PLUS })
+        }
+        val lens = shader(WaterLens.lensShader, "size" to "$n.0, $n.0", "px" to "2.0", "cell" to "1.0", "haze" to "$haze")
         lens.setInputShader("content", BitmapShader(pack, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP))
-        lens.setFloatUniform("size", n.toFloat(), n.toFloat()); lens.setFloatUniform("px", 2f); lens.setFloatUniform("cell", 1f)
-        val out = Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888)
-        Canvas(out).apply { screen(this); drawRect(0f, 0f, n.toFloat(), n.toFloat(), Paint().apply { shader = lens }) }
-        return out
+        return drawn(n, n) { screen(it); it.drawRect(0f, 0f, n.toFloat(), n.toFloat(), Paint().apply { shader = lens }) }
     }
 
     private fun Bitmap.light(x: Int, y: Int): Int { val p = getPixel(x, y); return maxOf(Color.red(p), Color.green(p), Color.blue(p)) }
@@ -63,6 +87,11 @@ class WaterLookTest {
         val glint = (34..48).maxOf { x -> (34..48).maxOf { y -> b.light(x, y) } }
         assertTrue("the glint $glint", glint > 120)
         assertEquals("beside it nothing", 0, b.light(5, 50))
+    }
+
+    @Test fun `in a mist it is not a black hole`() {
+        val b = look(haze = 1f) { it.drawColor(Color.BLACK) }
+        assertTrue("${b.light(51, 52)}", b.light(51, 52) in 14..40)
     }
 
     @Test fun `a line under the drop is seen in it bigger`() {

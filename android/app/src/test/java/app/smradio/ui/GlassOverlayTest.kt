@@ -230,4 +230,20 @@ class GlassOverlayTest {
         assertEquals(1, clicks)
         assertEquals(before, light(), before * 0.05)
     }
+
+    @Test fun `without a shader a drop is clear water too, not a black pearl`() {
+        compose.setContent {
+            Box(Modifier.fillMaxSize().testTag("all").background(Color(0xFF00A040))) {
+                androidx.compose.foundation.Canvas(Modifier.fillMaxSize().graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }) {
+                    drawDrop(app.smradio.weather.GlassTurn.of(0, 360f, 640f), app.smradio.weather.LiveDrops.Drop(180f, 320f, 14f), water = true)
+                }
+            }
+        }
+        val b = compose.onNodeWithTag("all").captureToImage().asAndroidBitmap()
+        fun green(x: Int, y: Int) = b.getPixel(x, y) shr 8 and 0xFF
+        assertEquals("the middle", 160, green(180, 320))
+        assertTrue("the crescent ${green(186, 331)}", green(186, 331) > 175)
+        assertTrue("the glint ${green(175, 314)}", green(175, 314) > 175)
+        assertTrue("the darkest is still green", (160..200).minOf { x -> (300..345).minOf { y -> green(x, y) } } > 130)
+    }
 }

@@ -45,6 +45,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
@@ -125,9 +126,13 @@ fun GlassOverlay(
     val turn = remember(size, density, rotation) { if (size.width < 2) null else GlassTurn.of(rotation, size.width / density, size.height / density) }
     val session = remember(turn) { turn?.let { GlassSession(it.screenW, it.screenH, keeper.iceOf(it)) } }
     val live = remember(turn) { turn?.let(keeper::liveOf) }
-    if (live != null) LiveGlassFrames(live, shown = picture != null || misty, frost, fog)
+    if (live != null) LiveGlassFrames(live, shown = picture != null || misty || live.wet, frost, fog)
     var breathing by remember(session) { mutableStateOf(false) }
     var listening by remember { mutableStateOf(false) }
+    val wet = live?.wet == true
+    // in steps: every new value makes the shader anew
+    val haze by remember { derivedStateOf { (Mist.strength(fog.value) * 25).roundToInt() / 25f } }
+    val lens = waterLayer(behind, live, wet, haze, size)
     val light = mistLight(behind, misty || listening || breathing, size)
     var wipeTick by remember { mutableIntStateOf(0) }
     var moveTick by remember { mutableIntStateOf(0) }
@@ -175,7 +180,7 @@ fun GlassOverlay(
         }
     }
     // measured even while there is nothing to show: without a size there would never be a picture
-    if (picture == null && !misty && !wiping && session?.breath?.visible != true) {
+    if (picture == null && !misty && !wet && !wiping && session?.breath?.visible != true) {
         Box(Modifier.fillMaxSize().onSizeChanged { size = it })
         return
     }
@@ -245,9 +250,9 @@ fun GlassOverlay(
                 drawImage(p.lines, dstSize = dst, filterQuality = smooth)
             }
         }
-        if (live != null && (picture != null || misty)) {
-            Canvas(Modifier.fillMaxSize().graphicsLayer()) { if (live.stillTick >= 0) drawStillGlass(live, water = true) }
-            Canvas(Modifier.fillMaxSize().graphicsLayer()) { if (live.runTick >= 0) drawRunningDrops(live, water = true) }
+        if (live != null && (picture != null || misty || wet)) {
+            Canvas(Modifier.fillMaxSize().graphicsLayer()) { if (live.stillTick >= 0) drawStillGlass(live, water = lens == null) }
+            Canvas(Modifier.fillMaxSize().graphicsLayer()) { if (live.runTick >= 0) drawRunningDrops(live, water = lens == null) }
         }
         Canvas(Modifier.fillMaxSize().graphicsLayer()) {
             if (moveTick < 0) return@Canvas   // reads the tick: falling bits and the breath redraw this layer
@@ -260,6 +265,8 @@ fun GlassOverlay(
             }
         }
         }
+        // over the mist and the ice: a drop shows the clear screen
+        if (lens != null && live != null) Canvas(Modifier.fillMaxSize().graphicsLayer()) { if (live.stillTick + live.runTick >= 0) drawLayer(lens) }
         if (wiping) {
             Column(
                 Modifier.align(Alignment.TopCenter).padding(top = 44.dp, start = 16.dp, end = 16.dp).widthIn(max = 420.dp)
