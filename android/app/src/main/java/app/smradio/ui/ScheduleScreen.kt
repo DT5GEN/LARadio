@@ -19,16 +19,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -91,16 +87,21 @@ fun ScheduleScreen(
     running: List<app.smradio.schedule.RunningShow> = emptyList(),
     onStopRunning: () -> Unit = {},
 ) {
-    var mode by rememberSaveable { mutableStateOf("list") } // list | form | pick
+    var mode by rememberTurnSaved("schedule.mode") { "list" } // list | form | pick
     /** the plan being edited; null = a new one */
-    var editingId by rememberSaveable { mutableStateOf<String?>(null) }
-    var station by remember { mutableStateOf<Station?>(null) }
-    var startMs by remember { mutableLongStateOf(defaultStart()) }
-    var pickStart by remember { mutableStateOf(false) }
-    var duration by rememberSaveable { mutableIntStateOf(60) }
-    var repeat by rememberSaveable { mutableStateOf(Repeat.NONE) }
-    var pickRegion by rememberSaveable { mutableStateOf<String?>(null) }
-    val typed = rememberTextFieldState()
+    var editingId by rememberTurnSaved<String?>("schedule.editing") { null }
+    var stationId by rememberTurnSaved<String?>("schedule.station") { null }
+    // the station of a plan may be gone from the catalog: the plan knows its name
+    val station = stationId?.let { id ->
+        catalog.stations.find { it.id == id }
+            ?: plans.find { it.id == editingId && it.stationId == id }?.let { Station(it.stationId, it.stationName, genres = it.genres) }
+    }
+    var startMs by rememberTurnSaved("schedule.start") { defaultStart() }
+    var pickStart by rememberTurnSaved("schedule.picker") { false }
+    var duration by rememberTurnSaved("schedule.duration") { 60 }
+    var repeat by rememberTurnSaved("schedule.repeat") { Repeat.NONE }
+    var pickRegion by rememberTurnSaved<String?>("schedule.region") { null }
+    val typed = rememberTurnSavedObject("schedule.search", TextFieldState.Saver) { TextFieldState() }
     val query = typed.text.toString()
 
     Box(Modifier.fillMaxSize()) {
@@ -155,7 +156,7 @@ fun ScheduleScreen(
                             items(sec.stations, key = { "$key-${it.id}" }) { st ->
                                 Row(
                                     Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Panel2)
-                                        .clickable { station = st; mode = "form" }.padding(horizontal = 14.dp, vertical = 14.dp),
+                                        .clickable { stationId = st.id; mode = "form" }.padding(horizontal = 14.dp, vertical = 14.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     val flag = if (region == StationPicker.ALL) flagOf[st.region].orEmpty() else ""
@@ -255,7 +256,7 @@ fun ScheduleScreen(
                                 PlanRow(p, onToggle = { onToggle(p) }, onDelete = { onDelete(p) }, onEdit = {
                                     // open the form with this plan's values (D-135)
                                     editingId = p.id
-                                    station = catalog.stations.find { it.id == p.stationId } ?: Station(p.stationId, p.stationName, genres = p.genres)
+                                    stationId = p.stationId
                                     startMs = p.nextStart(System.currentTimeMillis()) ?: p.startMs
                                     duration = p.durationMin
                                     repeat = p.repeat

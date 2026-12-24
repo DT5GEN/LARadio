@@ -105,9 +105,9 @@ fun CountriesScreen(
             is CountryTabs.Toggle.Changed -> { hint = null; onToggle(e.id) }
         }
     }
-    var showAdd by remember { mutableStateOf(false) }
-    var pickForImport by remember { mutableStateOf(false) }
-    var importCode by remember { mutableStateOf<String?>(null) }
+    var showAdd by rememberTurnSaved("countries.add") { false }
+    var pickForImport by rememberTurnSaved("countries.import") { false }
+    var importCode by rememberTurnSaved<String?>("countries.import.code") { null }
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         val code = importCode
         if (uri != null && code != null) onImport(code, uri)
@@ -281,12 +281,12 @@ private fun AddStationDialog(
     onDismiss: () -> Unit,
     onSave: (code: String, name: String, url: String, genre: String, freq: String) -> Unit,
 ) {
-    var code by remember { mutableStateOf(selected.firstOrNull { it != "la" } ?: "la") }
-    val name = remember { TextFieldState() }
-    val url = remember { TextFieldState() }
-    val freq = remember { TextFieldState() }
-    var genre by remember { mutableStateOf("eclectic") }
-    var pickCountry by remember { mutableStateOf(false) }
+    var code by rememberTurnSaved("station.country") { selected.firstOrNull { it != "la" } ?: "la" }
+    val name = rememberTurnSavedObject("station.name", TextFieldState.Saver) { TextFieldState() }
+    val url = rememberTurnSavedObject("station.url", TextFieldState.Saver) { TextFieldState() }
+    val freq = rememberTurnSavedObject("station.freq", TextFieldState.Saver) { TextFieldState() }
+    var genre by rememberTurnSaved("station.genre") { "eclectic" }
+    var pickCountry by rememberTurnSaved("station.country.pick") { false }
     if (pickCountry) CountryPickDialog(stringResource(R.string.station_country_pick), selected, { pickCountry = false }) { code = it; pickCountry = false }
     val ent = ENTRIES.find { it.id == code }
     RetroDialog(
