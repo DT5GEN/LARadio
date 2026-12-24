@@ -174,7 +174,7 @@ internal fun HomeHeader(
             delay(ROTATE_CHECK_MS)
         }
     }
-    // the first line (tagline left, clock and battery right) is allowed into the camera cut-out band: the camera sits
+    // the first line (tagline left, clock and battery right: [WithClock]) is allowed into the camera cut-out band: the camera sits
     // in the middle and both texts stay at the sides; the title and the buttons start below the cut-out
     val band = topBandHeight()
     val photos = header.shown
@@ -182,9 +182,9 @@ internal fun HomeHeader(
     Column(Modifier.fillMaxWidth()) {
         // tagline, clock and battery stand on one baseline: the segment font sits higher in its box than the
         // monospace one, so centring them put the clock above the line (D-126); always on the plain background (D-153)
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 4.dp)) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = CLOCK_SIDE).padding(top = CLOCK_TOP)) {
             Text(T.TAGLINE, color = Sand, fontFamily = FontFamily.Monospace, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f).alignByBaseline())
-            RetroStatus(Modifier.alignByBaseline())
+            ClockRoom(Modifier.alignByBaseline())
         }
         Spacer(Modifier.height(maxOf(band - 20.dp, 2.dp)))
         Box(Modifier.fillMaxWidth()) {

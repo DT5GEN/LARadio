@@ -104,7 +104,8 @@ class RadioActivity : ComponentActivity() {
                         Box(Modifier.fillMaxSize().behindGlass(behind)) {
                             // a window or a photo held open is in focus, the screen behind it is not
                             Box(Modifier.fillMaxSize().outOfFocus(backdrop.covered || header.viewing != null)) {
-                                AppRoot(viewModel, settingsViewModel, routingViewModel, recordingsViewModel, countriesViewModel, lyricsViewModel, savedLyricsViewModel, translationViewModel, listenViewModel, songNotesViewModel, aiServicesViewModel, weatherViewModel, navViewModel, diagnosticsViewModel,
+                                val nav by navViewModel.stack.collectAsState()
+                                app.smradio.ui.WithClock(app.smradio.ui.clockShown(app.smradio.ui.isLandscape(), nav.top)) { AppRoot(viewModel, settingsViewModel, routingViewModel, recordingsViewModel, countriesViewModel, lyricsViewModel, savedLyricsViewModel, translationViewModel, listenViewModel, songNotesViewModel, aiServicesViewModel, weatherViewModel, navViewModel, diagnosticsViewModel,
                                     isVisible = { (application as App).container.visibility.visible.value },
                                     segments = segments,
                                     onSegments = {
@@ -146,7 +147,7 @@ class RadioActivity : ComponentActivity() {
                                         icon = it
                                         DebugLog.i("Settings", "иконка: ${it.name}")
                                         launcherIcon.icon = it
-                                    })
+                                    }) }
                             }
                             // a header photo held open big, over everything but the weather glass (D-155)
                             app.smradio.ui.PhotoViewer(header.viewing, header.liked, headerSkinViewModel::toggleLike, headerSkinViewModel::close) { video, onPlaying ->
