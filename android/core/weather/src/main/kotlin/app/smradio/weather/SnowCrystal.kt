@@ -39,7 +39,7 @@ object SnowCrystal {
             val far = hypot(l.x1, l.y1)
             if (near >= keep) continue
             val t = if (far <= keep) 1f else (keep - near) / (far - near)
-            line(l.x0, l.y0, l.x0 + (l.x1 - l.x0) * t, l.y0 + (l.y1 - l.y0) * t, l.width * (1f + 1.2f * melt))
+            line(l.x0, l.y0, l.x0 + (l.x1 - l.x0) * t, l.y0 + (l.y1 - l.y0) * t, l.width * (1f + 0.8f * melt))
         }
     }
 }

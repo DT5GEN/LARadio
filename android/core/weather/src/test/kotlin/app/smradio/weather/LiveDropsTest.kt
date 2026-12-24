@@ -61,7 +61,7 @@ class LiveDropsTest {
         val a = LiveDrops.Drop(100f, 100f, 3f)
         val b = LiveDrops.Drop(101f, 104f, 3f)
         d.put(a); d.put(b)
-        d.fog = 0.8f
+        // no mist: in one of them would grow besides
         d.step(33)
         repeat(20) { d.step(33) }
         assertEquals("one of the two is left", 1, listOf(a, b).count { it in d.drops })
