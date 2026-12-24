@@ -219,10 +219,10 @@ fun GlassOverlay(
                 Canvas(Modifier.fillMaxSize().graphicsLayer()) { drawMistLight(light) }
                 Canvas(Modifier.fillMaxSize().multiplies()) {
                     drawWaterGrain()
-                    if (live != null && live.stillTick >= 0) drawStillGlass(live, DropLook.CLEAR)
+                    if (live != null && live.stillTick >= 0) drawStillGlass(live, mistLook(lens != null))
                     if (mask != null && session != null) drawWiped(mask, session.wipe)
                 }
-                if (live != null) Canvas(Modifier.fillMaxSize().graphicsLayer()) { if (live.runTick >= 0) drawRunningDrops(live, DropLook.CLEAR) }
+                if (live != null) Canvas(Modifier.fillMaxSize().graphicsLayer()) { if (live.runTick >= 0) drawRunningDrops(live, mistLook(lens != null)) }
             }
         }
         if (light != null && breathing && session != null) {

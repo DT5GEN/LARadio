@@ -256,13 +256,18 @@ private fun DrawScope.drawTrail(live: LiveGlass, t: LiveDrops.Trail) {
 
 /** How a drop is drawn where no shader bends the screen in it. */
 internal enum class DropLook {
-    /** a hole in the light of the mist */
+    /** a hole in the light of the mist: the lens over it has that light in it */
     CLEAR,
+    /** no lens: only a little less of the mist, or the drop would be a black hole in it */
+    MISTY,
     /** less ice and shade over the lens of [waterLayer]: with none of it the drop would be darker than what is around */
     THIN,
     /** no lens: clear water with a faint shadow, a bright crescent along its lower side and a small glint */
     WATER,
 }
+
+/** The look of a drop in the light of the mist. */
+internal fun mistLook(lens: Boolean) = if (lens) DropLook.CLEAR else DropLook.MISTY
 
 internal fun DrawScope.drawDrop(turn: GlassTurn, d: LiveDrops.Drop, look: DropLook) = dropOnScreen(turn, d) { x, y, wayX, wayY, tall ->
     val px = density
@@ -277,7 +282,7 @@ internal fun DrawScope.drawDrop(turn: GlassTurn, d: LiveDrops.Drop, look: DropLo
 private fun DrawScope.drawWater(look: DropLook) {
     if (look == DropLook.WATER) drawCircle(DropShadow, 1.4f, Offset(0.16f, 0.24f))
     // over black a drop without any mist in it would be a black hole
-    drawCircle(if (look == DropLook.CLEAR) DropClear else DropThin, 1.1f, Offset.Zero, blendMode = BlendMode.DstOut)
+    drawCircle(when (look) { DropLook.CLEAR -> DropClear; DropLook.MISTY -> DropMisty; else -> DropThin }, 1.1f, Offset.Zero, blendMode = BlendMode.DstOut)
     if (look != DropLook.WATER) return
     drawCircle(DropGleam, 1f, Offset.Zero)
     drawCircle(DropLight, 0.3f, Offset(-0.36f, -0.42f))
@@ -287,7 +292,8 @@ private fun DrawScope.drawWater(look: DropLook) {
 private val DropShadow = Brush.radialGradient(0.4f to Color.Transparent, 0.66f to Color.Black.copy(alpha = 0.14f), 1f to Color.Transparent, center = Offset(0.16f, 0.24f), radius = 1.4f)
 private val DropClear = Brush.radialGradient(0.86f to Color.Black, 1f to Color.Transparent, center = Offset.Zero, radius = 1.1f)
 private val DropThin = Brush.radialGradient(0.86f to Color.Black.copy(alpha = 0.4f), 1f to Color.Transparent, center = Offset.Zero, radius = 1.1f)
-private val DropGleam = Brush.radialGradient(0.62f to Color.Transparent, 0.93f to Color(ICE).copy(alpha = 0.5f), 1f to Color.Transparent, center = Offset(-0.24f, -0.36f), radius = 1.42f)
+private val DropMisty = Brush.radialGradient(0.86f to Color.Black.copy(alpha = 0.25f), 1f to Color.Transparent, center = Offset.Zero, radius = 1.1f)
+private val DropGleam = Brush.radialGradient(0.74f to Color.Transparent, 0.94f to Color(ICE).copy(alpha = 0.5f), 1f to Color.Transparent, center = Offset(-0.24f, -0.36f), radius = 1.42f)
 private val DropLight = Brush.radialGradient(0f to Color(ICE).copy(alpha = 0.7f), 1f to Color.Transparent, center = Offset(-0.36f, -0.42f), radius = 0.3f)
 
 /** Lets [live] see the finger without taking it: the app under the glass gets the same touches. */
