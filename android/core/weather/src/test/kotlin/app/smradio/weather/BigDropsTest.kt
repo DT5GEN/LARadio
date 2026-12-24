@@ -30,6 +30,16 @@ class BigDropsTest {
         assertTrue("$big $middle", big in 5.0..8.0 && middle in 15.0..20.0)
     }
 
+    @Test fun `the big ones of a downpour are of all sizes up to thirteen`() {
+        val sizes = ArrayList<Float>()
+        for (seed in 1L..6L) {
+            val g = glass(Fall(1f, 0f), seed)
+            repeat(2_400) { i -> g.step(50); if (i > 600 && i % 20 == 0) g.still().filterTo(ArrayList()) { it.r >= 8f }.forEach { sizes += it.r } }
+        }
+        assertTrue("a third is over ten: ${sizes.count { it > 10f }} of ${sizes.size}", sizes.count { it > 10f } > sizes.size / 3)
+        assertTrue("${sizes.max()}", sizes.max() in 11.5f..14f)
+    }
+
     @Test fun `rain - two to four big ones and eight to twelve middle ones`() {
         val (big, middle) = seen(63)
         assertTrue("$big $middle", big in 2.0..4.0 && middle in 8.0..12.0)

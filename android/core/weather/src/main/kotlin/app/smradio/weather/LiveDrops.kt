@@ -50,6 +50,8 @@ class LiveDrops(private val w: Float, private val h: Float, private val random: 
         internal var standMs = 0f
         internal var patience = 0f
         internal var large = false
+        /** chosen by the rain to become so big */
+        internal var goal = 0f
         /** it has stood long enough */
         internal var dries = false
         /** in a mist it grows up to this */
@@ -250,14 +252,16 @@ class LiveDrops(private val w: Float, private val h: Float, private val random: 
             fallen(Drop(uni(0.03f, 0.97f) * w, uni(0.03f, 0.97f) * h, uni(4.3f, 6.6f)))
         }
         if (still.count { it.full >= BIG } < big(p) && random.nextFloat() < s * BIG_RATE) {
-            still.filter { !it.dries && it.hold >= 8.6f && it.full >= MIDDLE && it.full < BIG }.maxByOrNull { it.volume }?.let(::feed)
+            still.filter { !it.dries && it.goal == 0f && it.full >= MIDDLE && it.full < BIG }.maxByOrNull { it.volume }?.let { it.goal = uni(8.6f, BIGGEST); feed(it) }
         }
+        for (d in still) if (d.goal > d.full * 1.03f && !d.dries && random.nextFloat() < s * FEED_RATE) feed(d)
     }
 
     /** One falls so close to [d] that they flow together. */
     private fun feed(d: Drop) {
-        val goal = uni(8.4f, d.hold * 0.98f)
-        val r = cbrt(goal.pow(3) - d.volume).coerceIn(2.5f, 6.5f)
+        // what has flowed together from many holds on by all their edges
+        d.hold = maxOf(d.hold, d.goal * 1.05f)
+        val r = cbrt(d.goal.pow(3) - d.volume).coerceIn(2.5f, 7f)
         val a = uni(0f, 6.28f)
         val far = (d.r + r) * 0.8f
         fallen(Drop((d.x + cos(a) * far).coerceIn(0f, w), (d.y + sin(a) * far).coerceIn(0f, h), r))
@@ -356,6 +360,7 @@ class LiveDrops(private val w: Float, private val h: Float, private val random: 
         d.beadIn = uni(10f, 30f)
         d.bead = false
         d.limit = REST_R
+        d.goal = 0f
         d.trail = Trail(d.full * 0.8f).also { it.points += d.x; it.points += d.y; _trails += it }
         runs++
     }
@@ -417,6 +422,7 @@ class LiveDrops(private val w: Float, private val h: Float, private val random: 
                 keep.volume = all.coerceAtMost(MAX_R * MAX_R * MAX_R)
                 // the bigger edge holds better
                 keep.hold = maxOf(keep.hold, gone.hold)
+                keep.goal = maxOf(keep.goal, gone.goal)
                 merges++
                 keep.bead = keep.bead && gone.bead
                 keep.restMs = 0f
@@ -475,6 +481,9 @@ class LiveDrops(private val w: Float, private val h: Float, private val random: 
         /** so many a second come while there are fewer than that */
         private const val MIDDLE_RATE = 2f
         private const val BIG_RATE = 0.7f
+        private const val FEED_RATE = 0.5f
+        /** the rain makes them no bigger */
+        private const val BIGGEST = 13f
 
         /** on a glass misted through and through so many are growing big */
         private const val FOG_BIG = 5
