@@ -41,6 +41,16 @@ class NavViewModelTest {
         assertEquals(listOf(Genre("rock"), Recordings), restored.stack.value.entries)
     }
 
+    @Test fun `the car with its lyrics comes back from the saved state`() {
+        val handle = SavedStateHandle()
+        NavViewModel(handle).apply { open(Destination.Lyrics); openCar() }
+        val vm = NavViewModel(SavedStateHandle(mapOf(NavViewModel.KEY to handle.get<String>(NavViewModel.KEY))))
+        assertEquals(true, vm.stack.value.carText)
+        vm.showCarText(false)
+        vm.leaveCar()
+        assertNull(vm.stack.value.top)
+    }
+
     @Test fun `changing the region drops the genre lists`() {
         val vm = NavViewModel(SavedStateHandle())
         vm.open(Genre("rock"))

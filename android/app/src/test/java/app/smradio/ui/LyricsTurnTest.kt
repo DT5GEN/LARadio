@@ -1,10 +1,9 @@
 package app.smradio.ui
 
 import androidx.activity.ComponentActivity
+import androidx.compose.material3.Text
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -14,17 +13,25 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.font.FontWeight
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import app.smradio.data.Catalog
+import app.smradio.data.Genre
+import app.smradio.data.Station
+import app.smradio.data.Stream
 import app.smradio.lyrics.LrcLine
 import app.smradio.lyrics.Lyrics
 import app.smradio.lyrics.LyricsRepository
 import app.smradio.lyrics.Song
 import app.smradio.playback.AirClock
 import app.smradio.playback.rec.RecState
+import app.smradio.ui.nav.Destination
+import app.smradio.ui.nav.NavViewModel
 import kotlinx.coroutines.Dispatchers
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -43,35 +50,49 @@ class LyricsTurnTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 
     private val words = Lyrics(List(12) { LrcLine(it * 4_000L, "Line $it") }, plain = null, instrumental = false)
+    private val catalog = Catalog(genres = listOf(Genre("g", "Pop", "Поп")), stations = listOf(Station(id = "s", name = "KDAY", genres = listOf("g"), streams = listOf(Stream("http://x")))))
     private val repo = object : LyricsRepository { override suspend fun find(song: Song) = words }
     private val song = Song("ГРАДУСЫ", "Я всегда помню о главном")
     private var now = 1_000_000L
     private val air = AirClock().apply { onStation("s"); onOpened(now, sounding = true) }
-    private var inCar by mutableStateOf(false)
 
     private fun vmOf(activity: ComponentActivity) = ViewModelProvider(
         activity, viewModelFactory { initializer { LyricsViewModel(repo, io = Dispatchers.Unconfined, now = { now }, air = { air.heard(now) }) } },
     )[LyricsViewModel::class.java]
 
+    private fun navOf(activity: ComponentActivity) = ViewModelProvider(
+        activity, viewModelFactory { initializer { NavViewModel(createSavedStateHandle()) } },
+    )[NavViewModel::class.java]
+
     private val phone = TurnedActivity(compose) { activity, landscape ->
         val vm = vmOf(activity)
+        val nav = navOf(activity)
+        val stack by nav.stack.collectAsState()
         val state by vm.state.collectAsState()
         val tap = vm.tap(radio = true)
-        if (inCar) CarScreen(
-            catalog = Catalog(), favorites = emptySet(), ui = PlayerUi(stationId = "s", stationName = "Station", isPlaying = true),
-            regions = emptyList(), regionId = "la", onRegion = {}, onPlay = { _, _ -> }, onToggle = {}, onGoLive = null, onPrev = {}, onNext = {}, onExit = {},
-            landscape = landscape, rec = RecState(), onRec = {}, onRecs = {},
+        if (stack.top == Destination.CarRecordings) Text("recordings")
+        else if (stack.inCar) CarScreen(
+            catalog = catalog, favorites = emptySet(), ui = PlayerUi(stationId = "s", stationName = "Station", isPlaying = true),
+            regions = emptyList(), regionId = "la", onRegion = {}, onPlay = { _, _ -> }, onToggle = {}, onGoLive = null, onPrev = {}, onNext = {}, onExit = nav::leaveCar,
+            landscape = landscape, rec = RecState(), onRec = {}, onRecs = { nav.open(Destination.CarRecordings) },
+            textOpen = stack.carText, onText = nav::showCarText,
             lyrics = CarLyrics(state, 0, position = { null }, playing = { true }, onShift = {}, onSetOffset = {}, tap = tap),
-        ) else LyricsScreen(
+        ) else if (stack.top == Destination.Lyrics) LyricsScreen(
             state = state, offsetMs = 0, position = { null }, playing = { true }, landscape = landscape,
-            onShift = {}, onSetOffset = {}, onRetry = {}, onBack = {}, tap = tap,
-        )
+            onShift = {}, onSetOffset = {}, onRetry = {}, onBack = nav::back, tap = tap,
+        ) else Text("home")
     }
+
+    private val nav get() = navOf(compose.activity)
+    private fun has(text: String) = compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
+    private fun press(text: String) { compose.onNodeWithText(text).performClick(); frames() }
+    private fun car() { compose.runOnUiThread { nav.openCar() }; frames() }
+    private fun systemBack() { compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }; frames() }
 
     private fun open(car: Boolean = false) {
         compose.mainClock.autoAdvance = false
-        phone.framed = !car
-        inCar = car
+        phone.framed = false
+        compose.runOnUiThread { if (car) nav.openCar() else nav.open(Destination.Lyrics) }
         load(song)
         phone.open()
         frames()
@@ -126,21 +147,66 @@ class LyricsTurnTest {
     @Test fun `the car goes on from the line tapped on the lyrics page, and back`() {
         open()
         tap(2)
-        phone.framed = false
-        inCar = true
-        phone.open()
-        frames()
-        compose.onNodeWithText("♪ ТЕКСТ").performClick()
+        car()
+        assertEquals("open at once", listOf(2), lit())
         later(4_100)
         assertEquals(listOf(3), lit())
         compose.onNodeWithText("+5").performClick()
         frames()
         assertEquals(listOf(4), lit())
-        phone.framed = true
-        inCar = false
-        phone.open()
+        press("‹ ВЫХОД")
+        assertTrue("the usual page", has("Аа ПЕРЕВОД") || has("⧉ КОПИЯ"))
         later(4_000)
         assertEquals(listOf(5), lit())
+    }
+
+    @Test fun `turned in the car, the way out still leads to the lyrics`() {
+        open()
+        tap(2)
+        car()
+        phone.turn(landscape = true)
+        assertEquals(listOf(2), lit())
+        assertFalse(has("ЖАНРЫ"))
+        phone.turn(landscape = false)
+        assertEquals(listOf(2), lit())
+        systemBack()
+        assertTrue(has("⧉ КОПИЯ"))
+        assertEquals(listOf(2), lit())
+    }
+
+    @Test fun `the recordings of the car and a turn there keep the lyrics open`() {
+        open(car = true)
+        press("ЗАПИСИ")
+        assertTrue(has("recordings"))
+        phone.turn(landscape = true)
+        compose.runOnUiThread { nav.back() }
+        frames()
+        assertTrue(has("Line 0"))
+        assertFalse(has("ЖАНРЫ"))
+    }
+
+    @Test fun `closed in the car, the lyrics do not come back after it`() {
+        open()
+        car()
+        press("♪ ТЕКСТ")
+        assertTrue(has("ЖАНРЫ"))
+        phone.turn(landscape = true)
+        assertTrue(has("ЖАНРЫ"))
+        press("‹ ВЫХОД")
+        assertTrue(has("home"))
+    }
+
+    @Test fun `the back gesture leaves an open genre first, then the car`() {
+        open(car = true)
+        press("♪ ТЕКСТ")
+        press("Поп")
+        assertTrue(has("‹ ЖАНРЫ"))
+        phone.turn(landscape = true)
+        assertTrue("the genre is still open", has("‹ ЖАНРЫ"))
+        systemBack()
+        assertTrue(has("ЖАНРЫ"))
+        systemBack()
+        assertTrue(has("home"))
     }
 
     @Test fun `another song begins without the clock`() {

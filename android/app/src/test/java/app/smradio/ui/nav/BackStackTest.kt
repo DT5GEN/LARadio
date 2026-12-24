@@ -78,4 +78,71 @@ class BackStackTest {
         val r = BackStack().open(Destination.Lyrics).open(Destination.SavedLyrics).open(Destination.LyricsReader)
         assertEquals(listOf(Destination.SavedLyrics, Destination.LyricsReader), r.entries)
     }
+
+    // "МАШИНА" and "ВЫХОД" change the size only: what is open stays open (user, 25.12)
+
+    private val lyrics = Destination.Lyrics
+
+    @Test fun `the car goes on with the open lyrics, and the way out leads back to them`() {
+        val car = BackStack().open(Recordings).open(lyrics).openCar()
+        assertTrue(car.carScreen)
+        assertTrue(car.carText)
+        assertEquals(listOf(Recordings, lyrics), car.leaveCar().entries)
+    }
+
+    @Test fun `from the stations and the settings the car opens with the stations`() {
+        for (s in listOf(BackStack(), BackStack().open(Genre("rock")), BackStack().open(lyrics).open(Settings))) {
+            val car = s.openCar()
+            assertEquals(Car, car.top)
+            assertFalse("$s", car.carText)
+            assertEquals(s, car.leaveCar())
+        }
+    }
+
+    @Test fun `lyrics opened in the car stay open on the way out`() =
+        assertEquals(listOf(Genre("rock"), lyrics), BackStack().open(Genre("rock")).openCar().showCarText(true).leaveCar().entries)
+
+    @Test fun `lyrics closed in the car do not come back on the way out`() {
+        val closed = BackStack().open(lyrics).openCar().showCarText(false)
+        assertTrue(closed.carScreen)
+        assertFalse(closed.carText)
+        assertNull(closed.leaveCar().top)
+        val again = closed.showCarText(true)
+        assertTrue(again.carText)
+        assertEquals(listOf(lyrics), again.leaveCar().entries)
+    }
+
+    @Test fun `closing in the car takes away the lyrics left far below too`() =
+        assertEquals(listOf(Settings), BackStack().open(lyrics).open(Settings).openCar().showCarText(true).showCarText(false).leaveCar().entries)
+
+    @Test fun `the recordings and the forecast of the car keep its lyrics`() {
+        for (d in listOf(CarRecordings, Destination.Forecast)) {
+            val over = BackStack().open(lyrics).openCar().open(d)
+            assertFalse("$d is a screen of its own", over.carScreen)
+            assertTrue(over.back().carScreen && over.back().carText)
+            assertFalse(BackStack().openCar().open(d).back().carText)
+        }
+    }
+
+    @Test fun `a text opened to be read goes on in the car only when that song sounds`() {
+        val reader = BackStack().open(Destination.SavedLyrics).open(Destination.LyricsReader)
+        assertFalse(reader.openCar(readerSounds = false).carText)
+        assertEquals("the read text is still open", reader, reader.openCar(readerSounds = false).leaveCar())
+        val same = reader.openCar(readerSounds = true)
+        assertTrue(same.carText)
+        assertEquals(listOf(Destination.SavedLyrics, lyrics), same.leaveCar().entries)
+        assertFalse("only the read text counts", BackStack().open(Settings).openCar(readerSounds = true).carText)
+    }
+
+    @Test fun `the lyrics of the car survive being saved as text`() {
+        val car = BackStack().open(lyrics).openCar()
+        assertEquals(car, BackStack.decode(car.encode()))
+        assertTrue(BackStack.decode(car.encode()).carText)
+    }
+
+    @Test fun `out of the car there is nothing to leave or to show`() {
+        val s = BackStack().open(lyrics)
+        assertEquals(s, s.leaveCar())
+        assertFalse(s.carText || s.carScreen)
+    }
 }

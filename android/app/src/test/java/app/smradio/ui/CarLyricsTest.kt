@@ -1,6 +1,9 @@
 package app.smradio.ui
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -49,12 +52,14 @@ class CarLyricsTest {
     private val offsets = mutableListOf<Long>()
     private val shifts = mutableListOf<Long>()
     private var exits = 0
+    private var textOpen by mutableStateOf(false)
 
     @Composable private fun Car(landscape: Boolean, lyrics: CarLyrics?) = CarScreen(
         catalog = catalog, favorites = setOf("s"), ui = PlayerUi(stationId = "s", stationName = "KDAY", track = "Sash! - Stay"),
         regions = emptyList(), regionId = "la", onRegion = {},
         onPlay = { _, _ -> }, onToggle = {}, onGoLive = null, onPrev = {}, onNext = {}, onExit = { exits++ },
         landscape = landscape, rec = RecState(), onRec = {}, onRecs = {}, lyrics = lyrics,
+        textOpen = textOpen, onText = { textOpen = it },
     )
 
     private fun lyrics(state: LyricsState = words, position: Long? = 20_500) = CarLyrics(
@@ -141,15 +146,48 @@ class CarLyricsTest {
         compose.onNodeWithText("−5").assertIsDisplayed()
     }
 
-    @Test fun `exit goes back to the stations, not out of the car`() {
+    @Test fun `the way out of the open lyrics is out of the car, the stations do not come between`() {
         show()
         open()
         compose.onNodeWithText("‹ ВЫХОД").performClick()
         run(300)
-        assertEquals(0, exits)
-        compose.onNodeWithText("ИЗБРАННОЕ").assertIsDisplayed()
-        compose.onNodeWithText("‹ ВЫХОД").performClick()
         assertEquals(1, exits)
+        assertTrue("still open for the lyrics page", textOpen)
+        gone("ИЗБРАННОЕ")
+    }
+
+    @Test fun `the button closes the lyrics and shows the stations`() {
+        show()
+        open()
+        compose.onNodeWithText("♪ ТЕКСТ").performClick()
+        run(300)
+        compose.onNodeWithText("ИЗБРАННОЕ").assertIsDisplayed()
+        assertEquals(0, exits)
+    }
+
+    @Test fun `opened with the lyrics it has them in the first frame`() {
+        textOpen = true
+        compose.mainClock.autoAdvance = false
+        compose.setContent { Car(true, lyrics()) }
+        compose.onNodeWithText("Line 5").assertExists()
+        gone("ИЗБРАННОЕ")
+    }
+
+    @Test fun `the next song without a text keeps the page, the stations do not come by themselves`() {
+        var now by mutableStateOf(words)
+        compose.mainClock.autoAdvance = false
+        compose.setContent { Car(true, lyrics(now)) }
+        run(300)
+        open()
+        val next = Song("Drake", "Nokia")
+        now = LyricsState(song = next, loading = true)
+        run(300)
+        compose.onNodeWithText("Ищу текст…").assertIsDisplayed()
+        now = LyricsState(song = next, notFound = true)
+        run(300)
+        compose.onNodeWithText("Текста этой песни нет").assertIsDisplayed()
+        gone("ИЗБРАННОЕ")
+        compose.onNodeWithText("♪ ТЕКСТ").assertIsDisplayed()
     }
 
     @Test fun `with an unknown place every line is there to be tapped`() {
