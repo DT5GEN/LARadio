@@ -33,6 +33,7 @@ import androidx.compose.ui.node.PointerInputModifierNode
 import androidx.compose.ui.node.requireDensity
 import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntSize
 import app.smradio.debug.DebugLog
 import app.smradio.weather.Fall
@@ -41,8 +42,10 @@ import app.smradio.weather.GlassTurn
 import app.smradio.weather.GlassWipe
 import app.smradio.weather.LiveDrops
 import app.smradio.weather.TiltSensor
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.abs
 
@@ -169,6 +172,11 @@ internal fun LiveGlassFrames(live: LiveGlass, shown: Boolean, frost: Float, fog:
     val animated = remember { ValueAnimator.areAnimatorsEnabled() }
     // at once: the loop below waits for a frame, and in the background there are none
     LaunchedEffect(sensor) { onScreen.collect { if (!it) sensor.stop() } }
+    val density = LocalDensity.current.density
+    val snows = animated && fall.snow > 0
+    LaunchedEffect(live, density, snows) {
+        if (snows) live.icePictures(density).let { withContext(Dispatchers.Default) { it.prepare() } }
+    }
     LaunchedEffect(live, shown, fog) {
         if (!shown) return@LaunchedEffect
         var last = withFrameMillis { it }

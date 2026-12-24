@@ -18,37 +18,54 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.toOffset
 import app.smradio.weather.LiveDrops
 import app.smradio.weather.SnowCrystal
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.ceil
 import kotlin.math.roundToInt
 
 /**
- * The ice of the flakes: a crystal is some eighty lines, so each stage of its melting is drawn once and kept. Only how
- * much ice there is, without a colour: a byte for a pixel, some seven megabytes for all of them.
+ * The ice of the flakes: a crystal is some eighty lines, so all the stages of its melting are drawn once, on one sheet,
+ * and the graphics card gets the sheet once too; a picture for each stage cost it half as much again as the whole
+ * screen. Only how much ice there is, without a colour: a byte for a pixel, half a megabyte for a crystal.
  */
 internal class IcePictures(private val density: Float) {
-    private val made = HashMap<Int, ImageBitmap>()
-    private val gone = HashMap<Int, ImageBitmap>()
+    private val r = BIG * density
+    /** a side of one picture on the sheet */
+    val cell = ceil(r * ROOM * 2).toInt()
+    private val sheets = ConcurrentHashMap<Int, ImageBitmap>()
 
-    fun of(pattern: Int, melt: Float): ImageBitmap = at(pattern, (melt * STAGES).toInt())
+    /** Draws the sheets: a quarter of a second, not for the main thread. */
+    fun prepare() { for (p in 0 until SnowCrystal.PATTERNS) sheets.getOrPut(p) { draw(p) } }
 
-    /** the ice of a stage, 0..[STAGES] */
-    fun at(pattern: Int, stage: Int): ImageBitmap = stage.coerceIn(0, STAGES).let { s ->
-        made.getOrPut(pattern * (STAGES + 1) + s) { draw(pattern, s / STAGES.toFloat()) }
+    /** null: not ready yet */
+    fun sheet(pattern: Int): ImageBitmap? = sheets[pattern]
+
+    /** where the ice of a stage, 0..[STAGES], is on the sheet, or what it loses until the next one */
+    fun place(stage: Int, lost: Boolean): IntOffset {
+        val i = stage.coerceIn(0, STAGES) + if (lost) STAGES + 1 else 0
+        return IntOffset(i % COLUMNS * cell, i / COLUMNS * cell)
     }
 
-    /** what the ice of a stage loses until the next one */
-    fun lost(pattern: Int, stage: Int): ImageBitmap = gone.getOrPut(pattern * (STAGES + 1) + stage.coerceIn(0, STAGES)) {
-        draw(pattern, stage / STAGES.toFloat()).also { Canvas(it).drawImage(at(pattern, stage + 1), Offset.Zero, Paint().apply { blendMode = BlendMode.DstOut }) }
+    private fun draw(pattern: Int): ImageBitmap {
+        val sheet = ImageBitmap(COLUMNS * cell, ((STAGES + 1) * 2 + COLUMNS - 1) / COLUMNS * cell, ImageBitmapConfig.Alpha8)
+        val canvas = Canvas(sheet)
+        val cut = Paint().apply { blendMode = BlendMode.DstOut }
+        for (stage in 0..STAGES) {
+            val ice = picture(pattern, stage)
+            canvas.drawImage(ice, place(stage, lost = false).toOffset(), Paint())
+            if (stage > 0) canvas.drawImage(ice, place(stage - 1, lost = true).toOffset(), cut)
+            canvas.drawImage(ice, place(stage, lost = true).toOffset(), Paint())
+        }
+        return sheet
     }
 
-    private fun draw(pattern: Int, melt: Float): ImageBitmap {
-        val r = BIG * density
-        val side = ceil(r * ROOM * 2).toInt()
-        val picture = ImageBitmap(side, side, ImageBitmapConfig.Alpha8)
-        CanvasDrawScope().draw(Density(density), LayoutDirection.Ltr, Canvas(picture), Size(side.toFloat(), side.toFloat())) {
-            SnowCrystal.draw(pattern, melt) { x0, y0, x1, y1, width ->
+    private fun picture(pattern: Int, stage: Int): ImageBitmap {
+        val picture = ImageBitmap(cell, cell, ImageBitmapConfig.Alpha8)
+        val size = Size(cell.toFloat(), cell.toFloat())
+        CanvasDrawScope().draw(Density(density), LayoutDirection.Ltr, Canvas(picture), size) {
+            SnowCrystal.draw(pattern, stage / STAGES.toFloat()) { x0, y0, x1, y1, width ->
                 drawLine(Snow, center + Offset(x0, y0) * r, center + Offset(x1, y1) * r, (width * r).coerceAtLeast(density * 0.45f), StrokeCap.Round)
             }
         }
@@ -57,6 +74,7 @@ internal class IcePictures(private val density: Float) {
 
     companion object {
         const val STAGES = 24
+        private const val COLUMNS = 7
         /** the pictures are for the biggest flake, dp */
         private const val BIG = LiveDrops.FLAKE_MAX
         /** room for the twigs that reach further than the tip */
@@ -88,13 +106,17 @@ internal fun DrawScope.drawFlakes(live: LiveGlass, landed: Boolean) {
  * lost since the one before fades away: on a big flake a step from one to the other would catch the eye.
  */
 internal fun DrawScope.drawIce(pictures: IcePictures, pattern: Int, melt: Float, side: Float, alpha: Float) {
+    val sheet = pictures.sheet(pattern) ?: return
     val at = melt * IcePictures.STAGES
     val stage = at.toInt()
     val px = side.roundToInt()
-    fun put(ice: ImageBitmap, alpha: Float) =
-        drawImage(ice, dstOffset = IntOffset(-px / 2, -px / 2), dstSize = IntSize(px, px), alpha = alpha, colorFilter = WhiteIce, filterQuality = FilterQuality.Medium)
-    put(pictures.at(pattern, stage + 1), alpha)
-    put(pictures.lost(pattern, stage), alpha * (1 - (at - stage)))
+    val cell = IntSize(pictures.cell, pictures.cell)
+    fun put(from: IntOffset, alpha: Float) = drawImage(
+        sheet, srcOffset = from, srcSize = cell, dstOffset = IntOffset(-px / 2, -px / 2), dstSize = IntSize(px, px),
+        alpha = alpha, colorFilter = WhiteIce, filterQuality = FilterQuality.Low,
+    )
+    put(pictures.place(stage + 1, lost = false), alpha)
+    put(pictures.place(stage, lost = true), alpha * (1 - (at - stage)))
 }
 
 /** The water round a melting flake drawn as the drops are ([drawDrop]). */

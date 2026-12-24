@@ -1,6 +1,5 @@
 package app.smradio.ui
 
-import android.graphics.Bitmap
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -101,19 +100,27 @@ class RainOnGlassTest {
 
     @Test fun `a flake is white lines, less of them the more it has melted`() {
         val pictures = IcePictures(3f)
-        fun ink(b: Bitmap) = (0 until b.width).sumOf { x -> (0 until b.height).count { y -> b.getPixel(x, y) ushr 24 > 60 } }
+        assertEquals("not on the main thread", null, pictures.sheet(0))
+        pictures.prepare()
+        fun ink(p: Int, melt: Float): Int {
+            val b = pictures.sheet(p)!!.asAndroidBitmap()
+            val at = pictures.place((melt * IcePictures.STAGES).toInt(), lost = false)
+            return (0 until pictures.cell).sumOf { x -> (0 until pictures.cell).count { y -> b.getPixel(at.x + x, at.y + y) ushr 24 > 60 } }
+        }
         for (p in 0 until SnowCrystal.PATTERNS) {
-            val all = listOf(0f, 0.3f, 0.6f, 0.9f).map { ink(pictures.of(p, it).asAndroidBitmap()) }
+            val all = listOf(0f, 0.3f, 0.6f, 0.9f).map { ink(p, it) }
             // at first the lines swell a little while they get shorter
             assertTrue("$p: $all", all[1] < all[0] * 1.1)
             all.drop(1).zipWithNext { a, b -> assertTrue("$p: $all", b < a) }
         }
-        assertTrue("made once", pictures.of(1, 0.31f) === pictures.of(1, 0.31f))
+        val once = pictures.sheet(1)
+        pictures.prepare()
+        assertTrue("made once", pictures.sheet(1) === once)
     }
 
     /** the biggest flake, drawn as it melts: what changes from one look to the next, a tenth of a second later */
     @Test fun `a big flake melts without steps`() {
-        val pictures = IcePictures(2f)
+        val pictures = IcePictures(2f).apply { prepare() }
         val side = 76
         fun look(melt: Float): IntArray {
             val b = ImageBitmap(side, side)
