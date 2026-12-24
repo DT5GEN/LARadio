@@ -118,6 +118,10 @@ private fun DrawScope.drawMap(live: LiveGlass, brush: DropBrush, scale: Float, r
     for (d in live.drops.drops) if (d.running == running) dropOnScreen(live.turn, d) { x, y, wayX, wayY, tall ->
         brush.draw(c.nativeCanvas, x * scale, y * scale, d.r, scale, wayX, wayY, tall, d.shape)
     }
+    // the water that gathers round a melting flake
+    if (!running) for (f in live.drops.flakes) if (f.landed) {
+        brush.draw(c.nativeCanvas, live.turn.screenX(f.x, f.y) * scale, live.turn.screenY(f.x, f.y) * scale, f.water, scale, 0f, 1f, 1f, f.shape)
+    }
 }
 
 /** Where a drop is on the screen (dp), where it runs and how much longer it is that way. */

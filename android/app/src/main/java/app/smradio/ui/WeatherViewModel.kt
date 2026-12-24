@@ -50,14 +50,14 @@ data class WeatherUi(
 ) {
     /** what the corner shows: the test weather while it is on, else the real one */
     val shown: app.smradio.weather.WeatherNow?
-        get() = test?.let { app.smradio.weather.WeatherNow(it.tempC, it.humidity, if (it.fog) 45 else if (it.tempC <= 0) 71 else 3, true, false) }
+        get() = test?.let { app.smradio.weather.WeatherNow(it.tempC, it.humidity, if (it.fall != app.smradio.weather.TestFall.NONE) it.fall.code else if (it.fog) 45 else if (it.tempC <= 0) 71 else 3, true, false) }
             ?: weather?.now
 
     /** what the glass layer draws: nothing when switched off (a test always shows) */
     val shownGlass: Glass get() = if (glassShown) glass else Glass.CLEAR
 
     /** is there anything on the glass to wipe off */
-    val canWipe: Boolean get() = shownGlass.frost > 0.02f || shownGlass.fog > 0.02f
+    val canWipe: Boolean get() = shownGlass.frost > 0.02f || shownGlass.fog > 0.02f || shownGlass.fall != app.smradio.weather.Fall.NONE
 
     /** the glass layer is on: the "glass" mode (wipe it, breathe on it) can open, even on a clear glass */
     val glassShown: Boolean get() = enabled && glassOn || test != null

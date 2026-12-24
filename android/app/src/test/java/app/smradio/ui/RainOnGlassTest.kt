@@ -44,7 +44,7 @@ import org.robolectric.annotation.GraphicsMode
 class RainOnGlassTest {
     @get:Rule val compose = createComposeRule()
 
-    private fun wait(ms: Long) { compose.mainClock.advanceTimeBy(ms); compose.waitForIdle() }
+    private fun pass(ms: Long) { compose.mainClock.advanceTimeBy(ms); compose.waitForIdle() }
 
     @Test fun `it rains only while the weather says so, and only on screen`() {
         val keeper = GlassKeeper()
@@ -52,18 +52,18 @@ class RainOnGlassTest {
         val visible = MutableStateFlow(true)
         compose.mainClock.autoAdvance = false
         compose.setContent { CompositionLocalProvider(LocalOnScreen provides visible) { GlassOverlay(glass.value, FrostStyle.AUTO, keeper = keeper) } }
-        wait(500)
+        pass(500)
         val live = keeper.liveOf(GlassTurn.of(0, 360f, 640f))
-        repeat(20) { wait(200) }
+        repeat(20) { pass(200) }
         assertTrue("dry", live.drops.empty)
         assertEquals("no frames", 0, live.runTick + live.stillTick)
         glass.value = Glass(0f, 0f, Fall(1f, 0f))
-        repeat(50) { wait(100) }
+        repeat(50) { pass(100) }
         assertTrue("${live.drops.drops.size}", live.drops.drops.size > 5)
         visible.value = false
-        repeat(5) { wait(100) }
+        repeat(5) { pass(100) }
         val frames = live.runTick + live.stillTick
-        repeat(20) { wait(200) }
+        repeat(20) { pass(200) }
         assertEquals("in the background nothing is drawn", frames, live.runTick + live.stillTick)
     }
 
@@ -77,13 +77,13 @@ class RainOnGlassTest {
                 GlassOverlay(Glass(0f, 0f, Fall(0.01f, 0f)), FrostStyle.AUTO, keeper = keeper)
             }
         }
-        wait(500)
+        pass(500)
         val drops = keeper.liveOf(GlassTurn.of(0, 360f, 640f)).drops
         val under = LiveDrops.Drop(100f, 200f, 2f)
         val aside = LiveDrops.Drop(300f, 500f, 2f)
         drops.put(under); drops.put(aside)
         compose.onNodeWithTag("all").performTouchInput { down(Offset(100f, 200f)); up() }
-        wait(300)
+        pass(300)
         assertTrue(under !in drops.drops)
         assertTrue(aside in drops.drops)
         assertEquals(1, pressed)

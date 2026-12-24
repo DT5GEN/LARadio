@@ -19,6 +19,9 @@ class GlassTurn(val rotation: Int, val w: Float, val h: Float) {
     fun screenDx(dx: Float, dy: Float) = when (rotation) { 1 -> dy; 2 -> -dx; 3 -> -dy; else -> dx }
     fun screenDy(dx: Float, dy: Float) = when (rotation) { 1 -> -dx; 2 -> -dy; 3 -> dx; else -> dy }
 
+    /** by how much what lies on the glass is turned on the screen, clockwise */
+    val degrees = -90f * rotation
+
     /** down the screen, on the glass: for a phone without a sensor */
     val downX = when (rotation) { 1 -> -1f; 3 -> 1f; else -> 0f }
     val downY = when (rotation) { 0 -> 1f; 2 -> -1f; else -> 0f }

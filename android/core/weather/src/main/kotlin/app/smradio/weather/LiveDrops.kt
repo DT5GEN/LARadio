@@ -3,6 +3,7 @@ package app.smradio.weather
 import java.util.Random
 import kotlin.math.abs
 import kotlin.math.cbrt
+import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.hypot
 import kotlin.math.pow
@@ -11,7 +12,7 @@ import kotlin.math.pow
  * The living drops on the glass of the phone ([w]×[h] dp, see [GlassTurn]), over the still suspension of [Mist]: on a
  * fogged glass they grow slowly, and every [GAP_MIN_MS]..[GAP_MAX_MS] the heaviest runs. A drop runs where the phone is
  * tilted ([pull]) — unevenly, taking the drops in its way — and leaves a clear track with beads, which mists over in
- * [TRAIL_MS]; the small ones hold on, and on a phone that lies all of them do. Those that touch flow together.
+ * [TRAIL_MS]. Rain adds drops of its own, a flake of snow ([Flake]) melts into one. The small ones hold on, and on a phone that lies all of them do. Those that touch flow together.
  * Units are dp and milliseconds. Only what moves needs smooth frames ([moving]); otherwise a step in [SLOW_MS] is enough.
  */
 class LiveDrops(private val w: Float, private val h: Float, private val random: Random = Random()) {
@@ -63,6 +64,32 @@ class LiveDrops(private val w: Float, private val h: Float, private val random: 
             internal set
     }
 
+    /** A flake: first it falls onto the glass, then it lies and melts into a drop. */
+    class Flake(var x: Float, var y: Float, val r: Float, val pattern: Int, angle: Float, internal val airMs: Float, internal val meltMs: Float) {
+        /** degrees, on the glass */
+        var angle = angle
+            internal set
+        internal var ms = 0f
+        internal var speed = 0f
+        internal var spin = 0f
+        internal var sway = 0f
+        val landed get() = ms >= airMs
+        /** 0 far from the glass, 1 on it */
+        val near get() = (ms / airMs).coerceAtMost(1f)
+        /** 0 a whole crystal, 1 a drop */
+        val melt get() = ((ms - airMs) / meltMs).coerceIn(0f, 1f)
+        /** the radius of the water that has gathered round what is left */
+        val water get() = r * (0.30f + 0.36f * melt)
+        /** the unevenness of that water, kept by the drop */
+        val shape get() = (pattern + 1f) / SnowCrystal.PATTERNS
+    }
+
+    private val _flakes = ArrayList<Flake>()
+    val flakes: List<Flake> get() = _flakes
+
+    /** how many flakes have become drops */
+    var melted = 0
+        private set
     private val _drops = ArrayList<Drop>()
     private val _trails = ArrayList<Trail>()
     val drops: List<Drop> get() = _drops
@@ -77,10 +104,16 @@ class LiveDrops(private val w: Float, private val h: Float, private val random: 
     /** 0..1; below [MIN_FOG] no drops grow, and those there are dry up */
     var fog = 0f
 
-    val moving: Boolean get() = _drops.any { it.running || it.changing }
+    /** what falls now */
+    var fall = Fall.NONE
+
+    val moving: Boolean get() = _drops.any { it.running || it.changing } || _flakes.any { !it.landed }
+
+    /** something changes, but slowly: new drops of the rain, melting flakes */
+    val busy: Boolean get() = fall != Fall.NONE || _flakes.isNotEmpty()
 
     /** nothing on the glass and nothing to come */
-    val empty: Boolean get() = _drops.isEmpty() && _trails.isEmpty() && fog < MIN_FOG
+    val empty: Boolean get() = _drops.isEmpty() && _trails.isEmpty() && fog < MIN_FOG && !busy
 
     // the tilt of the phone, and what the drops feel of it: the direction changes smoothly
     private var toX = 0f
@@ -99,6 +132,7 @@ class LiveDrops(private val w: Float, private val h: Float, private val random: 
     val restless: Boolean get() = _drops.any { !it.running && it.into == null && heavy(it, hypot(toX, toY)) }
 
     private var nextRun = gap()
+    private var nextFlake = 0f
 
     private fun uni(a: Float, b: Float) = a + random.nextFloat() * (b - a)
     private fun gap() = uni(GAP_MIN_MS, GAP_MAX_MS)
@@ -111,7 +145,7 @@ class LiveDrops(private val w: Float, private val h: Float, private val random: 
 
     /** Time passes. Returns whether there is anything new to draw. */
     fun step(dtMs: Long): Boolean {
-        if (_drops.isEmpty() && _trails.isEmpty() && fog < MIN_FOG) return false
+        if (empty) return false
         val s = dtMs / 1000f
         // while one runs the steps are short; a long one (the app was away) must not throw it across the screen
         val run = s.coerceAtMost(0.1f)
@@ -120,6 +154,8 @@ class LiveDrops(private val w: Float, private val h: Float, private val random: 
         gy += (toY - gy) * turn
         val pull = hypot(gx, gy)
         if (fog >= MIN_FOG) grow(s)
+        if (fall.rain > 0) rain(s.coerceAtMost(1f))
+        snow(dtMs.coerceAtMost(1_000L).toFloat(), run, pull)
         for (d in _drops) {
             when {
                 d.into != null || d.running -> d.restMs = 0f
@@ -142,7 +178,7 @@ class LiveDrops(private val w: Float, private val h: Float, private val random: 
         for (d in _drops.filter { it.running }) run(d, run, pull)
         merge()
         _drops.removeAll { d -> outside(d).also { if (it && d.running) stop(d) } }
-        for (t in _trails) if (t.done) t.clear -= dtMs / TRAIL_MS
+        for (t in _trails) if (t.done) t.clear -= dtMs / if (fog < MIN_FOG) TRAIL_MS / 8 else TRAIL_MS
         _trails.removeAll { it.clear <= 0f }
         return true
     }
@@ -153,6 +189,77 @@ class LiveDrops(private val w: Float, private val h: Float, private val random: 
         if (_drops.isEmpty()) repeat(wanted) { put(Drop(uni(0f, w), uni(0f, h), uni(1.2f, 3f))) }
         else if (_drops.count { !it.bead } < wanted && random.nextFloat() < s) put(Drop(uni(0f, w), uni(0f, h), 0.8f))
         for (d in _drops) if (!d.bead && !d.running && d.into == null && d.full < REST_R) d.size(d.full + GROW * fog * s)
+    }
+
+    private fun rain(s: Float) {
+        val p = fall.rain
+        var n = (0.8f + 8f * p.pow(1.4f)) * s
+        while (n > 0 && random.nextFloat() < n) {
+            n -= 1f
+            // when there are too many the smallest makes room
+            if (_drops.size >= MAX) _drops.filter { !it.running && it.into == null }.minByOrNull { it.volume }?.let(_drops::remove)
+            // mostly small ones; the harder it rains the more there are to look through, and few that run at once
+            val kind = random.nextFloat()
+            val r = when {
+                kind < 0.07f * p * p -> uni(5.2f, 7f)
+                kind < 0.12f + 0.2f * p -> uni(2.2f, 2.8f + 1.3f * p)
+                else -> uni(0.8f, 1.3f + 0.8f * p)
+            }
+            put(Drop(uni(0f, w), uni(0f, h), r))
+        }
+    }
+
+    private fun snow(ms: Float, s: Float, pull: Float) {
+        if (fall.snow > 0) {
+            nextFlake -= ms
+            val most = 4 + (10 * fall.snow).toInt()
+            if (nextFlake <= 0f && _flakes.size < most) {
+                nextFlake = uni(0.6f, 1.4f) * 12_000f / most
+                _flakes += flake(pull)
+            }
+        }
+        var i = 0
+        while (i < _flakes.size) {
+            val f = _flakes[i]
+            val air = !f.landed
+            f.ms += ms
+            if (air) {
+                val sway = 14f * cos(f.ms / 420f + f.sway)
+                f.x += (gx * f.speed - gy * sway) * s
+                f.y += (gy * f.speed + gx * sway) * s
+                f.angle += f.spin * s
+            } else if (_drops.any { it.running && hypot(it.x - f.x, it.y - f.y) < it.r + f.r * 0.6f }) f.ms += ms * 12
+            val gone = f.landed && (f.x < 0 || f.y < 0 || f.x > w || f.y > h)
+            if (f.melt >= 1f && !gone) { melted++; put(Drop(f.x, f.y, f.water).also { it.shape = f.shape }) }
+            if (gone || f.melt >= 1f) _flakes.removeAt(i) else i++
+        }
+    }
+
+    private fun flake(pull: Float): Flake {
+        val air = uni(1_600f, 3_400f)
+        val speed = uni(55f, 105f)
+        // where it will sit, and from there back the way it comes
+        val x = uni(0.04f, 0.96f) * w
+        val y = uni(0.04f, 0.96f) * h
+        val back = speed * air / 1000f * if (pull > FLAT) 1f else 0f
+        val pattern = (0 until SnowCrystal.PATTERNS).filter { p -> _flakes.none { it.pattern == p } }.let { it[random.nextInt(it.size)] }
+        val small = random.nextFloat()
+        return Flake(x - gx * back, y - gy * back, 3f + 4f * small * small.pow(0.3f), pattern, uni(0f, 60f), air, uni(8_000f, 12_000f)).also {
+            it.speed = speed
+            it.spin = uni(-50f, 50f)
+            it.sway = uni(0f, 6f)
+        }
+    }
+
+    /** A finger goes from one place of the glass to another: takes the water in its way. Returns whether there was any. */
+    fun wipe(x0: Float, y0: Float, x1: Float, y1: Float): Boolean {
+        val len2 = (x1 - x0) * (x1 - x0) + (y1 - y0) * (y1 - y0)
+        fun under(x: Float, y: Float, r: Float): Boolean {
+            val t = if (len2 == 0f) 0f else (((x - x0) * (x1 - x0) + (y - y0) * (y1 - y0)) / len2).coerceIn(0f, 1f)
+            return hypot(x - x0 - (x1 - x0) * t, y - y0 - (y1 - y0) * t) < GlassTouch.SPOT_R + r * 0.3f
+        }
+        val some = _drops.removeAll { d -> under(d.x, d.y, d.r).also { if (it && d.running) stop(d) } }
+        return _flakes.removeAll { it.landed && under(it.x, it.y, it.r) } || some
     }
 
     /** What two drops that have met still change in a few frames. */
@@ -257,7 +364,9 @@ class LiveDrops(private val w: Float, private val h: Float, private val random: 
     companion object {
         const val MIN_FOG = 0.1f
         const val SLOW_MS = 1_000L
-        const val MAX = 90
+        const val MAX = 120
+        /** a step so often is enough for new drops of the rain and for melting flakes */
+        const val BUSY_MS = 150L
         const val GAP_MIN_MS = 25_000f
         const val GAP_MAX_MS = 50_000f
         const val TRAIL_MS = 90_000f

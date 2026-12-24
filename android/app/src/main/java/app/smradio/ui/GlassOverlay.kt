@@ -59,6 +59,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.smradio.R
 import app.smradio.weather.BreathListener
+import app.smradio.weather.Fall
 import app.smradio.weather.FrostStyle
 import app.smradio.weather.Glass
 import app.smradio.weather.GlassSession
@@ -126,7 +127,7 @@ fun GlassOverlay(
     val turn = remember(size, density, rotation) { if (size.width < 2) null else GlassTurn.of(rotation, size.width / density, size.height / density) }
     val session = remember(turn) { turn?.let { GlassSession(it.screenW, it.screenH, keeper.iceOf(it)) } }
     val live = remember(turn) { turn?.let(keeper::liveOf) }
-    if (live != null) LiveGlassFrames(live, shown = picture != null || misty || live.wet, frost, fog)
+    if (live != null) LiveGlassFrames(live, shown = picture != null || misty || live.wet || glass.fall != Fall.NONE, frost, fog, glass.fall)
     var breathing by remember(session) { mutableStateOf(false) }
     var listening by remember { mutableStateOf(false) }
     val wet = live?.wet == true
@@ -185,16 +186,18 @@ fun GlassOverlay(
         return
     }
 
-    val touch = if (wiping && session != null) Modifier.pointerInput(session) {
+    val touch = if (wiping && session != null) Modifier.pointerInput(session, live) {
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false)
             down.consume()
             session.down(down.position.x / density, down.position.y / density, SystemClock.uptimeMillis())
+            live?.wipeWater(down.position.x / density, down.position.y / density, down.position.x / density, down.position.y / density)
             while (true) {
                 val ev = awaitPointerEvent()
                 val c = ev.changes.firstOrNull { it.id == down.id } ?: break
                 if (!c.pressed) break
                 c.consume()
+                live?.wipeWater(c.previousPosition.x / density, c.previousPosition.y / density, c.position.x / density, c.position.y / density)
                 if (session.move(c.position.x / density, c.position.y / density, SystemClock.uptimeMillis(), frostNow)) wipeTick++
             }
             session.up(SystemClock.uptimeMillis())
@@ -267,6 +270,11 @@ fun GlassOverlay(
         }
         // over the mist and the ice: a drop shows the clear screen
         if (lens != null && live != null) Canvas(Modifier.fillMaxSize().graphicsLayer()) { if (live.stillTick + live.runTick >= 0) drawLayer(lens) }
+        // the ice lies in its water, so over it
+        if (live != null && wet) {
+            Canvas(Modifier.fillMaxSize().graphicsLayer()) { if (live.stillTick >= 0) drawFlakes(live, landed = true) }
+            Canvas(Modifier.fillMaxSize().graphicsLayer()) { if (live.runTick >= 0) drawFlakes(live, landed = false) }
+        }
         if (wiping) {
             Column(
                 Modifier.align(Alignment.TopCenter).padding(top = 44.dp, start = 16.dp, end = 16.dp).widthIn(max = 420.dp)

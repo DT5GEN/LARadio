@@ -35,6 +35,7 @@ import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.IntSize
 import app.smradio.debug.DebugLog
+import app.smradio.weather.Fall
 import app.smradio.weather.GlassTouch
 import app.smradio.weather.GlassTurn
 import app.smradio.weather.GlassWipe
@@ -136,6 +137,17 @@ internal class LiveGlass(turn: GlassTurn) {
     var wet by mutableStateOf(!drops.empty)
     fun lifted() { touch.up(); finger = false }
 
+    /** The finger goes from one place of the screen (dp) to another: takes the drops and the flakes in its way. */
+    fun wipeWater(x0: Float, y0: Float, x1: Float, y1: Float) {
+        if (drops.empty) return
+        val t = turn
+        if (!drops.wipe(t.glassX(x0, y0), t.glassY(x0, y0), t.glassX(x1, y1), t.glassY(x1, y1))) return
+        runTick++; stillTick++
+    }
+
+    private var ice: Pair<Float, IcePictures>? = null
+    fun icePictures(density: Float): IcePictures = ice?.takeIf { it.first == density }?.second ?: IcePictures(density).also { ice = density to it }
+
     var mask: ImageBitmap? = null
     var marksChanged = false
     var frost = 0f
@@ -144,14 +156,15 @@ internal class LiveGlass(turn: GlassTurn) {
 
 /**
  * Runs [live] while the glass is [shown] and the app is on screen: up to 30 frames a second while a finger is on the
- * glass or a drop runs, otherwise a step a second. With the system's animations off the drops stay still.
+ * glass, a drop runs or a flake falls, a few while drops come and flakes melt, otherwise a step a second. With the system's animations off the drops stay still.
  */
 @Composable
-internal fun LiveGlassFrames(live: LiveGlass, shown: Boolean, frost: Float, fog: State<Float>) {
+internal fun LiveGlassFrames(live: LiveGlass, shown: Boolean, frost: Float, fog: State<Float>, fall: Fall = Fall.NONE) {
     val context = LocalContext.current
     val sensor = remember { TiltSensor(context.applicationContext) }
     DisposableEffect(live, shown) { onDispose { sensor.stop() } }
     val frostNow by rememberUpdatedState(frost)
+    val fallNow by rememberUpdatedState(fall)
     val onScreen = LocalOnScreen.current
     val animated = remember { ValueAnimator.areAnimatorsEnabled() }
     // at once: the loop below waits for a frame, and in the background there are none
@@ -164,15 +177,17 @@ internal fun LiveGlassFrames(live: LiveGlass, shown: Boolean, frost: Float, fog:
         var stillAt = last
         var touches = live.touch.touches
         var runs = live.drops.runs
+        var flakes = live.drops.melted
         while (true) {
             if (!onScreen.value) { sensor.stop(); onScreen.awaitOnScreen(); last = withFrameMillis { it } }
+            live.drops.fall = if (animated) fallNow else Fall.NONE
             // no water, no sensor
             if (animated && !live.drops.empty && sensor.works) sensor.start(live::tilted)
             else { sensor.stop(); live.downTheScreen() }
             live.frost = frostNow
             live.fog = fog.value
             if (live.finger || live.drops.moving) delay(FRAME_MS)
-            else withTimeoutOrNull(LiveDrops.SLOW_MS) { live.wake.receive() }
+            else withTimeoutOrNull(if (live.drops.busy) LiveDrops.BUSY_MS else LiveDrops.SLOW_MS) { live.wake.receive() }
             val now = withFrameMillis { it }
             val dt = now - last
             last = now
@@ -191,10 +206,10 @@ internal fun LiveGlassFrames(live: LiveGlass, shown: Boolean, frost: Float, fog:
             if (marks || stepped && (!live.drops.moving || now - stillAt >= STILL_MS)) { live.stillTick++; stillAt = now; live.forgetOldPaths() }
             if (runs1 || marks || stepped) frames++
             if (now - minute >= 60_000) {
-                if (live.touch.touches > touches || live.drops.runs > runs) {
-                    DebugLog.i("Glass", "за минуту: касаний ${live.touch.touches - touches}, скатилось капель ${live.drops.runs - runs}, кадров $frames")
+                if (live.touch.touches > touches || live.drops.runs > runs || live.drops.melted > flakes) {
+                    DebugLog.i("Glass", "за минуту: касаний ${live.touch.touches - touches}, скатилось капель ${live.drops.runs - runs}, растаяло снежинок ${live.drops.melted - flakes}, капель ${live.drops.drops.size}, кадров $frames")
                 }
-                minute = now; frames = 0; touches = live.touch.touches; runs = live.drops.runs
+                minute = now; frames = 0; touches = live.touch.touches; runs = live.drops.runs; flakes = live.drops.melted
             }
         }
     }
@@ -211,6 +226,7 @@ internal fun DrawScope.drawStillGlass(live: LiveGlass, water: Boolean) {
         live.mask?.let { drawWiped(it, live.touch.marks) }
     }
     for (d in live.drops.drops) if (!d.running) drawDrop(live.turn, d, water)
+    drawFlakeWater(live, water)
 }
 
 /** The drops that run and their tracks: all that is drawn again with every frame. */
@@ -254,10 +270,10 @@ private fun DrawScope.drawWater(water: Boolean) {
 }
 
 // the drop's brushes, for a drop of radius 1
-private val DropShadow = Brush.radialGradient(0f to Color.Transparent, 0.62f to Color.Black.copy(alpha = 0.14f), 1f to Color.Transparent, center = Offset(0.16f, 0.24f), radius = 1.4f)
+private val DropShadow = Brush.radialGradient(0.4f to Color.Transparent, 0.66f to Color.Black.copy(alpha = 0.14f), 1f to Color.Transparent, center = Offset(0.16f, 0.24f), radius = 1.4f)
 private val DropClear = Brush.radialGradient(0.86f to Color.Black, 1f to Color.Transparent, center = Offset.Zero, radius = 1.1f)
 private val DropThin = Brush.radialGradient(0.86f to Color.Black.copy(alpha = 0.4f), 1f to Color.Transparent, center = Offset.Zero, radius = 1.1f)
-private val DropGleam = Brush.radialGradient(0.62f to Color.Transparent, 0.88f to Color(ICE).copy(alpha = 0.5f), 1f to Color.Transparent, center = Offset(-0.24f, -0.36f), radius = 1.42f)
+private val DropGleam = Brush.radialGradient(0.62f to Color.Transparent, 0.93f to Color(ICE).copy(alpha = 0.5f), 1f to Color.Transparent, center = Offset(-0.24f, -0.36f), radius = 1.42f)
 private val DropLight = Brush.radialGradient(0f to Color(ICE).copy(alpha = 0.7f), 1f to Color.Transparent, center = Offset(-0.36f, -0.42f), radius = 0.3f)
 
 /** Lets [live] see the finger without taking it: the app under the glass gets the same touches. */
@@ -287,11 +303,15 @@ private class SeesTouchesNode(var live: LiveGlass) : Modifier.Node(), PointerInp
                 id == null && c.pressed && !c.previousPressed -> {
                     id = c.id
                     if (live.touch.down(x, y, live.fog)) live.marksChanged = true
+                    live.wipeWater(sx, sy, sx, sy)
                     live.finger = true
                     live.wake.trySend(Unit)
                 }
                 c.id != id -> Unit
-                c.pressed -> if (live.touch.move(x, y, live.fog)) live.marksChanged = true
+                c.pressed -> {
+                    if (live.touch.move(x, y, live.fog)) live.marksChanged = true
+                    live.wipeWater(c.previousPosition.x / density, c.previousPosition.y / density, sx, sy)
+                }
                 else -> lifted()
             }
         }
