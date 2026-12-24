@@ -97,6 +97,7 @@ class HeaderFitTest {
         assertEquals(6, look(290, 270, 250, 230, 180, 170, 160, 150))
         assertEquals("the least of all", 7, look(400, 380, 360, 340, 330, 320, 310, 300))
         assertEquals("no camera: up to the clock", 0, look(178, 163, 149, 134, 112, 103, 93, 84, cuts = emptyList()))
+        assertEquals("not close to the clock", 1, look(233, 210, 190, 172, 144, 132, 120, 108, cuts = emptyList()))
         assertEquals("a camera over the start of the line changes nothing", 0, look(137, 126, 114, 103, 86, 79, 72, 65, cuts = listOf(Cut(14, 0, 40, 27))))
         assertEquals("a camera below the line neither", 0, look(178, 163, 149, 134, 112, 103, 93, 84, cuts = listOf(Cut(183, 21, 201, 40))))
     }

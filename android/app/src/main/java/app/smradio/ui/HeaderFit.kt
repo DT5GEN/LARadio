@@ -53,7 +53,7 @@ internal object Tagline {
         require(short in 1 until widths.size)
         // a hole over the very beginning is not to be avoided by a smaller line
         val camera = cuts.filter { it.top < height && it.left > start + widths.last() / 2 }.minOfOrNull { it.left - gap }
-        val room = minOf(clock, camera ?: clock) - start
+        val room = minOf(clock - gap, camera ?: clock) - start
         return widths.indexOfFirst { it <= room }.let { if (it < 0) widths.lastIndex else it }
     }
 }
