@@ -18,8 +18,6 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performTextInput
-import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntRect
@@ -59,7 +57,7 @@ class AddressLineTest {
 
     @Composable private fun Genre(landscape: Boolean = false) {
         val region = RegionView.of(catalog, mine, "ru", guest)
-        val path = rememberCountryPath(catalog, region, "rock", onHome = { said += "home" }, onCountry = { said += it }, onAdd = { id, instead -> said += "add $id for $instead" })
+        val path = rememberCountryPath(catalog, region, "rock", onHome = { said += "home" }, onCountry = { said += it }, onAdd = { id, instead -> said += "add $id for $instead" }, onOther = { said += "globe" })
         CompositionLocalProvider(LocalScreenPath provides path) {
             GenreScreen(rock, landscape, region.stations, emptySet(), null, {}, { _, _ -> }, {}, {})
         }
@@ -110,15 +108,12 @@ class AddressLineTest {
         assertEquals(emptyList<String>(), said)
     }
 
-    @Test fun `another country is looked for by name and opens as a guest`() {
+    @Test fun `another country is looked for on the globe`() {
         show()
         country().performClick()
         press("ДРУГАЯ СТРАНА")
-        compose.onNode(hasSetTextAction()).performTextInput("франц")
-        compose.waitForIdle()
         compose.onNodeWithText("Германия", substring = true).assertDoesNotExist()
-        press("Франция")
-        assertEquals(listOf("fr"), said)
+        assertEquals(listOf("globe"), said)
         assertEquals(listOf("ru", "la", "es"), mine)
     }
 
