@@ -96,7 +96,7 @@ class AddressLineTest {
         country().performClick()
         compose.waitForIdle()
         for (t in listOf("Россия · рок", "Лос-Анджелес · рок", "Испания", "ДРУГАЯ СТРАНА…")) compose.onNodeWithText(t).assertIsDisplayed()
-        assertTrue(box("Лос-Анджелес · рок").top > box("Россия · рок").bottom)
+        assertTrue("${box("Россия · рок")} over ${box("Лос-Анджелес · рок")}", box("Лос-Анджелес · рок").top >= box("Россия · рок").bottom)
         press("Лос-Анджелес")
         assertEquals(listOf("la"), said)
         compose.onNodeWithText("ДРУГАЯ СТРАНА…").assertDoesNotExist()

@@ -13,8 +13,12 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
-import androidx.compose.ui.test.onAllNodesWithContentDescription
-import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -49,16 +53,19 @@ class StatusBoardTest {
         }
     }
 
-    private fun sign(say: String): DpRect = compose.onNodeWithContentDescription(say, useUnmergedTree = true).getUnclippedBoundsInRoot()
-    private fun signs(say: String) = compose.onAllNodesWithContentDescription(say, useUnmergedTree = true).fetchSemanticsNodes().size
-    private fun text(t: String): DpRect = compose.onNodeWithText(t, useUnmergedTree = true).getUnclippedBoundsInRoot()
+    // the clock is made in several looks, the one on the screen has the tag
+    private fun shown(what: SemanticsMatcher) = compose.onAllNodes(what and hasAnyAncestor(hasTestTag("clock")), useUnmergedTree = true)
+    private fun signs(say: String) = shown(hasContentDescription(say)).fetchSemanticsNodes().size
+    private fun sign(say: String): DpRect = shown(hasContentDescription(say)).onFirst().getUnclippedBoundsInRoot()
+    private fun text(t: String): DpRect = shown(hasText(t)).onFirst().getUnclippedBoundsInRoot()
+    private fun time(): DpRect = shown(hasTestTag("clock-time")).onFirst().getUnclippedBoundsInRoot()
     private fun change(to: PhoneState) { compose.runOnIdle { phone = to }; compose.waitForIdle() }
     private fun openBoard() { compose.onNodeWithTag("clock-press").performClick(); compose.waitForIdle() }
     private fun started() = shadowOf(RuntimeEnvironment.getApplication()).nextStartedActivity?.action
 
     @Test fun `the navigation, the network, the time, the battery and the percent stand in this order`() {
         show()
-        val row = listOf(sign("Навигация включена"), sign("Wi-Fi"), compose.onNodeWithTag("clock-time", useUnmergedTree = true).getUnclippedBoundsInRoot(), sign("Батарея"), text("87%"))
+        val row = listOf(sign("Навигация включена"), sign("Wi-Fi"), time(), sign("Батарея"), text("87%"))
         for ((a, b) in row.zipWithNext()) assertTrue("$a then $b", a.right <= b.left)
         assertEquals(368f, row.last().right.value, 0.5f)
         assertTrue("right of the camera", row.first().left >= 201.dp)
@@ -66,10 +73,10 @@ class StatusBoardTest {
 
     @Test fun `the time does not move when the signs left of it change`() {
         show()
-        val at = compose.onNodeWithTag("clock-time", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val at = time()
         for (p in listOf(phone.copy(gps = false), phone.copy(net = Net.MOBILE), phone.copy(net = Net.NONE), phone.copy(charging = true))) {
             change(p)
-            assertEquals("$p", at, compose.onNodeWithTag("clock-time", useUnmergedTree = true).getUnclippedBoundsInRoot())
+            assertEquals("$p", at, time())
         }
         change(phone.copy(net = Net.MOBILE, gps = false, charging = false))
         assertEquals(listOf(0, 0, 1), listOf(signs("Навигация включена"), signs("Wi-Fi"), signs("Мобильная сеть")))
@@ -80,10 +87,9 @@ class StatusBoardTest {
     @Test @Config(qualifiers = "w320dp-h640dp-mdpi")
     fun `on a narrow screen with big letters the time and the battery stay`() {
         show(fontScale = 1.3f, cut = IntRect(151, 0, 169, 27))
-        compose.onNodeWithTag("clock-time", useUnmergedTree = true).assertIsDisplayed()
+        assertTrue(time().left >= 169.dp)
         assertTrue(sign("Батарея").right <= 304.5.dp)
-        assertEquals("the percent went", 0, compose.onAllNodesWithContentDescription("87%").fetchSemanticsNodes().size)
-        compose.onNodeWithText("87%").assertDoesNotExist()
+        assertEquals("the percent went", 0, shown(hasText("87%")).fetchSemanticsNodes().size)
         assertTrue("nothing under the camera", compose.onNodeWithTag("clock").getUnclippedBoundsInRoot().left >= 169.dp)
     }
 

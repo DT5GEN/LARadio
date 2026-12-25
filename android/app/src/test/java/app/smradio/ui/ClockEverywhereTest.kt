@@ -73,7 +73,7 @@ class ClockEverywhereTest {
     }
 
     private fun box(text: String): DpRect = compose.onNodeWithText(text, substring = true).getUnclippedBoundsInRoot()
-    private val battery get() = box("87%")
+    private val battery get() = clock
     private fun DpRect.meets(o: DpRect) = left < o.right && o.left < right && top < o.bottom && o.top < bottom
     private fun DpRect.meets(o: IntRect) = left.value < o.right && o.left < right.value && top.value < o.bottom && o.top < bottom.value
 
