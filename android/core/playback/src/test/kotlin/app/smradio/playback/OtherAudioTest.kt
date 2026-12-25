@@ -431,4 +431,75 @@ class OtherAudioTest {
         o.onUserPlay(others = 0)
         assertEquals(false, o.expecting)
     }
+
+    // D-214: the recording began in the two seconds between a broken stream and the next try (log 25.12, build 733)
+
+    @Test fun `a recording that begins while the radio reconnects pauses it - log 25-12, 21-35-07`() {
+        val o = OtherAudio()
+        // 21:35:05.5 ENDED, the next try in 2 s; 21:35:07.3 the recording; the sound would be back at 21:35:10.0
+        val gathering = OtherAudio.wantsToPlay(playWhenReady = true, suppressed = false, loaded = false, retrying = true)
+        assertEquals(Action.PAUSE, o.onRecording(Mode.PAUSE, recording = true, playing = gathering, now = at(21, 35, 7.3)))
+        assertEquals(Action.RESUME, o.onRecording(Mode.PAUSE, recording = false, playing = false, now = at(21, 36, 28.9)))
+    }
+
+    @Test fun `a radio that loads or waits for its next try wants to play, a silenced or finished one does not`() {
+        assertEquals("sounds or loads", true, OtherAudio.wantsToPlay(true, suppressed = false, loaded = true, retrying = false))
+        assertEquals("the next try is counted down", true, OtherAudio.wantsToPlay(true, suppressed = false, loaded = false, retrying = true))
+        assertEquals("on pause", false, OtherAudio.wantsToPlay(false, suppressed = false, loaded = true, retrying = false))
+        assertEquals("a recording played to its end, a dead station", false, OtherAudio.wantsToPlay(true, suppressed = false, loaded = false, retrying = false))
+        assertEquals("Android silenced it and will bring it back", false, OtherAudio.wantsToPlay(true, suppressed = true, loaded = true, retrying = false))
+    }
+
+    @Test fun `the sound comes although the recording goes on - looked at again, every mode`() {
+        for (mode in Mode.entries) {
+            val o = OtherAudio()
+            assertEquals(Action.NONE, o.onRecording(mode, recording = true, playing = false, now = 0))
+            val expected = if (mode == Mode.OFF) Action.NONE else Action.PAUSE
+            assertEquals("$mode", expected, o.onRecording(mode, recording = true, playing = true, now = 2_700))
+        }
+    }
+
+    @Test fun `a video that begins while the radio reconnects, every mode`() {
+        for ((mode, first, last) in listOf(
+            Triple(Mode.PAUSE, Action.PAUSE, Action.RESUME), Triple(Mode.DUCK, Action.DUCK, Action.RESTORE),
+            Triple(Mode.DUCK_QUIET, Action.DUCK, Action.RESTORE), Triple(Mode.OFF, Action.NONE, Action.NONE),
+        )) {
+            val o = OtherAudio()
+            assertEquals("$mode", first, o.onChange(mode, 1, playing = true, now = 0))
+            assertEquals("$mode: the sound is back, nothing twice", Action.NONE, o.onChange(mode, 1, playing = first != Action.PAUSE, now = 2_700))
+            assertEquals("$mode", last, o.onChange(mode, 0, playing = first != Action.PAUSE, now = 30_000))
+        }
+    }
+
+    @Test fun `play pressed during a recording is the listener's choice, whatever the radio did before`() {
+        val o = OtherAudio()
+        // on pause by hand, so the recording did not pause it
+        assertEquals(Action.NONE, o.onRecording(Mode.PAUSE, recording = true, playing = false, now = 0))
+        o.onUserPlay(others = 0)
+        assertEquals(Action.NONE, o.onRecording(Mode.PAUSE, recording = true, playing = true, now = 5_000))
+        assertEquals(Action.NONE, o.onRecording(Mode.PAUSE, recording = false, playing = true, now = 20_000))
+        assertEquals("the next recording counts again", Action.PAUSE, o.onRecording(Mode.PAUSE, recording = true, playing = true, now = 60_000))
+    }
+
+    @Test fun `play pressed before the recording was noticed counts too`() {
+        val o = OtherAudio()
+        o.onUserPlay(others = 0, recording = true)
+        assertEquals(Action.NONE, o.onRecording(Mode.PAUSE, recording = true, playing = true, now = 200))
+    }
+
+    @Test fun `a recording of eleven minutes begun while reconnecting - silent, and it says why`() {
+        val o = OtherAudio()
+        assertEquals(Action.PAUSE, o.onRecording(Mode.PAUSE, recording = true, playing = true, now = 0))
+        assertEquals(Action.NONE, o.onRecording(Mode.PAUSE, recording = false, playing = false, now = 11 * 60_000L))
+        assertEquals(OtherAudio.Refusal.TOO_LATE, o.takeRefusal())
+    }
+
+    @Test fun `a video ends while a recording goes on - the radio waits for the end of the recording`() {
+        val o = OtherAudio()
+        assertEquals(Action.PAUSE, o.onChange(Mode.PAUSE, 1, playing = true, now = 0))
+        assertEquals(Action.NONE, o.onRecording(Mode.PAUSE, recording = true, playing = false, now = 5_000))
+        assertEquals("not into the message", Action.NONE, o.onChange(Mode.PAUSE, 0, playing = false, now = 6_000))
+        assertEquals(Action.RESUME, o.onRecording(Mode.PAUSE, recording = false, playing = false, now = 20_000))
+        assertEquals("once", Action.NONE, o.onChange(Mode.PAUSE, 0, playing = true, now = 21_000))
+    }
 }
