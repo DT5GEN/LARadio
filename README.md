@@ -169,5 +169,6 @@ cd android
   (`backup_rules.xml`, `data_extraction_rules.xml`); в репозитории секретов нет.
 - Тексты песен не встраиваются в приложение: только запрос к LRCLIB и кэш на телефоне. Записи — для личного
   прослушивания.
-- Шрифт DSEG7 — SIL OFL 1.1 (`app/src/main/assets/licenses/DSEG-LICENSE.txt`), список станций Испании —
+- Шрифт DSEG7 — SIL OFL 1.1 (`app/src/main/assets/licenses/DSEG-LICENSE.txt`), контуры стран на глобусе —
+  Natural Earth, общественное достояние, из набора world-atlas, ISC (`…/licenses/WORLD-ATLAS-LICENSE.txt`), список станций Испании —
   TDTChannels, остальное — Radio Browser.
