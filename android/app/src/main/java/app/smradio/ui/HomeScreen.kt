@@ -88,13 +88,58 @@ internal fun HomeScreen(
     /** "choose countries" in the line of the first heading; hidden in the settings */
     countriesButton: Boolean = true,
 ) {
-    val choose = onCountries.takeIf { countriesButton }
-    val favStations = catalog.stations.filter { it.id in favorites }
     Column(Modifier.fillMaxSize()) {
-    // pinned: title and buttons stay in place, only the lists below scroll
-    if (!landscape) HomeHeader(onRecs, onCar, onSettings, header, onHeaderRotate, onHeaderPhoto)
+        // pinned: title and buttons stay in place, only the lists below scroll
+        if (!landscape) HomeHeader(onRecs, onCar, onSettings, header, onHeaderRotate, onHeaderPhoto)
+        CountryStations(
+            catalog, regions, regionId, onRegion, favorites, currentId, landscape, onGenre, onCountries.takeIf { countriesButton }, onPlay, onFavorite, onOfficial, sync, onSync,
+            Modifier.weight(1f),
+        )
+    }
+}
+
+/** A country looked into from the address line: its favourites and genres under its address, without the tabs of the three. */
+@Composable
+internal fun GuestScreen(
+    catalog: Catalog,
+    regionId: String,
+    favorites: Set<String>,
+    currentId: String?,
+    landscape: Boolean,
+    onGenre: (Genre) -> Unit,
+    onPlay: (Station, List<Station>) -> Unit,
+    onFavorite: (String) -> Unit,
+    onOfficial: (String) -> Unit,
+    sync: CountrySyncState,
+    onSync: () -> Unit,
+    onBack: () -> Unit,
+) = Column(Modifier.fillMaxSize()) {
+    ScreenHeader("", onBack)
+    CountryStations(catalog, emptyList(), regionId, {}, favorites, currentId, landscape, onGenre, null, onPlay, onFavorite, onOfficial, sync, onSync, Modifier.weight(1f))
+}
+
+/** The favourites and the genres of one country; [choose]: "choose countries" in the line of the first heading. */
+@Composable
+private fun CountryStations(
+    catalog: Catalog,
+    regions: List<Region>,
+    regionId: String,
+    onRegion: (String) -> Unit,
+    favorites: Set<String>,
+    currentId: String?,
+    landscape: Boolean,
+    onGenre: (Genre) -> Unit,
+    choose: (() -> Unit)?,
+    onPlay: (Station, List<Station>) -> Unit,
+    onFavorite: (String) -> Unit,
+    onOfficial: (String) -> Unit,
+    sync: CountrySyncState,
+    onSync: () -> Unit,
+    modifier: Modifier,
+) {
+    val favStations = catalog.stations.filter { it.id in favorites }
     LazyColumn(
-        modifier = Modifier.weight(1f).fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -149,7 +194,6 @@ internal fun HomeScreen(
                 if (row.size == 1) Spacer(Modifier.weight(1f))
             }
         }
-    }
     }
 }
 
@@ -272,16 +316,15 @@ internal fun GenreScreen(
     onOfficial: (String) -> Unit,
 ) {
     Column(Modifier.fillMaxSize()) {
-        if (!landscape) ScreenHeader(genre.nameRu, onBack, color = parseColor(genre.color))
+        val addressed = LocalScreenPath.current != null
+        if (!landscape || addressed) ScreenHeader(genre.nameRu, onBack, color = parseColor(genre.color))
         LazyColumn(
             modifier = Modifier.weight(1f).fillMaxWidth(),
             contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 16.dp, end = 16.dp, top = if (landscape) 8.dp else 0.dp, bottom = 8.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            if (landscape) item {
+            if (landscape && !addressed) item {
                 Text(genre.nameRu, color = parseColor(genre.color), fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
-            } else item {
-                Text(genre.name, color = Muted, fontFamily = FontFamily.Monospace, fontSize = 12.sp)
             }
             items(stations, key = { it.id }) { station ->
                 StationRow(station, station.id == currentId, station.id in favorites, { onPlay(station, stations) }, { onFavorite(station.id) }, { onOfficial(station.id) })

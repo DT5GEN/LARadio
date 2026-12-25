@@ -75,6 +75,20 @@ class CountriesViewModel(
         }
     }
 
+    /** A guest country joins the three: in the place of [instead], or at the end while there is room ([CountryTabs.add]). */
+    fun addToMine(id: String, instead: String?, done: () -> Unit) {
+        val cur = selected
+        val next = CountryTabs.add(cur, id, instead) ?: return
+        selected = next
+        DebugLog.i("UI", "страны: ${cur.joinToString()} → ${next.joinToString()} (из адресной строки)")
+        viewModelScope.launch {
+            selection.saveSelectedRegions(next)
+            selection.saveRegion(id)
+            done()
+            syncIfEmpty(id)
+        }
+    }
+
     /** Manual form: checks that the stream really plays, then saves the station. */
     fun addManualStation(code: String, name: String, address: String, genre: String, freq: String) {
         busy(UiText.res(R.string.countries_checking), "станция не добавлена", R.string.countries_not_added) {

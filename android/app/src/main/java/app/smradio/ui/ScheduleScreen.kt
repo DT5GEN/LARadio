@@ -111,11 +111,12 @@ fun ScheduleScreen(
                 "form" -> stringResource(if (editingId != null) R.string.schedule_edit_title else R.string.schedule_form_title)
                 else -> stringResource(R.string.schedule_title)
             }
-            if (landscape) {
+            if (landscape && LocalScreenPath.current == null) {
                 Text(title, color = TextMain, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(horizontal = 16.dp))
             } else ScreenHeader(
                 title, onBack = { if (mode == "list") onBack() else mode = "list" },
                 back = stringResource(if (mode == "list") R.string.back_caps else R.string.cancel_back),
+                within = if (mode == "list") null else Crumb.Screen(stringResource(R.string.schedule_title)) { mode = "list" },
             )
 
             when (mode) {

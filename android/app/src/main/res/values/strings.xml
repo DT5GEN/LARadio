@@ -11,6 +11,35 @@
     <string name="unavailable">Станция недоступна</string>
     <string name="official_player">Официальный плеер</string>
     <string name="back">‹ Назад</string>
+    <!-- The address line and the signs at the clock -->
+    <string name="path_home">На главный экран</string>
+    <string name="path_country_say" formatted="true">Страна: %1$s, сменить</string>
+    <string name="path_country_guest_say" formatted="true">Страна: %1$s, в гостях, сменить</string>
+    <string name="path_list">Список стран</string>
+    <string name="path_guest">в гостях</string>
+    <string name="path_add">ДОБАВИТЬ В МОИ ТРИ</string>
+    <string name="path_other">ДРУГАЯ СТРАНА…</string>
+    <string name="path_all_title">Открыть страну</string>
+    <string name="path_search">Найти страну</string>
+    <string name="path_not_found">Такой страны нет в списке.</string>
+    <string name="path_replace_title">Какую страну заменить?</string>
+    <string name="path_replace_text" formatted="true">На главном экране три страны. %1$s встанет на место той, которую вы выберете.</string>
+    <string name="sign_wifi">Wi-Fi</string>
+    <string name="sign_mobile">Мобильная сеть</string>
+    <string name="sign_battery">Батарея</string>
+    <string name="sign_battery_charging">Батарея заряжается</string>
+    <string name="board_open">Сеть, навигация и заряд</string>
+    <string name="board_wifi_on">Wi-Fi включён</string>
+    <string name="board_wifi_off_mobile">Wi-Fi выключен, мобильная сеть</string>
+    <string name="board_wifi_idle_mobile">Wi-Fi не подключён, мобильная сеть</string>
+    <string name="board_no_net">Нет сети</string>
+    <string name="board_gps_on">Навигация включена</string>
+    <string name="board_gps_off">Навигация выключена</string>
+    <string name="board_wifi_window">ОКНО Wi-Fi ›</string>
+    <string name="board_settings">НАСТРОЙКИ ›</string>
+    <string name="board_battery" formatted="true">%1$d %%</string>
+    <string name="board_battery_charging" formatted="true">%1$d %%, заряжается</string>
+    <string name="board_note">Переключает сам телефон: Android не даёт этого приложениям. Потом вернётесь в радио.</string>
     <string name="back_caps">‹ НАЗАД</string>
     <string name="connecting">Подключение…</string>
     <string name="live">В эфире</string>

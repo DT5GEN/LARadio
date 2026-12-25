@@ -1,12 +1,17 @@
 package app.smradio.ui
 
+import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import app.smradio.R
 import app.smradio.data.Catalog
+import app.smradio.debug.DebugLog
 import app.smradio.lyrics.RecordingMatch
 import app.smradio.lyrics.Song
 import app.smradio.playback.OtherAudio
@@ -47,6 +52,8 @@ internal class RootState(
     val catalog: Catalog,
     val region: RegionView,
     val onRegion: (String) -> Unit,
+    /** a country chosen in the address line, one of the three or a guest */
+    val onCountry: (String) -> Unit,
     val selectedIds: List<String>,
     val favorites: Set<String>,
     val ui: PlayerUi,
@@ -91,6 +98,11 @@ internal data class HeaderLook(
 /** The screen of a section; the station list (by country, or of one genre) is the default. */
 @Composable
 internal fun AppSection(under: Destination?, s: RootState, looks: HiddenLooks, header: HeaderLook, sound: OtherAudioChoice, icon: AppIconChoice) {
+    CompositionLocalProvider(LocalScreenPath provides addressOf(under, s)) { SectionScreen(under, s, looks, header, sound, icon) }
+}
+
+@Composable
+private fun SectionScreen(under: Destination?, s: RootState, looks: HiddenLooks, header: HeaderLook, sound: OtherAudioChoice, icon: AppIconChoice) {
     val m = s.m
     when (under) {
         Destination.Countries -> CountriesSection(s)
@@ -361,13 +373,50 @@ private fun SettingsSection(s: RootState, header: HeaderLook, sound: OtherAudioC
     )
 }
 
+/** The address of a section: the country over its stations, the screens it belongs to over the others. The home screen and the text page have none. */
+@Composable
+private fun addressOf(under: Destination?, s: RootState): ScreenPath? {
+    val nav = s.m.nav
+    val home = { DebugLog.i("UI", "адрес: на главный экран"); nav.home() }
+    return when (under) {
+        null, Destination.LyricsReader -> null
+        is Destination.Genre, is Destination.Guest -> rememberCountryPath(
+            s.catalog, s.region, s.nav.genre, home, s.onCountry,
+            onAdd = { id, instead -> s.m.countries.addToMine(id, instead) { nav.leaveGuest() } },
+        )
+        else -> {
+            val stack = if (s.nav.top == Destination.Lyrics) s.nav.back() else s.nav
+            ScreenPath(home, stack.way.mapNotNull { d -> nameOf(d)?.let { name -> Crumb.Screen(stringResource(name)) { DebugLog.i("UI", "адрес: к экрану $d"); nav.goTo(d) } } })
+        }
+    }
+}
+
+/** The names of the screens other screens belong to. */
+@StringRes
+private fun nameOf(d: Destination): Int? = when (d) {
+    Destination.Settings -> R.string.settings_title
+    Destination.Recordings -> R.string.recs_title
+    Destination.Proxy -> R.string.proxy_title
+    else -> null
+}
+
 /** The stations of the chosen country by genre, or of one genre. */
 @Composable
 private fun StationsSection(s: RootState, header: HeaderLook) {
     val vm = s.m.player
     val genre = s.region.catalog.genres.find { it.id == s.nav.genre }
-    if (genre == null) {
-        val syncState by s.m.countries.syncState.collectAsState()
+    val syncState by s.m.countries.syncState.collectAsState()
+    if (genre == null && s.region.guest != null) {
+        // the stations have come and the genre is not among them: its genres stay, back leads home
+        val syncInfo by s.m.countries.syncInfo.collectAsState()
+        val known = s.region.stations.isNotEmpty() || syncInfo[s.region.regionId]?.second == 0
+        LaunchedEffect(s.nav.genre, known) { if (known && s.nav.genre != null) s.m.nav.withoutGenres() }
+        GuestScreen(
+            catalog = s.region.catalog, regionId = s.region.regionId, favorites = s.favorites, currentId = s.ui.stationId, landscape = s.landscape,
+            onGenre = { s.open(Destination.Genre(it.id)) }, onPlay = { station, list -> vm.play(station, list) }, onFavorite = vm::toggleFavorite, onOfficial = s.openOfficial,
+            sync = syncState[s.region.regionId] ?: CountrySyncState(), onSync = { s.m.countries.syncCountry(s.region.regionId) }, onBack = s.back,
+        )
+    } else if (genre == null) {
         val settings by s.m.settings.settings.collectAsState()
         HomeScreen(
             catalog = s.region.catalog,

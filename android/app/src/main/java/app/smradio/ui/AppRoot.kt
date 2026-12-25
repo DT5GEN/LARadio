@@ -128,9 +128,21 @@ fun AppRoot(
     val crtJumps = CrtFx.on(settings.crtJumps)
     SideEffect { CrtFx.level = crtLevel; CrtFx.band = crtBand; CrtFx.jumps = crtJumps }
 
-    val region = RegionView.of(catalog, selectedIds, savedRegion)
+    val region = RegionView.of(catalog, selectedIds, savedRegion, nav.guest)
     val onRegion: (String) -> Unit = { id ->
-        if (id != region.regionId) { navVm.withoutGenres(); vm.setRegion(id); countriesVm.syncIfEmpty(id) }
+        if (id != region.regionId) { navVm.withoutGenres(); navVm.leaveGuest(); vm.setRegion(id); countriesVm.syncIfEmpty(id) }
+    }
+    // from the address line: the open genre stays when the country has it. A country that is not one of the three is a
+    // guest: it lives in the back stack and is saved nowhere
+    val onCountry: (String) -> Unit = { id ->
+        val own = region.tabs.any { it.id == id }
+        DebugLog.i("UI", "адрес: страна $id" + if (own) "" else ", в гостях")
+        if (own) {
+            if (nav.genre?.let { catalog.hasGenre(id, it) } != true) navVm.withoutGenres()
+            navVm.leaveGuest()
+            vm.setRegion(id)
+        } else navVm.openGuest(id)
+        countriesVm.syncIfEmpty(id)
     }
     val back: () -> Unit = navVm::back
     val open: (Destination) -> Unit = navVm::open
@@ -200,7 +212,7 @@ fun AppRoot(
         }
     }
     val state = RootState(
-        m = m, nav = nav, landscape = landscape, catalog = catalog, region = region, onRegion = onRegion,
+        m = m, nav = nav, landscape = landscape, catalog = catalog, region = region, onRegion = onRegion, onCountry = onCountry,
         selectedIds = selectedIds, favorites = favorites, ui = ui, recordings = recordings, recPlay = recPlay,
         recShuffle = recShuffle, weather = weather, openOfficial = openOfficial, deleteRecording = deleteRecording,
         openCar = openCar, readerSounds = readerSounds,

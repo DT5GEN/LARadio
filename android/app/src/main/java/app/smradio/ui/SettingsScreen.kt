@@ -122,7 +122,7 @@ fun SettingsScreen(
     HeadedScreen(stringResource(R.string.settings_title), onBack = { DebugLog.i("UI", "назад: стрелка (настройки)"); onBack() }) {
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 8.dp)) {
         ScrolledTitle(stringResource(R.string.settings_title))
-        Spacer(Modifier.height(if (isLandscape()) 18.dp else 8.dp))
+        Spacer(Modifier.height(if (isLandscape() && LocalScreenPath.current == null) 18.dp else 8.dp))
 
 
         Section(stringResource(R.string.settings_section_countries))

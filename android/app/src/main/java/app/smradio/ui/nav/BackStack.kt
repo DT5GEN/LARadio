@@ -3,6 +3,8 @@ package app.smradio.ui.nav
 /** A screen above the home screen. */
 sealed interface Destination {
     data class Genre(val id: String) : Destination
+    /** a country looked into from the address line, not one of the three of the home screen; its genres */
+    data class Guest(val id: String) : Destination
     data object Eq : Destination
     data object Settings : Destination
     data object Recordings : Destination
@@ -40,6 +42,9 @@ data class BackStack(val entries: List<Destination> = emptyList()) {
     val inHidden: Boolean get() = Destination.Proxy in entries
     /** id of the genre list currently open under the overlays, if any */
     val genre: String? get() = entries.filterIsInstance<Destination.Genre>().lastOrNull()?.id
+
+    /** the country looked into, under whatever is open over it */
+    val guest: String? get() = entries.filterIsInstance<Destination.Guest>().lastOrNull()?.id
 
     /** A lyrics page replaces the one already in the stack: an old text must not come back over the new one. */
     fun open(d: Destination): BackStack {
@@ -82,10 +87,36 @@ data class BackStack(val entries: List<Destination> = emptyList()) {
 
     fun withoutGenres(): BackStack = BackStack(entries.filterNot { it is Destination.Genre })
 
+    /** The guest country goes under the open genre: back leads to its genres, then home. */
+    fun openGuest(id: String): BackStack {
+        val rest = leaveGuest().entries
+        val at = rest.indexOfFirst { it is Destination.Genre }.let { if (it < 0) rest.size else it }
+        return BackStack(rest.take(at) + Destination.Guest(id) + rest.drop(at))
+    }
+
+    fun leaveGuest(): BackStack = BackStack(entries.filterNot { it is Destination.Guest })
+
+    /** The way to the open screen: only the screens it belongs to, not every one it was opened over. */
+    val way: List<Destination> get() {
+        val way = ArrayDeque<Destination>()
+        for (at in entries.lastIndex downTo 1) if (entries[at - 1] in PARENTS[entries[at]].orEmpty()) way.addFirst(entries[at - 1]) else break
+        return way
+    }
+
+    fun goTo(d: Destination): BackStack = if (d in entries) BackStack(entries.take(entries.lastIndexOf(d) + 1)) else this
+
+    fun home(): BackStack = BackStack()
+
     fun encode(): String = entries.joinToString("\n") { token(it) }
 
     companion object {
         private const val GENRE = "genre:"
+        private const val GUEST = "guest:"
+        private val PARENTS: Map<Destination, Set<Destination>> = mapOf(
+            Destination.Countries to setOf(Destination.Settings), Destination.Log to setOf(Destination.Settings), Destination.Proxy to setOf(Destination.Settings),
+            Destination.AiServices to setOf(Destination.Settings, Destination.Proxy), Destination.CountryRules to setOf(Destination.Proxy),
+            Destination.WeatherTest to setOf(Destination.Proxy), Destination.Schedule to setOf(Destination.Recordings), Destination.SavedLyrics to setOf(Destination.Recordings),
+        )
         private val simple: Map<String, Destination> = listOf(
             Destination.Eq, Destination.Settings, Destination.Recordings, Destination.Schedule, Destination.Countries,
             Destination.Log, Destination.Proxy, Destination.CountryRules, Destination.Car, Destination.CarRecordings,
@@ -94,12 +125,13 @@ data class BackStack(val entries: List<Destination> = emptyList()) {
 
         private fun token(d: Destination): String = when (d) {
             is Destination.Genre -> GENRE + d.id
+            is Destination.Guest -> GUEST + d.id
             else -> d.toString().lowercase()
         }
 
         fun decode(text: String): BackStack = BackStack(
             text.lines().filter { it.isNotEmpty() }.mapNotNull { t ->
-                if (t.startsWith(GENRE)) Destination.Genre(t.removePrefix(GENRE)) else simple[t]
+                if (t.startsWith(GENRE)) Destination.Genre(t.removePrefix(GENRE)) else if (t.startsWith(GUEST)) Destination.Guest(t.removePrefix(GUEST)) else simple[t]
             }
         )
     }

@@ -50,19 +50,15 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.smradio.R
-import app.smradio.data.COUNTRIES
 import app.smradio.data.DEFAULT_GENRES
-import app.smradio.data.flagOf
 import app.smradio.text.UiText
 import app.smradio.text.asString
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 
-private data class Entry(val id: String, val flag: String, val name: String)
+private typealias Entry = AllCountries.Entry
 
-private val ENTRIES: List<Entry> =
-    listOf(Entry("la", "🇺🇸", "Лос-Анджелес (подборка)")) +
-        COUNTRIES.map { Entry(it.code.lowercase(), flagOf(it.code), it.nameRu) }
+private val ENTRIES get() = AllCountries.entries
 
 @Composable
 private fun ago(ms: Long): String {
@@ -185,7 +181,7 @@ fun CountriesScreen(
         }
         Column(Modifier.fillMaxWidth().background(HeaderGlass).onSizeChanged { headerPx = it.height }) {
             val update: @Composable () -> Unit = { FilterChip(stringResource(R.string.countries_update_all), false, Sand, onSyncAll) }
-            if (landscape) Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (landscape && LocalScreenPath.current == null) Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.countries_title), color = TextMain, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
                 update()
             } else ScreenHeader(stringResource(R.string.countries_title), onBack, end = update)

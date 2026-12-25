@@ -86,7 +86,7 @@ fun DebugScreen(
     val entries = rememberLogEntries(500, onlyProblems)
     val errors by DebugLog.errors.collectAsState()
     Column(Modifier.fillMaxSize().background(Bg)) {
-        if (landscape) Text(stringResource(R.string.log_title), color = TextMain, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(horizontal = 16.dp))
+        if (landscape && LocalScreenPath.current == null) Text(stringResource(R.string.log_title), color = TextMain, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(horizontal = 16.dp))
         else ScreenHeader(stringResource(R.string.log_title), onBack)
         Text(
             stringResource(R.string.log_intro, errors),

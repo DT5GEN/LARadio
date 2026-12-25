@@ -58,21 +58,21 @@ internal object Tagline {
     }
 }
 
-/** Where the clock stands in the top line, in pixels: [left] edge; not [full]: only the time and the percent. */
-internal data class ClockSpot(val left: Int, val full: Boolean) {
+/** Where the clock stands in the top line, in pixels: [left] edge; [look]: which of the looks fits, 0 is the whole one. */
+internal data class ClockSpot(val left: Int, val look: Int) {
     companion object {
         /**
-         * At the right [margin], or left of a camera that is in that corner. [full] and [short]: how wide the clock is
-         * with "BAT" and without; the short one is for a narrow screen with big letters, where the camera is in the way.
+         * At the right [margin], or left of a camera that is in that corner. [looks]: the widths of the clock from all its
+         * signs to the fewest; those are for a narrow screen with big letters, where the camera is in the way.
          */
-        fun place(width: Int, margin: Int, gap: Int, cuts: List<HeaderFit.Cut>, height: Int, full: Int, short: Int): ClockSpot {
+        fun place(width: Int, margin: Int, gap: Int, cuts: List<HeaderFit.Cut>, height: Int, looks: List<Int>): ClockSpot {
             val holes = cuts.filter { it.top < height }
-            for (w in listOf(full, short)) {
+            for ((look, w) in looks.withIndex()) {
                 val edges = listOf(width - margin) + holes.map { it.left - gap }.filter { it - w >= width / 2 }
                 val right = edges.firstOrNull { r -> holes.none { it.left < r + gap && r - w < it.right + gap } }
-                if (right != null) return ClockSpot(right - w, full = w == full)
+                if (right != null) return ClockSpot(right - w, look)
             }
-            return ClockSpot(width - margin - short, full = false)
+            return ClockSpot(width - margin - looks.last(), looks.lastIndex)
         }
     }
 }
