@@ -30,6 +30,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -38,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.smradio.playback.rec.RecState
 import app.smradio.text.asString
+import app.smradio.ui.nav.Destination
 
 @Composable
 internal fun LandscapeShell(
@@ -60,6 +63,8 @@ internal fun LandscapeShell(
     onLyrics: () -> Unit = {},
     lyricsReady: Boolean = false,
     lyricsSynced: Boolean = false,
+    /** which screens are open: their buttons say so and close them */
+    isOpen: (Destination) -> Boolean = { false },
     /** the weather in the status line, under ▶ */
     weather: (@Composable () -> Unit)? = null,
     content: @Composable () -> Unit,
@@ -79,10 +84,10 @@ internal fun LandscapeShell(
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     SideButton(if (rec.recording) "■ ${clock(rec.seconds)}" else if (rec.armed) T.WAITING else if (rec.backgroundHere) T.STOP_BACKGROUND else T.REC, onRec, active = rec.recording || rec.armed || rec.backgroundHere, danger = true)
-                    SideButton("EQ", onEq, active = eqOn)
-                    SideButton(T.RECORDINGS, onRecs)
+                    SideButton("EQ", onEq, active = eqOn, open = isOpen(Destination.Eq))
+                    SideButton(T.RECORDINGS, onRecs, open = isOpen(Destination.Recordings))
                     SideButton(T.CAR, onCar)
-                    SideButton(T.SETTINGS, onSettings)
+                    SideButton(T.SETTINGS, onSettings, open = isOpen(Destination.Settings))
                 }
                 Row(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 2.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
                     PlayerButton(PlayerIcon.PREVIOUS, onPrev)
@@ -103,7 +108,7 @@ internal fun LandscapeShell(
                         modifier = Modifier.weight(1f, fill = false), sequence = lines, slot = 0,
                     )
                     LiveTag(ui)
-                    LyricsTag(lyricsReady, lyricsSynced, onLyrics)
+                    LyricsTag(lyricsReady, lyricsSynced, onLyrics, open = isOpen(Destination.Lyrics))
                     Spacer(Modifier.width(10.dp))
                     MarqueeText(
                         held.text() ?: if (rec.recording) T.recording(clock(rec.seconds)) + (rec.title?.let { "  $it" } ?: "") else rec.message?.asString() ?: statusText(ui),
@@ -198,12 +203,12 @@ private val CLOCK_LEAST_HEIGHT = 20.dp
 private val CLOCK_OVER_BACK_LEAST = 20.dp
 
 @Composable
-internal fun SideButton(label: String, onClick: () -> Unit, active: Boolean = false, danger: Boolean = false) {
+internal fun SideButton(label: String, onClick: () -> Unit, active: Boolean = false, danger: Boolean = false, open: Boolean = false) {
     val shape = RoundedCornerShape(10.dp)
     val accent = if (danger) ErrorRed else Lit
     Box(
-        Modifier.fillMaxWidth().clip(shape).background(Panel2).border(BorderStroke(1.dp, if (active) accent.copy(alpha = 0.8f) else Line), shape)
-            .clickable(onClick = onClick).padding(vertical = 10.dp),
+        Modifier.fillMaxWidth().clip(shape).background(Panel2).border(if (open) OPEN_BORDER else BorderStroke(1.dp, if (active) accent.copy(alpha = 0.8f) else Line), shape)
+            .semantics { selected = open }.clickable(onClick = onClick).padding(vertical = 10.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(label, color = if (active) accent else if (danger) ErrorRed.copy(alpha = 0.8f) else Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1)

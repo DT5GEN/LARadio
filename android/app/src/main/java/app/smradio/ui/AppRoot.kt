@@ -240,7 +240,10 @@ fun AppRoot(
 
     val shownUi = NowPlaying.shown(ui, playingRec, recPlay, T.REC_SOURCE, T.REC_INFO, recPlay.error?.asString())
     val controls = PlayControls.of(vm, recMode = playingRec != null)
-    val lyricsButton = LyricsButton(ready = lyricsReady, synced = lyricsSynced, open = { lyricsVm.load(songNow()); open(Destination.Lyrics) })
+    val lyricsButton = LyricsButton(ready = lyricsReady, synced = lyricsSynced, open = {
+        if (Destination.Lyrics !in nav.entries) lyricsVm.load(songNow())
+        navVm.toggle(Destination.Lyrics)
+    })
     if (landscape) {
         LandscapeFrame(
             m = m, ui = shownUi, controls = controls, canBack = nav.canGoBack, lyrics = lyricsButton, onCar = openCar,

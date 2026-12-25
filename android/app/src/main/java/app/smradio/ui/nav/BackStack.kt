@@ -48,6 +48,9 @@ data class BackStack(val entries: List<Destination> = emptyList()) {
         return BackStack(base + d)
     }
 
+    /** The button of a screen: opens it, and pressed again closes it with all that lies over it (D-215). */
+    fun toggle(d: Destination): BackStack = if (d in entries) BackStack(entries.takeWhile { it != d }) else open(d)
+
     /** the car screen itself is shown, not its recordings or the forecast */
     val carScreen: Boolean get() = inCar && (top == Destination.Car || top == Destination.Lyrics)
     /** the lyrics are open in the car: their page lies over [Destination.Car] in the stack */
