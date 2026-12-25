@@ -25,8 +25,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -55,7 +53,7 @@ import app.smradio.text.asString
  * screen stays on. Portrait: list on top, controls at the bottom.
  * Landscape: list on the left (2/3), on the right (1/3) a big clock over the controls; one status line at the very
  * bottom, the weather in it right under ▶.
- * "♪ ТЕКСТ" puts the lyrics ([CarLyricsPage]) in place of the stations.
+ * "♪ ТЕКСТ" puts the lyrics ([CarLyricsPage]) in place of the stations and takes them away; the way out leaves them open.
  * docs/CONCEPT.md 5.6 / 5.6a.
  */
 @Composable
@@ -80,20 +78,22 @@ fun CarScreen(
     weather: (@Composable () -> Unit)? = null,
     /** the lyrics of what sounds now; the button is there when a text is found */
     lyrics: CarLyrics? = null,
+    /** the lyrics are open; kept in the back stack, so [onExit] leads to their usual page */
+    textOpen: Boolean = false,
+    onText: (Boolean) -> Unit = {},
 ) {
     val view = LocalView.current
     DisposableEffect(view) {
         view.keepScreenOn = true
         onDispose { view.keepScreenOn = false }
     }
-    var genreId by rememberSaveable { mutableStateOf<String?>(null) }
-    var lyricsOpen by rememberSaveable { mutableStateOf(false) }
-    val page = lyrics?.takeIf { lyricsOpen }
+    var genreId by rememberTurnSaved<String?>("car.genre") { null }
+    val page = lyrics?.takeIf { textOpen }
     val showLyrics = { on: Boolean ->
         DebugLog.i("Lyrics", if (on) "машина: текст открыт" else "машина: текст закрыт")
-        lyricsOpen = on
+        onText(on)
     }
-    val leave: () -> Unit = { if (page != null) showLyrics(false) else if (genreId != null) genreId = null else onExit() }
+    val leave: () -> Unit = { if (page == null && genreId != null) genreId = null else onExit() }
     BackHandler { leave() }
     // while the text is open its button shows that and closes it
     val lyricsButton: (@Composable () -> Unit)? = if (lyrics?.ready == true || page != null) ({
@@ -171,7 +171,7 @@ fun CarScreen(
 
     Column(Modifier.fillMaxSize().background(Color.Black).topInset().navigationBarsPadding()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            CarTextButton(stringResource(R.string.car_exit), { if (page != null) showLyrics(false) else onExit() })
+            CarTextButton(stringResource(R.string.car_exit), onExit)
             Spacer(Modifier.weight(1f))
             weather?.invoke()
             CarTextButton(recLabel, onRec, color = ErrorRed)

@@ -13,15 +13,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -57,13 +54,13 @@ fun SavedLyricsScreen(
     onChoose: (Song, Lyrics) -> Unit,
     onBack: () -> Unit,
 ) {
-    var tab by rememberSaveable { mutableIntStateOf(if (saved.isEmpty()) TAB_SEARCH else TAB_SAVED) }
-    var chosen by rememberSaveable { mutableStateOf(SavedLyrics.Whose.OWN) }
+    var tab by rememberTurnSaved("texts.tab") { if (saved.isEmpty()) TAB_SEARCH else TAB_SAVED }
+    var chosen by rememberTurnSaved("texts.whose") { SavedLyrics.Whose.OWN }
     val own = saved.count { !it.auto }
     val recorded = saved.size - own
     // the choice is there only when there is something to choose from
     val whose = if (own == 0 || recorded == 0) SavedLyrics.Whose.ALL else chosen
-    val typed = rememberTextFieldState()
+    val typed = rememberTurnSavedObject("texts.search", TextFieldState.Saver) { TextFieldState() }
     val query = typed.text.toString()
     // the database is asked when the user stops typing
     LaunchedEffect(query, tab) {

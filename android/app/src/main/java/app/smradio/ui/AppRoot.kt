@@ -135,8 +135,18 @@ fun AppRoot(
     val back: () -> Unit = navVm::back
     val open: (Destination) -> Unit = navVm::open
 
+    // open lyrics go on in the car, a text opened to be read too if it is of the song that sounds
+    val openCar: () -> Unit = {
+        navVm.openCar(readerSounds = NowPlaying.sounds(savedLyricsVm.opened.value?.song, lyricsState.song.takeIf { lyricsReady }))
+        DebugLog.i("UI", if (navVm.stack.value.carText) "машина: открыта с текстом" else "машина: открыта со станциями")
+    }
+    val leaveCar: () -> Unit = {
+        navVm.leaveCar()
+        DebugLog.i("UI", if (navVm.stack.value.top == Destination.Lyrics) "машина: выход, текст остаётся открыт" else "машина: выход")
+    }
+
     // the car screen handles back itself (its own genre list, then exit)
-    BackHandler(enabled = nav.canGoBack && nav.top != Destination.Car) {
+    BackHandler(enabled = nav.canGoBack && !nav.carScreen) {
         if (nav.top == Destination.Settings) DebugLog.i("UI", "назад: жест или кнопка системы (настройки)")
         back()
     }
@@ -173,7 +183,8 @@ fun AppRoot(
             regions = region.tabs, regionId = region.regionId, onRegion = onRegion,
             onPlay = { station, list -> vm.play(station, list) },
             onToggle = vm::togglePlay, onGoLive = vm::goLive, onPrev = vm::previous, onNext = vm::next,
-            onExit = back,
+            textOpen = nav.carText, onText = navVm::showCarText,
+            onExit = leaveCar,
             landscape = landscape,
             rec = rec, onRec = vm::toggleRecord, onRecs = { open(Destination.CarRecordings) },
             // landscape: big, under ▶, as on the landscape home screen
@@ -191,6 +202,7 @@ fun AppRoot(
         m = m, nav = nav, landscape = landscape, catalog = catalog, region = region, onRegion = onRegion,
         selectedIds = selectedIds, favorites = favorites, ui = ui, recordings = recordings, recPlay = recPlay,
         recShuffle = recShuffle, weather = weather, openOfficial = openOfficial, deleteRecording = deleteRecording,
+        openCar = openCar,
     )
     val looks = HiddenLooks(segments, onSegments, boost, onBoost, palette, onPalette)
     val sound = OtherAudioChoice(otherAudio, onOtherAudio, afterMusic, onAfterMusic)
@@ -229,7 +241,7 @@ fun AppRoot(
     val lyricsButton = LyricsButton(ready = lyricsReady, synced = lyricsSynced, open = { lyricsVm.load(songNow()); open(Destination.Lyrics) })
     if (landscape) {
         LandscapeFrame(
-            m = m, ui = shownUi, controls = controls, canBack = nav.canGoBack, lyrics = lyricsButton,
+            m = m, ui = shownUi, controls = controls, canBack = nav.canGoBack, lyrics = lyricsButton, onCar = openCar,
             onOfficial = { openOfficial(ui.stationId) }, weather = weatherOf(WeatherSize.FAR), content = body,
         )
     } else {

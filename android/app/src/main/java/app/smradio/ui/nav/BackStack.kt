@@ -48,6 +48,31 @@ data class BackStack(val entries: List<Destination> = emptyList()) {
         return BackStack(base + d)
     }
 
+    /** the car screen itself is shown, not its recordings or the forecast */
+    val carScreen: Boolean get() = inCar && (top == Destination.Car || top == Destination.Lyrics)
+    /** the lyrics are open in the car: their page lies over [Destination.Car] in the stack */
+    val carText: Boolean get() = inCar && Destination.Lyrics in entries.drop(entries.indexOf(Destination.Car))
+
+    /**
+     * The way into the car and out of it ([leaveCar]) changes the size only, what is open stays open: lyrics on the
+     * screen go on in big letters, and so does a text opened to be read if its song sounds ([readerSounds]).
+     */
+    fun openCar(readerSounds: Boolean = false): BackStack {
+        val text = top == Destination.Lyrics || (top == Destination.LyricsReader && readerSounds)
+        val car = open(Destination.Car)
+        return if (text) car.open(Destination.Lyrics) else car
+    }
+
+    /** Lyrics closed in the car are closed everywhere: they do not come back on the way out. */
+    fun showCarText(on: Boolean): BackStack =
+        if (on) open(Destination.Lyrics) else BackStack(entries - Destination.Lyrics)
+
+    fun leaveCar(): BackStack {
+        if (!inCar) return this
+        val under = BackStack(entries.takeWhile { it != Destination.Car })
+        return if (carText) under.open(Destination.Lyrics) else under
+    }
+
     private val Destination.isLyricsPage get() = this == Destination.Lyrics || this == Destination.LyricsReader
 
     fun back(): BackStack = if (entries.isEmpty()) this else BackStack(entries.dropLast(1))

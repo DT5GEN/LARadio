@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import androidx.test.core.app.ApplicationProvider
 import app.smradio.data.Genre
+import app.smradio.ui.nav.BackStack
 import app.smradio.ui.nav.Destination
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -147,9 +148,12 @@ class ClockEverywhereTest {
     @Test @Config(qualifiers = "w320dp-h640dp-mdpi") fun `a narrow screen without a camera, big letters`() = nothingUnder(null, 1.3f)
 
     @Test fun `the car screen and the side keep their own clocks`() {
-        assertTrue(clockShown(landscape = false, top = null))
-        for (d in listOf(Destination.Settings, Destination.Lyrics, Destination.Forecast, Destination.CarRecordings)) assertTrue("$d", clockShown(landscape = false, top = d))
-        assertFalse(clockShown(landscape = false, top = Destination.Car))
-        assertFalse(clockShown(landscape = true, top = Destination.Settings))
+        val home = BackStack()
+        assertTrue(clockShown(landscape = false, home))
+        for (d in listOf(Destination.Settings, Destination.Lyrics, Destination.Forecast)) assertTrue("$d", clockShown(landscape = false, home.open(d)))
+        assertTrue(clockShown(landscape = false, home.openCar().open(Destination.CarRecordings)))
+        assertFalse(clockShown(landscape = false, home.openCar()))
+        assertFalse("with the lyrics too", clockShown(landscape = false, home.openCar().showCarText(true)))
+        assertFalse(clockShown(landscape = true, home.open(Destination.Settings)))
     }
 }
