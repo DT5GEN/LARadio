@@ -8,6 +8,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import app.smradio.data.Catalog
 import app.smradio.lyrics.RecordingMatch
+import app.smradio.lyrics.Song
 import app.smradio.playback.OtherAudio
 import app.smradio.skins.AppIcon
 import app.smradio.playback.rec.RecPlayState
@@ -56,6 +57,8 @@ internal class RootState(
     val openOfficial: (String?) -> Unit,
     val deleteRecording: (Recording) -> Unit,
     val openCar: () -> Unit,
+    /** is the text opened to be read of the song that sounds now */
+    val readerSounds: (Song?) -> Boolean,
 ) {
     val open: (Destination) -> Unit = m.nav::open
     val back: () -> Unit = m.nav::back
@@ -259,6 +262,7 @@ private fun LyricsReaderSection(s: RootState) {
         aiReady = aiConfig.profiles.isNotEmpty(), onAddKey = { s.open(Destination.AiServices) },
         onEngine = m.translation::setEngine,
         onHintShown = m.translation::hintShown,
+        onCar = s.openCar.takeIf { s.readerSounds(o.song) },
     )
 }
 

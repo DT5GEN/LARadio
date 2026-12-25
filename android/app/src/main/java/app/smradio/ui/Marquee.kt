@@ -23,6 +23,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -94,12 +95,10 @@ fun MarqueeText(
         }
     }
     Box(modifier.clipToBounds().onSizeChanged { boxW = it.width }) {
-        Text(
+        SignText(
             text,
             color = color,
-            fontSize = fontSize,
-            fontFamily = fontFamily,
-            fontWeight = fontWeight,
+            style = TextStyle(fontSize = fontSize, fontFamily = fontFamily, fontWeight = fontWeight),
             maxLines = 1,
             softWrap = false,
             overflow = TextOverflow.Clip,

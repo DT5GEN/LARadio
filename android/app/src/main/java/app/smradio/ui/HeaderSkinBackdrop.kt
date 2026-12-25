@@ -63,6 +63,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.smradio.skins.CollageLayout
@@ -268,7 +269,7 @@ internal fun PhotoViewer(
                     shown.video?.let { videoLayer(it) { on -> playing = on } }
                 }
                 Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(seen?.let { "▶ " + it.clip.caption } ?: shown.photo.photo.caption, color = PolaroidInk, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                    SignText(seen?.let { "▶ " + it.clip.caption } ?: shown.photo.photo.caption, color = PolaroidInk, style = TextStyle(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 15.sp), modifier = Modifier.weight(1f))
                     val on = shown.photo.photo.title in liked
                     Text(
                         if (on) "♥" else "♡", color = if (on) LikeRed else PolaroidInk, fontSize = 28.sp,

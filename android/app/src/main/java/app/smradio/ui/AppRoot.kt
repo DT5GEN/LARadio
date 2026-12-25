@@ -136,8 +136,9 @@ fun AppRoot(
     val open: (Destination) -> Unit = navVm::open
 
     // open lyrics go on in the car, a text opened to be read too if it is of the song that sounds
+    val readerSounds: (Song?) -> Boolean = { NowPlaying.sounds(it, lyricsState.song.takeIf { lyricsReady }) }
     val openCar: () -> Unit = {
-        navVm.openCar(readerSounds = NowPlaying.sounds(savedLyricsVm.opened.value?.song, lyricsState.song.takeIf { lyricsReady }))
+        navVm.openCar(readerSounds = readerSounds(savedLyricsVm.opened.value?.song))
         DebugLog.i("UI", if (navVm.stack.value.carText) "машина: открыта с текстом" else "машина: открыта со станциями")
     }
     val leaveCar: () -> Unit = {
@@ -202,7 +203,7 @@ fun AppRoot(
         m = m, nav = nav, landscape = landscape, catalog = catalog, region = region, onRegion = onRegion,
         selectedIds = selectedIds, favorites = favorites, ui = ui, recordings = recordings, recPlay = recPlay,
         recShuffle = recShuffle, weather = weather, openOfficial = openOfficial, deleteRecording = deleteRecording,
-        openCar = openCar,
+        openCar = openCar, readerSounds = readerSounds,
     )
     val looks = HiddenLooks(segments, onSegments, boost, onBoost, palette, onPalette)
     val sound = OtherAudioChoice(otherAudio, onOtherAudio, afterMusic, onAfterMusic)
@@ -231,6 +232,7 @@ fun AppRoot(
                     songNow = songNow,
                     position = songPosition,
                     playing = songPlaying,
+                    onCar = openCar,
                 )
             }
         }

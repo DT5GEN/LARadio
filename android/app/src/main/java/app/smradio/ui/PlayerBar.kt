@@ -152,9 +152,9 @@ internal fun MiniPlayer(
                     modifier = Modifier.fillMaxWidth(), sequence = lines, slot = 1,
                 )
             }
-            PlayerButton("⏮", onPrev)
+            PlayerButton(PlayerIcon.PREVIOUS, onPrev)
             PlayButton(ui, onToggle, onGoLive, onPowerOff, held)
-            PlayerButton("⏭", onNext)
+            PlayerButton(PlayerIcon.NEXT, onNext)
         }
         if (ui.failed) {
             Text(
@@ -282,7 +282,7 @@ private fun StatChip(label: String, value: String, number: String? = null) {
 internal fun clock(sec: Int) = "%d:%02d".format(sec / 60, sec % 60)
 
 @Composable
-internal fun PlayerButton(label: String, onClick: () -> Unit, big: Boolean = false, onLongClick: (() -> Unit)? = null) {
+internal fun PlayerButton(icon: PlayerIcon, onClick: () -> Unit, big: Boolean = false, onLongClick: (() -> Unit)? = null) {
     Box(
         Modifier
             .size(if (big) 52.dp else 44.dp)
@@ -291,7 +291,7 @@ internal fun PlayerButton(label: String, onClick: () -> Unit, big: Boolean = fal
             .then(if (onLongClick != null) Modifier.tapOrHold(onLongClick, onTap = onClick) else Modifier.clickable(onClick = onClick)),
         contentAlignment = Alignment.Center,
     ) {
-        Text(label, color = if (big) Bg else TextMain, fontSize = if (big) 22.sp else 20.sp)
+        PlayerSign(icon, if (big) Bg else TextMain, if (big) 22.sp else 20.sp)
     }
 }
 
@@ -328,7 +328,7 @@ internal fun PlayButton(ui: PlayerUi, onToggle: () -> Unit, onGoLive: (() -> Uni
     if (!ui.off) {
         val off = onPowerOff?.let { switchOff -> { switchOff(); held.step = PlayHeld.Step.OFF } }
         val isBehind by rememberUpdatedState(behind(ui))
-        val label = if (ui.isPlaying || ui.buffering || ui.reconnecting || ui.offline) "⏸" else "▶"
+        val icon = if (ui.isPlaying || ui.buffering || ui.reconnecting || ui.offline) PlayerIcon.PAUSE else PlayerIcon.PLAY
         Box(
             Modifier.size(52.dp).clip(CircleShape).background(Lit)
                 .then(if (onGoLive != null) Modifier.tapOrHold(
@@ -338,7 +338,7 @@ internal fun PlayButton(ui: PlayerUi, onToggle: () -> Unit, onGoLive: (() -> Uni
                 ) else Modifier.clickable(onClick = onToggle)),
             contentAlignment = Alignment.Center,
         ) {
-            Text(label, color = Bg, fontSize = 22.sp)
+            PlayerSign(icon, Bg, 22.sp)
         }
         return
     }

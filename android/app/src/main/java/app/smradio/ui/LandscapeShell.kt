@@ -85,9 +85,9 @@ internal fun LandscapeShell(
                     SideButton(T.SETTINGS, onSettings)
                 }
                 Row(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 2.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-                    PlayerButton("⏮", onPrev)
+                    PlayerButton(PlayerIcon.PREVIOUS, onPrev)
                     PlayButton(ui, onToggle, onGoLive, onPowerOff, held)
-                    PlayerButton("⏭", onNext)
+                    PlayerButton(PlayerIcon.NEXT, onNext)
                 }
             }
         }

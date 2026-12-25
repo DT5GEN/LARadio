@@ -271,9 +271,9 @@ fun RecordingsScreen(
                     Text(clock(play.durMs / 1000), color = Muted, fontFamily = FontFamily.Monospace, fontSize = 12.sp)
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-                    PlayerButton("⏮", onPrev)
-                    PlayerButton(if (play.playing) "⏸" else "▶", onToggle, big = true)
-                    PlayerButton("⏭", onNext)
+                    PlayerButton(PlayerIcon.PREVIOUS, onPrev)
+                    PlayerButton(if (play.playing) PlayerIcon.PAUSE else PlayerIcon.PLAY, onToggle, big = true)
+                    PlayerButton(PlayerIcon.NEXT, onNext)
                 }
             }
         }

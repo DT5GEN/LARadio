@@ -142,9 +142,9 @@ fun CarScreen(
                     }
                     // playback at the bottom, next to the status line, under the thumb
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-                        CarButton("⏮", 56, onPrev)
-                        CarButton(if (playing) "⏸" else "▶", 72, onToggle, filled = true, onLongClick = onGoLive)
-                        CarButton("⏭", 56, onNext)
+                        CarButton(PlayerIcon.PREVIOUS, 56, onPrev)
+                        CarButton(if (playing) PlayerIcon.PAUSE else PlayerIcon.PLAY, 72, onToggle, filled = true, onLongClick = onGoLive)
+                        CarButton(PlayerIcon.NEXT, 56, onNext)
                     }
                 }
             }
@@ -201,9 +201,9 @@ fun CarScreen(
                 Text(stringResource(R.string.car_pick_station), color = Muted, fontSize = 18.sp)
             }
             Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-                CarButton("⏮", 80, onPrev)
-                CarButton(if (playing) "⏸" else "▶", 96, onToggle, filled = true, onLongClick = onGoLive)
-                CarButton("⏭", 80, onNext)
+                CarButton(PlayerIcon.PREVIOUS, 80, onPrev)
+                CarButton(if (playing) PlayerIcon.PAUSE else PlayerIcon.PLAY, 96, onToggle, filled = true, onLongClick = onGoLive)
+                CarButton(PlayerIcon.NEXT, 80, onNext)
             }
         }
     }
@@ -293,12 +293,12 @@ private fun CarRow(freq: String, title: String, accent: Color, active: Boolean, 
 }
 
 @Composable
-private fun CarButton(label: String, sizeDp: Int, onClick: () -> Unit, filled: Boolean = false, onLongClick: (() -> Unit)? = null) {
+private fun CarButton(icon: PlayerIcon, sizeDp: Int, onClick: () -> Unit, filled: Boolean = false, onLongClick: (() -> Unit)? = null) {
     Box(
         Modifier.size(sizeDp.dp).clip(CircleShape).background(if (filled) Lit else Panel2)
             .then(if (onLongClick != null) Modifier.tapOrHold(onLongClick, onTap = onClick) else Modifier.clickable(onClick = onClick)),
         contentAlignment = Alignment.Center,
     ) {
-        Text(label, color = if (filled) Bg else TextMain, fontSize = (sizeDp / 2.4).sp)
+        PlayerSign(icon, if (filled) Bg else TextMain, (sizeDp / 2.4).sp)
     }
 }

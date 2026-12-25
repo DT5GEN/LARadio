@@ -28,6 +28,7 @@ internal fun NowLyricsPage(
     songNow: () -> Song?,
     position: () -> Long?,
     playing: () -> Boolean,
+    onCar: () -> Unit,
 ) {
     val lyricsState by m.lyrics.state.collectAsState()
     val lyricsOffset by m.lyrics.offsetMs.collectAsState()
@@ -76,6 +77,7 @@ internal fun NowLyricsPage(
         onNoteClose = m.notes::close,
         onNotesSeen = { lyricsState.song?.let { m.notes.check(it, translation.language) } },
         tap = m.lyrics.tap(radio = playingRec == null),
+        onCar = onCar,
     )
 }
 
