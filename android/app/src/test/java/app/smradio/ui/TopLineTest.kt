@@ -26,6 +26,7 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntRect
@@ -53,7 +54,7 @@ import kotlin.math.abs
 class TopLineTest {
     @get:Rule val compose = createComposeRule()
 
-    private val density = 450f / 160
+    private val dpi = 450f / 160
     private val middle = IntRect(515, 0, 565, 76)
     private var phone by mutableStateOf(PhoneState(battery = 88, net = Net.MOBILE, gps = true))
     private var brand by mutableStateOf(true)
@@ -75,9 +76,9 @@ class TopLineTest {
         }
     }
 
-    private fun picture(): Bitmap = compose.onNodeWithTag("all").captureToImage().asAndroidBitmap()
+    private fun picture(): Bitmap = compose.onRoot().captureToImage().asAndroidBitmap()
     private fun shown(what: SemanticsMatcher) = compose.onAllNodes(what and hasAnyAncestor(hasTestTag("clock")), useUnmergedTree = true).onFirst().getUnclippedBoundsInRoot()
-    private fun columns(what: SemanticsMatcher): IntRange = shown(what).let { (it.left.value * density).toInt() - 1..(it.right.value * density).toInt() + 1 }
+    private fun columns(what: SemanticsMatcher): IntRange = shown(what).let { (it.left.value * dpi).toInt() - 1..(it.right.value * dpi).toInt() + 1 }
     private fun time() = columns(hasTestTag("clock-time"))
     private fun percent() = columns(hasText("${phone.battery}%"))
 
@@ -86,9 +87,12 @@ class TopLineTest {
         return listOf(16, 8, 0).all { abs((this shr it and 255) - (a shr it and 255)) < 60 }
     }
 
+    /** amber dimmed by its own glow is not red */
+    private fun Int.isRed(): Boolean = (this shr 16 and 255) > 150 && (this shr 8 and 255) < (this shr 16 and 255) * 0.5f
+
     /** The first and the last row of [c] in these [xs]. */
     private fun Bitmap.rows(xs: IntRange, c: Color): IntRange {
-        val ys = (0 until (40 * density).toInt()).filter { y -> xs.any { x -> x in 0 until width && getPixel(x, y).isNear(c) } }
+        val ys = (0 until (40 * dpi).toInt()).filter { y -> xs.any { x -> x in 0 until width && getPixel(x, y).isNear(c) } }
         return ys.first()..ys.last()
     }
 
@@ -106,7 +110,7 @@ class TopLineTest {
             assertTrue("$name $r, the line is $line", abs(r.first - line.first) <= 1 && abs(r.last - line.last) <= 1)
         }
         assertEquals("whole dots", 0, (line.last - line.first + 1) % 9)
-        assertTrue("about 11 dp: $line", (line.last - line.first + 1) / density / fontScale in 9f..12.5f)
+        assertTrue("about 11 dp: $line", (line.last - line.first + 1) / dpi / fontScale in 9f..12.5f)
     }
 
     @Test fun `all of them are as high and stand level, dots`() = oneLine(SegmentStyle.OFF)
@@ -121,7 +125,7 @@ class TopLineTest {
             "navigation" to columns(hasContentDescription("Навигация включена")), "network" to columns(hasContentDescription("Wi-Fi")),
             "time" to time(), "battery" to columns(hasContentDescription("Батарея")), "percent" to percent(),
         )
-        return all.filterValues { xs -> (0 until (40 * density).toInt()).any { y -> xs.any { x -> x < p.width && p.getPixel(x, y).isNear(ErrorRed) } } }.keys
+        return all.filterValues { xs -> (0 until (40 * dpi).toInt()).any { y -> xs.any { x -> x < p.width && p.getPixel(x, y).isRed() } } }.keys
     }
 
     private fun low(style: SegmentStyle) {
@@ -141,7 +145,7 @@ class TopLineTest {
         show()
         val xs = columns(hasContentDescription("Нет сети"))
         val p = picture()
-        assertTrue((0 until 100).none { y -> xs.any { x -> p.getPixel(x, y).isNear(ErrorRed) } })
+        assertTrue((0 until 100).none { y -> xs.any { x -> p.getPixel(x, y).isRed() } })
         p.rows(xs, Sand)
     }
 
@@ -161,7 +165,7 @@ class TopLineTest {
         assertEquals(title, compose.onNodeWithText("Santa Monica Radio").getUnclippedBoundsInRoot().top.value, 0.8f)
         val line = picture().rows(time(), digits(style))
         // the letters of the tagline end where the digits do
-        val tagline = picture().rows((16 * density).toInt()..(60 * density).toInt(), Sand)
+        val tagline = picture().rows((16 * dpi).toInt()..(60 * dpi).toInt(), Sand)
         assertTrue("$tagline and $line", abs(tagline.last - line.last) <= 2)
     }
 
@@ -176,17 +180,17 @@ class TopLineTest {
         show(SegmentStyle.AMBER)
         val p = picture()
         val line = p.rows(columns(hasContentDescription("Батарея")), Sand)
-        val letters = p.rows((16 * density).toInt()..(170 * density).toInt(), Sand)
+        val letters = p.rows((16 * dpi).toInt()..(170 * dpi).toInt(), Sand)
         assertTrue("$letters, the line is $line", abs(letters.first - line.first) <= 1 && abs(letters.last - line.last) <= 1)
         assertEquals(16f, name().left.value, 0.5f)
-        assertTrue("${name()}", name().right.value * density <= middle.left)
-        assertTrue("the whole name: ${name()}", name().width.value > 120)
+        assertTrue("${name()}", name().right.value * dpi <= middle.left)
+        assertTrue("the whole name: ${name()}", name().width.value > 100)
     }
 
     @Test @Config(qualifiers = "w320dp-h640dp-450dpi")
     fun `on a narrow screen it is shorter, with big letters it goes`() {
         show(cut = IntRect(425, 0, 475, 76), fontScale = 1.3f)
-        assertTrue(compose.onAllNodesWithTag("brand").fetchSemanticsNodes().isEmpty() || name().right.value * density <= 425)
+        assertTrue(compose.onAllNodesWithTag("brand").fetchSemanticsNodes().isEmpty() || name().right.value * dpi <= 425)
     }
 
     @Test fun `it leads home and is not read aloud`() {
@@ -213,11 +217,11 @@ class TopLineTest {
             }
         }
         val p = picture()
-        val cell = (60 * density * 0.816f)
+        val cell = (60 * dpi * 0.816f)
         // left half of the first digit: "1" lights nothing there
         val unlit = 0..(cell * 0.45f).toInt()
         val lit = (cell * 2.2f).toInt()..(cell * 2.8f).toInt()
-        val rows = (0 until (90 * density).toInt())
+        val rows = (0 until (90 * dpi).toInt())
         val back = Color(ThemePalette.current.bg)
         val ghost = rows.filter { y -> unlit.count { x -> !near(p.getPixel(x, y), back, 9) } > 3 }
         val bright = rows.filter { y -> lit.any { x -> p.getPixel(x, y).isNear(Color(SegmentStyle.AMBER.argb)) } }

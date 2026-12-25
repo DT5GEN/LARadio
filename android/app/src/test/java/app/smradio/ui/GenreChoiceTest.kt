@@ -80,7 +80,8 @@ class GenreChoiceTest {
         show()
         assertTrue(title().getUnclippedBoundsInRoot().height >= 48.dp)
         open()
-        val rows = (1..12).map { compose.onNodeWithText("Жанр $it").getUnclippedBoundsInRoot() }
+        // the title in the line has the same name: the one in the list is the last
+        val rows = (1..12).map { compose.onAllNodesWithText("Жанр $it").onLast().getUnclippedBoundsInRoot() }
         for ((a, b) in rows.zipWithNext()) assertTrue("$a over $b", a.bottom <= b.top)
         compose.onNodeWithText("Пустой").assertDoesNotExist()
         compose.onNodeWithText("30").assertIsDisplayed()

@@ -102,8 +102,11 @@ class ClockEverywhereTest {
         show()
         assertEquals(4f, battery.top.value, 0.5f)
         assertEquals(384f - 16, battery.right.value, 0.5f)
-        assertTrue("the tagline is level with it", kotlin.math.abs((box("LIVE").bottom - battery.bottom).value) < 3)
+        assertTrue("the tagline is level with it", level(box("LIVE")))
     }
+
+    /** it ends in the box of the clock; the pixels are looked at in [TopLineTest] */
+    private fun level(t: DpRect) = t.bottom <= clock.bottom + 1.dp && t.bottom > clock.top + (clock.bottom - clock.top) * 0.6f
 
     private fun tagline(fontScale: Float, cut: IntRect? = middle): DpRect {
         show(fontScale, cut)
@@ -111,7 +114,7 @@ class ClockEverywhereTest {
         assertFalse("$t under the clock $clock", t.meets(clock))
         if (cut != null) assertFalse("$t under the camera $cut", t.meets(cut))
         assertTrue("one line: $t", t.height < 13.dp * fontScale * 1.6f)
-        assertTrue("level with the clock", kotlin.math.abs((t.bottom - battery.bottom).value) < 6)
+        assertTrue("level with the clock", level(t))
         return t
     }
 
