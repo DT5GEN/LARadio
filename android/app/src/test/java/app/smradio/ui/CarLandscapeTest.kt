@@ -69,7 +69,7 @@ class CarLandscapeTest {
         compose.setContent { Car(ui) }
     }
 
-    private fun box(text: String): DpRect = compose.onNodeWithText(text, substring = true).getUnclippedBoundsInRoot()
+    private fun box(text: String): DpRect = compose.onNode(labelled(text, substring = true)).getUnclippedBoundsInRoot()
     private val clock: SemanticsNodeInteraction get() = compose.onNodeWithTag("landscape-clock", useUnmergedTree = true)
     private val weather: DpRect get() = compose.onNodeWithTag("weather", useUnmergedTree = true).getUnclippedBoundsInRoot()
     private val root: DpRect get() = compose.onRoot().getUnclippedBoundsInRoot()

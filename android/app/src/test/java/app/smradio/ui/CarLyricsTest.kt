@@ -74,7 +74,7 @@ class CarLyricsTest {
 
     private fun run(ms: Int) = repeat(ms / 16) { compose.mainClock.advanceTimeByFrame(); compose.waitForIdle() }
     private fun open() { compose.onNodeWithText("♪ ТЕКСТ").performClick(); run(1_500) }
-    private fun box(t: String): DpRect = compose.onNodeWithText(t, useUnmergedTree = true).getUnclippedBoundsInRoot()
+    private fun box(t: String): DpRect = compose.onNode(labelled(t), useUnmergedTree = true).getUnclippedBoundsInRoot()
     private fun gone(t: String) = compose.onNodeWithText(t).assertDoesNotExist()
 
     @Test fun `the button is there only when a text is found`() {

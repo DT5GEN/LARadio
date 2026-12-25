@@ -81,7 +81,7 @@ class LandscapeHomeTest {
     }
 
     /** A tile, a row or a button: the clickable node that carries the text. */
-    private fun box(text: String): DpRect = compose.onNodeWithText(text, substring = true).getUnclippedBoundsInRoot()
+    private fun box(text: String): DpRect = compose.onNode(labelled(text, substring = true)).getUnclippedBoundsInRoot()
     /** The text itself. */
     private fun text(text: String): DpRect = compose.onNodeWithText(text, useUnmergedTree = true).getUnclippedBoundsInRoot()
     private val DpRect.center get() = (left + right) / 2

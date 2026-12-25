@@ -1,7 +1,6 @@
 package app.smradio.ui
 
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
 import app.smradio.playback.rec.RecPlayState
@@ -41,7 +40,7 @@ class MiniPlayerTest {
         )
     }
 
-    private fun nodes(text: String) = compose.onAllNodesWithText(text, substring = true, useUnmergedTree = true)
+    private fun nodes(text: String) = compose.onAllNodes(labelled(text, substring = true), useUnmergedTree = true)
     private fun has(text: String) = nodes(text).fetchSemanticsNodes().isNotEmpty()
     private fun tap(text: String) = nodes(text).onFirst().performClick()
 
