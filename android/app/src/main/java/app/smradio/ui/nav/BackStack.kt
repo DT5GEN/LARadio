@@ -28,6 +28,8 @@ sealed interface Destination {
     data object Forecast : Destination
     /** hidden: a hand-set weather for the glass */
     data object WeatherTest : Destination
+    /** any country of the world by the globe and the drum, from the list in the address line */
+    data object Globe : Destination
 }
 
 /**
@@ -127,6 +129,7 @@ data class BackStack(val entries: List<Destination> = emptyList()) {
             Destination.Eq, Destination.Settings, Destination.Recordings, Destination.Schedule, Destination.Countries,
             Destination.Log, Destination.Proxy, Destination.CountryRules, Destination.Car, Destination.CarRecordings,
             Destination.Lyrics, Destination.SavedLyrics, Destination.LyricsReader, Destination.AiServices, Destination.Forecast, Destination.WeatherTest,
+            Destination.Globe,
         ).associateBy { it.toString().lowercase() }
 
         private fun token(d: Destination): String = when (d) {

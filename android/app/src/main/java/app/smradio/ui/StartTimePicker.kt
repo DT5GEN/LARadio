@@ -6,7 +6,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,31 +16,23 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.smradio.R
-import kotlinx.coroutines.flow.distinctUntilChanged
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -89,15 +80,15 @@ internal fun StartTimeOverlay(startMs: Long, onDone: (Long) -> Unit, onDismiss: 
                         .border(BorderStroke(1.dp, Lit.copy(alpha = 0.45f)), RoundedCornerShape(6.dp)),
                 )
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Drum(days.size, day, wraps = false, onValue = { day = it }, modifier = Modifier.weight(1f)) { value, chosen ->
+                    Drum(days.size, day, ROW, wraps = false, onValue = { day = it }, modifier = Modifier.weight(1f)) { value, chosen ->
                         Text(
                             dayLabel.format(Date(days[value])), color = if (chosen) Sand else TextMain,
                             fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1,
                         )
                     }
-                    Drum(24, hour, wraps = true, onValue = { hour = it }, modifier = Modifier.width(DIGITS_DRUM)) { value, chosen -> DrumDigits(value, chosen) }
+                    Drum(24, hour, ROW, wraps = true, onValue = { hour = it }, modifier = Modifier.width(DIGITS_DRUM)) { value, chosen -> DrumDigits(value, chosen) }
                     Segments(":", DIGITS_SIZE, Sand, SegmentStyle.Light(ghost = 0f, glow = 0f), Modifier.width(14.dp))
-                    Drum(60, minute, wraps = true, onValue = { minute = it }, modifier = Modifier.width(DIGITS_DRUM)) { value, chosen -> DrumDigits(value, chosen) }
+                    Drum(60, minute, ROW, wraps = true, onValue = { minute = it }, modifier = Modifier.width(DIGITS_DRUM)) { value, chosen -> DrumDigits(value, chosen) }
                     Spacer(Modifier.width(8.dp))
                 }
                 // the drum turns away into the dark at the top and the bottom
@@ -119,61 +110,6 @@ internal fun StartTimeOverlay(startMs: Long, onDone: (Long) -> Unit, onDismiss: 
 @Composable
 private fun DrumDigits(value: Int, chosen: Boolean) =
     Segments("%02d".format(value), DIGITS_SIZE, if (chosen) Sand else TextMain, SegmentStyle.Light(ghost = 0.08f, glow = 0f))
-
-/**
- * One drum: a list that snaps to rows; each row is drawn smaller, dimmer and tilted the further it is from the
- * window ([DrumMath.look]), so the numbers seem printed on a turning cylinder.
- */
-@Composable
-private fun Drum(
-    count: Int,
-    value: Int,
-    wraps: Boolean,
-    onValue: (Int) -> Unit,
-    modifier: Modifier,
-    label: @Composable (value: Int, chosen: Boolean) -> Unit,
-) {
-    val state = rememberLazyListState(initialFirstVisibleItemIndex = DrumMath.firstFor(value, count, wraps))
-    val rowPx = with(LocalDensity.current) { ROW.roundToPx() }
-    val density = LocalDensity.current.density
-    LaunchedEffect(state, count, wraps) {
-        snapshotFlow { DrumMath.centeredRow(state.firstVisibleItemIndex, state.firstVisibleItemScrollOffset, rowPx) }
-            .distinctUntilChanged()
-            .collect { onValue(DrumMath.valueOf(it, count, wraps)) }
-    }
-    LazyColumn(
-        state = state,
-        flingBehavior = rememberSnapFlingBehavior(lazyListState = state),
-        modifier = modifier.height(ROW * DrumMath.VISIBLE),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        items(DrumMath.rows(count, wraps)) { row ->
-            val inRange = wraps || row - DrumMath.PADS in 0 until count
-            Box(
-                Modifier.height(ROW).fillMaxWidth().graphicsLayer {
-                    // read while drawing, not while composing: turning the drum does not recompose the rows
-                    val look = DrumMath.look(distanceOf(state, row))
-                    scaleX = look.scale
-                    scaleY = look.scale
-                    alpha = look.alpha
-                    rotationX = look.rotationX
-                    cameraDistance = 6f * density
-                },
-                contentAlignment = Alignment.Center,
-            ) {
-                if (inRange) label(DrumMath.valueOf(row, count, wraps), DrumMath.valueOf(row, count, wraps) == value)
-            }
-        }
-    }
-}
-
-/** Rows between [row] and the middle of the window (negative above); far away when it is not on screen. */
-private fun distanceOf(state: LazyListState, row: Int): Float {
-    val info = state.layoutInfo
-    val item = info.visibleItemsInfo.firstOrNull { it.index == row } ?: return DrumMath.VISIBLE.toFloat()
-    val center = (info.viewportStartOffset + info.viewportEndOffset) / 2f
-    return (item.offset + item.size / 2f - center) / item.size
-}
 
 @Composable
 private fun DialogButton(text: String, lit: Boolean, modifier: Modifier, onClick: () -> Unit) {

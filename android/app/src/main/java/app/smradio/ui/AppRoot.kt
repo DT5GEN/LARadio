@@ -175,6 +175,10 @@ fun AppRoot(
         ForecastScreen(weather, onBack = back)
         return
     }
+    if (nav.top == Destination.Globe) {
+        GlobeScreen(region.regionId, landscape, onBack = back) { id -> back(); if (id != region.regionId) onCountry(id) }
+        return
+    }
     if (nav.top == Destination.CarRecordings) {
         RecordingsScreen(
             recs = recordings, genres = catalog.genres, play = recPlay, landscape = landscape,

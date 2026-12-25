@@ -21,12 +21,12 @@ object DrumMath {
     /** how far a row has turned for each row it is away from the window */
     const val DEG_PER_ROW = 32f
 
-    /** [distance]: rows from the middle of the window, negative above. */
-    fun look(distance: Float): DrumLook {
+    /** [distance]: rows from the middle of the window, negative above; [fade] and [shrink]: how much a row loses for each of them. */
+    fun look(distance: Float, fade: Float = 0.55f, shrink: Float = 0.16f): DrumLook {
         val d = abs(distance)
         return DrumLook(
-            scale = 1f - 0.16f * minOf(d, 2f),
-            alpha = (1f - 0.55f * d).coerceIn(0f, 1f),
+            scale = 1f - shrink * minOf(d, 2f),
+            alpha = (1f - fade * d).coerceIn(0f, 1f),
             // the top of the drum turns away from the viewer, the bottom towards the floor
             rotationX = -(distance * DEG_PER_ROW).coerceIn(-85f, 85f),
         )

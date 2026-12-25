@@ -21,7 +21,7 @@
     <string name="path_guest">в гостях</string>
     <string name="path_add">ДОБАВИТЬ В МОИ ТРИ</string>
     <string name="path_other">ДРУГАЯ СТРАНА…</string>
-    <string name="path_all_title">Открыть страну</string>
+    <string name="globe_choose">ВЫБРАТЬ СТРАНУ</string>
     <string name="path_search">Найти страну</string>
     <string name="path_not_found">Такой страны нет в списке.</string>
     <string name="path_replace_title">Какую страну заменить?</string>

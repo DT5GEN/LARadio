@@ -259,16 +259,14 @@ internal data class CountryRow(val region: Region, val hasGenre: Boolean, val ch
 /**
  * The address of the stations: the country with its list. [onCountry]: a country is chosen, one of the listener's or a
  * guest; [onAdd]: the guest joins the three in the place of the second one (null: there is room); [onGenre]: another genre
- * of the same country takes the place of the open one.
+ * of the same country takes the place of the open one; [onOther]: all the countries of the world.
  */
 @Composable
-internal fun rememberCountryPath(catalog: Catalog, view: RegionView, genre: String?, onHome: () -> Unit, onCountry: (String) -> Unit, onAdd: (String, String?) -> Unit, onGenre: (String) -> Unit = {}): ScreenPath {
+internal fun rememberCountryPath(catalog: Catalog, view: RegionView, genre: String?, onHome: () -> Unit, onCountry: (String) -> Unit, onAdd: (String, String?) -> Unit, onGenre: (String) -> Unit = {}, onOther: () -> Unit = {}): ScreenPath {
     var list by rememberTurnSaved("path.list") { false }
     var genres by rememberTurnSaved("path.genres") { false }
-    var all by rememberTurnSaved("path.all") { false }
     var replace by rememberTurnSaved("path.replace") { false }
     val current = view.current ?: return ScreenPath(onHome, emptyList())
-    if (all) AllCountriesDialog(view.tabs.map { it.id }, onDismiss = { all = false }) { all = false; onCountry(it) }
     val guest = view.guest
     if (replace && guest != null) ReplaceDialog(view.tabs, nameOf(guest), onDismiss = { replace = false }) { replace = false; onAdd(guest.id, it) }
     val genreName = catalog.genres.find { it.id == genre }?.nameRu?.lowercase()
@@ -281,7 +279,7 @@ internal fun rememberCountryPath(catalog: Catalog, view: RegionView, genre: Stri
                     CountryRow.of(catalog, view, genre), genreName, onDismiss = { list = false },
                     onPick = { list = false; if (it != view.regionId) onCountry(it) },
                     onAdd = { list = false; if (view.tabs.size < CountryTabs.MAX) onAdd(guest!!.id, null) else replace = true },
-                    onOther = { list = false; all = true },
+                    onOther = { list = false; onOther() },
                 )
             },
         ),
@@ -356,32 +354,6 @@ private class Under(private val gap: Int) : PopupPositionProvider {
     override fun calculatePosition(anchorBounds: IntRect, windowSize: IntSize, layoutDirection: LayoutDirection, popupContentSize: IntSize) = IntOffset(
         anchorBounds.left.coerceAtMost(windowSize.width - popupContentSize.width - gap).coerceAtLeast(0),
         (anchorBounds.bottom - gap).coerceAtMost(windowSize.height - popupContentSize.height).coerceAtLeast(0),
-    )
-}
-
-/** All the countries with a search: the one pressed opens as a guest, nothing is ticked. */
-@Composable
-private fun AllCountriesDialog(mine: List<String>, onDismiss: () -> Unit, onPick: (String) -> Unit) {
-    val typed = rememberTurnSavedObject("path.search", TextFieldState.Saver) { TextFieldState() }
-    val found = AllCountries.find(typed.text.toString())
-    RetroDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.path_all_title), color = TextMain, fontSize = 16.sp) },
-        text = {
-            Column {
-                RetroField(typed, stringResource(R.string.path_search), Modifier.fillMaxWidth())
-                if (found.isEmpty()) Text(stringResource(R.string.path_not_found), color = Muted, fontSize = 14.sp, modifier = Modifier.padding(top = 14.dp))
-                LazyColumn(Modifier.heightIn(max = 420.dp).padding(top = 6.dp)) {
-                    items(found, key = { it.id }) { e ->
-                        Row(Modifier.fillMaxWidth().clickable { onPick(e.id) }.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text("${e.flag} ${e.name}", color = if (e.id in mine) Lit else TextMain, fontSize = 15.sp)
-                        }
-                    }
-                }
-            }
-        },
-        confirmButton = {},
-        dismissButton = { DialogCancel(onDismiss) },
     )
 }
 
