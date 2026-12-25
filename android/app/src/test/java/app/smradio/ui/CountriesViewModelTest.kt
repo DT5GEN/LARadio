@@ -71,6 +71,18 @@ class CountriesViewModelTest {
         assertEquals(listOf("ru", "es"), stations.synced)
     }
 
+    @Test fun `a guest becomes one of the three in the place the listener named, the others stay`() {
+        start(listOf("ru", "la", "es"))
+        var done = 0
+        vm.addToMine("fr", instead = null) { done++ }
+        assertEquals("nothing named, nothing changed", listOf("ru", "la", "es"), selection.selectedRegions.value)
+        assertEquals("" to 0, selection.region to done)
+        vm.addToMine("fr", instead = "la") { done++ }
+        assertEquals(listOf("ru", "fr", "es"), selection.selectedRegions.value)
+        assertEquals("fr" to 1, selection.region to done)
+        assertTrue("downloaded", "fr" in stations.synced)
+    }
+
     @Test fun `opening a tab without stations tries the download again`() {
         stations.failWith = "no network"
         start(app.smradio.data.DEFAULT_REGIONS)

@@ -102,14 +102,15 @@ class HeaderFitTest {
         assertEquals("a camera below the line neither", 0, look(178, 163, 149, 134, 112, 103, 93, 84, cuts = listOf(Cut(183, 21, 201, 40))))
     }
 
-    @Test fun `the clock steps aside from a camera in its corner, and is short when there is no room`() {
-        fun spot(cuts: List<Cut>, width: Int = 384, full: Int = 117) = ClockSpot.place(width = width, margin = 16, gap = 4, cuts = cuts, height = 21, full = full, short = 78)
-        assertEquals(ClockSpot(left = 251, full = true), spot(emptyList()))
-        assertEquals(ClockSpot(left = 251, full = true), spot(listOf(camera)))
-        assertEquals(ClockSpot(left = 219, full = true), spot(listOf(Cut(340, 0, 370, 27))))
-        assertEquals("a hole at the left is not in the way", ClockSpot(left = 251, full = true), spot(listOf(Cut(20, 0, 50, 27))))
-        // 320 dp wide with big letters: the whole line would lie under the camera
+    @Test fun `the clock steps aside from a camera in its corner, and gives up its signs one by one when there is no room`() {
+        fun spot(cuts: List<Cut>, width: Int = 384, looks: List<Int> = listOf(153, 120, 95)) = ClockSpot.place(width = width, margin = 16, gap = 4, cuts = cuts, height = 21, looks = looks)
+        assertEquals(ClockSpot(left = 215, look = 0), spot(emptyList()))
+        assertEquals(ClockSpot(left = 215, look = 0), spot(listOf(camera)))
+        assertEquals(ClockSpot(left = 193, look = 0), spot(listOf(Cut(350, 0, 370, 27))))
+        assertEquals("a hole at the left is not in the way", ClockSpot(left = 215, look = 0), spot(listOf(Cut(20, 0, 50, 27))))
         val middle = listOf(Cut(151, 0, 169, 27))
-        assertEquals(ClockSpot(left = 226, full = false), spot(middle, width = 320, full = 152))
+        assertEquals("without the percent", ClockSpot(left = 184, look = 1), spot(middle, width = 320))
+        assertEquals("and without the satellite", ClockSpot(left = 194, look = 2), spot(middle, width = 320, looks = listOf(170, 140, 110)))
+        assertEquals("the least stays whatever happens", ClockSpot(left = 154, look = 2), spot(middle, width = 320, looks = listOf(190, 170, 150)))
     }
 }
