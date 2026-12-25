@@ -129,7 +129,7 @@ private fun BoardLine(glyph: Glyph?, text: String, button: String?, off: Boolean
     Row(Modifier.heightIn(min = 52.dp).padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Box(Modifier.width(30.dp), contentAlignment = Alignment.CenterStart) {
             if (glyph != null) GlyphIcon(glyph, 18.dp, if (off) Muted else Sand, name = null)
-            if (battery != null) Dots({ Glyph.battery(battery.cells()) }, 15.dp, battery.color)
+            if (battery != null) Dots({ Glyph.battery(battery.cells()) }, 15.dp, battery.batteryColor)
         }
         Text(text, color = TextMain, fontFamily = FontFamily.Monospace, fontSize = 13.sp, lineHeight = 17.sp)
     }

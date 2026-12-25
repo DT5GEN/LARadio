@@ -26,7 +26,14 @@ internal enum class Glyph(val rows: List<String>) {
         listOf("#####.....##", "#.#.#.....##", ".###...##.##", "..#....##.##", "..#....##.##", "..#.##.##.##", "..#.##.##.##", "..#.##.##.##", "..#.##.##.##"),
     ),
     NO_NET(crossed(WIFI_ROWS)),
-    SATELLITE(listOf("#.#.....#.#", "###.###.###", "###########", "###.###.###", "#.#.###.#.#", ".....#.....", "..#..#..#..", "...#####...")),
+    /** its dots are half as big as those of the others: [DotsHigh] draws it exactly as high as they are */
+    SATELLITE(
+        listOf(
+            ".#####.............", "#####.#............", "####.###...........", ".##.####...........", "..######...........", "...########........", "....#..#####.......",
+            ".......######......", "......######.......", ".......#####..#....", "...#....########...", "#..#.......######..", "##.##......####.##.", ".#..###....###.####",
+            ".##.........#.#####", "..##.........#####.", "...####.......###..",
+        ),
+    ),
     RADIO(
         listOf(
             "...............##", "..............##.", "..#########..##..", "..#.......#.##...", "#################", "#...#.#.#.#.#...#",
@@ -59,20 +66,29 @@ private fun crossed(rows: List<String>): List<String> = rows.mapIndexed { y, row
 /** [rows] of dots about [height] high: the dots are whole pixels, so the lines are even. [rows] is read while drawing. */
 @Composable
 internal fun Dots(rows: () -> List<String>, height: Dp, color: Color, modifier: Modifier = Modifier) {
+    val n = Snapshot.withoutReadObservation { rows().size }
+    DotsHigh(rows, with(LocalDensity.current) { (height.toPx() / n).roundToInt().coerceAtLeast(1) } * n, color, modifier)
+}
+
+/** [rows] of dots exactly [high] pixels high; every dot begins where the one before it ends. */
+@Composable
+internal fun DotsHigh(rows: () -> List<String>, high: Int, color: Color, modifier: Modifier = Modifier) {
     // not read here: on the charger only the drawing changes
     val first = Snapshot.withoutReadObservation { rows() }
-    val d = LocalDensity.current
-    val dot = with(d) { (height.toPx() / first.size).roundToInt().coerceAtLeast(1) }
-    val size = with(d) { Modifier.size((dot * first[0].length).toDp(), (dot * first.size).toDp()) }
-    Spacer(modifier.then(size).drawBehind { dots(rows(), dot.toFloat(), color) })
+    val size = with(LocalDensity.current) { Modifier.size(edge(first[0].length, first.size, high).toDp(), high.toDp()) }
+    Spacer(modifier.then(size).drawBehind { dots(rows(), high, color) })
 }
+
+/** Where the dot [i] begins when [rows] of them are [high] pixels. */
+private fun edge(i: Int, rows: Int, high: Int): Int = (i * high / rows.toFloat()).roundToInt()
 
 /** The sign with its [name] for reading aloud. */
 @Composable
 internal fun GlyphIcon(glyph: Glyph, height: Dp, color: Color, name: String?, modifier: Modifier = Modifier) =
     Dots({ glyph.rows }, height, color, if (name == null) modifier else modifier.semantics { contentDescription = name })
 
-private fun DrawScope.dots(rows: List<String>, dot: Float, color: Color) {
+private fun DrawScope.dots(rows: List<String>, high: Int, color: Color) {
+    fun at(i: Int) = edge(i, rows.size, high).toFloat()
     val half = color.copy(alpha = 0.5f)
     val dim = color.copy(alpha = 0.25f)
     for ((y, row) in rows.withIndex()) {
@@ -82,8 +98,27 @@ private fun DrawScope.dots(rows: List<String>, dot: Float, color: Color) {
             var end = x + 1
             while (end < row.length && row[end] == c) end++
             // a run of dots is one piece: no seams between them
-            if (c != '.') drawRect(if (c == '#') color else if (c == 'h') half else dim, Offset(x * dot, y * dot), Size((end - x) * dot, dot))
+            if (c != '.') drawRect(if (c == '#') color else if (c == 'h') half else dim, Offset(at(x), at(y)), Size(at(end) - at(x), at(y + 1) - at(y)))
             x = end
         }
+    }
+}
+
+/** The digits of the line of the clock by dots, nine rows high like its signs. */
+internal object DotDigits {
+    val PERCENT = listOf("##...#", "##...#", "....#.", "....#.", "...#..", "..#...", "..#...", ".#..##", ".#..##")
+    private val COLON = listOf(".", ".", "#", ".", ".", ".", "#", ".", ".")
+    private val DIGITS = listOf(
+        ".###. #...# #...# #...# #...# #...# #...# #...# .###.", "..#.. .##.. ..#.. ..#.. ..#.. ..#.. ..#.. ..#.. .###.",
+        ".###. #...# ....# ....# ...#. ..#.. .#... #.... #####", ".###. #...# ....# ....# ..##. ....# ....# #...# .###.",
+        "...#. ..##. .#.#. #..#. #..#. ##### ...#. ...#. ...#.", "##### #.... #.... ####. ....# ....# ....# #...# .###.",
+        ".###. #...# #.... #.... ####. #...# #...# #...# .###.", "##### ....# ....# ...#. ...#. ..#.. ..#.. .#... .#...",
+        ".###. #...# #...# #...# .###. #...# #...# #...# .###.", ".###. #...# #...# #...# .#### ....# ....# #...# .###.",
+    ).map { it.split(' ') }
+
+    /** [text] of digits (of any script), a colon and a percent sign; a dot of room between them. */
+    fun rows(text: String): List<String> {
+        val signs = text.mapNotNull { c -> if (c == ':') COLON else if (c == '%') PERCENT else c.digitToIntOrNull()?.let { DIGITS[it] } }
+        return List(PERCENT.size) { y -> signs.joinToString(".") { it[y] } }
     }
 }

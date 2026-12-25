@@ -16,6 +16,8 @@
     <string name="path_country_say" formatted="true">Страна: %1$s, сменить</string>
     <string name="path_country_guest_say" formatted="true">Страна: %1$s, в гостях, сменить</string>
     <string name="path_list">Список стран</string>
+    <string name="path_genre_say" formatted="true">Жанр: %1$s, сменить</string>
+    <string name="path_genres">Список жанров</string>
     <string name="path_guest">в гостях</string>
     <string name="path_add">ДОБАВИТЬ В МОИ ТРИ</string>
     <string name="path_other">ДРУГАЯ СТРАНА…</string>

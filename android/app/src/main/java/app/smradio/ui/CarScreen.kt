@@ -169,7 +169,7 @@ fun CarScreen(
         return
     }
 
-    Column(Modifier.fillMaxSize().background(Color.Black).topInset().navigationBarsPadding()) {
+    Column(Modifier.fillMaxSize().background(Color.Black).topInsetUnderClock().navigationBarsPadding()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             CarTextButton(stringResource(R.string.car_exit), onExit)
             Spacer(Modifier.weight(1f))

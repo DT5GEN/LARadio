@@ -80,8 +80,8 @@ internal fun ScreenHeader(
 ) {
     val path = LocalScreenPath.current
     if (path != null && start == null) return AddressLine(path, title, color, modifier, within, end)
-    // choosing takes the line of the address, at the same height
-    val addressed = path != null
+    // choosing takes the line of the address, at the same height; so does every line under the name of the radio
+    val addressed = path != null || LocalClockPlace.current.brand
     val begin: @Composable () -> Unit = start ?: { BackLabel(back, onBack) }
     val measurer = rememberTextMeasurer()
     // the font of the theme, the same one the title is measured with

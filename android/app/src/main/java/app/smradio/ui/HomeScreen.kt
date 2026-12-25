@@ -25,6 +25,7 @@ import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -318,7 +319,8 @@ internal fun GenreScreen(
     Column(Modifier.fillMaxSize()) {
         val addressed = LocalScreenPath.current != null
         if (!landscape || addressed) ScreenHeader(genre.nameRu, onBack, color = parseColor(genre.color))
-        LazyColumn(
+        // another genre chosen in the line begins from its first station
+        key(genre.id) { LazyColumn(
             modifier = Modifier.weight(1f).fillMaxWidth(),
             contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 16.dp, end = 16.dp, top = if (landscape) 8.dp else 0.dp, bottom = 8.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -329,7 +331,7 @@ internal fun GenreScreen(
             items(stations, key = { it.id }) { station ->
                 StationRow(station, station.id == currentId, station.id in favorites, { onPlay(station, stations) }, { onFavorite(station.id) }, { onOfficial(station.id) })
             }
-        }
+        } }
     }
 }
 

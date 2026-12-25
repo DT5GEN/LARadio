@@ -190,7 +190,7 @@ private fun ClockDigits(now: ClockAndBattery, high: Dp, wide: Dp) {
     Box(Modifier.height(high).testTag("landscape-clock"), contentAlignment = Alignment.Center) {
         SegmentNumber(now.time, size, big = true) {
             Text(
-                now.time, color = now.color, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = size, lineHeight = size, maxLines = 1,
+                now.time, color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = size, lineHeight = size, maxLines = 1,
                 softWrap = false, modifier = Modifier.wrapContentHeight(unbounded = true),
             )
         }

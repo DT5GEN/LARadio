@@ -22,6 +22,7 @@ class NavViewModel(private val handle: SavedStateHandle) : ViewModel() {
     fun showCarText(on: Boolean) = set(_stack.value.showCarText(on))
     fun leaveCar() = set(_stack.value.leaveCar())
     fun withoutGenres() = set(_stack.value.withoutGenres())
+    fun changeGenre(id: String) = set(_stack.value.changeGenre(id))
     fun home() = set(_stack.value.home())
     fun goTo(d: Destination) = set(_stack.value.goTo(d))
     fun openGuest(id: String) = set(_stack.value.openGuest(id))

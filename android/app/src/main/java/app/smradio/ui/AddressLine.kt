@@ -1,6 +1,7 @@
 package app.smradio.ui
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -8,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.displayCutout
@@ -41,6 +43,9 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -62,7 +67,10 @@ import app.smradio.data.Region
 import app.smradio.debug.DebugLog
 
 /** The way to the open screen: the radio (home), then [crumbs]. Every part is pressed and leads there. */
-internal class ScreenPath(val onHome: () -> Unit, val crumbs: List<Crumb>)
+internal class ScreenPath(val onHome: () -> Unit, val crumbs: List<Crumb>, val choice: TitleChoice? = null)
+
+/** The last part, the title, may be changed in place too: [menu] is the list under it. */
+internal class TitleChoice(val open: Boolean, val onOpen: () -> Unit, val menu: @Composable () -> Unit)
 
 /** null: the screen has no address (the lyrics, the screens over the car one), its top line has "back". */
 internal val LocalScreenPath = compositionLocalOf<ScreenPath?> { null }
@@ -82,9 +90,10 @@ internal object PathFit {
 
     /**
      * [start]: the radio; [crumbs]: the widths of the parts with the marks before them; [short]: the width of the last
-     * one as a flag, null: it cannot be shorter; [titles] from the biggest size to the smallest; [end]: what stands at the right.
+     * one as a flag, null: it cannot be shorter; [titles] from the biggest size to the smallest; [end]: what stands at the right;
+     * [tail]: what of the title is never cut, the mark of its list.
      */
-    fun fit(width: Int, start: Int, crumbs: List<Int>, short: Int?, titles: List<Int>, end: Int): Fit {
+    fun fit(width: Int, start: Int, crumbs: List<Int>, short: Int?, titles: List<Int>, end: Int, tail: Int = 0): Fit {
         val small = titles.lastIndex
         fun parts(short: Int?, hidden: Int = 0) = (if (short == null) crumbs else crumbs.dropLast(1) + short).drop(hidden).sum()
         for (below in if (end > 0) listOf(false, true) else listOf(false)) {
@@ -100,7 +109,8 @@ internal object PathFit {
             val size = titles.indexOfFirst { it <= left }
             if (size >= 0) return Fit(short != null, size, hidden, left, end > 0)
         }
-        val hidden = if (short == null) crumbs.size else (crumbs.size - 1).coerceAtLeast(0)
+        val most = if (short == null) crumbs.size else (crumbs.size - 1).coerceAtLeast(0)
+        val hidden = if (room - parts(short, most) < tail) crumbs.size else most
         return Fit(short != null, small, hidden, (room - parts(short, hidden)).coerceAtLeast(0), end > 0)
     }
 
@@ -115,6 +125,7 @@ internal object PathFit {
 @Composable
 internal fun AddressLine(path: ScreenPath, title: String, color: Color, modifier: Modifier = Modifier, within: Crumb.Screen? = null, end: (@Composable () -> Unit)? = null) {
     val crumbs = path.crumbs + listOfNotNull(within)
+    val choice = path.choice
     val measurer = rememberTextMeasurer()
     val font = LocalTextStyle.current
     val small = font.merge(CRUMB)
@@ -129,6 +140,7 @@ internal fun AddressLine(path: ScreenPath, title: String, color: Color, modifier
         val mark = wide(MARK, small) + 2 * MARK_PAD.roundToPx()
         fun country(c: Crumb.Country, short: Boolean) =
             mark + 2 * CRUMB_PAD.roundToPx() + (if (c.region.id == "la") LA_FLAG.roundToPx() else wide(c.region.flag, small)) + FLAG_GAP.roundToPx() + wide(countryName(c, short), small)
+        val tail = wide("▾", small.merge(CHOICE)) + (CHOICE_GAP + CRUMB_PAD).roundToPx()
         val home = subcompose("home") { HomePart(path.onHome) }.map { it.measure(free) }
         val startW = SIDE.roundToPx() + home.maxOf { it.width }
         val right = if (end == null) emptyList() else {
@@ -139,8 +151,8 @@ internal fun AddressLine(path: ScreenPath, title: String, color: Color, modifier
             width = limits.maxWidth, start = startW,
             crumbs = crumbs.map { if (it is Crumb.Country) country(it, short = false) else mark + 2 * CRUMB_PAD.roundToPx() + wide((it as Crumb.Screen).name.uppercase(), small) },
             short = (last as? Crumb.Country)?.let { country(it, short = true) },
-            titles = TITLES.map { if (title.isEmpty()) 0 else mark + CRUMB_PAD.roundToPx() + wide(title, font.title(it)) },
-            end = right.maxOfOrNull { it.width } ?: 0,
+            titles = TITLES.map { if (title.isEmpty()) 0 else mark + CRUMB_PAD.roundToPx() + wide(title, font.title(it)) + if (choice == null) 0 else tail },
+            end = right.maxOfOrNull { it.width } ?: 0, tail = if (choice == null || title.isEmpty()) 0 else mark + CRUMB_PAD.roundToPx() + tail,
         )
         val top = if (landscape) 0 else PathFit.top(statusBar, clock.box?.bottom ?: 0, cameraBottom, SLACK.roundToPx())
         var x = startW
@@ -151,7 +163,8 @@ internal fun AddressLine(path: ScreenPath, title: String, color: Color, modifier
         val name = if (title.isEmpty()) emptyList() else subcompose("title") {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Mark(small)
-                Text(title, color = color, style = font.title(TITLES[fit.size]), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = CRUMB_PAD))
+                val name: @Composable (Modifier) -> Unit = { Text(title, color = color, style = font.title(TITLES[fit.size]), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, modifier = it) }
+                if (choice == null) name(Modifier.padding(start = CRUMB_PAD)) else ChosenTitle(title, color, small, choice, name)
             }
         }.map { it.measure(Constraints(maxWidth = fit.titleRoom)) }
         val line = maxOf(LINE.roundToPx(), (home + parts.flatMap { it.second } + name + right).maxOf { it.height })
@@ -204,7 +217,25 @@ private fun CrumbPart(crumb: Crumb, style: TextStyle, short: Boolean) = Row(vert
     }
 }
 
-private fun countryName(c: Crumb.Country, short: Boolean): String = (if (short) "" else c.name + " ") + if (c.open) "▴" else "▾"
+private fun countryName(c: Crumb.Country, short: Boolean): String = (if (short) "" else c.name + " ") + mark(c.open)
+
+/** of a part with a list under it */
+private fun mark(open: Boolean) = if (open) "▴" else "▾"
+
+/** The title with the list under it: pressed and held as the country; its [name] is cut on a narrow screen, the mark never. */
+@Composable
+private fun ChosenTitle(title: String, color: Color, style: TextStyle, choice: TitleChoice, name: @Composable (Modifier) -> Unit) = Box {
+    val say = stringResource(R.string.path_genre_say, title)
+    Row(
+        Modifier.clip(RoundedCornerShape(10.dp)).tapOrHold(onHold = choice.onOpen, holdLabel = R.string.path_genres, onTap = choice.onOpen).heightIn(min = LINE)
+            .semantics { contentDescription = say; role = Role.Button }.padding(horizontal = CRUMB_PAD),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        name(Modifier.weight(1f, fill = false).clearAndSetSemantics { text = AnnotatedString(title) })
+        Text(mark(choice.open), color = color, style = style.merge(CHOICE), maxLines = 1, softWrap = false, modifier = Modifier.padding(start = CHOICE_GAP))
+    }
+    choice.menu()
+}
 
 /** as on the tabs of the home screen */
 @Composable
@@ -227,11 +258,13 @@ internal data class CountryRow(val region: Region, val hasGenre: Boolean, val ch
 
 /**
  * The address of the stations: the country with its list. [onCountry]: a country is chosen, one of the listener's or a
- * guest; [onAdd]: the guest joins the three in the place of the second one (null: there is room).
+ * guest; [onAdd]: the guest joins the three in the place of the second one (null: there is room); [onGenre]: another genre
+ * of the same country takes the place of the open one.
  */
 @Composable
-internal fun rememberCountryPath(catalog: Catalog, view: RegionView, genre: String?, onHome: () -> Unit, onCountry: (String) -> Unit, onAdd: (String, String?) -> Unit): ScreenPath {
+internal fun rememberCountryPath(catalog: Catalog, view: RegionView, genre: String?, onHome: () -> Unit, onCountry: (String) -> Unit, onAdd: (String, String?) -> Unit, onGenre: (String) -> Unit = {}): ScreenPath {
     var list by rememberTurnSaved("path.list") { false }
+    var genres by rememberTurnSaved("path.genres") { false }
     var all by rememberTurnSaved("path.all") { false }
     var replace by rememberTurnSaved("path.replace") { false }
     val current = view.current ?: return ScreenPath(onHome, emptyList())
@@ -252,35 +285,64 @@ internal fun rememberCountryPath(catalog: Catalog, view: RegionView, genre: Stri
                 )
             },
         ),
+        choice = if (genre == null) null else TitleChoice(genres, { genres = true; DebugLog.i("UI", "адрес: список жанров") }) {
+            if (genres) GenreMenu(view.catalog, genre, onDismiss = { genres = false }) { genres = false; if (it != genre) onGenre(it) }
+        },
     )
 }
 
+/** The genres of the country as on the home screen, and how many stations each has. */
 @Composable
-private fun CountryMenu(rows: List<CountryRow>, genre: String?, onDismiss: () -> Unit, onPick: (String) -> Unit, onAdd: () -> Unit, onOther: () -> Unit) {
+private fun GenreMenu(catalog: Catalog, chosen: String, onDismiss: () -> Unit, onPick: (String) -> Unit) {
+    val rows = catalog.genres.sortedBy { it.order }
+    val at = with(LocalDensity.current) { (MENU_ROW * (rows.indexOfFirst { it.id == chosen } - 2)).roundToPx().coerceAtLeast(0) }
+    MenuWindow(onDismiss, rememberScrollState(at)) { style ->
+        for (g in rows) {
+            val on = g.id == chosen
+            MenuRow(on, { onPick(g.id) }) {
+                Text(g.nameRu, color = if (on) Bg else TextMain, style = style, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal, maxLines = 1)
+                Spacer(Modifier.weight(1f))
+                Text("${catalog.stations.count { g.id in it.genres }}", color = if (on) Bg else Muted, style = style, maxLines = 1, modifier = Modifier.padding(start = 20.dp))
+            }
+        }
+    }
+}
+
+/** The list under a part of the line; longer than the screen it scrolls. */
+@Composable
+private fun MenuWindow(onDismiss: () -> Unit, scroll: ScrollState = rememberScrollState(), rows: @Composable (TextStyle) -> Unit) {
     val gap = with(LocalDensity.current) { 4.dp.roundToPx() }
     Popup(popupPositionProvider = Under(gap), onDismissRequest = onDismiss, properties = PopupProperties(focusable = true)) {
         val shape = RoundedCornerShape(14.dp)
         val style = LocalTextStyle.current.merge(TextStyle(fontFamily = FontFamily.Monospace, fontSize = 15.sp))
-        Column(Modifier.width(IntrinsicSize.Max).clip(shape).background(Panel).border(BorderStroke(1.dp, Lit), shape).verticalScroll(rememberScrollState()).padding(8.dp)) {
-            for (r in rows) {
-                Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(if (r.chosen) Lit else Panel).clickable { onPick(r.region.id) }.heightIn(min = 48.dp).padding(horizontal = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Flag(r.region, style)
-                    Text(
-                        nameOf(r.region) + if (r.hasGenre && genre != null) " · $genre" else "", color = if (r.chosen) Bg else TextMain, style = style,
-                        fontWeight = if (r.chosen) FontWeight.Bold else FontWeight.Normal, maxLines = 1, modifier = Modifier.padding(start = 8.dp),
-                    )
-                    if (r.guest) {
-                        Spacer(Modifier.weight(1f))
-                        Text(stringResource(R.string.path_guest), color = if (r.chosen) Bg else Muted, style = style, fontSize = 12.sp, maxLines = 1, modifier = Modifier.padding(start = 12.dp))
-                    }
+        Column(Modifier.width(IntrinsicSize.Max).clip(shape).background(Panel).border(BorderStroke(1.dp, Lit), shape).verticalScroll(scroll).padding(8.dp)) { rows(style) }
+    }
+}
+
+@Composable
+private fun MenuRow(chosen: Boolean, onClick: () -> Unit, content: @Composable RowScope.() -> Unit) = Row(
+    Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(if (chosen) Lit else Panel).clickable(onClick = onClick).heightIn(min = MENU_ROW).padding(horizontal = 12.dp),
+    verticalAlignment = Alignment.CenterVertically, content = content,
+)
+
+@Composable
+private fun CountryMenu(rows: List<CountryRow>, genre: String?, onDismiss: () -> Unit, onPick: (String) -> Unit, onAdd: () -> Unit, onOther: () -> Unit) {
+    MenuWindow(onDismiss) { style ->
+        for (r in rows) {
+            MenuRow(r.chosen, { onPick(r.region.id) }) {
+                Flag(r.region, style)
+                Text(
+                    nameOf(r.region) + if (r.hasGenre && genre != null) " · $genre" else "", color = if (r.chosen) Bg else TextMain, style = style,
+                    fontWeight = if (r.chosen) FontWeight.Bold else FontWeight.Normal, maxLines = 1, modifier = Modifier.padding(start = 8.dp),
+                )
+                if (r.guest) {
+                    Spacer(Modifier.weight(1f))
+                    Text(stringResource(R.string.path_guest), color = if (r.chosen) Bg else Muted, style = style, fontSize = 12.sp, maxLines = 1, modifier = Modifier.padding(start = 12.dp))
                 }
-                if (r.guest) MenuAction(stringResource(R.string.path_add), Lit, style, onAdd)
             }
-            MenuAction(stringResource(R.string.path_other), Sand, style, onOther)
+            if (r.guest) MenuAction(stringResource(R.string.path_add), Lit, style, onAdd)
         }
+        MenuAction(stringResource(R.string.path_other), Sand, style, onOther)
     }
 }
 
@@ -357,6 +419,10 @@ private val SIDE_END = 12.dp
 private val MARK_PAD = 2.dp
 private val CRUMB_PAD = 4.dp
 private val FLAG_GAP = 5.dp
+private val CHOICE_GAP = 8.dp
+/** the mark of the list under the title: bigger than that of the country, as the title is */
+private val CHOICE = TextStyle(fontSize = 17.sp)
+private val MENU_ROW = 48.dp
 private val LA_FLAG = 24.dp
 /** the letters of the line are not higher than 28 dp of its 48 */
 internal val SLACK = 8.dp

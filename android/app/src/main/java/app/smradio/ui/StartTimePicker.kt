@@ -96,7 +96,7 @@ internal fun StartTimeOverlay(startMs: Long, onDone: (Long) -> Unit, onDismiss: 
                         )
                     }
                     Drum(24, hour, wraps = true, onValue = { hour = it }, modifier = Modifier.width(DIGITS_DRUM)) { value, chosen -> DrumDigits(value, chosen) }
-                    Text(":", color = Sand, fontFamily = Dseg7, fontSize = DIGITS_SIZE, modifier = Modifier.width(14.dp))
+                    Segments(":", DIGITS_SIZE, Sand, SegmentStyle.Light(ghost = 0f, glow = 0f), Modifier.width(14.dp))
                     Drum(60, minute, wraps = true, onValue = { minute = it }, modifier = Modifier.width(DIGITS_DRUM)) { value, chosen -> DrumDigits(value, chosen) }
                     Spacer(Modifier.width(8.dp))
                 }
@@ -117,13 +117,8 @@ internal fun StartTimeOverlay(startMs: Long, onDone: (Long) -> Unit, onDismiss: 
 
 /** Two digits as on the frequency display: DSEG7 with the unlit "88" faintly behind. */
 @Composable
-private fun DrumDigits(value: Int, chosen: Boolean) {
-    val color = if (chosen) Sand else TextMain
-    Box {
-        Text("88", color = color.copy(alpha = 0.08f), fontFamily = Dseg7, fontSize = DIGITS_SIZE, maxLines = 1)
-        Text("%02d".format(value), color = color, fontFamily = Dseg7, fontSize = DIGITS_SIZE, maxLines = 1)
-    }
-}
+private fun DrumDigits(value: Int, chosen: Boolean) =
+    Segments("%02d".format(value), DIGITS_SIZE, if (chosen) Sand else TextMain, SegmentStyle.Light(ghost = 0.08f, glow = 0f))
 
 /**
  * One drum: a list that snaps to rows; each row is drawn smaller, dimmer and tilted the further it is from the

@@ -87,6 +87,12 @@ data class BackStack(val entries: List<Destination> = emptyList()) {
 
     fun withoutGenres(): BackStack = BackStack(entries.filterNot { it is Destination.Genre })
 
+    /** Another genre in the place of the open one: back leads where it led before. */
+    fun changeGenre(id: String): BackStack {
+        val at = entries.indexOfLast { it is Destination.Genre }
+        return if (at < 0) this else BackStack(entries.toMutableList().also { it[at] = Destination.Genre(id) })
+    }
+
     /** The guest country goes under the open genre: back leads to its genres, then home. */
     fun openGuest(id: String): BackStack {
         val rest = leaveGuest().entries

@@ -76,3 +76,17 @@ internal data class ClockSpot(val left: Int, val look: Int) {
         }
     }
 }
+
+/** Where the name of the radio stands at the left of the line of the clock, in pixels; [look]: 0 the whole one, 1 the short one. */
+internal data class BrandSpot(val left: Int, val look: Int) {
+    companion object {
+        /** From the left [margin], or right of a camera in that corner, up to the next camera or the [clock]; null: none of the [widths] fits. */
+        fun place(margin: Int, gap: Int, clock: Int, cuts: List<HeaderFit.Cut>, height: Int, widths: List<Int>): BrandSpot? {
+            val holes = cuts.filter { it.top < height }
+            val left = holes.filter { it.left < margin + gap }.maxOfOrNull { maxOf(margin, it.right + gap) } ?: margin
+            val right = minOf(clock, holes.filter { it.left >= margin + gap }.minOfOrNull { it.left } ?: clock) - gap
+            val look = widths.indexOfFirst { left + it <= right }
+            return if (look < 0) null else BrandSpot(left, look)
+        }
+    }
+}

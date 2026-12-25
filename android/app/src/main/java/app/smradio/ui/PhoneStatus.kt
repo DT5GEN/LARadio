@@ -93,7 +93,9 @@ internal object BatteryCells {
 internal class ClockAndBattery(val time: String, val phone: PhoneState, private val step: () -> Int? = { null }) {
     val battery: Int? get() = phone.battery
     val low: Boolean get() = battery.let { it != null && it < 15 }
-    val color get() = if (low) ErrorRed else Sand
+
+    /** of the battery sign and its percent only: the others have nothing to do with the charge */
+    val batteryColor get() = if (low) ErrorRed else Sand
 
     /** read while drawing: on the charger only the sign is drawn again */
     fun cells(): Int = BatteryCells.shown(battery ?: 0, phone.charging, step())
@@ -195,11 +197,11 @@ internal fun BatterySign(now: ClockAndBattery, height: Dp, gap: Dp, percent: Tex
     val charge = now.battery ?: return
     val name = stringResource(if (now.phone.charging) R.string.sign_battery_charging else R.string.sign_battery)
     Row(modifier.testTag("battery"), verticalAlignment = Alignment.CenterVertically) {
-        Dots({ Glyph.battery(now.cells()) }, height, now.color, Modifier.semantics { contentDescription = name })
+        Dots({ Glyph.battery(now.cells()) }, height, now.batteryColor, Modifier.semantics { contentDescription = name })
         if (percent != null) Percent(charge, now, percent, Modifier.padding(start = gap))
     }
 }
 
 @Composable
 internal fun Percent(charge: Int, now: ClockAndBattery, size: TextUnit, modifier: Modifier = Modifier) =
-    Text("$charge%", color = now.color, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = size, maxLines = 1, softWrap = false, modifier = modifier)
+    Text("$charge%", color = now.batteryColor, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = size, maxLines = 1, softWrap = false, modifier = modifier)
