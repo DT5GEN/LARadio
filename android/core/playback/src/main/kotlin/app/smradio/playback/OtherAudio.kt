@@ -92,14 +92,15 @@ class OtherAudio {
 
     /**
      * The listener pressed play: from now on the radio is his choice. Nothing waits to resume it, and the [others]
-     * sounds that are there already are no reason to pause or to play quieter.
+     * sounds that are there already are no reason to pause or to play quieter, nor is the [recording] that goes on.
      */
-    fun onUserPlay(others: Int) {
+    fun onUserPlay(others: Int, recording: Boolean = this.recording) {
         forget()
         bounces = 0
         resumedAt = null
         accepted = others
-        if (micPausedAt != null) { micPausedAt = null; micOverridden = true }
+        micPausedAt = null
+        if (recording) micOverridden = true
     }
 
     /** The listener pressed pause while the radio waited: now the pause is his own. */
@@ -110,14 +111,18 @@ class OtherAudio {
 
     private var micPausedAt: Long? = null
     private var micOverridden = false
+    /** another app records now */
+    private var recording = false
 
     /**
      * Another app records with the microphone (a Telegram voice message; Telegram does not ask for audio focus, so
      * Android tells the radio nothing). Quieter is not enough — the music would get into the message — so the radio
      * pauses in every mode but [Mode.OFF] and plays again when the recording ends within [RESUME_WITHIN_MS]
-     * (D-128). A radio the listener had paused stays paused; one he starts again during the recording is left alone.
+     * (D-128). A radio the listener had paused stays paused; one he starts during the recording is left alone.
+     * [playing]: it sounds or is about to ([wantsToPlay]) - a recording may begin while the radio reconnects (D-214).
      */
     fun onRecording(mode: Mode, recording: Boolean, playing: Boolean, now: Long): Action {
+        this.recording = recording
         if (!recording) {
             micOverridden = false
             val at = micPausedAt ?: return Action.NONE
@@ -185,6 +190,8 @@ class OtherAudio {
             if (now - since < MUSIC_SILENCE_MS) return restore
         }
         forget()
+        // not into a voice message: the end of the recording brings the radio back
+        if (recording && !micOverridden) { micPausedAt = now; return restore }
         resumedAt = now
         return Action.RESUME
     }
@@ -198,5 +205,13 @@ class OtherAudio {
         /** the focus lost again this soon after the radio came back; so many times in a row end the coming back */
         const val BOUNCE_MS = 3_000L
         const val MAX_BOUNCES = 3
+
+        /**
+         * The radio sounds or is about to: play is asked for and the stream is there, loads ([loaded]) or waits for its
+         * next try ([retrying]). Not a recording that has ended or a dead station, and not a player that Android has
+         * silenced for a while ([suppressed]): Android itself brings that one back.
+         */
+        fun wantsToPlay(playWhenReady: Boolean, suppressed: Boolean, loaded: Boolean, retrying: Boolean): Boolean =
+            playWhenReady && !suppressed && (loaded || retrying)
     }
 }

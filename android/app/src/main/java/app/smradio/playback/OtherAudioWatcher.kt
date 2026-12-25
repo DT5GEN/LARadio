@@ -26,6 +26,8 @@ class OtherAudioWatcher(
     /** what the watcher may do with the player */
     interface Target {
         val isPlaying: Boolean
+        /** it sounds or is about to: loads, reconnects ([OtherAudio.wantsToPlay]) */
+        val wantsToPlay: Boolean
         fun setVolume(v: Float)
         fun pause()
         fun play()
@@ -72,12 +74,16 @@ class OtherAudioWatcher(
         }
     }
 
+    /** how many recordings go on, the app's own not counted; null: the system does not tell */
+    private fun recordings(): Int? =
+        try { audio.activeRecordingConfigurations.size - (if (OwnMic.active) 1 else 0) } catch (_: Throwable) { null }
+
     private fun evaluateMic() {
-        val count = try { audio.activeRecordingConfigurations.size } catch (_: Throwable) { return }
-        val recording = count - (if (OwnMic.active) 1 else 0) > 0
+        val count = recordings() ?: return
+        val recording = count > 0
         if (recording != lastRecording) DebugLog.i("Audio", if (recording) "другое приложение записывает с микрофона (записей: $count)" else "чужая запись с микрофона закончилась")
         lastRecording = recording
-        when (logic.onRecording(mode(), recording, player.isPlaying, SystemClock.elapsedRealtime())) {
+        when (logic.onRecording(mode(), recording, player.wantsToPlay, SystemClock.elapsedRealtime())) {
             OtherAudio.Action.PAUSE -> { DebugLog.i("Audio", "пауза: идёт запись с микрофона (голосовое сообщение)"); player.pause() }
             OtherAudio.Action.RESUME -> { DebugLog.i("Audio", "запись с микрофона закончилась — радио снова играет"); resume() }
             else -> Unit
@@ -104,11 +110,30 @@ class OtherAudioWatcher(
     fun played() {
         if (resuming) return
         if (logic.expecting) DebugLog.i("Audio", "нажато ▶ — радио больше не ждёт конца чужого звука")
-        val others = foreign()?.size ?: return
-        logic.onUserPlay(others)
+        val others = foreign()?.size ?: 0
+        val recording = (recordings() ?: 0) > 0
+        logic.onUserPlay(others, recording)
+        if (recording) DebugLog.i("Audio", "радио включено во время чужой записи с микрофона — эта запись ему не помеха")
         // quieter because of a sound the listener has now agreed to: back to full volume
         player.setVolume(1f)
         if (others > 0) DebugLog.i("Audio", "радио включено при чужом звуке (плееров: $others) — он не помеха, пауза будет только из-за нового")
+    }
+
+    /**
+     * The radio's own sound has come or gone. A recording or a video may have begun while there was nothing to pause:
+     * both are looked at again, the mic at once, the sounds when the list of the system has settled (D-214).
+     */
+    fun soundChanged() {
+        if (player.isPlaying) evaluateMic()
+        handler.removeCallbacks(check)
+        handler.postDelayed(check, SETTLE_MS)
+    }
+
+    /** The app itself starts the player: no press of the listener, a recording that goes on still pauses it. */
+    fun byItself(start: () -> Unit) {
+        val before = resuming
+        resuming = true
+        try { start() } finally { resuming = before }
     }
 
     /** The listener pressed pause. The radio is silent already when it waits, so the player itself reports nothing. */
@@ -131,8 +156,7 @@ class OtherAudioWatcher(
     }
 
     private fun resume() {
-        resuming = true
-        try { player.setVolume(1f); player.play() } finally { resuming = false }
+        byItself { player.setVolume(1f); player.play() }
     }
 
     private fun isMusic(c: AudioPlaybackConfiguration) = c.audioAttributes.contentType == AudioAttributes.CONTENT_TYPE_MUSIC
@@ -165,7 +189,7 @@ class OtherAudioWatcher(
         lastOthers = others
         val m = mode()
         val counted = logic.checkAt != null
-        val action = logic.onChange(m, others, player.isPlaying, SystemClock.elapsedRealtime(), music, afterMusic())
+        val action = logic.onChange(m, others, player.wantsToPlay, SystemClock.elapsedRealtime(), music, afterMusic())
         handler.removeCallbacks(check)
         logic.checkAt?.let {
             if (!counted) DebugLog.i("Audio", "после музыки радио ждёт 5 с тишины")

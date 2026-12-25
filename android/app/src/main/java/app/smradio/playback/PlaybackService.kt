@@ -228,6 +228,7 @@ class PlaybackService : MediaLibraryService() {
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             LiveStats.air.onSound(isPlaying, android.os.SystemClock.elapsedRealtime())
             DebugLog.i("Player", if (isPlaying) "звук идёт: ${nameOf(currentId)} · вывод: ${AudioOutput.describe(this@PlaybackService)}" else "звук остановлен (${stateName(player.playbackState)}, playWhenReady=${player.playWhenReady})")
+            otherAudio.soundChanged()
         }
 
         // The track title is taken from the stream metadata itself: the player's MediaMetadata keeps the station
@@ -346,7 +347,7 @@ class PlaybackService : MediaLibraryService() {
         pausedForNetwork = false
         DebugLog.i("Player", "приложение открыто и сеть есть — продолжаю ${nameOf(currentId)}")
         player.prepare()
-        player.play()
+        otherAudio.byItself { player.play() }
     }
 
     /** the colour of the interface (hidden menu): the cover is drawn in it */
@@ -403,9 +404,22 @@ class PlaybackService : MediaLibraryService() {
             afterMusic = { choice.afterMusic },
             player = object : OtherAudioWatcher.Target {
                 override val isPlaying get() = player.isPlaying
+                override val wantsToPlay get() = OtherAudio.wantsToPlay(
+                    playWhenReady = player.playWhenReady,
+                    suppressed = player.playbackSuppressionReason != Player.PLAYBACK_SUPPRESSION_REASON_NONE,
+                    loaded = player.playbackState == Player.STATE_READY || player.playbackState == Player.STATE_BUFFERING,
+                    retrying = recovery.retrying,
+                )
                 override fun setVolume(v: Float) { player.volume = v }
                 override fun pause() { player.pause() }
-                override fun play() { player.play() }
+                override fun play() {
+                    // paused while it reconnected: the stream is not there, play alone would stay silent
+                    if (player.playbackState == Player.STATE_IDLE && player.mediaItemCount > 0) {
+                        player.prepare()
+                        execute(recovery.onOpened())
+                    }
+                    player.play()
+                }
             },
         )
     }
