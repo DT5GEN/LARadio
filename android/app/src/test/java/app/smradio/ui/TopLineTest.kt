@@ -1,0 +1,229 @@
+package app.smradio.ui
+
+import android.graphics.Bitmap
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.width
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import kotlin.math.abs
+
+/**
+ * The line of the clock is one line: every sign and every number in it begins and ends at the same pixels, whatever the
+ * digits are made of. Looked at in the drawn picture, not in the frames of the elements.
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], application = android.app.Application::class, qualifiers = "w384dp-h832dp-450dpi")
+class TopLineTest {
+    @get:Rule val compose = createComposeRule()
+
+    private val density = 450f / 160
+    private val middle = IntRect(515, 0, 565, 76)
+    private var phone by mutableStateOf(PhoneState(battery = 88, net = Net.MOBILE, gps = true))
+    private var brand by mutableStateOf(true)
+    private var level = 0
+    private val said = mutableListOf<String>()
+
+    // no scan lines and no glow of the theme over the pixels that are measured
+    @Before fun still() { level = CrtFx.level; CrtFx.level = 0 }
+    @After fun back() { CrtFx.level = level }
+
+    private fun show(style: SegmentStyle = SegmentStyle.OFF, fontScale: Float = 1f, cut: IntRect? = middle, home: Boolean = false) {
+        if (home) brand = false
+        compose.setContent {
+            CompositionLocalProvider(
+                LocalDensity provides Density(LocalDensity.current.density, fontScale), LocalSegments provides style, LocalCameraRects provides listOfNotNull(cut), LocalPhoneState provides phone,
+            ) {
+                RetroTheme { Box(Modifier.fillMaxSize().background(Bg).testTag("all")) { WithClock(shown = true, brand = brand, onBrand = { said += "home" }) { if (home) HomeHeader({}, {}, {}) } } }
+            }
+        }
+    }
+
+    private fun picture(): Bitmap = compose.onNodeWithTag("all").captureToImage().asAndroidBitmap()
+    private fun shown(what: SemanticsMatcher) = compose.onAllNodes(what and hasAnyAncestor(hasTestTag("clock")), useUnmergedTree = true).onFirst().getUnclippedBoundsInRoot()
+    private fun columns(what: SemanticsMatcher): IntRange = shown(what).let { (it.left.value * density).toInt() - 1..(it.right.value * density).toInt() + 1 }
+    private fun time() = columns(hasTestTag("clock-time"))
+    private fun percent() = columns(hasText("${phone.battery}%"))
+
+    private fun Int.isNear(c: Color): Boolean {
+        val a = c.toArgb()
+        return listOf(16, 8, 0).all { abs((this shr it and 255) - (a shr it and 255)) < 60 }
+    }
+
+    /** The first and the last row of [c] in these [xs]. */
+    private fun Bitmap.rows(xs: IntRange, c: Color): IntRange {
+        val ys = (0 until (40 * density).toInt()).filter { y -> xs.any { x -> x in 0 until width && getPixel(x, y).isNear(c) } }
+        return ys.first()..ys.last()
+    }
+
+    private fun digits(style: SegmentStyle) = if (style == SegmentStyle.OFF) Sand else Color(style.argb)
+
+    private fun oneLine(style: SegmentStyle, fontScale: Float = 1f) {
+        show(style, fontScale)
+        val p = picture()
+        val rows = mapOf(
+            "navigation" to p.rows(columns(hasContentDescription("Навигация включена")), Sand), "network" to p.rows(columns(hasContentDescription("Мобильная сеть")), Sand),
+            "time" to p.rows(time(), digits(style)), "battery" to p.rows(columns(hasContentDescription("Батарея")), Sand), "percent" to p.rows(percent(), digits(style)),
+        )
+        val line = rows.getValue("battery")
+        for ((name, r) in rows) {
+            assertTrue("$name $r, the line is $line", abs(r.first - line.first) <= 1 && abs(r.last - line.last) <= 1)
+        }
+        assertEquals("whole dots", 0, (line.last - line.first + 1) % 9)
+        assertTrue("about 11 dp: $line", (line.last - line.first + 1) / density / fontScale in 9f..12.5f)
+    }
+
+    @Test fun `all of them are as high and stand level, dots`() = oneLine(SegmentStyle.OFF)
+    @Test fun `all of them are as high and stand level, segments`() = oneLine(SegmentStyle.AMBER)
+    @Test fun `the segments of another colour too`() = oneLine(SegmentStyle.BLUE)
+    @Test fun `with big letters the line grows and stays one line`() = oneLine(SegmentStyle.OFF, 1.3f)
+    @Test fun `with big letters and segments too`() = oneLine(SegmentStyle.AMBER, 1.3f)
+
+    /** Which of the five are drawn in red. */
+    private fun red(p: Bitmap): Set<String> {
+        val all = mapOf(
+            "navigation" to columns(hasContentDescription("Навигация включена")), "network" to columns(hasContentDescription("Wi-Fi")),
+            "time" to time(), "battery" to columns(hasContentDescription("Батарея")), "percent" to percent(),
+        )
+        return all.filterValues { xs -> (0 until (40 * density).toInt()).any { y -> xs.any { x -> x < p.width && p.getPixel(x, y).isNear(ErrorRed) } } }.keys
+    }
+
+    private fun low(style: SegmentStyle) {
+        phone = phone.copy(battery = 9, net = Net.WIFI)
+        show(style)
+        assertEquals(setOf("battery", "percent"), red(picture()))
+        compose.runOnIdle { phone = phone.copy(battery = 87) }
+        compose.waitForIdle()
+        assertEquals(emptySet<String>(), red(picture()))
+    }
+
+    @Test fun `only the battery and its percent get red`() = low(SegmentStyle.OFF)
+    @Test fun `only the battery and its percent get red, segments`() = low(SegmentStyle.AMBER)
+
+    @Test fun `no network is told in amber too`() {
+        phone = phone.copy(net = Net.NONE, battery = 9)
+        show()
+        val xs = columns(hasContentDescription("Нет сети"))
+        val p = picture()
+        assertTrue((0 until 100).none { y -> xs.any { x -> p.getPixel(x, y).isNear(ErrorRed) } })
+        p.rows(xs, Sand)
+    }
+
+    @Test fun `the gaps between the signs are the same`() {
+        show(SegmentStyle.OFF)
+        val p = picture()
+        val at = listOf(hasContentDescription("Навигация включена"), hasContentDescription("Мобильная сеть"), hasTestTag("clock-time"), hasContentDescription("Батарея"), hasText("88%")).map { what ->
+            val xs = columns(what).filter { x -> x < p.width && (0 until 110).any { y -> p.getPixel(x, y).isNear(Sand) } }
+            xs.first()..xs.last()
+        }
+        val gaps = at.zipWithNext { a, b -> b.first - a.last - 1 }
+        assertTrue("$gaps", gaps.max() - gaps.min() <= 3)
+    }
+
+    private fun homeStays(style: SegmentStyle, fontScale: Float, title: Float) {
+        show(style, fontScale, home = true)
+        assertEquals(title, compose.onNodeWithText("Santa Monica Radio").getUnclippedBoundsInRoot().top.value, 0.8f)
+        val line = picture().rows(time(), digits(style))
+        // the letters of the tagline end where the digits do
+        val tagline = picture().rows((16 * density).toInt()..(60 * density).toInt(), Sand)
+        assertTrue("$tagline and $line", abs(tagline.last - line.last) <= 2)
+    }
+
+    @Test fun `the home screen stays where it was`() = homeStays(SegmentStyle.OFF, 1f, 30.6f)
+    @Test fun `the home screen stays where it was, big letters`() = homeStays(SegmentStyle.OFF, 1.3f, 39.1f)
+
+    // --- SANTA MONICA RADIO at the left
+
+    private fun name() = compose.onNodeWithTag("brand").getUnclippedBoundsInRoot()
+
+    @Test fun `the name stands level with the clock and as high, the camera stays free`() {
+        show(SegmentStyle.AMBER)
+        val p = picture()
+        val line = p.rows(columns(hasContentDescription("Батарея")), Sand)
+        val letters = p.rows((16 * density).toInt()..(170 * density).toInt(), Sand)
+        assertTrue("$letters, the line is $line", abs(letters.first - line.first) <= 1 && abs(letters.last - line.last) <= 1)
+        assertEquals(16f, name().left.value, 0.5f)
+        assertTrue("${name()}", name().right.value * density <= middle.left)
+        assertTrue("the whole name: ${name()}", name().width.value > 120)
+    }
+
+    @Test @Config(qualifiers = "w320dp-h640dp-450dpi")
+    fun `on a narrow screen it is shorter, with big letters it goes`() {
+        show(cut = IntRect(425, 0, 475, 76), fontScale = 1.3f)
+        assertTrue(compose.onAllNodesWithTag("brand").fetchSemanticsNodes().isEmpty() || name().right.value * density <= 425)
+    }
+
+    @Test fun `it leads home and is not read aloud`() {
+        show()
+        compose.onNodeWithTag("brand-press").performClick()
+        assertEquals(listOf("home"), said)
+        compose.onNodeWithText("SANTA", substring = true).assertDoesNotExist()
+    }
+
+    @Test fun `the home screen has no second name`() {
+        brand = false
+        show()
+        compose.onNodeWithTag("brand").assertDoesNotExist()
+        compose.onNodeWithTag("brand-press").assertDoesNotExist()
+    }
+
+    // --- the unlit segments
+
+    @Test fun `the unlit eight lies exactly under the lit one, without the light of the theme`() {
+        CrtFx.level = 1
+        compose.setContent {
+            CompositionLocalProvider(LocalSegments provides SegmentStyle.AMBER) {
+                RetroTheme { Box(Modifier.fillMaxSize().background(Bg).testTag("all")) { SegmentNumber("188", 60.sp, Modifier.testTag("number")) {} } }
+            }
+        }
+        val p = picture()
+        val cell = (60 * density * 0.816f)
+        // left half of the first digit: "1" lights nothing there
+        val unlit = 0..(cell * 0.45f).toInt()
+        val lit = (cell * 2.2f).toInt()..(cell * 2.8f).toInt()
+        val rows = (0 until (90 * density).toInt())
+        val back = Color(ThemePalette.current.bg)
+        val ghost = rows.filter { y -> unlit.count { x -> !near(p.getPixel(x, y), back, 9) } > 3 }
+        val bright = rows.filter { y -> lit.any { x -> p.getPixel(x, y).isNear(Color(SegmentStyle.AMBER.argb)) } }
+        assertTrue("${ghost.first()}..${ghost.last()} under ${bright.first()}..${bright.last()}", abs(ghost.first() - bright.first()) <= 2 && abs(ghost.last() - bright.last()) <= 2)
+        for (y in ghost) for (x in unlit) p.getPixel(x, y).let { c -> assertTrue("green at $x, $y", (c shr 8 and 255) <= (c shr 16 and 255) + 8) }
+    }
+
+    private fun near(pixel: Int, c: Color, by: Int): Boolean = c.toArgb().let { a -> listOf(16, 8, 0).all { abs((pixel shr it and 255) - (a shr it and 255)) < by } }
+}

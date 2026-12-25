@@ -13,6 +13,16 @@ class HeaderFitTest {
     private fun place(cuts: List<Cut> = listOf(camera), inset: Int = 27, statusBar: Int = 0, start: Int = 75, titles: List<Int> = this.titles, end: Int = 0) =
         HeaderFit.place(width = 384, statusBar = statusBar, inset = inset, cuts = cuts, gap = 4, start = start, titles = titles, end = end)
 
+    @Test fun `the name at the left - whole, then short, then none, never under the camera`() {
+        fun at(clock: Int, cuts: List<HeaderFit.Cut>) = BrandSpot.place(margin = 16, gap = 4, clock = clock, cuts = cuts, height = 28, widths = listOf(130, 88))
+        assertEquals(BrandSpot(16, 0), at(230, listOf(HeaderFit.Cut(183, 0, 201, 27))))
+        assertEquals("a narrow screen", BrandSpot(16, 1), at(170, listOf(HeaderFit.Cut(140, 0, 160, 27))))
+        assertEquals("no room at all", null, at(170, listOf(HeaderFit.Cut(90, 0, 110, 27))))
+        assertEquals("the clock is the edge", BrandSpot(16, 1), at(120, emptyList()))
+        assertEquals("right of a camera in the corner", BrandSpot(44, 0), at(230, listOf(HeaderFit.Cut(14, 0, 40, 27))))
+        assertEquals("a camera lower than the line", BrandSpot(16, 0), at(230, listOf(HeaderFit.Cut(60, 30, 80, 50))))
+    }
+
     @Test fun `a short title stands beside the camera, in the biggest size that fits`() {
         assertEquals(HeaderFit.Place(top = 0, size = 1, titleRoom = 104), place())
         assertEquals(2, place(start = 85).size)
