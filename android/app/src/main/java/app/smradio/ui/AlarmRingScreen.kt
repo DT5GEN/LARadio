@@ -1,5 +1,6 @@
 package app.smradio.ui
 
+import android.os.Build
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -11,6 +12,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -35,6 +38,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -71,7 +75,7 @@ internal fun AlarmRingScreen(ring: AlarmRing, onSnooze: () -> Unit, onListen: ()
     ) {
         Sounds(ring, time, Modifier.weight(1f).verticalScroll(rememberScrollState()))
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), Arrangement.spacedBy(10.dp)) { buttons() }
-    } else Column(Modifier.fillMaxSize().background(Bg).windowInsetsPadding(safe).padding(start = 14.dp, end = 14.dp, bottom = 24.dp)) {
+    } else Column(Modifier.fillMaxSize().background(Bg).windowInsetsPadding(safe.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)).padding(start = 14.dp, end = 14.dp, bottom = 24.dp)) {
         Brand()
         // big letters on a small screen: the upper part scrolls, the buttons stay
         Box(Modifier.weight(1f).fillMaxWidth()) { Sounds(ring, time, Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(top = 72.dp)) }
@@ -95,8 +99,13 @@ private fun Sounds(ring: AlarmRing, time: String, modifier: Modifier) = Column(m
     Text(under, color = Muted, fontFamily = FontFamily.Monospace, fontSize = 12.sp, lineHeight = 17.sp, textAlign = TextAlign.Center, maxLines = 3, overflow = TextOverflow.Ellipsis)
 }
 
+/** In the line of the camera, as on the other screens; under it only when the camera is on the side of the name. */
 @Composable
-private fun Brand() = Box(Modifier.topInset()) { Box(Modifier.padding(top = CLOCK_TOP)) { BrandLine() } }
+private fun Brand() {
+    val view = LocalView.current
+    val free = Build.VERSION.SDK_INT >= 29 && view.rootWindowInsets?.displayCutout?.boundingRectTop.let { it == null || it.isEmpty || it.left > view.width * 0.4f }
+    Box(if (free) Modifier else Modifier.topInset()) { Box(Modifier.padding(top = CLOCK_TOP)) { BrandLine() } }
+}
 
 @Composable
 internal fun AlarmButton(text: String, color: Color, modifier: Modifier = Modifier, high: Dp = 48.dp, lit: Boolean = false, big: Boolean = false, onClick: () -> Unit) {
