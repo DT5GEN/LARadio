@@ -25,6 +25,7 @@ import app.smradio.alarm.AlarmBook
 import app.smradio.alarm.AlarmFlow
 import app.smradio.alarm.AlarmRing
 import app.smradio.alarm.AlarmTrouble
+import app.smradio.alarm.AlarmVolume
 import app.smradio.data.Station
 import app.smradio.data.Stream
 import app.smradio.playback.LastStation
@@ -59,7 +60,8 @@ class AlarmScreenTest {
 
     private class Book : AlarmBook {
         override val items = MutableStateFlow(emptyList<Alarm>())
-        override fun save(alarm: Alarm) { items.value = items.value.filter { it.id != alarm.id } + listOf(alarm).filter { it.id != AlarmBook.AGAIN || it.enabled } }
+        var saves = 0
+        override fun save(alarm: Alarm) { saves++; items.value = items.value.filter { it.id != alarm.id } + listOf(alarm).filter { it.id != AlarmBook.AGAIN || it.enabled } }
     }
 
     private val book = Book()
@@ -72,14 +74,17 @@ class AlarmScreenTest {
 
     private fun vm() = AlarmViewModel(book, flowOf(LastStation("kcrw", listOf("kcrw"))), { listOf(kcrw, power) })
 
+    private var open by mutableStateOf(true)
+    private var volume by mutableStateOf(AlarmVolume(11, 15))
+
     private fun show(vm: AlarmViewModel = vm(), troubles: List<AlarmTrouble> = emptyList()): AlarmViewModel {
         compose.setContent {
-            Box(Modifier.fillMaxSize()) {
+            if (open) Box(Modifier.fillMaxSize()) {
                 val alarm by vm.alarm.collectAsState()
                 val again by vm.again.collectAsState()
                 AlarmScreen(
-                    alarm, again, AlarmActions(vm::change, vm::setStation, vm::setEnabled, { tests++ }, vm::cancelAgain, {}),
-                    stations = { _, pick -> Text("choose power", Modifier.clickable { pick(power) }) }, troubles = { troubles },
+                    alarm, again, AlarmActions(vm::change, vm::turn, vm::settle, vm::setStation, vm::setEnabled, { tests++ }, vm::cancelAgain, { volume = volume.copy(now = volume.better) }, {}),
+                    stations = { _, pick -> Text("choose power", Modifier.clickable { pick(power) }) }, troubles = { troubles }, volume = { volume },
                 )
             }
         }
@@ -126,9 +131,62 @@ class AlarmScreenTest {
         assertEquals("only looked at", before, kept.due)
         compose.onNodeWithTag("alarm-hours").performTouchInput { swipeUp() }
         compose.waitForIdle()
+        compose.mainClock.advanceTimeBy(200)
         assertNotEquals(7, kept.hour)
         assertNotEquals(before, kept.due)
         assertEquals(30, kept.minute)
+    }
+
+    @Test fun `the time is on the screen at once and kept when the drum stands`() {
+        val vm = vm()
+        vm.setEnabled(true)
+        book.saves = 0
+        for (m in 31..50) vm.turn(minute = m)
+        vm.turn(hour = 9)
+        assertEquals(9 to 50, vm.alarm.value.run { hour to minute })
+        assertEquals(0, book.saves)
+        vm.settle(); vm.settle()
+        assertEquals(1, book.saves)
+        assertEquals(9 to 50, kept.hour to kept.minute)
+        vm.turn(minute = 51)
+        vm.change { it.copy(gently = false) }
+        assertEquals("another change keeps the time too", 51, kept.minute)
+        vm.settle()
+        assertEquals(2, book.saves)
+    }
+
+    @Test fun `a long turn is one save`() {
+        show()
+        compose.onNodeWithTag("alarm-minutes").performTouchInput { swipeUp(durationMillis = 60) }
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeBy(200)
+        assertNotEquals(30, kept.minute)
+        assertEquals(1, book.saves)
+    }
+
+    @Test fun `leaving while the drum turns keeps the choice`() {
+        val vm = show()
+        compose.mainClock.autoAdvance = false
+        compose.onNodeWithTag("alarm-minutes").performTouchInput { swipeUp(durationMillis = 60) }
+        repeat(3) { compose.mainClock.advanceTimeByFrame() }
+        assertEquals("still turning", 0, book.saves)
+        val seen = vm.alarm.value.minute
+        assertNotEquals(30, seen)
+        compose.runOnUiThread { open = false }
+        compose.mainClock.advanceTimeByFrame()
+        assertEquals(seen, kept.minute)
+        assertEquals(1, book.saves)
+    }
+
+    @Test fun `a volume that may not be heard is said, and raised by a press alone`() {
+        show()
+        compose.onNodeWithText("Громкость будильника", substring = true).assertDoesNotExist()
+        compose.runOnIdle { volume = AlarmVolume(1, 15) }
+        compose.mainClock.advanceTimeBy(1_100)
+        compose.onNodeWithText("Громкость будильника 1 из 15, утром можно не услышать").performScrollTo().assertIsDisplayed()
+        press("ПРИБАВИТЬ")
+        assertEquals(10, volume.now)
+        compose.onNodeWithText("ПРИБАВИТЬ").assertDoesNotExist()
     }
 
     @Test fun `ten minutes more can be taken back`() {

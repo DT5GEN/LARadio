@@ -5,6 +5,7 @@ import app.smradio.alarm.AlarmFlow.Phase
 import app.smradio.alarm.AlarmFlow.Scene
 import app.smradio.alarm.AlarmFlow.Track
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -152,6 +153,31 @@ class AlarmFlowTest {
         assertEquals(AlarmFlow.IN_CALL, r.at(30.0).radio!!, 0.001f)
         assertEquals(1f, r.at(41.0).radio!!, 0f)
     }
+
+    @Test fun `a call from before the ring keeps it quiet for a minute, then it grows as usual`() {
+        val r = Ring(flow(gently = true), radio = { false }, call = { true }).play(100)
+        assertEquals(AlarmFlow.IN_CALL, r.at(59.8).loudest(), 0.001f)
+        assertEquals("not at once", 0.1f, r.at(60.0).loudest(), 0.01f)
+        assertEquals(0.55f, r.at(75.0).loudest(), 0.01f)
+        assertEquals(1f, r.at(90.0).loudest(), 0f)
+        assertTrue(r.at(59.8).quiet)
+        assertFalse(r.at(60.0).quiet)
+        assertEquals("one that does not grow", 1f, Ring(flow(), radio = { false }, call = { true }).play(61).at(60.0).loudest(), 0f)
+    }
+
+    @Test fun `after a call from before the ring it grows too`() {
+        val r = Ring(flow(gently = true), radio = { false }, call = { it < 40 }).play(80)
+        assertEquals(0.1f, r.at(40.0).loudest(), 0.01f)
+        assertEquals(1f, r.at(70.0).loudest(), 0f)
+    }
+
+    @Test fun `a call that begins while it rings keeps it quiet to its end`() {
+        assertEquals(AlarmFlow.IN_CALL, Ring(flow(), radio = { it > 3 }, call = { it > 20 }).play(300).at(299.8).loudest(), 0.001f)
+        val second = Ring(flow(), radio = { it > 3 }, call = { it < 10 || it > 20 }).play(300)
+        assertEquals("another one", AlarmFlow.IN_CALL, second.at(299.8).loudest(), 0.001f)
+    }
+
+    private fun Scene.loudest() = maxOf(tune ?: 0f, radio ?: 0f, recordingLoud)
 
     @Test fun `the tune is made without silence at its beginning and without a click at its seam`() {
         val s = AlarmTune.samples()
