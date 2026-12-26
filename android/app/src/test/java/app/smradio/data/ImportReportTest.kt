@@ -14,7 +14,7 @@ class ImportReportTest {
         assertEquals(UiText.res(R.string.proxy_import_none), ProxyRouter.ImportReport(0, 0, 0, emptyList(), emptyList()).text())
 
     @Test fun `added, duplicate and failed counts are listed`() {
-        val t = ProxyRouter.ImportReport(4, 2, 1, listOf("vless://…abc: bad"), emptyList()).text().ids()
+        val t = ProxyRouter.ImportReport(4, 2, 1, listOf(UiText.Raw("vless://…abc: bad")), emptyList()).text().ids()
         assertTrue(t.contains("[${R.string.proxy_import_added}]2"))
         assertTrue(t.contains("[${R.string.proxy_import_duplicates}]1"))
         assertTrue(t.contains("[${R.string.proxy_import_failed}]1"))

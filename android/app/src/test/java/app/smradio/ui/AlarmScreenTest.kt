@@ -55,7 +55,7 @@ import org.robolectric.annotation.GraphicsMode
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], application = android.app.Application::class, qualifiers = "w384dp-h832dp-mdpi")
+@Config(sdk = [34], application = android.app.Application::class, qualifiers = "ru-w384dp-h832dp-mdpi")
 class AlarmScreenTest {
     @get:Rule val compose = createComposeRule()
 
@@ -207,7 +207,7 @@ class AlarmScreenTest {
         press("поверх экрана блокировки")
     }
 
-    @Test @Config(qualifiers = "w832dp-h384dp-land-mdpi") fun `on its side the drums and the rest stand beside each other`() {
+    @Test @Config(qualifiers = "ru-w832dp-h384dp-land-mdpi") fun `on its side the drums and the rest stand beside each other`() {
         show()
         compose.onNodeWithTag("alarm-minutes").assertIsDisplayed()
         press("ВКЛЮЧИТЬ")

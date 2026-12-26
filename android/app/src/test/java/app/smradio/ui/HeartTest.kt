@@ -38,7 +38,7 @@ import org.robolectric.annotation.GraphicsMode
 /** The hearts: red as the phone shows them, or in the colour of the interface. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], application = android.app.Application::class, qualifiers = "w384dp-h832dp-xhdpi")
+@Config(sdk = [34], application = android.app.Application::class, qualifiers = "ru-w384dp-h832dp-xhdpi")
 class HeartTest {
     @get:Rule val compose = createComposeRule()
     private var look by mutableStateOf(HeartLook.RED)

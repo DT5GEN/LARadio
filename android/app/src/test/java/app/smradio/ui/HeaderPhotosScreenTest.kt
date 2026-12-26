@@ -26,7 +26,7 @@ import java.io.File
 
 /** A polaroid is drawn with its picture or not at all: no empty frames with a caption (the phone, 19.12). */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], application = android.app.Application::class, qualifiers = "w411dp-h891dp")
+@Config(sdk = [34], application = android.app.Application::class, qualifiers = "ru-w411dp-h891dp")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class HeaderPhotosScreenTest {
     @get:Rule val compose = createComposeRule()
@@ -71,7 +71,7 @@ class HeaderPhotosScreenTest {
 
     // lying, the card was taller than the screen: the place, the heart and the author were cut off (the phone, 20.12)
     @Test
-    @Config(qualifiers = "w891dp-h411dp-land")
+    @Config(qualifiers = "ru-w891dp-h411dp-land")
     fun `on a lying phone the whole card is seen`() {
         compose.setContent { PhotoViewer(PhotoView(photo("Canals", onDisk = true)), emptySet(), {}, {}) }
         compose.waitUntil(5_000) { count("Canals") == 1 }

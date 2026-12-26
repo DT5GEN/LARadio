@@ -21,7 +21,7 @@ import org.robolectric.annotation.Config
 
 /** "Расписание": a new recording from station to save, a plan switched off, deleted, edited. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], application = android.app.Application::class, qualifiers = "w411dp-h891dp")
+@Config(sdk = [34], application = android.app.Application::class, qualifiers = "ru-w411dp-h891dp")
 class ScheduleScreenTest {
     @get:Rule val compose = createComposeRule()
 

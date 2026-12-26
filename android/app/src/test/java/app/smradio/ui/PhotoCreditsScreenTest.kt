@@ -26,7 +26,7 @@ import org.robolectric.annotation.Config
 
 /** "The authors of the photos" in the settings: hundreds of rows, only those in view are made. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], application = android.app.Application::class, qualifiers = "w411dp-h891dp")
+@Config(sdk = [34], application = android.app.Application::class, qualifiers = "ru-w411dp-h891dp")
 class PhotoCreditsScreenTest {
     @get:Rule val compose = createComposeRule()
 

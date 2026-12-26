@@ -39,7 +39,7 @@ import org.robolectric.annotation.GraphicsMode
 /** The line over a genre: the radio, the country, the genre; the country is changed right in it. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], application = android.app.Application::class, qualifiers = "w384dp-h832dp-mdpi")
+@Config(sdk = [34], application = android.app.Application::class, qualifiers = "ru-w384dp-h832dp-mdpi")
 class AddressLineTest {
     @get:Rule val compose = createComposeRule()
 
@@ -139,13 +139,13 @@ class AddressLineTest {
         assertEquals(listOf("add fr for null"), said)
     }
 
-    @Test @Config(qualifiers = "w320dp-h640dp-mdpi")
+    @Test @Config(qualifiers = "ru-w320dp-h640dp-mdpi")
     fun `on a narrow screen with big letters all three parts stay`() {
         show(fontScale = 1.3f)
         for (b in listOf(radio().getUnclippedBoundsInRoot(), country().getUnclippedBoundsInRoot(), box("Рок"))) assertTrue("$b", b.left >= 0.dp && b.right <= 320.dp)
     }
 
-    @Test @Config(qualifiers = "w832dp-h384dp-land-mdpi")
+    @Test @Config(qualifiers = "ru-w832dp-h384dp-land-mdpi")
     fun `on the side the same line stands over the list`() {
         show(landscape = true)
         assertTrue(radio().getUnclippedBoundsInRoot().top <= 1.dp)

@@ -32,7 +32,7 @@ internal class TurnedActivity(private val compose: ActivityRule, private val scr
 
     fun turn(landscape: Boolean) {
         val before = compose.activity
-        RuntimeEnvironment.setQualifiers(if (landscape) "w832dp-h384dp-land" else "w384dp-h832dp-port")
+        RuntimeEnvironment.setQualifiers(if (landscape) "ru-w832dp-h384dp-land" else "ru-w384dp-h832dp-port")
         compose.activityRule.scenario.recreate()
         check(compose.activity !== before) { "the activity was not made anew" }
         open()

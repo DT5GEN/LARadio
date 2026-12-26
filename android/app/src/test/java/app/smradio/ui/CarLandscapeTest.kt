@@ -45,7 +45,7 @@ import org.robolectric.annotation.GraphicsMode
 @RunWith(RobolectricTestRunner::class)
 // real fonts: the default stand-in measures every text wrong
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], application = android.app.Application::class, qualifiers = "w891dp-h411dp-land")
+@Config(sdk = [34], application = android.app.Application::class, qualifiers = "ru-w891dp-h411dp-land")
 class CarLandscapeTest {
     @get:Rule val compose = createComposeRule()
 
@@ -114,20 +114,20 @@ class CarLandscapeTest {
         assertTrue("the clock is not on exit", clock.getUnclippedBoundsInRoot().bottom <= column[0].top + 0.5.dp)
     }
 
-    @Config(qualifiers = "w640dp-h360dp-land")
+    @Config(qualifiers = "ru-w640dp-h360dp-land")
     @Test fun `on a small phone the buttons are not cut`() {
         show()
         buttonsFit()
         clock.assertIsDisplayed()
     }
 
-    @Config(qualifiers = "w560dp-h320dp-land")
+    @Config(qualifiers = "ru-w560dp-h320dp-land")
     @Test fun `on a very low screen the buttons are not cut`() {
         show()
         buttonsFit()
     }
 
-    @Config(qualifiers = "w560dp-h320dp-land")
+    @Config(qualifiers = "ru-w560dp-h320dp-land")
     @Test fun `on a very low screen the clock stays on the screen and the battery gives way`() {
         show()
         val c = clock.getUnclippedBoundsInRoot()

@@ -105,7 +105,7 @@ class GlobeMathTest {
     }
 
     @Test fun `every country of the list has its place`() {
-        assertEquals(emptyList<String>(), AllCountries.entries.map { it.id }.filter { it !in COUNTRY_PLACES })
+        assertEquals(emptyList<String>(), (listOf("la") + app.smradio.data.COUNTRIES.map { it.code.lowercase() }).filter { it !in COUNTRY_PLACES })
         assertTrue(COUNTRY_PLACES.values.all { it.lat in -90f..90f && it.lon in -180f..180f })
     }
 

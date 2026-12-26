@@ -21,7 +21,7 @@ import org.robolectric.annotation.Config
 
 /** "Записи": filters by genre and station, playing, choosing several, deleting with a question first. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], application = android.app.Application::class, qualifiers = "w411dp-h891dp")
+@Config(sdk = [34], application = android.app.Application::class, qualifiers = "ru-w411dp-h891dp")
 class RecordingsScreenTest {
     @get:Rule val compose = createComposeRule()
 

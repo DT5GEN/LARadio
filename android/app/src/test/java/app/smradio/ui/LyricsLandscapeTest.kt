@@ -33,7 +33,7 @@ import org.robolectric.annotation.GraphicsMode
 /** The lyrics page in landscape, read like karaoke from 80-90 cm in the car (INBOX-5); portrait stays as it was. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], application = android.app.Application::class, qualifiers = "w640dp-h340dp-land")
+@Config(sdk = [34], application = android.app.Application::class, qualifiers = "ru-w640dp-h340dp-land")
 class LyricsLandscapeTest {
     @get:Rule val compose = createComposeRule()
 
@@ -281,7 +281,7 @@ class LyricsLandscapeTest {
         assertEquals("the kept offset of the station is not touched", emptyList<Long>(), shifts)
     }
 
-    @Config(qualifiers = "w400dp-h800dp-port")
+    @Config(qualifiers = "ru-w400dp-h800dp-port")
     @Test fun `portrait keeps the song under the title and the text at the edge`() {
         show(landscape = false)
         assertTrue(text("KAZKA — Нічна").top >= text("Текст песни").bottom - 1f.toDp())

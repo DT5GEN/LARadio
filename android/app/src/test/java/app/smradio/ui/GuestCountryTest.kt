@@ -29,8 +29,8 @@ class GuestCountryTest {
         val view = RegionView.of(catalog, mine, "la", guest = "fr")
         assertEquals(mine, view.tabs.map { it.id })
         assertEquals("fr", view.regionId)
-        assertEquals("Франция", view.guest?.nameRu)
-        assertEquals("Франция", view.current?.nameRu)
+        assertEquals("France", view.guest?.name)
+        assertEquals("France", view.current?.name)
         assertEquals(listOf("fip"), view.stations.map { it.id })
         assertEquals(listOf("jazz"), view.catalog.genres.map { it.id })
         val after = RegionView.of(catalog, mine, "la")
@@ -79,13 +79,5 @@ class GuestCountryTest {
         assertEquals("in the same place", listOf("ru", "fr", "es"), CountryTabs.add(mine, "fr", instead = "la"))
         assertNull(CountryTabs.add(mine, "fr", instead = "se"))
         assertNull("it is there", CountryTabs.add(mine, "ru", instead = null))
-    }
-
-    @Test fun `the search looks at both names`() {
-        fun ids(q: String) = AllCountries.find(q).map { it.id }
-        assertTrue("all", ids("").size > 50 && ids("").first() == "la")
-        assertEquals(listOf("fr"), ids(" франц"))
-        assertEquals(listOf("fr"), ids("Franc"))
-        assertEquals(emptyList<String>(), ids("ъъъ"))
     }
 }

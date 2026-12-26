@@ -22,7 +22,7 @@ import org.robolectric.annotation.Config
 
 /** AI functions for a listener without a key: the buttons are there and explain what is needed and where to add it. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], application = android.app.Application::class, qualifiers = "w411dp-h891dp")
+@Config(sdk = [34], application = android.app.Application::class, qualifiers = "ru-w411dp-h891dp")
 class AiKeyTest {
     @get:Rule val compose = createComposeRule()
 
@@ -142,7 +142,7 @@ class AiKeyTest {
             compose.onNodeWithText("1. ", substring = true).assertExists()
             compose.onNodeWithText("ОТКРЫТЬ СТРАНИЦУ КЛЮЧЕЙ", substring = true).assertExists()
         }
-        compose.onNodeWithText(AiKinds.of(AiKinds.OPENAI).label).performScrollTo().performClick()
+        compose.onNodeWithText("OpenAI-совместимый").performScrollTo().performClick()
         compose.onNodeWithText("ОТКРЫТЬ СТРАНИЦУ КЛЮЧЕЙ", substring = true).assertDoesNotExist()
     }
 

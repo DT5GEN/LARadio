@@ -24,7 +24,7 @@ import org.robolectric.annotation.GraphicsMode
 @RunWith(RobolectricTestRunner::class)
 // real fonts: the default stand-in measures every text wrong
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], application = android.app.Application::class, qualifiers = "w384dp-h832dp")
+@Config(sdk = [34], application = android.app.Application::class, qualifiers = "ru-w384dp-h832dp")
 class RecordingsHeaderTest {
     @get:Rule val compose = createComposeRule()
 
@@ -65,6 +65,6 @@ class RecordingsHeaderTest {
 
     @Test fun `on this phone every button is read whole`() = check()
 
-    @Config(qualifiers = "w360dp-h740dp")
+    @Config(qualifiers = "ru-w360dp-h740dp")
     @Test fun `on a narrow phone every button is read whole`() = check()
 }

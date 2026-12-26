@@ -67,7 +67,7 @@ class CountriesViewModelTest {
     }
 
     @Test fun `on the first start the default countries are downloaded, the order does not matter`() {
-        start(app.smradio.data.DEFAULT_REGIONS)
+        start(app.smradio.text.Language.RU.firstCountries)
         assertEquals(listOf("ru", "es"), stations.synced)
     }
 
@@ -85,7 +85,7 @@ class CountriesViewModelTest {
 
     @Test fun `opening a tab without stations tries the download again`() {
         stations.failWith = "no network"
-        start(app.smradio.data.DEFAULT_REGIONS)
+        start(app.smradio.text.Language.RU.firstCountries)
         assertEquals(emptyList<String>(), stations.synced)
         stations.failWith = null
         vm.syncIfEmpty("es")
@@ -144,7 +144,7 @@ class CountriesViewModelTest {
         assertFalse(vm.userBusy.value)
         val (text, error) = vm.userMsg.value!!
         assertFalse(error)
-        assertTrue(text.ids(), text.ids().contains("Испания") && text.ids().contains("Украина") && text.ids().contains("10"))
+        assertTrue(text.ids(), text.ids().contains("Spain") && text.ids().contains("Ukraine") && text.ids().contains("10"))
         stations.failWith = "timeout"
         vm.refresh(listOf("es"))
         assertTrue(vm.userMsg.value!!.second)

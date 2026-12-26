@@ -39,7 +39,7 @@ import org.robolectric.annotation.Config
 
 /** The country chosen by the globe and the drum. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], application = android.app.Application::class, qualifiers = "w384dp-h832dp-mdpi")
+@Config(sdk = [34], application = android.app.Application::class, qualifiers = "ru-w384dp-h832dp-mdpi")
 class GlobeScreenTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
     private val picked = mutableListOf<String>()
@@ -125,7 +125,7 @@ class GlobeScreenTest {
         assertTrue(ok.top > row("Казахстан").getUnclippedBoundsInRoot().bottom && ok.bottom <= 832.dp)
     }
 
-    @Test @Config(qualifiers = "w832dp-h384dp-mdpi")
+    @Test @Config(qualifiers = "ru-w832dp-h384dp-mdpi")
     fun `on its side the globe is at the left`() {
         show(landscape = true)
         val globe = compose.onNodeWithTag("globe").getUnclippedBoundsInRoot()
@@ -134,7 +134,7 @@ class GlobeScreenTest {
         row("Италия").assertIsSelected()
     }
 
-    @Test @Config(qualifiers = "w320dp-h480dp-mdpi")
+    @Test @Config(qualifiers = "ru-w320dp-h480dp-mdpi")
     fun `a small screen has all of it`() {
         show()
         compose.onNodeWithTag("globe").assertIsDisplayed()

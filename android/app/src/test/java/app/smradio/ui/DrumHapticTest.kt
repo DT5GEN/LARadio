@@ -31,7 +31,7 @@ import org.robolectric.annotation.Config
 
 /** The clicks of a drum under a finger, and its word that it has stopped. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], application = android.app.Application::class, qualifiers = "w384dp-h832dp-mdpi")
+@Config(sdk = [34], application = android.app.Application::class, qualifiers = "ru-w384dp-h832dp-mdpi")
 class DrumHapticTest {
     @get:Rule val compose = createComposeRule()
     private var clicks = 0

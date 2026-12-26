@@ -50,7 +50,7 @@ import org.robolectric.annotation.GraphicsMode
 /** The genre is changed on the dial over its stations. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], application = android.app.Application::class, qualifiers = "w384dp-h832dp-mdpi")
+@Config(sdk = [34], application = android.app.Application::class, qualifiers = "ru-w384dp-h832dp-mdpi")
 class GenreChoiceTest {
     @get:Rule val compose = createComposeRule()
 
@@ -157,7 +157,7 @@ class GenreChoiceTest {
         assertFalse(DRUM_TICK in clicks)
     }
 
-    @Test @Config(qualifiers = "w832dp-h384dp-land-mdpi")
+    @Test @Config(qualifiers = "ru-w832dp-h384dp-land-mdpi")
     fun `on the side it is there too`() {
         show(landscape = true)
         dial().assertIsDisplayed().performTouchInput { click(center.copy(x = center.x - 100)) }

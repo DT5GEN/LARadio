@@ -28,7 +28,7 @@ import org.robolectric.annotation.GraphicsMode
 /** "МАШИНА" under the upright text: a phone in the car often stands upright, and the letters there are bigger (25.12). */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], application = android.app.Application::class, qualifiers = "w384dp-h832dp-port")
+@Config(sdk = [34], application = android.app.Application::class, qualifiers = "ru-w384dp-h832dp-port")
 class LyricsCarButtonTest {
     @get:Rule val compose = createComposeRule()
 
@@ -78,7 +78,7 @@ class LyricsCarButtonTest {
     }
 
     @Test
-    @Config(qualifiers = "w832dp-h384dp-land")
+    @Config(qualifiers = "ru-w832dp-h384dp-land")
     fun `on the side there is the one in the column`() {
         show(landscape = true)
         gone("МАШИНА")
@@ -111,14 +111,14 @@ class LyricsCarButtonTest {
     }
 
     @Test
-    @Config(qualifiers = "w320dp-h640dp-port")
+    @Config(qualifiers = "ru-w320dp-h640dp-port")
     fun `a narrow phone with big letters`() {
         show(font = 1.3f)
         row(listen = false)
     }
 
     @Test
-    @Config(qualifiers = "w320dp-h640dp-port")
+    @Config(qualifiers = "ru-w320dp-h640dp-port")
     fun `a narrow phone with big letters and the recording`() {
         show(listen = true, font = 1.3f)
         row(listen = true)

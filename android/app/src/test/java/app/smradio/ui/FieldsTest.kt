@@ -28,7 +28,7 @@ import org.robolectric.annotation.Config
 
 /** The fields to type in, and the screen behind a window. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], application = android.app.Application::class, qualifiers = "w411dp-h891dp")
+@Config(sdk = [34], application = android.app.Application::class, qualifiers = "ru-w411dp-h891dp")
 class FieldsTest {
     @get:Rule val compose = createComposeRule()
     private val added = mutableListOf<String>()

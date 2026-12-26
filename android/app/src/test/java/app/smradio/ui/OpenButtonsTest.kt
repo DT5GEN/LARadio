@@ -25,7 +25,7 @@ import org.robolectric.annotation.GraphicsMode
 /** The button of an open screen says that it is open; "the equalizer changes the sound" is another mark (D-215). */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], application = android.app.Application::class, qualifiers = "w384dp-h832dp-port")
+@Config(sdk = [34], application = android.app.Application::class, qualifiers = "ru-w384dp-h832dp-port")
 class OpenButtonsTest {
     @get:Rule val compose = createComposeRule()
 
@@ -58,7 +58,7 @@ class OpenButtonsTest {
     }
 
     @Test
-    @Config(qualifiers = "w832dp-h384dp-land")
+    @Config(qualifiers = "ru-w832dp-h384dp-land")
     fun `turned - EQ, the recordings, the settings and the text`() {
         compose.mainClock.autoAdvance = false
         fun toggle(d: Destination): () -> Unit = { stack = stack.toggle(d) }

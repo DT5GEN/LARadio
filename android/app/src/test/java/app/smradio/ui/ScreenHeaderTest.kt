@@ -34,7 +34,7 @@ import org.robolectric.annotation.GraphicsMode
 /** The one top line of the screens with "back": level with the camera, nothing under it. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], application = android.app.Application::class, qualifiers = "w384dp-h832dp-mdpi")
+@Config(sdk = [34], application = android.app.Application::class, qualifiers = "ru-w384dp-h832dp-mdpi")
 class ScreenHeaderTest {
     @get:Rule val compose = createComposeRule()
 

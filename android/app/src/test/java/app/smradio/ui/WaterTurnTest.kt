@@ -26,7 +26,7 @@ import org.robolectric.shadows.ShadowSensor
 
 /** The water outlives the screen, and the sensor works only while there is water to move. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], application = android.app.Application::class, qualifiers = "w360dp-h640dp-mdpi")
+@Config(sdk = [34], application = android.app.Application::class, qualifiers = "ru-w360dp-h640dp-mdpi")
 class WaterTurnTest {
     @get:Rule val compose = createComposeRule()
 

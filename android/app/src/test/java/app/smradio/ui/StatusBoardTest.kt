@@ -41,7 +41,7 @@ import org.robolectric.annotation.GraphicsMode
 /** The signs beside the clock and the board that the press on them opens. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], application = android.app.Application::class, qualifiers = "w384dp-h832dp-mdpi")
+@Config(sdk = [34], application = android.app.Application::class, qualifiers = "ru-w384dp-h832dp-mdpi")
 class StatusBoardTest {
     @get:Rule val compose = createComposeRule()
 
@@ -84,7 +84,7 @@ class StatusBoardTest {
         assertEquals(1, signs("Нет сети"))
     }
 
-    @Test @Config(qualifiers = "w320dp-h640dp-mdpi")
+    @Test @Config(qualifiers = "ru-w320dp-h640dp-mdpi")
     fun `on a narrow screen with big letters the time and the battery stay`() {
         show(fontScale = 1.3f, cut = IntRect(151, 0, 169, 27))
         assertTrue(time().left >= 169.dp)

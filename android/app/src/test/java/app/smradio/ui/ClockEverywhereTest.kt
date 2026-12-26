@@ -45,7 +45,7 @@ import org.robolectric.annotation.GraphicsMode
 /** One clock over all the portrait screens: always at the same point, and nothing of a screen lies under it. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], application = android.app.Application::class, qualifiers = "w384dp-h832dp-mdpi")
+@Config(sdk = [34], application = android.app.Application::class, qualifiers = "ru-w384dp-h832dp-mdpi")
 class ClockEverywhereTest {
     @get:Rule val compose = createComposeRule()
 
@@ -120,7 +120,7 @@ class ClockEverywhereTest {
 
     @Test fun `the line of the home screen, big letters`() { tagline(1.3f); box("LIVE") }
     @Test fun `the line of the home screen, huge letters`() { tagline(2f) }
-    @Test @Config(qualifiers = "w320dp-h640dp-mdpi") fun `the line of the home screen, big letters, narrow`() { tagline(1.3f, IntRect(151, 0, 169, 27)) }
+    @Test @Config(qualifiers = "ru-w320dp-h640dp-mdpi") fun `the line of the home screen, big letters, narrow`() { tagline(1.3f, IntRect(151, 0, 169, 27)) }
 
     private fun nothingUnder(cut: IntRect?, fontScale: Float) {
         show(fontScale, cut)
@@ -146,9 +146,9 @@ class ClockEverywhereTest {
     @Test fun `the camera in the right corner`() = nothingUnder(IntRect(340, 0, 366, 30), 1f)
     @Test fun `no camera`() = nothingUnder(null, 1f)
     @Test fun `no camera, big letters`() = nothingUnder(null, 1.3f)
-    @Test @Config(qualifiers = "w320dp-h640dp-mdpi") fun `a narrow screen`() = nothingUnder(IntRect(151, 0, 169, 27), 1f)
-    @Test @Config(qualifiers = "w320dp-h640dp-mdpi") fun `a narrow screen, big letters`() = nothingUnder(IntRect(151, 0, 169, 27), 1.3f)
-    @Test @Config(qualifiers = "w320dp-h640dp-mdpi") fun `a narrow screen without a camera, big letters`() = nothingUnder(null, 1.3f)
+    @Test @Config(qualifiers = "ru-w320dp-h640dp-mdpi") fun `a narrow screen`() = nothingUnder(IntRect(151, 0, 169, 27), 1f)
+    @Test @Config(qualifiers = "ru-w320dp-h640dp-mdpi") fun `a narrow screen, big letters`() = nothingUnder(IntRect(151, 0, 169, 27), 1.3f)
+    @Test @Config(qualifiers = "ru-w320dp-h640dp-mdpi") fun `a narrow screen without a camera, big letters`() = nothingUnder(null, 1.3f)
 
     @Test fun `the clock stands on every portrait screen, on the car one too - the side keeps its own`() {
         val home = BackStack()

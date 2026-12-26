@@ -23,7 +23,7 @@ import org.robolectric.annotation.Config
  */
 @RunWith(RobolectricTestRunner::class)
 // a phone-sized screen: on the small default one the presets lie below the edge (D-146)
-@Config(sdk = [34], application = android.app.Application::class, qualifiers = "w411dp-h891dp")
+@Config(sdk = [34], application = android.app.Application::class, qualifiers = "ru-w411dp-h891dp")
 class EqScreenTest {
     @get:Rule val compose = createComposeRule()
 
@@ -50,8 +50,8 @@ class EqScreenTest {
 
     @Test fun `each band shows its gain in decibels`() {
         show(EqState(enabled = true, gains = listOf(6f, 0f, 0f, 0f, -3.5f)))
-        compose.onNodeWithText("+6.0").assertIsDisplayed()
-        compose.onNodeWithText("-3.5").assertIsDisplayed()
+        compose.onNodeWithText("+6,0").assertIsDisplayed()
+        compose.onNodeWithText("-3,5").assertIsDisplayed()
     }
 
     @Test fun `back leaves the screen`() {
@@ -66,7 +66,7 @@ class EqScreenTest {
     }
 
     @Test
-    @Config(qualifiers = "w891dp-h411dp-land")
+    @Config(qualifiers = "ru-w891dp-h411dp-land")
     fun `on the side everything down to "compare" is within reach`() {
         show(EqState())
         compose.onNodeWithText("СРАВНИТЬ").performScrollTo().assertIsDisplayed()

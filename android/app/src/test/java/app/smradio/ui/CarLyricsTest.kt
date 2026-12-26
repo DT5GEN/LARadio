@@ -39,7 +39,7 @@ import org.robolectric.annotation.GraphicsMode
 /** The lyrics on the car screen: big, only the lines around the sung one, nothing to read but them. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], application = android.app.Application::class, qualifiers = "w891dp-h411dp-land")
+@Config(sdk = [34], application = android.app.Application::class, qualifiers = "ru-w891dp-h411dp-land")
 class CarLyricsTest {
     @get:Rule val compose = createComposeRule()
 
@@ -196,7 +196,7 @@ class CarLyricsTest {
         for (i in 0..3) compose.onNodeWithText("Line $i").assertExists()
     }
 
-    @Config(qualifiers = "w411dp-h891dp-port")
+    @Config(qualifiers = "ru-w411dp-h891dp-port")
     @Test fun `in portrait the same in one column`() {
         show(landscape = false)
         open()
@@ -205,7 +205,7 @@ class CarLyricsTest {
         assertTrue("over the player", box("Line 5").bottom < box("▶").top)
     }
 
-    @Config(qualifiers = "w560dp-h320dp-land")
+    @Config(qualifiers = "ru-w560dp-h320dp-land")
     @Test fun `on a very low screen the buttons are not cut`() {
         show()
         val right = compose.onRoot().getUnclippedBoundsInRoot()

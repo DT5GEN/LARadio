@@ -22,7 +22,7 @@ class StationSearchTest {
     @Test fun `by name, whatever the case and the extra words`() {
         assertEquals("kpwr", StationSearch.best("power 106", stations)?.id)
         assertEquals("kpwr", StationSearch.best("Play Power 106 radio", stations)?.id)
-        assertEquals("krrl", StationSearch.best("включи real 92.3", stations)?.id)
+        assertEquals("krrl", StationSearch.best("включи real 92.3", stations, words)?.id)
     }
 
     @Test fun `by frequency or call sign`() {
@@ -41,4 +41,12 @@ class StationSearchTest {
         assertNull(StationSearch.best("jazz cafe paris", stations))
         assertNull(StationSearch.best("  ", stations))
     }
+
+    @Test fun `a genre is called in any language of the app`() {
+        assertEquals("kroq", StationSearch.best("включи рок", stations, words)?.id)
+        assertEquals("kroq", StationSearch.best("play rock", stations, words)?.id)
+        assertNull("the words of another language", StationSearch.best("включи джаз", stations, words))
+    }
+
+    private val words = StationSearch.Words(setOf("включи"), mapOf("rock" to listOf("Rock", "Рок")))
 }

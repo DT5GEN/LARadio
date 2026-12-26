@@ -30,7 +30,7 @@ import org.robolectric.annotation.GraphicsMode
 /** The line under the landscape screens: the station takes what it needs, the song all the rest, the quality stands at the edge of the list. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], application = android.app.Application::class, qualifiers = "w832dp-h384dp-land")
+@Config(sdk = [34], application = android.app.Application::class, qualifiers = "ru-w832dp-h384dp-land")
 class StatusLineTest {
     @get:Rule val compose = createComposeRule()
 

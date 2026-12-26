@@ -47,7 +47,7 @@ import org.robolectric.annotation.GraphicsMode
 @RunWith(RobolectricTestRunner::class)
 // real fonts: the default stand-in measures every text wrong
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], application = android.app.Application::class, qualifiers = "w832dp-h384dp-land")
+@Config(sdk = [34], application = android.app.Application::class, qualifiers = "ru-w832dp-h384dp-land")
 class LandscapeHomeTest {
     @get:Rule val compose = createComposeRule()
 
@@ -141,7 +141,7 @@ class LandscapeHomeTest {
         near("in the middle of the panel", box("EQ").center, c.center)
     }
 
-    @Config(qualifiers = "w640dp-h360dp-land")
+    @Config(qualifiers = "ru-w640dp-h360dp-land")
     @Test fun `the battery stands in the middle under the clock and the weather only in the status line`() {
         val context = RuntimeEnvironment.getApplication()
         shadowOf(context.getSystemService(BatteryManager::class.java)).setIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY, 100)
@@ -173,7 +173,7 @@ class LandscapeHomeTest {
         compose.onNodeWithText("100%", substring = true).assertDoesNotExist()
     }
 
-    @Config(qualifiers = "w640dp-h360dp-land")
+    @Config(qualifiers = "ru-w640dp-h360dp-land")
     @Test fun `on a small phone the clock stands beside back`() {
         canBack = true
         showShell()
@@ -194,7 +194,7 @@ class LandscapeHomeTest {
         assertTrue("the info is to the left", text("32K · MP3").right <= box("EQ").left)
     }
 
-    @Config(qualifiers = "w640dp-h360dp-land")
+    @Config(qualifiers = "ru-w640dp-h360dp-land")
     @Test fun `on a small phone the buttons keep their height and nothing overlaps`() {
         showShell()
         val column = listOf("REC", "EQ", "ЗАПИСИ", "МАШИНА", "НАСТРОЙКИ").map(::box)

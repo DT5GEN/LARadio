@@ -66,7 +66,7 @@ class HeaderSkinViewModelTest {
             photos.filter { it.title in stock && it.title !in gone }.map { LoadedPhoto(it, "/f" + it.title.drop(1)) }
     }
 
-    private val clip = HeaderVideo(VideoClip("v.webm", "Waves", setOf("Венис-Бич"), 0, 10), "https://u/v", "https://c/v", "Ann", "CC0")
+    private val clip = HeaderVideo(VideoClip("v.webm", "Waves", setOf("Venice Beach"), 0, 10), "https://u/v", "https://c/v", "Ann", "CC0")
     private var wifi = true
     private var videoRequests = 0
     private val videos = object : HeaderVideoSource {
@@ -78,7 +78,7 @@ class HeaderSkinViewModelTest {
         }
         override fun allowed() = wifi
     }
-    private val beach = LoadedPhoto(HeaderPhoto("beach", "Венис-Бич", "u", "p", "a", "CC0"), "/beach")
+    private val beach = LoadedPhoto(HeaderPhoto("beach", "Venice Beach", "u", "p", "a", "CC0"), "/beach")
 
     private fun vm(store: MemoryStore = MemoryStore()) =
         HeaderSkinViewModel(store, source, videos, io = dispatcher, clock = { now }, random = java.util.Random(1))

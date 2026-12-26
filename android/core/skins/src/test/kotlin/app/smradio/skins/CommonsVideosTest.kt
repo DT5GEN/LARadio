@@ -8,9 +8,9 @@ import java.net.URLDecoder
 
 /** Short videos for an open polaroid: which copy of a Commons file is played, and which places have one. */
 class CommonsVideosTest {
-    private val waves = VideoClip("Waves_at_Venice.webm", "Прибой", setOf("Венис-Бич"), 10, 25)
-    private val canals = VideoClip("Waves_at_Venice.webm", "Каналы", setOf("Каналы Венис"), 40, 55)
-    private val surf = VideoClip("Surf.ogg", "Волны", setOf("Пляжи Малибу"), 0, 15)
+    private val waves = VideoClip("Waves_at_Venice.webm", "Прибой", setOf("Venice Beach"), 10, 25)
+    private val canals = VideoClip("Waves_at_Venice.webm", "Каналы", setOf("Venice Canals"), 40, 55)
+    private val surf = VideoClip("Surf.ogg", "Волны", setOf("Malibu Beaches"), 0, 15)
     private val clips = listOf(waves, canals, surf)
 
     private fun copy(height: Int, type: String = "video/webm; codecs=\\\"vp9, opus\\\"") =
@@ -62,14 +62,14 @@ class CommonsVideosTest {
     private val both = parse(page("Waves at Venice.webm", copy(480)), page("Surf.ogg", copy(480)))!!
 
     @Test fun `a place without a video has none`() {
-        assertNull(CommonsVideos.pick(both, "Эхо-парк", last = null, random = java.util.Random(1)))
-        assertEquals(surf, CommonsVideos.pick(both, "Пляжи Малибу", last = surf, random = java.util.Random(1))?.clip)
+        assertNull(CommonsVideos.pick(both, "Echo Park", last = null, random = java.util.Random(1)))
+        assertEquals(surf, CommonsVideos.pick(both, "Malibu Beaches", last = surf, random = java.util.Random(1))?.clip)
     }
 
     @Test fun `a place with several videos does not repeat the last one`() {
-        val more = both + both[0].copy(clip = canals.copy(places = setOf("Венис-Бич")))
+        val more = both + both[0].copy(clip = canals.copy(places = setOf("Venice Beach")))
         repeat(20) {
-            assertEquals("Каналы", CommonsVideos.pick(more, "Венис-Бич", last = waves, random = java.util.Random(it.toLong()))?.clip?.caption)
+            assertEquals("Каналы", CommonsVideos.pick(more, "Venice Beach", last = waves, random = java.util.Random(it.toLong()))?.clip?.caption)
         }
     }
 
@@ -83,7 +83,7 @@ class CommonsVideosTest {
             assertTrue("$c", c.startSec >= 0 && c.endSec - c.startSec in 6..20)
         }
         assertEquals(LaVideos.clips.size, LaVideos.clips.distinct().size)
-        assertTrue(LaVideos.has("Венис-Бич"))
-        assertTrue(!LaVideos.has("Даунтаун с холмов"))
+        assertTrue(LaVideos.has("Venice Beach"))
+        assertTrue(!LaVideos.has("Downtown from the Hills"))
     }
 }

@@ -22,7 +22,7 @@ import org.robolectric.annotation.Config
 
 /** The disturbances of the CRT look have their own switches; the way to the countries on the home screen can be hidden. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], application = android.app.Application::class, qualifiers = "w360dp-h800dp")
+@Config(sdk = [34], application = android.app.Application::class, qualifiers = "ru-w360dp-h800dp")
 class SettingsCrtTest {
     @get:Rule val compose = createComposeRule()
     private var settings by mutableStateOf(Settings())
