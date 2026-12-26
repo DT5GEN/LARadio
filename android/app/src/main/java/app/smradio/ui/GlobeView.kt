@@ -53,7 +53,7 @@ private object GlobeLines {
 }
 
 /** The system has the animations switched off. */
-private suspend fun still(): Boolean = currentCoroutineContext()[MotionDurationScale]?.scaleFactor == 0f
+internal suspend fun still(): Boolean = currentCoroutineContext()[MotionDurationScale]?.scaleFactor == 0f
 
 private fun Density.radius(size: Size): Float = (size.minDimension / 2 - 10.dp.toPx()).coerceAtLeast(1f)
 

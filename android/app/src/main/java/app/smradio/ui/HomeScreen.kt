@@ -297,37 +297,6 @@ private val COLLAGE_UNDER_BUTTONS = 27.dp
 private const val ROTATE_CHECK_MS = 10 * 60 * 1000L
 
 @Composable
-internal fun GenreScreen(
-    genre: Genre,
-    landscape: Boolean,
-    stations: List<Station>,
-    favorites: Set<String>,
-    currentId: String?,
-    onBack: () -> Unit,
-    onPlay: (Station, List<Station>) -> Unit,
-    onFavorite: (String) -> Unit,
-    onOfficial: (String) -> Unit,
-) {
-    Column(Modifier.fillMaxSize()) {
-        val addressed = LocalScreenPath.current != null
-        if (!landscape || addressed) ScreenHeader(genre.nameRu, onBack, color = parseColor(genre.color))
-        // another genre chosen in the line begins from its first station
-        key(genre.id) { LazyColumn(
-            modifier = Modifier.weight(1f).fillMaxWidth(),
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 16.dp, end = 16.dp, top = if (landscape) 8.dp else 0.dp, bottom = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            if (landscape && !addressed) item {
-                Text(genre.nameRu, color = parseColor(genre.color), fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
-            }
-            items(stations, key = { it.id }) { station ->
-                StationRow(station, station.id == currentId, station.id in favorites, { onPlay(station, stations) }, { onFavorite(station.id) }, { onOfficial(station.id) })
-            }
-        } }
-    }
-}
-
-@Composable
 fun RegionTabs(regions: List<Region>, selectedId: String, onSelect: (String) -> Unit, modifier: Modifier = Modifier, textSize: TextUnit = 12.sp) {
     val tick = rememberChoiceTick()
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

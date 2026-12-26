@@ -15,14 +15,6 @@ class PathFitTest {
     @Test fun `then the genre gets smaller`() = assertEquals(PathFit.Fit(short = true, size = 2, hidden = 0, titleRoom = 80), fit(178))
     @Test fun `and at last it is cut`() = assertEquals(PathFit.Fit(short = true, size = 3, hidden = 0, titleRoom = 32), fit(130))
 
-    @Test fun `the mark of the list of genres never goes`() {
-        fun fit(width: Int) = PathFit.fit(width, start = 48, listOf(110), 50, titles, end = 0, tail = 40)
-        assertEquals("room enough", PathFit.Fit(short = false, size = 0, hidden = 0, titleRoom = 142), fit(300))
-        assertEquals("the country goes first", PathFit.Fit(short = true, size = 0, hidden = 0, titleRoom = 142), fit(240))
-        assertEquals("the name is cut, the mark is there", PathFit.Fit(short = true, size = 3, hidden = 0, titleRoom = 42), fit(140))
-        assertEquals("the flag goes before it", PathFit.Fit(short = true, size = 3, hidden = 1, titleRoom = 62), fit(110))
-    }
-
     @Test fun `what stands at the right goes under the line before the way is shortened`() =
         assertEquals(PathFit.Fit(short = false, size = 0, hidden = 0, titleRoom = 122, endBelow = true), fit(300, listOf(70, 60), short = null, end = 100))
 

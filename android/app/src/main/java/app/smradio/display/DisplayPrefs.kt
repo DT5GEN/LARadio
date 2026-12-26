@@ -5,6 +5,7 @@ import androidx.core.content.edit
 import app.smradio.skins.HeaderSkin
 import app.smradio.skins.HeaderSkinStore
 import app.smradio.skins.PhotoTurn
+import app.smradio.ui.DialLight
 import app.smradio.ui.SegmentStyle
 import app.smradio.ui.UiPalette
 
@@ -23,6 +24,11 @@ class DisplayPrefs(context: Context) : HeaderSkinStore {
     var segments: SegmentStyle
         get() = SegmentStyle.of(prefs.getString(SEGMENTS, null))
         set(v) = prefs.edit { putString(SEGMENTS, v.name) }
+
+    /** the light of the genre dial in the green theme */
+    var dial: DialLight
+        get() = DialLight.of(prefs.getString(DIAL, null))
+        set(v) = prefs.edit { putString(DIAL, v.name) }
 
     override var headerSkin: HeaderSkin
         get() = HeaderSkin.of(prefs.getString(HEADER_SKIN, null))
@@ -55,6 +61,7 @@ class DisplayPrefs(context: Context) : HeaderSkinStore {
         const val CLOCK_BOARD = "clock_board"
         const val PALETTE = "palette"
         const val SEGMENTS = "segments"
+        const val DIAL = "genre_dial"
         const val BOOST = "boost_on_charge"
         const val HEADER_SKIN = "header_skin"
         const val LIKED_PHOTOS = "liked_photos"

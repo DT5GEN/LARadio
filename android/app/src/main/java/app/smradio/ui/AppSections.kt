@@ -429,7 +429,6 @@ internal fun addressOf(under: Destination?, s: RootState): ScreenPath? {
         is Destination.Genre, is Destination.Guest -> rememberCountryPath(
             s.catalog, s.region, s.nav.genre, home, s.onCountry,
             onAdd = { id, instead -> s.m.countries.addToMine(id, instead) { nav.leaveGuest() } },
-            onGenre = { DebugLog.i("UI", "адрес: жанр $it"); nav.changeGenre(it) },
             onOther = { DebugLog.i("UI", "адрес: глобус стран"); nav.open(Destination.Globe) },
         )
         else -> {
@@ -500,6 +499,8 @@ private fun StationsSection(s: RootState, header: HeaderLook) {
             onPlay = { station, list -> vm.play(station, list) },
             onFavorite = vm::toggleFavorite,
             onOfficial = s.openOfficial,
+            genres = s.region.catalog.genres.sortedBy { it.order },
+            onGenre = { DebugLog.i("UI", "шкала: жанр $it"); s.m.nav.changeGenre(it) },
         )
     }
 }

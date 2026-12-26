@@ -17,8 +17,9 @@
     <string name="path_country_say" formatted="true">Страна: %1$s, сменить</string>
     <string name="path_country_guest_say" formatted="true">Страна: %1$s, в гостях, сменить</string>
     <string name="path_list">Список стран</string>
-    <string name="path_genre_say" formatted="true">Жанр: %1$s, сменить</string>
-    <string name="path_genres">Список жанров</string>
+    <string name="dial_say" formatted="true">Жанр: %1$s, %2$d из %3$d</string>
+    <string name="dial_next">следующий</string>
+    <string name="dial_before">предыдущий</string>
     <string name="path_guest">в гостях</string>
     <string name="path_add">ДОБАВИТЬ В МОИ ТРИ</string>
     <string name="path_other">ДРУГАЯ СТРАНА…</string>
@@ -158,6 +159,10 @@
     <string name="settings_group_look">ВНЕШНИЙ ВИД</string>
     <string name="palette_section">ЦВЕТ ИНТЕРФЕЙСА</string>
     <string name="palette_hint">Основной цвет всего приложения: текст, панели, столбики эквалайзера, кнопки. Акценты (верх столбиков, янтарные надписи, запись) остаются другого цвета, чтобы экран не сливался в один цвет. Цвет цифр ниже выбирается отдельно.</string>
+    <string name="dial_section">ШКАЛА ЖАНРОВ</string>
+    <string name="dial_amber">ЯНТАРНАЯ</string>
+    <string name="dial_green">ЗЕЛЁНАЯ</string>
+    <string name="dial_sample">Джаз|Рок|Соул|Поп</string>
     <string name="segments_section">СТИЛЬ ЦИФР</string>
     <string name="segments_off">ВЫКЛ</string>
     <string name="segments_green">ЗЕЛЁНЫЙ</string>
