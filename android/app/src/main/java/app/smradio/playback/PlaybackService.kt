@@ -361,7 +361,7 @@ class PlaybackService : MediaLibraryService() {
         otherAudio.byItself { player.play() }
     }
 
-    /** the colour of the interface (hidden menu): the cover is drawn in it */
+    /** the colour of the interface: the cover is drawn in it */
     private fun palette() = displayPrefs.palette
     private val displayPrefs by lazy { app.smradio.display.DisplayPrefs(this) }
 

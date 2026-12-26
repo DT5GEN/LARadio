@@ -24,7 +24,7 @@ import androidx.compose.ui.unit.sp
 import app.smradio.R
 import kotlin.math.roundToInt
 
-/** The segment display style chosen in the hidden menu ([SegmentStyle]); provided by RadioActivity. */
+/** The segment display style chosen in the settings ([SegmentStyle]); provided by RadioActivity. */
 val LocalSegments = compositionLocalOf { SegmentStyle.OFF }
 
 /** DSEG7 Classic Bold by keshikan (SIL Open Font License 1.1, assets/licenses/DSEG-LICENSE.txt) */

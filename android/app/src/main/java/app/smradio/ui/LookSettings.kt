@@ -1,0 +1,68 @@
+package app.smradio.ui
+
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import app.smradio.R
+
+/** The colour of the interface and the style of the digits. */
+internal data class InterfaceLook(
+    val segments: SegmentStyle = SegmentStyle.OFF,
+    val onSegments: (SegmentStyle) -> Unit = {},
+    val palette: UiPalette = UiPalette.GREEN,
+    val onPalette: (UiPalette) -> Unit = {},
+)
+
+/** The first two sections of the settings: the colour of the interface; the digits, with a sample. */
+@Composable
+internal fun LookSettings(look: InterfaceLook) = Column(Modifier.fillMaxWidth()) {
+    Text(stringResource(R.string.palette_section), color = Muted, fontFamily = FontFamily.Monospace, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 8.dp))
+    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        val names = listOf(
+            UiPalette.GREEN to R.string.segments_green, UiPalette.AMBER to R.string.segments_amber,
+            UiPalette.BLUE to R.string.segments_blue, UiPalette.RED to R.string.segments_red,
+        )
+        for ((pal, label) in names) FilterChip(stringResource(label), look.palette == pal, Color(pal.lit)) { look.onPalette(pal) }
+    }
+    Text(
+        stringResource(R.string.palette_hint),
+        color = Muted.copy(alpha = 0.8f), fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(top = 8.dp),
+    )
+
+    Text(stringResource(R.string.segments_section), color = Muted, fontFamily = FontFamily.Monospace, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 22.dp, bottom = 8.dp))
+    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        val names = listOf(
+            SegmentStyle.OFF to R.string.segments_off, SegmentStyle.GREEN to R.string.segments_green, SegmentStyle.AMBER to R.string.segments_amber,
+            SegmentStyle.BLUE to R.string.segments_blue, SegmentStyle.RED to R.string.segments_red,
+        )
+        for ((s, label) in names) {
+            FilterChip(stringResource(label), look.segments == s, if (s == SegmentStyle.OFF) Lit else Color(s.argb)) { look.onSegments(s) }
+        }
+    }
+    // a sample right here: what the chosen style looks like, without hunting for a number on other screens
+    if (look.segments != SegmentStyle.OFF) {
+        Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.CenterVertically) {
+            SegmentNumber("106.7", 20.sp) {}
+            SegmentNumber("21:45", 20.sp) {}
+            SegmentNumber("-11:23", 20.sp) {}
+        }
+    }
+    Text(
+        stringResource(R.string.segments_hint),
+        color = Muted.copy(alpha = 0.8f), fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(top = 8.dp),
+    )
+}

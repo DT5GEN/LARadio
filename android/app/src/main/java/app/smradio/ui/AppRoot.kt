@@ -61,13 +61,13 @@ internal fun AppRoot(
     alarmVm: AlarmViewModel,
     /** is the app on screen (lookups ahead stop in the background, [BackgroundPolicy]) */
     isVisible: () -> Boolean = { true },
-    /** the segment display style (hidden menu, experimental) */
+    /** the style of the digits */
     segments: SegmentStyle = SegmentStyle.OFF,
     onSegments: (SegmentStyle) -> Unit = {},
     /** brighter on the charger (hidden menu, experimental) */
     boost: Boolean = false,
     onBoost: (Boolean) -> Unit = {},
-    /** the colour of the whole interface (hidden menu, experimental) */
+    /** the colour of the whole interface */
     palette: UiPalette = UiPalette.GREEN,
     onPalette: (UiPalette) -> Unit = {},
     /** the press on the clock opens the board of the phone (hidden menu) */
@@ -229,7 +229,8 @@ internal fun AppRoot(
         CompositionLocalProvider(LocalScreenPath provides addressOf(nav.top, state)) { AlarmSection(state) }
         return
     }
-    val looks = HiddenLooks(segments, onSegments, boost, onBoost, palette, onPalette, board)
+    val looks = HiddenLooks(boost, onBoost, board)
+    val look = InterfaceLook(segments, onSegments, palette, onPalette)
     val sound = OtherAudioChoice(otherAudio, onOtherAudio, afterMusic, onAfterMusic)
     val iconChoice = AppIconChoice(icon, onIcon)
     val headerLook = HeaderLook(header, onHeaderSkin, onHeaderRotate, onHeaderPhoto)
@@ -242,7 +243,7 @@ internal fun AppRoot(
     val body: @Composable () -> Unit = {
         Box(Modifier.fillMaxSize()) {
             // the lyrics page slides over the screen it was opened from; it leaves as a picture, no longer alive
-            AppSection(if (nav.top == Destination.Lyrics) nav.back().top else nav.top, state, looks, headerLook, sound, iconChoice)
+            AppSection(if (nav.top == Destination.Lyrics) nav.back().top else nav.top, state, looks, look, headerLook, sound, iconChoice)
             CapturedAnimatedVisibility(
                 visible = nav.top == Destination.Lyrics,
                 enter = slideInVertically { it } + fadeIn(),

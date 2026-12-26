@@ -2,8 +2,8 @@ package app.smradio.ui
 
 /**
  * The segment display ("табло", D-111/D-113): numbers — frequencies, the clock, buffer and sleep timer — in the
- * DSEG7 font with the unlit segments faintly behind them and a glow, in one colour. Experimental, chosen in the
- * hidden menu. Plain Kotlin; the colours are ARGB so the Compose side only wraps them.
+ * DSEG7 font with the unlit segments faintly behind them and a glow, in one colour. Chosen in the settings.
+ * Plain Kotlin; the colours are ARGB so the Compose side only wraps them.
  */
 enum class SegmentStyle(val argb: Long) {
     OFF(0),

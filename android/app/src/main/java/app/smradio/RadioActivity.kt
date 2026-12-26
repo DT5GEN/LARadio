@@ -74,7 +74,7 @@ class RadioActivity : ComponentActivity() {
         )
     }
 
-    /** the look settings of the hidden menu: colour, segment display, brighter on the charger */
+    /** the look settings: colour, segment display, brighter on the charger */
     private val displayPrefs by lazy { app.smradio.display.DisplayPrefs(this) }
 
     /** the microphone for "breathe on the glass" (only while listening, a few seconds) */
@@ -91,7 +91,7 @@ class RadioActivity : ComponentActivity() {
         app.smradio.ui.ThemePalette.current = displayPrefs.palette
         setContent {
             RetroTheme {
-                // the segment display style (experimental, hidden menu): numbers in the DSEG font
+                // the segment display style: numbers in the DSEG font
                 var segments by remember { mutableStateOf(displayPrefs.segments) }
                 var boost by remember { mutableStateOf(displayPrefs.boostOnCharge) }
                 var clockBoard by remember { mutableStateOf(displayPrefs.clockBoard) }

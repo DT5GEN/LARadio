@@ -6,7 +6,7 @@ import kotlin.math.min
 import kotlin.math.pow
 
 /**
- * The colour of the whole interface (D-126, experimental, hidden menu): the text, the panels, the equaliser bars,
+ * The colour of the whole interface (D-126): the text, the panels, the equaliser bars,
  * the chips. The main colour changes; the accents stay different from it (the bars are main / accent / hot, a
  * recording is marked with [error]), so the screen does not melt into one colour. Plain Kotlin, ARGB values;
  * Theme.kt turns them into Compose colours.

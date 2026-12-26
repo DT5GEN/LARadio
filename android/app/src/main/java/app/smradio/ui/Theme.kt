@@ -44,7 +44,7 @@ import kotlinx.coroutines.flow.first
 import app.smradio.skins.CrtGlitches
 
 // CRT-monitor skin: phosphor green on near-black, amber accents, white-hot peaks — or another palette chosen in the
-// hidden menu (D-126). The colours are read from [ThemePalette] every time, so the whole interface changes at once.
+// settings (D-126). The colours are read from [ThemePalette] every time, so the whole interface changes at once.
 object ThemePalette {
     var current by mutableStateOf(UiPalette.GREEN)
 }

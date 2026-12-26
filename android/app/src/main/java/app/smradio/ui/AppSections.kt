@@ -80,12 +80,8 @@ internal class HiddenSwitch(val on: Boolean = false, val set: (Boolean) -> Unit 
 
 /** The experimental looks of the hidden menu. */
 internal data class HiddenLooks(
-    val segments: SegmentStyle,
-    val onSegments: (SegmentStyle) -> Unit,
     val boost: Boolean,
     val onBoost: (Boolean) -> Unit,
-    val palette: UiPalette,
-    val onPalette: (UiPalette) -> Unit,
     val board: HiddenSwitch,
 )
 
@@ -105,12 +101,12 @@ internal data class HeaderLook(
 
 /** The screen of a section; the station list (by country, or of one genre) is the default. */
 @Composable
-internal fun AppSection(under: Destination?, s: RootState, looks: HiddenLooks, header: HeaderLook, sound: OtherAudioChoice, icon: AppIconChoice) {
-    CompositionLocalProvider(LocalScreenPath provides addressOf(under, s)) { SectionScreen(under, s, looks, header, sound, icon) }
+internal fun AppSection(under: Destination?, s: RootState, looks: HiddenLooks, look: InterfaceLook, header: HeaderLook, sound: OtherAudioChoice, icon: AppIconChoice) {
+    CompositionLocalProvider(LocalScreenPath provides addressOf(under, s)) { SectionScreen(under, s, looks, look, header, sound, icon) }
 }
 
 @Composable
-private fun SectionScreen(under: Destination?, s: RootState, looks: HiddenLooks, header: HeaderLook, sound: OtherAudioChoice, icon: AppIconChoice) {
+private fun SectionScreen(under: Destination?, s: RootState, looks: HiddenLooks, look: InterfaceLook, header: HeaderLook, sound: OtherAudioChoice, icon: AppIconChoice) {
     val m = s.m
     when (under) {
         Destination.Countries -> CountriesSection(s)
@@ -127,7 +123,7 @@ private fun SectionScreen(under: Destination?, s: RootState, looks: HiddenLooks,
         Destination.AiServices -> AiServicesSection(s)
         Destination.CountryRules -> CountryRulesSection(s)
         Destination.Proxy -> ProxySection(s, looks)
-        Destination.Settings -> SettingsSection(s, header, sound, icon)
+        Destination.Settings -> SettingsSection(s, look, header, sound, icon)
         Destination.Eq -> {
             val eq by m.player.eq.collectAsState()
             EqScreen(state = eq, onChange = m.player::setEq, onBack = s.back, onCompare = m.player::compareEq)
@@ -342,19 +338,15 @@ private fun ProxySection(s: RootState, looks: HiddenLooks) {
         aiCount = aiConfig.profiles.size,
         onAi = { s.open(Destination.AiServices) },
         onWeatherTest = { s.open(Destination.WeatherTest) },
-        segments = looks.segments,
-        onSegments = looks.onSegments,
         boost = looks.boost,
         onBoost = looks.onBoost,
-        palette = looks.palette,
-        onPalette = looks.onPalette,
         board = looks.board,
         onBack = s.back,
     )
 }
 
 @Composable
-private fun SettingsSection(s: RootState, header: HeaderLook, sound: OtherAudioChoice, icon: AppIconChoice) {
+private fun SettingsSection(s: RootState, look: InterfaceLook, header: HeaderLook, sound: OtherAudioChoice, icon: AppIconChoice) {
     val vm = s.m.settings
     val diag = s.m.diag
     val weather = s.m.weather
@@ -395,6 +387,7 @@ private fun SettingsSection(s: RootState, header: HeaderLook, sound: OtherAudioC
         onAfterMusic = sound.onAfterMusic,
         icon = icon.icon,
         onIcon = icon.onIcon,
+        looks = { LookSettings(look) },
         header = { HeaderSkinSettings(header.ui, header.onSkin) },
         weather = {
             WeatherSettings(s.weather, weather::setEnabled, weather::search, weather::pickCity, weather::stepInterval, weather::setGlass)

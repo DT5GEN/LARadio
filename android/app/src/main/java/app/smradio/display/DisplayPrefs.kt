@@ -9,7 +9,7 @@ import app.smradio.ui.SegmentStyle
 import app.smradio.ui.UiPalette
 
 /**
- * The look settings of the hidden menu in one place (the interface colour, the segment display, brighter on the
+ * The look settings in one place (the interface colour, the segment display, brighter on the
  * charger) and the header look of the settings (D-151): the activity, the playback service (the player cover is drawn
  * in the interface colour) and the screen keeper read the same keys.
  */
