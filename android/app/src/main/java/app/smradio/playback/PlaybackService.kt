@@ -435,8 +435,14 @@ class PlaybackService : MediaLibraryService() {
         )
     }
 
-    /** The player as the session sees it: with the song in its metadata; a pause pressed there is the listener's own. */
-    private fun forSession(p: Player) = TrackMetadataPlayer(p, onPause = { otherAudio.pausedByListener() }).also { shown = it }
+    /**
+     * The player as the session sees it: with the song in its metadata; a pause pressed there is the listener's own, and
+     * so is a play. A play in a player that Android has silenced for a while changes nothing in it that is reported: without
+     * this the watcher took the sound for one nobody asked for and paused it for the mic, and only the second press worked.
+     */
+    private fun forSession(p: Player) = TrackMetadataPlayer(
+        p, onPause = { otherAudio.pausedByListener() }, onPlay = { if (p.playWhenReady) otherAudio.played() },
+    ).also { shown = it }
 
     /** Audio goes through: equalizer -> spectrum tap -> speaker. Buffer behaviour follows [profile]. */
     private fun buildPlayer(profile: BufferProfile): ExoPlayer {

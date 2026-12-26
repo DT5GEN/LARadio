@@ -14,6 +14,7 @@ class ControllerPlayer(private val c: MediaController) : RadioPlayer {
     override val currentId: String? get() = c.currentMediaItem?.mediaId
     override val itemCount: Int get() = c.mediaItemCount
     override val playWhenReady: Boolean get() = c.playWhenReady
+    override val silenced: Boolean get() = c.playbackSuppressionReason != Player.PLAYBACK_SUPPRESSION_REASON_NONE
     override val state: RadioPlayer.State
         get() = when (c.playbackState) {
             Player.STATE_BUFFERING -> RadioPlayer.State.BUFFERING

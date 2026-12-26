@@ -20,11 +20,14 @@ class PlaybackActions(private val player: RadioPlayer) {
         return true
     }
 
+    /** What the button shows as "playing". A radio silenced by a recording with the mic shows ▶, and the press must play it. */
+    private fun sounds() = player.playWhenReady && !player.silenced
+
     /** ▶/⏸ for the radio; while it reconnects or waits for the network, the press cancels that. */
     fun toggleRadio(reconnecting: Boolean, offline: Boolean) = when {
         reconnecting || offline -> player.pause()
         player.state == RadioPlayer.State.IDLE && player.currentId != null -> { player.prepare(); player.play() }
-        player.playWhenReady -> player.pause()
+        sounds() -> player.pause()
         else -> player.play()
     }
 
@@ -32,7 +35,7 @@ class PlaybackActions(private val player: RadioPlayer) {
     fun toggleRecording() = when {
         player.state == RadioPlayer.State.IDLE && player.currentId != null -> { player.prepare(); player.play() }
         player.state == RadioPlayer.State.ENDED -> { player.seekToStart(); player.play() }
-        player.playWhenReady -> player.pause()
+        sounds() -> player.pause()
         else -> player.play()
     }
 

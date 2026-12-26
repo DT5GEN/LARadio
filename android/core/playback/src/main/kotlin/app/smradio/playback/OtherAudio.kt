@@ -93,6 +93,9 @@ class OtherAudio {
     /**
      * The listener pressed play: from now on the radio is his choice. Nothing waits to resume it, and the [others]
      * sounds that are there already are no reason to pause or to play quieter, nor is the [recording] that goes on.
+     *
+     * Meant so, a function and not an oversight: during a voice message the listener opens the shade, presses play and lets
+     * the other person hear the song. It plays to the end of that recording and after it; the next one pauses it again.
      */
     fun onUserPlay(others: Int, recording: Boolean = this.recording) {
         forget()
@@ -149,7 +152,8 @@ class OtherAudio {
      * full volume. When [checkAt] is set, call again then.
      */
     fun onChange(mode: Mode, others: Int, playing: Boolean, now: Long, music: Boolean = false, afterMusic: Boolean = true): Action {
-        accepted = minOf(accepted, others)
+        // his song for the other person: whatever the recording app sounds with it, the radio plays on
+        accepted = if (recording && micOverridden) others else minOf(accepted, others)
         if (others <= accepted) return quiet(mode, playing, now, afterMusic)
         quietSince = null
         byMusic = music
