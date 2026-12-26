@@ -1,6 +1,7 @@
 package app.smradio.ui
 
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -41,8 +42,34 @@ class SettingsSoundTest {
             settings = Settings(), sleepEnd = null, onQuality = {}, onBuffer = {}, onSleep = {}, onCrt = {}, onRecMode = {}, scan = ScanState(),
             onHealthScan = {}, onHideDead = {}, onScanNow = {}, onStopScan = {}, onDebug = {}, onOpenLog = {}, onShareLog = {}, onCountries = {},
             onAdmin = {}, onBack = {}, otherAudio = mode, onOtherAudio = { mode = it }, afterMusic = afterMusic, onAfterMusic = { afterMusic = it }, icon = icon, onIcon = { icon = it },
+            looks = { CompositionLocalProvider(LocalSegments provides look.segments) { LookSettings(look.copy(onSegments = { look = look.copy(segments = it) }, onPalette = { look = look.copy(palette = it) })) } },
             weather = { WeatherSettings(weather, {}, {}, {}, {}, onGlass = { weather = weather.copy(glassOn = it) }) },
         )
+    }
+
+    private var look by mutableStateOf(InterfaceLook())
+
+    @Test fun `four parts, and everything has its place in them`() {
+        settings()
+        val order = listOf(
+            "ВНЕШНИЙ ВИД", "ЦВЕТ ИНТЕРФЕЙСА", "СТИЛЬ ЦИФР", "СТИЛЬ ЭЛТ", "ШАПКА", "ПОГОДА", "ТЕКСТ ПЕСНИ ГОРИЗОНТАЛЬНО", "ИКОНКА", "КНОПКА НА ГЛАВНОМ ЭКРАНЕ",
+            "РАДИО И ЗВУК", "КАЧЕСТВО ПОТОКА", "БУФЕР И СВЯЗЬ", "КОГДА ИГРАЕТ ДРУГОЕ ПРИЛОЖЕНИЕ", "ЗАПИСЬ (REC)", "ТАЙМЕР СНА, МИН", "БУДИЛЬНИК",
+            "СТРАНЫ И СТАНЦИИ", "СТРАНЫ", "ПРОВЕРКА СТАНЦИЙ",
+            "ОСТАЛЬНОЕ", "ИИ-СЕРВИСЫ", "РЕЖИМ ОТЛАДКИ",
+        )
+        for ((a, b) in order.zipWithNext()) assertTrue("$a, then $b", bounds(a).top < bounds(b).top)
+    }
+
+    @Test fun `the colour and the style of the digits are chosen here, with a sample`() {
+        settings()
+        compose.onNodeWithText("106.7").assertDoesNotExist()
+        // the colour stands before the digits, both have an amber
+        compose.onAllNodesWithText("ЯНТАРНЫЙ")[1].performScrollTo().performClick()
+        assertEquals(SegmentStyle.AMBER, look.segments)
+        compose.onNodeWithText("106.7").assertExists()
+        compose.onAllNodesWithText("СИНИЙ")[0].performScrollTo().performClick()
+        assertEquals(UiPalette.BLUE, look.palette)
+        assertEquals(SegmentStyle.AMBER, look.segments)
     }
 
     private fun bounds(text: String) = compose.onNodeWithText(text).getUnclippedBoundsInRoot()
@@ -81,7 +108,7 @@ class SettingsSoundTest {
                 onTestAll = {}, lockedCount = 0, onRules = {}, aiCount = 0, onAi = {}, onBack = {},
             )
         }
-        for (t in listOf("ТИШЕ", "ЧУЖОЙ ЗВУК")) assertTrue(t, compose.onAllNodesWithText(t, substring = true).fetchSemanticsNodes().isEmpty())
+        for (t in listOf("ТИШЕ", "ЧУЖОЙ ЗВУК", "ЦВЕТ ИНТЕРФЕЙСА", "ЯНТАРНЫЙ")) assertTrue(t, compose.onAllNodesWithText(t, substring = true).fetchSemanticsNodes().isEmpty())
     }
 
     @Test fun `the board of the phone by the press on the clock is switched on there`() {
