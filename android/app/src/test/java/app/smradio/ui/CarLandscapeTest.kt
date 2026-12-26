@@ -69,7 +69,7 @@ class CarLandscapeTest {
         compose.setContent { Car(ui) }
     }
 
-    private fun box(text: String): DpRect = compose.onNodeWithText(text, substring = true).getUnclippedBoundsInRoot()
+    private fun box(text: String): DpRect = compose.onNode(labelled(text, substring = true)).getUnclippedBoundsInRoot()
     private val clock: SemanticsNodeInteraction get() = compose.onNodeWithTag("landscape-clock", useUnmergedTree = true)
     private val weather: DpRect get() = compose.onNodeWithTag("weather", useUnmergedTree = true).getUnclippedBoundsInRoot()
     private val root: DpRect get() = compose.onRoot().getUnclippedBoundsInRoot()
@@ -84,7 +84,7 @@ class CarLandscapeTest {
         assertTrue("in the right third", c.left >= root.right * 2 / 3 - 1.dp)
         assertTrue("above exit", c.bottom <= exit.top)
         assertTrue("big: ${c.height}", c.height >= 52.dp)
-        val battery = box("BAT 100%")
+        val battery = box("100%")
         assertTrue("the battery under the clock", battery.top >= c.bottom - 1.dp && battery.bottom <= exit.top)
         near("the clock in the middle of the column", box("▶").center, c.center, 12f)
     }
@@ -133,8 +133,8 @@ class CarLandscapeTest {
         val c = clock.getUnclippedBoundsInRoot()
         assertTrue("on the screen: ${c.top}", c.top >= 0.dp)
         assertTrue("readable: ${c.height}", c.height >= 18.dp)
-        val battery = compose.onAllNodesWithText("BAT", substring = true).fetchSemanticsNodes()
-        if (battery.isNotEmpty()) assertTrue("the battery is not on exit", box("BAT").bottom <= box("ВЫХОД").top + 0.5.dp)
+        val battery = compose.onAllNodesWithText("100%", substring = true).fetchSemanticsNodes()
+        if (battery.isNotEmpty()) assertTrue("the battery is not on exit", box("100%").bottom <= box("ВЫХОД").top + 0.5.dp)
     }
 
     @Test fun `the first frame after the turn may give no room at all`() {

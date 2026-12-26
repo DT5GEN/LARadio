@@ -73,7 +73,7 @@ class ClockEverywhereTest {
     }
 
     private fun box(text: String): DpRect = compose.onNodeWithText(text, substring = true).getUnclippedBoundsInRoot()
-    private val battery get() = box("87%")
+    private val battery get() = clock
     private fun DpRect.meets(o: DpRect) = left < o.right && o.left < right && top < o.bottom && o.top < bottom
     private fun DpRect.meets(o: IntRect) = left.value < o.right && o.left < right.value && top.value < o.bottom && o.top < bottom.value
 
@@ -102,8 +102,11 @@ class ClockEverywhereTest {
         show()
         assertEquals(4f, battery.top.value, 0.5f)
         assertEquals(384f - 16, battery.right.value, 0.5f)
-        assertTrue("the tagline is level with it", kotlin.math.abs((box("LIVE").bottom - battery.bottom).value) < 3)
+        assertTrue("the tagline is level with it", level(box("LIVE")))
     }
+
+    /** it ends in the box of the clock; the pixels are looked at in [TopLineTest] */
+    private fun level(t: DpRect) = t.bottom <= clock.bottom + 1.dp && t.bottom > clock.top + (clock.bottom - clock.top) * 0.6f
 
     private fun tagline(fontScale: Float, cut: IntRect? = middle): DpRect {
         show(fontScale, cut)
@@ -111,7 +114,7 @@ class ClockEverywhereTest {
         assertFalse("$t under the clock $clock", t.meets(clock))
         if (cut != null) assertFalse("$t under the camera $cut", t.meets(cut))
         assertTrue("one line: $t", t.height < 13.dp * fontScale * 1.6f)
-        assertTrue("level with the clock", kotlin.math.abs((t.bottom - battery.bottom).value) < 6)
+        assertTrue("level with the clock", level(t))
         return t
     }
 
@@ -147,13 +150,48 @@ class ClockEverywhereTest {
     @Test @Config(qualifiers = "w320dp-h640dp-mdpi") fun `a narrow screen, big letters`() = nothingUnder(IntRect(151, 0, 169, 27), 1.3f)
     @Test @Config(qualifiers = "w320dp-h640dp-mdpi") fun `a narrow screen without a camera, big letters`() = nothingUnder(null, 1.3f)
 
-    @Test fun `the car screen and the side keep their own clocks`() {
+    @Test fun `the clock stands on every portrait screen, on the car one too - the side keeps its own`() {
         val home = BackStack()
-        assertTrue(clockShown(landscape = false, home))
-        for (d in listOf(Destination.Settings, Destination.Lyrics, Destination.Forecast)) assertTrue("$d", clockShown(landscape = false, home.open(d)))
-        assertTrue(clockShown(landscape = false, home.openCar().open(Destination.CarRecordings)))
-        assertFalse(clockShown(landscape = false, home.openCar()))
-        assertFalse("with the lyrics too", clockShown(landscape = false, home.openCar().showCarText(true)))
-        assertFalse(clockShown(landscape = true, home.open(Destination.Settings)))
+        assertTrue(clockShown(landscape = false))
+        assertFalse(clockShown(landscape = true))
+        assertFalse("the home screen has its big name", brandShown(landscape = false, home))
+        for (d in listOf(Destination.Settings, Destination.Genre("rock"), Destination.Guest("fr"), Destination.Forecast)) assertTrue("$d", brandShown(landscape = false, home.open(d)))
+        for (s in listOf(home.openCar(), home.openCar().showCarText(true), home.openCar().open(Destination.CarRecordings))) assertTrue("$s", brandShown(landscape = false, s))
+        for (d in listOf(Destination.Lyrics, Destination.LyricsReader)) assertFalse("the text page keeps its lines", brandShown(landscape = false, home.open(d)))
+        assertFalse(brandShown(landscape = true, home.open(Destination.Settings)))
     }
+
+    @Test fun `a screen without an address begins under the line too when the name stands there`() {
+        compose.setContent {
+            CompositionLocalProvider(LocalCameraRects provides listOf(middle), LocalPhoneState provides PhoneState(87)) {
+                WithClock(shown = true, brand = true) { HeadedScreen("Записи", {}) { Text("content") } }
+            }
+        }
+        assertTrue(box("НАЗАД").top >= clock.bottom - 0.5.dp)
+        assertFalse(box("Записи").meets(middle))
+        assertTrue("right under it", box("НАЗАД").top < clock.bottom + 4.dp)
+    }
+
+    private fun car(cut: IntRect?, text: Boolean) {
+        compose.setContent {
+            CompositionLocalProvider(LocalCameraRects provides listOfNotNull(cut), LocalPhoneState provides PhoneState(87, net = Net.WIFI, gps = true)) {
+                WithClock(shown = true, brand = true, pressed = false) {
+                    CarScreen(
+                        app.smradio.data.Catalog(genres = listOf(Genre("g", "Pop", "Поп", 1))), emptySet(), PlayerUi(), emptyList(), "la", {}, { _, _ -> }, {}, null, {}, {}, {}, false, app.smradio.playback.rec.RecState(), {}, {},
+                        lyrics = CarLyrics(LyricsState(), 0, { null }, { false }, {}, {}), textOpen = text,
+                    )
+                }
+            }
+        }
+        val exit = box("ВЫХОД")
+        assertFalse("$exit under the clock $clock", exit.meets(clock))
+        // the letters, not only the frame of the button
+        assertTrue("right under it: $exit", exit.top.value in 14f..32f)
+        compose.onNodeWithTag("clock-press").assertDoesNotExist()
+        compose.onNodeWithTag("brand-press").assertDoesNotExist()
+        compose.onNodeWithTag("brand").assertExists()
+    }
+
+    @Test fun `the car has the line over its buttons`() = car(null, text = false)
+    @Test fun `and with the lyrics`() = car(middle, text = true)
 }

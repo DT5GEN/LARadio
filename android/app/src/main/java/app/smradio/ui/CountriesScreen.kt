@@ -50,22 +50,18 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.smradio.R
-import app.smradio.data.COUNTRIES
 import app.smradio.data.DEFAULT_GENRES
-import app.smradio.data.flagOf
 import app.smradio.text.UiText
 import app.smradio.text.asString
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 
-private data class Entry(val id: String, val flag: String, val name: String)
+private typealias Entry = AllCountries.Entry
 
-private val ENTRIES: List<Entry> =
-    listOf(Entry("la", "🇺🇸", "Лос-Анджелес (подборка)")) +
-        COUNTRIES.map { Entry(it.code.lowercase(), flagOf(it.code), it.nameRu) }
+private val ENTRIES get() = AllCountries.entries
 
 @Composable
-private fun ago(ms: Long): String {
+internal fun ago(ms: Long): String {
     val min = (System.currentTimeMillis() - ms) / 60_000
     return when {
         min < 1 -> stringResource(R.string.countries_ago_now)
@@ -105,27 +101,7 @@ fun CountriesScreen(
             is CountryTabs.Toggle.Changed -> { hint = null; onToggle(e.id) }
         }
     }
-    var showAdd by rememberTurnSaved("countries.add") { false }
-    var pickForImport by rememberTurnSaved("countries.import") { false }
-    var importCode by rememberTurnSaved<String?>("countries.import.code") { null }
-    val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        val code = importCode
-        if (uri != null && code != null) onImport(code, uri)
-        importCode = null
-    }
-    if (pickForImport) {
-        CountryPickDialog(stringResource(R.string.countries_import_pick), selected, { pickForImport = false }) { code ->
-            pickForImport = false
-            importCode = code
-            filePicker.launch(arrayOf("*/*"))
-        }
-    }
-    if (showAdd) {
-        AddStationDialog(selected, userBusy, onDismiss = { showAdd = false }) { code, name, url, genre, freq ->
-            showAdd = false
-            onAddStation(code, name, url, genre, freq)
-        }
-    }
+    val tools = rememberStationTools(selected, userBusy, onAddStation, onImport)
     val chosen = selected.mapNotNull { id -> ENTRIES.find { it.id == id } }
     val others = ENTRIES.filter { it.id !in selected }
     // the list scrolls under a translucent header; once it moves, the long explanation folds away and the buttons
@@ -185,7 +161,7 @@ fun CountriesScreen(
         }
         Column(Modifier.fillMaxWidth().background(HeaderGlass).onSizeChanged { headerPx = it.height }) {
             val update: @Composable () -> Unit = { FilterChip(stringResource(R.string.countries_update_all), false, Sand, onSyncAll) }
-            if (landscape) Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (landscape && LocalScreenPath.current == null) Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.countries_title), color = TextMain, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
                 update()
             } else ScreenHeader(stringResource(R.string.countries_title), onBack, end = update)
@@ -202,8 +178,8 @@ fun CountriesScreen(
                 )
             }
             Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(stringResource(R.string.countries_add_station), false, Lit) { if (!userBusy) { onClearMsg(); showAdd = true } }
-                FilterChip(stringResource(R.string.countries_import_file), false, Sand) { if (!userBusy) { onClearMsg(); pickForImport = true } }
+                FilterChip(stringResource(R.string.countries_add_station), false, Lit) { if (!userBusy) { onClearMsg(); tools.add() } }
+                FilterChip(stringResource(R.string.countries_import_file), false, Sand) { if (!userBusy) { onClearMsg(); tools.import() } }
             }
             userMsg?.let { (text, isErr) ->
                 Text(
@@ -249,6 +225,39 @@ private fun HintBubble(text: String, rowTop: Float, rowHeight: Int, onDismiss: (
     }
 }
 
+/** What is done with stations by hand, on any screen of countries. */
+internal class StationTools(val add: () -> Unit, val import: () -> Unit)
+
+/** The windows of [StationTools]: a station of one's own, a file. [start]: the country the form begins with. */
+@Composable
+internal fun rememberStationTools(
+    selected: List<String>, busy: Boolean, onAdd: (code: String, name: String, url: String, genre: String, freq: String) -> Unit, onImport: (code: String, uri: android.net.Uri) -> Unit,
+    start: String? = null,
+): StationTools {
+    var showAdd by rememberTurnSaved("countries.add") { false }
+    var pickForImport by rememberTurnSaved("countries.import") { false }
+    var importCode by rememberTurnSaved<String?>("countries.import.code") { null }
+    val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        val code = importCode
+        if (uri != null && code != null) onImport(code, uri)
+        importCode = null
+    }
+    if (pickForImport) {
+        CountryPickDialog(stringResource(R.string.countries_import_pick), selected, { pickForImport = false }) { code ->
+            pickForImport = false
+            importCode = code
+            filePicker.launch(arrayOf("*/*"))
+        }
+    }
+    if (showAdd) {
+        AddStationDialog(selected, busy, start, onDismiss = { showAdd = false }) { code, name, url, genre, freq ->
+            showAdd = false
+            onAdd(code, name, url, genre, freq)
+        }
+    }
+    return StationTools({ showAdd = true }, { pickForImport = true })
+}
+
 /** Country list in a dialog: the chosen countries first, then all. */
 @Composable
 private fun CountryPickDialog(title: String, selected: List<String>, onDismiss: () -> Unit, onPick: (String) -> Unit) {
@@ -278,10 +287,11 @@ private fun CountryPickDialog(title: String, selected: List<String>, onDismiss: 
 private fun AddStationDialog(
     selected: List<String>,
     busy: Boolean,
+    start: String?,
     onDismiss: () -> Unit,
     onSave: (code: String, name: String, url: String, genre: String, freq: String) -> Unit,
 ) {
-    var code by rememberTurnSaved("station.country") { selected.firstOrNull { it != "la" } ?: "la" }
+    var code by rememberTurnSaved("station.country") { start ?: selected.firstOrNull { it != "la" } ?: "la" }
     val name = rememberTurnSavedObject("station.name", TextFieldState.Saver) { TextFieldState() }
     val url = rememberTurnSavedObject("station.url", TextFieldState.Saver) { TextFieldState() }
     val freq = rememberTurnSavedObject("station.freq", TextFieldState.Saver) { TextFieldState() }

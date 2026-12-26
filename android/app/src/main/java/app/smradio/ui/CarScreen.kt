@@ -142,9 +142,9 @@ fun CarScreen(
                     }
                     // playback at the bottom, next to the status line, under the thumb
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-                        CarButton("⏮", 56, onPrev)
-                        CarButton(if (playing) "⏸" else "▶", 72, onToggle, filled = true, onLongClick = onGoLive)
-                        CarButton("⏭", 56, onNext)
+                        CarButton(PlayerIcon.PREVIOUS, 56, onPrev)
+                        CarButton(if (playing) PlayerIcon.PAUSE else PlayerIcon.PLAY, 72, onToggle, filled = true, onLongClick = onGoLive)
+                        CarButton(PlayerIcon.NEXT, 56, onNext)
                     }
                 }
             }
@@ -152,14 +152,12 @@ fun CarScreen(
                 // the same 2 : 1 as above, so the weather stands right under ▶
                 Row(Modifier.weight(2f).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                     val lines = rememberMarqueeSequence(if (ui.stationId != null) 2 else 1)
-                    MarqueeText(
-                        ui.stationName ?: stringResource(R.string.car_pick_station), color = TextMain, fontSize = 16.sp, fontWeight = FontWeight.Bold,
-                        modifier = Modifier.weight(1f, fill = false), sequence = lines, slot = 0,
-                    )
-                    if (ui.stationId != null) {
-                        MarqueeText(
-                            "   $sub", color = if (ui.failed || rec.recording) ErrorRed else Lit, fontFamily = FontFamily.Monospace, fontSize = 13.sp,
-                            modifier = Modifier.weight(1f), sequence = lines, slot = 1,
+                    NameAndSong(
+                        Modifier.weight(1f),
+                        name = { MarqueeText(ui.stationName ?: stringResource(R.string.car_pick_station), color = TextMain, fontSize = 16.sp, fontWeight = FontWeight.Bold, sequence = lines, slot = 0) },
+                    ) {
+                        if (ui.stationId != null) MarqueeText(
+                            "   $sub", color = if (ui.failed || rec.recording) ErrorRed else Lit, fontFamily = FontFamily.Monospace, fontSize = 13.sp, sequence = lines, slot = 1,
                         )
                     }
                 }
@@ -169,7 +167,7 @@ fun CarScreen(
         return
     }
 
-    Column(Modifier.fillMaxSize().background(Color.Black).topInset().navigationBarsPadding()) {
+    Column(Modifier.fillMaxSize().background(Color.Black).topInsetUnderClock().navigationBarsPadding()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             CarTextButton(stringResource(R.string.car_exit), onExit)
             Spacer(Modifier.weight(1f))
@@ -201,9 +199,9 @@ fun CarScreen(
                 Text(stringResource(R.string.car_pick_station), color = Muted, fontSize = 18.sp)
             }
             Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-                CarButton("⏮", 80, onPrev)
-                CarButton(if (playing) "⏸" else "▶", 96, onToggle, filled = true, onLongClick = onGoLive)
-                CarButton("⏭", 80, onNext)
+                CarButton(PlayerIcon.PREVIOUS, 80, onPrev)
+                CarButton(if (playing) PlayerIcon.PAUSE else PlayerIcon.PLAY, 96, onToggle, filled = true, onLongClick = onGoLive)
+                CarButton(PlayerIcon.NEXT, 80, onNext)
             }
         }
     }
@@ -293,12 +291,12 @@ private fun CarRow(freq: String, title: String, accent: Color, active: Boolean, 
 }
 
 @Composable
-private fun CarButton(label: String, sizeDp: Int, onClick: () -> Unit, filled: Boolean = false, onLongClick: (() -> Unit)? = null) {
+private fun CarButton(icon: PlayerIcon, sizeDp: Int, onClick: () -> Unit, filled: Boolean = false, onLongClick: (() -> Unit)? = null) {
     Box(
         Modifier.size(sizeDp.dp).clip(CircleShape).background(if (filled) Lit else Panel2)
             .then(if (onLongClick != null) Modifier.tapOrHold(onLongClick, onTap = onClick) else Modifier.clickable(onClick = onClick)),
         contentAlignment = Alignment.Center,
     ) {
-        Text(label, color = if (filled) Bg else TextMain, fontSize = (sizeDp / 2.4).sp)
+        PlayerSign(icon, if (filled) Bg else TextMain, (sizeDp / 2.4).sp)
     }
 }

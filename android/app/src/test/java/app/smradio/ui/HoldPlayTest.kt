@@ -56,8 +56,8 @@ class HoldPlayTest {
 
     private fun pass(ms: Long) = compose.mainClock.advanceTimeBy(ms)
     private fun has(text: String) = compose.onAllNodesWithText(text, substring = true, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
-    private fun press(label: String = "▶") = compose.onAllNodesWithText(label, useUnmergedTree = true).onFirst().performTouchInput { down(center) }
-    private fun release() = compose.onAllNodesWithText("⏭", useUnmergedTree = true).onFirst().performTouchInput { up() }
+    private fun press(label: String = "▶") = compose.onAllNodes(labelled(label), useUnmergedTree = true).onFirst().performTouchInput { down(center) }
+    private fun release() = compose.onAllNodes(labelled("⏭"), useUnmergedTree = true).onFirst().performTouchInput { up() }
 
     @Test fun `held for a second it goes live and says what comes next`() {
         show()

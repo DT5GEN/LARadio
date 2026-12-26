@@ -15,6 +15,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -34,6 +35,7 @@ import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
@@ -44,7 +46,7 @@ import kotlinx.coroutines.flow.first
 import app.smradio.skins.CrtGlitches
 
 // CRT-monitor skin: phosphor green on near-black, amber accents, white-hot peaks — or another palette chosen in the
-// hidden menu (D-126). The colours are read from [ThemePalette] every time, so the whole interface changes at once.
+// settings (D-126). The colours are read from [ThemePalette] every time, so the whole interface changes at once.
 object ThemePalette {
     var current by mutableStateOf(UiPalette.GREEN)
 }
@@ -96,7 +98,7 @@ fun RetroTheme(content: @Composable () -> Unit) {
         ),
     ) {
         // terminal font + soft phosphor glow for every text that does not set its own font
-        ProvideTextStyle(
+        CompositionLocalProvider(LocalHapticFeedback provides rememberFeltHaptics()) { ProvideTextStyle(
             TextStyle(
                 fontFamily = FontFamily.Monospace,
                 shadow = if (level >= 1) Shadow(Lit.copy(alpha = 0.45f), Offset.Zero, 7f) else null,
@@ -109,7 +111,7 @@ fun RetroTheme(content: @Composable () -> Unit) {
             key("crt-body") {
                 Box(Modifier.fillMaxSize().then(fx)) { content() }
             }
-        }
+        } }
     }
 }
 

@@ -16,11 +16,17 @@ class NavViewModel(private val handle: SavedStateHandle) : ViewModel() {
     val stack: StateFlow<BackStack> = _stack.asStateFlow()
 
     fun open(d: Destination) = set(_stack.value.open(d))
+    fun toggle(d: Destination) = set(_stack.value.toggle(d))
     fun back() = set(_stack.value.back())
     fun openCar(readerSounds: Boolean = false) = set(_stack.value.openCar(readerSounds))
     fun showCarText(on: Boolean) = set(_stack.value.showCarText(on))
     fun leaveCar() = set(_stack.value.leaveCar())
     fun withoutGenres() = set(_stack.value.withoutGenres())
+    fun changeGenre(id: String) = set(_stack.value.changeGenre(id))
+    fun home() = set(_stack.value.home())
+    fun goTo(d: Destination) = set(_stack.value.goTo(d))
+    fun openGuest(id: String) = set(_stack.value.openGuest(id))
+    fun leaveGuest() = set(_stack.value.leaveGuest())
 
     private fun set(s: BackStack) {
         _stack.value = s

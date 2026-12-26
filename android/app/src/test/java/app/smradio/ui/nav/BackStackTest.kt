@@ -134,6 +134,27 @@ class BackStackTest {
         assertFalse("only the read text counts", BackStack().open(Settings).openCar(readerSounds = true).carText)
     }
 
+    // the second press of a button closes what the first one opened (D-215)
+
+    @Test fun `the second press closes the screen and shows what was there before`() {
+        val before = BackStack().open(Genre("rock")).open(Recordings)
+        assertEquals(before.open(Destination.Eq), before.toggle(Destination.Eq))
+        assertEquals(before, before.toggle(Destination.Eq).toggle(Destination.Eq))
+        assertEquals(BackStack(), BackStack().toggle(Settings).toggle(Settings))
+    }
+
+    @Test fun `what lies over the screen closes with it`() {
+        val s = BackStack().open(Genre("rock")).open(Settings).open(Destination.Countries).open(Destination.Eq)
+        assertEquals(listOf(Genre("rock")), s.toggle(Settings).entries)
+        assertEquals("only the equalizer", listOf(Genre("rock"), Settings, Destination.Countries), s.toggle(Destination.Eq).entries)
+    }
+
+    @Test fun `the button of the lyrics opens and closes their page, a text to be read gives way to it`() {
+        val list = BackStack().open(Recordings).open(Destination.SavedLyrics)
+        assertEquals(list.open(lyrics), list.open(Destination.LyricsReader).toggle(lyrics))
+        assertEquals(list, list.open(lyrics).toggle(lyrics))
+    }
+
     @Test fun `the lyrics of the car survive being saved as text`() {
         val car = BackStack().open(lyrics).openCar()
         assertEquals(car, BackStack.decode(car.encode()))

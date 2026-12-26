@@ -13,6 +13,35 @@ class HeaderFitTest {
     private fun place(cuts: List<Cut> = listOf(camera), inset: Int = 27, statusBar: Int = 0, start: Int = 75, titles: List<Int> = this.titles, end: Int = 0) =
         HeaderFit.place(width = 384, statusBar = statusBar, inset = inset, cuts = cuts, gap = 4, start = start, titles = titles, end = end)
 
+    @Test fun `the name at the left has the room up to the camera or the clock`() {
+        fun at(clock: Int, cuts: List<HeaderFit.Cut>) = NameRoom.of(margin = 16, gap = 4, clock = clock, cuts = cuts, height = 28)
+        assertEquals(NameRoom(16, 163), at(230, listOf(HeaderFit.Cut(183, 0, 201, 27))))
+        assertEquals("the clock is the edge", NameRoom(16, 100), at(120, emptyList()))
+        assertEquals("right of a camera in the corner", NameRoom(44, 182), at(230, listOf(HeaderFit.Cut(14, 0, 40, 27))))
+        assertEquals("a camera lower than the line", NameRoom(16, 210), at(230, listOf(HeaderFit.Cut(60, 30, 80, 50))))
+        assertEquals("no room at all", 0, at(18, emptyList()).width)
+    }
+
+    @Test fun `the name is as big as fits, then short, then none`() {
+        // widths of the longest of the two lines at the size of one pixel
+        fun fit(room: Int) = NameFit.of(room, whole = 12f, short = 8f, least = 9f, most = 14f)
+        assertEquals(NameFit(short = false, size = 13f), fit(156))
+        assertEquals("not higher than the digits", NameFit(short = false, size = 14f), fit(300))
+        assertEquals("the least whole one", NameFit(short = false, size = 9f), fit(108))
+        assertEquals(NameFit(short = true, size = 12.5f), fit(100))
+        assertEquals(null, fit(71))
+    }
+
+    @Test fun `dots of 3 and 4 pixels keep a sign even on both sides`() {
+        fun sizes(n: Int, rows: Int, high: Int) = DotGrid.edges(n, rows, high).toList().zipWithNext { a, b -> b - a }
+        assertEquals(listOf(4, 3, 4, 3, 4, 3, 4, 3, 4), sizes(9, 9, 32))
+        for (high in 24..48) for (n in 1..19) {
+            val s = sizes(n, 9, high)
+            assertEquals("$n dots, $high", s.reversed(), s)
+            assertEquals("no dot differs by more than a pixel or two: $s", true, s.max() - s.min() <= 2)
+        }
+    }
+
     @Test fun `a short title stands beside the camera, in the biggest size that fits`() {
         assertEquals(HeaderFit.Place(top = 0, size = 1, titleRoom = 104), place())
         assertEquals(2, place(start = 85).size)
@@ -88,28 +117,15 @@ class HeaderFitTest {
         assertEquals("under the clock, before the camera", HeaderFit.Place(top = 21, size = 1, titleRoom = 261), withClock(clock = clock, cuts = listOf(corner), titles = listOf(160, 150, 140, 130)))
     }
 
-    @Test fun `the tagline gets smaller before the camera, then loses its second part`() {
-        fun look(vararg w: Int, cuts: List<Cut> = listOf(camera), clock: Int = 251) = Tagline.look(widths = w.toList(), short = 4, start = 16, clock = clock, gap = 4, cuts = cuts, height = 21)
-        // whole at four sizes, then without its end at the same sizes
-        assertEquals("as it always was", 0, look(137, 126, 114, 103, 86, 79, 72, 65))
-        assertEquals(1, look(178, 163, 149, 134, 112, 103, 93, 84))
-        assertEquals(4, look(230, 210, 190, 172, 144, 132, 120, 108))
-        assertEquals(6, look(290, 270, 250, 230, 180, 170, 160, 150))
-        assertEquals("the least of all", 7, look(400, 380, 360, 340, 330, 320, 310, 300))
-        assertEquals("no camera: up to the clock", 0, look(178, 163, 149, 134, 112, 103, 93, 84, cuts = emptyList()))
-        assertEquals("not close to the clock", 1, look(233, 210, 190, 172, 144, 132, 120, 108, cuts = emptyList()))
-        assertEquals("a camera over the start of the line changes nothing", 0, look(137, 126, 114, 103, 86, 79, 72, 65, cuts = listOf(Cut(14, 0, 40, 27))))
-        assertEquals("a camera below the line neither", 0, look(178, 163, 149, 134, 112, 103, 93, 84, cuts = listOf(Cut(183, 21, 201, 40))))
-    }
-
-    @Test fun `the clock steps aside from a camera in its corner, and is short when there is no room`() {
-        fun spot(cuts: List<Cut>, width: Int = 384, full: Int = 117) = ClockSpot.place(width = width, margin = 16, gap = 4, cuts = cuts, height = 21, full = full, short = 78)
-        assertEquals(ClockSpot(left = 251, full = true), spot(emptyList()))
-        assertEquals(ClockSpot(left = 251, full = true), spot(listOf(camera)))
-        assertEquals(ClockSpot(left = 219, full = true), spot(listOf(Cut(340, 0, 370, 27))))
-        assertEquals("a hole at the left is not in the way", ClockSpot(left = 251, full = true), spot(listOf(Cut(20, 0, 50, 27))))
-        // 320 dp wide with big letters: the whole line would lie under the camera
+    @Test fun `the clock steps aside from a camera in its corner, and gives up its signs one by one when there is no room`() {
+        fun spot(cuts: List<Cut>, width: Int = 384, looks: List<Int> = listOf(153, 120, 95)) = ClockSpot.place(width = width, margin = 16, gap = 4, cuts = cuts, height = 21, looks = looks)
+        assertEquals(ClockSpot(left = 215, look = 0), spot(emptyList()))
+        assertEquals(ClockSpot(left = 215, look = 0), spot(listOf(camera)))
+        assertEquals(ClockSpot(left = 193, look = 0), spot(listOf(Cut(350, 0, 370, 27))))
+        assertEquals("a hole at the left is not in the way", ClockSpot(left = 215, look = 0), spot(listOf(Cut(20, 0, 50, 27))))
         val middle = listOf(Cut(151, 0, 169, 27))
-        assertEquals(ClockSpot(left = 226, full = false), spot(middle, width = 320, full = 152))
+        assertEquals("without the percent", ClockSpot(left = 184, look = 1), spot(middle, width = 320))
+        assertEquals("and without the satellite", ClockSpot(left = 194, look = 2), spot(middle, width = 320, looks = listOf(170, 140, 110)))
+        assertEquals("the least stays whatever happens", ClockSpot(left = 154, look = 2), spot(middle, width = 320, looks = listOf(190, 170, 150)))
     }
 }

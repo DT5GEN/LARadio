@@ -70,7 +70,7 @@ fun SavedLyricsScreen(
         }
     }
     Column(Modifier.fillMaxSize().background(Bg).then(if (landscape) Modifier.topInset() else Modifier).padding(horizontal = 16.dp)) {
-        if (!landscape) ScreenHeader(stringResource(R.string.saved_lyrics_title), onBack, Modifier.overMargins(16.dp))
+        if (!landscape || LocalScreenPath.current != null) ScreenHeader(stringResource(R.string.saved_lyrics_title), onBack, Modifier.overMargins(16.dp))
         else Text(stringResource(R.string.saved_lyrics_title), color = TextMain, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
         Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(stringResource(R.string.saved_lyrics_tab_saved, saved.size), tab == TAB_SAVED, Star) { tab = TAB_SAVED }

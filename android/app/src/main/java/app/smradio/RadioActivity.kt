@@ -22,10 +22,14 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import app.smradio.alarm.AlarmActivity
+import app.smradio.alarm.AlarmRing
 import app.smradio.debug.DebugLog
 import app.smradio.playback.dsp.SpectrumBus
 import app.smradio.ui.AiServicesViewModel
+import app.smradio.ui.AlarmViewModel
 import app.smradio.ui.AppRoot
+import app.smradio.ui.shownTime
 import app.smradio.ui.CountriesViewModel
 import app.smradio.ui.WeatherGlass
 import app.smradio.ui.behindGlass
@@ -57,6 +61,7 @@ class RadioActivity : ComponentActivity() {
     private val songNotesViewModel: SongNotesViewModel by viewModels { SongNotesViewModel.factory((application as App).container) }
     private val aiServicesViewModel: AiServicesViewModel by viewModels { AiServicesViewModel.factory((application as App).container) }
     private val weatherViewModel: WeatherViewModel by viewModels { WeatherViewModel.factory((application as App).container, application) }
+    private val alarmViewModel: AlarmViewModel by viewModels { AlarmViewModel.factory(application as App) }
     private val navViewModel: app.smradio.ui.nav.NavViewModel by viewModels()
     private val headerSkinViewModel: app.smradio.ui.HeaderSkinViewModel by viewModels { app.smradio.ui.HeaderSkinViewModel.factory((application as App).container) }
 
@@ -69,7 +74,7 @@ class RadioActivity : ComponentActivity() {
         )
     }
 
-    /** the look settings of the hidden menu: colour, segment display, brighter on the charger */
+    /** the look settings: colour, segment display, brighter on the charger */
     private val displayPrefs by lazy { app.smradio.display.DisplayPrefs(this) }
 
     /** the microphone for "breathe on the glass" (only while listening, a few seconds) */
@@ -86,9 +91,13 @@ class RadioActivity : ComponentActivity() {
         app.smradio.ui.ThemePalette.current = displayPrefs.palette
         setContent {
             RetroTheme {
-                // the segment display style (experimental, hidden menu): numbers in the DSEG font
+                // the segment display style: numbers in the DSEG font
                 var segments by remember { mutableStateOf(displayPrefs.segments) }
+                var dial by remember { mutableStateOf(displayPrefs.dial) }
+                var hearts by remember { mutableStateOf(displayPrefs.hearts) }
                 var boost by remember { mutableStateOf(displayPrefs.boostOnCharge) }
+                var clockBoard by remember { mutableStateOf(displayPrefs.clockBoard) }
+                var oldCountries by remember { mutableStateOf(displayPrefs.oldCountries) }
                 val palette = app.smradio.ui.ThemePalette.current
                 // another app's sound: pause or duck the radio; the service reads the same choice
                 val otherAudioChoice = remember { app.smradio.playback.SharedOtherAudio(this) }
@@ -97,7 +106,7 @@ class RadioActivity : ComponentActivity() {
                 val launcherIcon = remember { app.smradio.display.LauncherIcon(this) }
                 var icon by remember { mutableStateOf(launcherIcon.icon) }
                 val header by headerSkinViewModel.state.collectAsState()
-                CompositionLocalProvider(LocalSegments provides segments, app.smradio.ui.LocalOnScreen provides (application as App).container.visibility.visible, app.smradio.ui.LocalBackdrop provides remember { app.smradio.ui.Backdrop() }) {
+                CompositionLocalProvider(LocalSegments provides segments, app.smradio.ui.LocalDialLight provides dial, app.smradio.ui.LocalHearts provides hearts, app.smradio.ui.LocalOnScreen provides (application as App).container.visibility.visible, app.smradio.ui.LocalBackdrop provides remember { app.smradio.ui.Backdrop() }) {
                     Box(Modifier.fillMaxSize()) {
                         val behind = remember { app.smradio.ui.BehindGlass() }
                         val backdrop = app.smradio.ui.LocalBackdrop.current
@@ -105,7 +114,9 @@ class RadioActivity : ComponentActivity() {
                             // a window or a photo held open is in focus, the screen behind it is not
                             Box(Modifier.fillMaxSize().outOfFocus(backdrop.covered || header.viewing != null)) {
                                 val nav by navViewModel.stack.collectAsState()
-                                app.smradio.ui.WithClock(app.smradio.ui.clockShown(app.smradio.ui.isLandscape(), nav)) { AppRoot(viewModel, settingsViewModel, routingViewModel, recordingsViewModel, countriesViewModel, lyricsViewModel, savedLyricsViewModel, translationViewModel, listenViewModel, songNotesViewModel, aiServicesViewModel, weatherViewModel, navViewModel, diagnosticsViewModel,
+                                val openAlarm = { DebugLog.i("UI", "будильник: открыт с часов"); val alarm = app.smradio.ui.nav.Destination.Alarm; if (alarm in nav.entries) navViewModel.goTo(alarm) else navViewModel.open(alarm) }
+                                val turned = app.smradio.ui.isLandscape()
+                                app.smradio.ui.WithClock(app.smradio.ui.clockShown(turned), brand = app.smradio.ui.brandShown(turned, nav), onBrand = navViewModel::home, pressed = !nav.carScreen, board = clockBoard, alarm = app.smradio.ui.BoardAlarm(alarmViewModel.shownTime(), openAlarm)) { AppRoot(viewModel, settingsViewModel, routingViewModel, recordingsViewModel, countriesViewModel, lyricsViewModel, savedLyricsViewModel, translationViewModel, listenViewModel, songNotesViewModel, aiServicesViewModel, weatherViewModel, navViewModel, diagnosticsViewModel, alarmViewModel,
                                     isVisible = { (application as App).container.visibility.visible.value },
                                     segments = segments,
                                     onSegments = {
@@ -119,12 +130,34 @@ class RadioActivity : ComponentActivity() {
                                         displayPrefs.palette = it
                                         DebugLog.i("Settings", "цвет интерфейса: ${it.name}")
                                     },
+                                    dial = dial,
+                                    onDial = {
+                                        dial = it
+                                        displayPrefs.dial = it
+                                        DebugLog.i("Settings", "шкала жанров: ${it.name}")
+                                    },
+                                    hearts = hearts,
+                                    onHearts = {
+                                        hearts = it
+                                        displayPrefs.hearts = it
+                                        DebugLog.i("Settings", "сердечки: ${it.name}")
+                                    },
                                     boost = boost,
                                     onBoost = {
                                         boost = it
                                         displayPrefs.boostOnCharge = it
                                         DebugLog.i("Settings", "ярче на зарядке: $it")
                                         screenKeeper.check()
+                                    },
+                                    board = app.smradio.ui.HiddenSwitch(clockBoard) {
+                                        clockBoard = it
+                                        displayPrefs.clockBoard = it
+                                        DebugLog.i("Settings", "табло по нажатию на часы: $it")
+                                    },
+                                    oldCountries = app.smradio.ui.HiddenSwitch(oldCountries) {
+                                        oldCountries = it
+                                        displayPrefs.oldCountries = it
+                                        DebugLog.i("Settings", "старый выбор стран: $it")
                                     },
                                     header = header,
                                     onHeaderSkin = headerSkinViewModel::setSkin,
@@ -200,6 +233,8 @@ class RadioActivity : ComponentActivity() {
         super.onStart()
         SpectrumBus.appForeground = true
         (application as App).container.visibility.set(true)
+        // it rings, and with the notifications forbidden nothing else leads to its buttons
+        if (AlarmRing.now.value != null) startActivity(android.content.Intent(this, AlarmActivity::class.java))
     }
 
     override fun onStop() {

@@ -140,8 +140,10 @@ fun RecordingsScreen(
             if (onLyrics != null) FilterChip(stringResource(R.string.recs_lyrics), false, Star, onLyrics)
             if (onSchedule != null) FilterChip(stringResource(R.string.recs_schedule), false, Sand, onSchedule)
         }
+        // on the side the buttons stand in the line of the address, and typing leaves no room for it
+        val addressed = landscape && LocalScreenPath.current != null
         when {
-            !landscape -> {
+            !landscape || addressed && (selecting || !searching) -> {
                 // choosing takes the same line, so the list does not move under the finger
                 if (selecting) ScreenHeader(
                     chosen, onBack,
@@ -153,9 +155,14 @@ fun RecordingsScreen(
                     end = { Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { chosenActions() } },
                 ) else ScreenHeader(
                     stringResource(R.string.recs_title), onBack,
-                    end = { Text("${shown.size}", color = Muted, fontFamily = FontFamily.Monospace, fontSize = 14.sp) },
+                    end = {
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text("${shown.size}", color = Muted, fontFamily = FontFamily.Monospace, fontSize = 14.sp)
+                            if (addressed) listActions()
+                        }
+                    },
                 )
-                if (!searching && (onShuffle != null || onLyrics != null || onSchedule != null)) ChipRow(gap = 2.dp) { listActions() }
+                if (!addressed && !searching && (onShuffle != null || onLyrics != null || onSchedule != null)) ChipRow(gap = 2.dp) { listActions() }
             }
             selecting -> Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(chosen, color = TextMain, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
@@ -271,9 +278,9 @@ fun RecordingsScreen(
                     Text(clock(play.durMs / 1000), color = Muted, fontFamily = FontFamily.Monospace, fontSize = 12.sp)
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-                    PlayerButton("⏮", onPrev)
-                    PlayerButton(if (play.playing) "⏸" else "▶", onToggle, big = true)
-                    PlayerButton("⏭", onNext)
+                    PlayerButton(PlayerIcon.PREVIOUS, onPrev)
+                    PlayerButton(if (play.playing) PlayerIcon.PAUSE else PlayerIcon.PLAY, onToggle, big = true)
+                    PlayerButton(PlayerIcon.NEXT, onNext)
                 }
             }
         }

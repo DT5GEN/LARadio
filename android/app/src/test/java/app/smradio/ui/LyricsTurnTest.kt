@@ -79,7 +79,7 @@ class LyricsTurnTest {
             lyrics = CarLyrics(state, 0, position = { null }, playing = { true }, onShift = {}, onSetOffset = {}, tap = tap),
         ) else if (stack.top == Destination.Lyrics) LyricsScreen(
             state = state, offsetMs = 0, position = { null }, playing = { true }, landscape = landscape,
-            onShift = {}, onSetOffset = {}, onRetry = {}, onBack = nav::back, tap = tap,
+            onShift = {}, onSetOffset = {}, onRetry = {}, onBack = nav::back, tap = tap, onCar = { nav.openCar() },
         ) else Text("home")
     }
 
@@ -158,6 +158,20 @@ class LyricsTurnTest {
         assertTrue("the usual page", has("Аа ПЕРЕВОД") || has("⧉ КОПИЯ"))
         later(4_000)
         assertEquals(listOf(5), lit())
+    }
+
+    @Test fun `the button under the upright text - the same line and shift, and back`() {
+        open()
+        tap(2)
+        press("+0,5")
+        later(3_600)
+        assertEquals("8.0 + 0.5 + 3.6 s", listOf(3), lit())
+        press("МАШИНА")
+        assertTrue("the car", has("‹ ВЫХОД"))
+        assertEquals(listOf(3), lit())
+        press("‹ ВЫХОД")
+        assertTrue("the usual page", has("⧉ КОПИЯ"))
+        assertEquals(listOf(3), lit())
     }
 
     @Test fun `turned in the car, the way out still leads to the lyrics`() {

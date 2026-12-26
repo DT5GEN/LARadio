@@ -1,5 +1,10 @@
 package app.smradio.playback
 
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.distinctUntilChanged
+import app.smradio.alarm.AlarmRing
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
@@ -228,6 +233,7 @@ class PlaybackService : MediaLibraryService() {
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             LiveStats.air.onSound(isPlaying, android.os.SystemClock.elapsedRealtime())
             DebugLog.i("Player", if (isPlaying) "звук идёт: ${nameOf(currentId)} · вывод: ${AudioOutput.describe(this@PlaybackService)}" else "звук остановлен (${stateName(player.playbackState)}, playWhenReady=${player.playWhenReady})")
+            otherAudio.soundChanged()
         }
 
         // The track title is taken from the stream metadata itself: the player's MediaMetadata keeps the station
@@ -324,6 +330,12 @@ class PlaybackService : MediaLibraryService() {
         scope.launch { container.sleep.endAtMs.collectLatest { end -> if (end != null) runSleepTimer(end) } }
         handler.post(statsTick)
         otherAudio.start()
+        // the alarm rings with players of its own; it is not to be followed by the radio that played before it
+        scope.launch {
+            AlarmRing.now.map { it != null }.distinctUntilChanged().drop(1).filter { it }.collect {
+                if (player.playWhenReady) { DebugLog.i("Service", "звонит будильник — пауза"); otherAudio.pausedByListener(); player.pause() }
+            }
+        }
         // Android 12+ refuses to bring a service back to the foreground from the background: pause instead of crashing
         setListener(object : androidx.media3.session.MediaSessionService.Listener {
             override fun onForegroundServiceStartNotAllowedException() {
@@ -346,10 +358,10 @@ class PlaybackService : MediaLibraryService() {
         pausedForNetwork = false
         DebugLog.i("Player", "приложение открыто и сеть есть — продолжаю ${nameOf(currentId)}")
         player.prepare()
-        player.play()
+        otherAudio.byItself { player.play() }
     }
 
-    /** the colour of the interface (hidden menu): the cover is drawn in it */
+    /** the colour of the interface: the cover is drawn in it */
     private fun palette() = displayPrefs.palette
     private val displayPrefs by lazy { app.smradio.display.DisplayPrefs(this) }
 
@@ -388,7 +400,7 @@ class PlaybackService : MediaLibraryService() {
         override fun resetStationState(id: String?) = this@PlaybackService.resetStationState(id)
         override fun playableIds(): Set<String> = this@PlaybackService.playableIds()
         override fun sessionButton(action: String): Boolean = sessionButtons.handle(action)
-        override fun artworkOf(stationId: String): android.net.Uri = RetroArtwork.uriOf(stationId, palette())
+        override fun palette() = this@PlaybackService.palette()
     }
 
     /** REC and TXT beside play/pause in the notification and on the lock screen (D-141). */
@@ -403,15 +415,34 @@ class PlaybackService : MediaLibraryService() {
             afterMusic = { choice.afterMusic },
             player = object : OtherAudioWatcher.Target {
                 override val isPlaying get() = player.isPlaying
+                override val wantsToPlay get() = OtherAudio.wantsToPlay(
+                    playWhenReady = player.playWhenReady,
+                    suppressed = player.playbackSuppressionReason != Player.PLAYBACK_SUPPRESSION_REASON_NONE,
+                    loaded = player.playbackState == Player.STATE_READY || player.playbackState == Player.STATE_BUFFERING,
+                    retrying = recovery.retrying,
+                )
                 override fun setVolume(v: Float) { player.volume = v }
                 override fun pause() { player.pause() }
-                override fun play() { player.play() }
+                override fun play() {
+                    // paused while it reconnected: the stream is not there, play alone would stay silent
+                    if (player.playbackState == Player.STATE_IDLE && player.mediaItemCount > 0) {
+                        player.prepare()
+                        execute(recovery.onOpened())
+                    }
+                    player.play()
+                }
             },
         )
     }
 
-    /** The player as the session sees it: with the song in its metadata; a pause pressed there is the listener's own. */
-    private fun forSession(p: Player) = TrackMetadataPlayer(p, onPause = { otherAudio.pausedByListener() }).also { shown = it }
+    /**
+     * The player as the session sees it: with the song in its metadata; a pause pressed there is the listener's own, and
+     * so is a play. A play in a player that Android has silenced for a while changes nothing in it that is reported: without
+     * this the watcher took the sound for one nobody asked for and paused it for the mic, and only the second press worked.
+     */
+    private fun forSession(p: Player) = TrackMetadataPlayer(
+        p, onPause = { otherAudio.pausedByListener() }, onPlay = { if (p.playWhenReady) otherAudio.played() },
+    ).also { shown = it }
 
     /** Audio goes through: equalizer -> spectrum tap -> speaker. Buffer behaviour follows [profile]. */
     private fun buildPlayer(profile: BufferProfile): ExoPlayer {
@@ -566,7 +597,7 @@ class PlaybackService : MediaLibraryService() {
         DebugLog.i("Player", "открываю поток: ${station.id} «${station.name}» ${stream.format} ${stream.bitrate ?: "?"}K → ${stream.url}")
         player.stop()
         if (currentUrl() != stream.url) {
-            player.replaceMediaItem(player.currentMediaItemIndex, station.toMediaItem(stream.url, RetroArtwork.uriOf(station.id, palette())))
+            player.replaceMediaItem(player.currentMediaItemIndex, station.toMediaItem(stream.url, palette()))
         }
         player.prepare()
         player.play()

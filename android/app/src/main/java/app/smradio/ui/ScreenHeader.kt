@@ -63,7 +63,8 @@ internal fun isLandscape(): Boolean = LocalConfiguration.current.orientation == 
 /**
  * The top line of a portrait screen: "back", the title right after it and [end] at the right edge, all level with the
  * camera; when the title or [end] does not fit beside the camera, the line stands below it. The clock in the right
- * corner ([WithClock]) stays free: [end] stands under it. [start] replaces "back".
+ * corner ([WithClock]) stays free: [end] stands under it. [start] replaces "back". A screen with an address
+ * ([LocalScreenPath]) has it instead ([AddressLine]), also in landscape.
  */
 @Composable
 internal fun ScreenHeader(
@@ -72,9 +73,16 @@ internal fun ScreenHeader(
     modifier: Modifier = Modifier,
     color: Color = TextMain,
     back: String = stringResource(R.string.back_caps),
-    start: @Composable () -> Unit = { BackLabel(back, onBack) },
+    start: (@Composable () -> Unit)? = null,
+    /** in the address: a page inside the screen has the screen itself before it */
+    within: Crumb.Screen? = null,
     end: (@Composable () -> Unit)? = null,
 ) {
+    val path = LocalScreenPath.current
+    if (path != null && start == null) return AddressLine(path, title, color, modifier, within, end)
+    // choosing takes the line of the address, at the same height; so does every line under the name of the radio
+    val addressed = path != null || LocalClockPlace.current.brand
+    val begin: @Composable () -> Unit = start ?: { BackLabel(back, onBack) }
     val measurer = rememberTextMeasurer()
     // the font of the theme, the same one the title is measured with
     val font = LocalTextStyle.current
@@ -85,19 +93,20 @@ internal fun ScreenHeader(
     val inset = maxOf(statusBar, WindowInsets.displayCutout.getTop(d), rects.maxOfOrNull { it.bottom } ?: 0)
     SubcomposeLayout(modifier.fillMaxWidth()) { limits ->
         val free = Constraints(maxWidth = limits.maxWidth)
-        val left = subcompose("start") { Box(Modifier.heightIn(min = LINE).padding(start = SIDE_START), contentAlignment = Alignment.Center) { start() } }.map { it.measure(free) }
+        val left = subcompose("start") { Box(Modifier.heightIn(min = LINE).padding(start = SIDE_START), contentAlignment = Alignment.Center) { begin() } }.map { it.measure(free) }
         val startW = (left.maxOfOrNull { it.width } ?: 0) + TITLE_GAP.roundToPx()
         val right = if (end == null) emptyList() else {
             subcompose("end") { Box(Modifier.heightIn(min = LINE).padding(end = SIDE_END), contentAlignment = Alignment.Center) { end() } }
                 .map { it.measure(free) }
         }
         val endW = right.maxOfOrNull { it.width } ?: 0
+        val top = if (addressed) PathFit.top(statusBar, clock.box?.bottom ?: 0, inset, SLACK.roundToPx()) else statusBar
         val place = HeaderFit.place(
-            width = limits.maxWidth, statusBar = statusBar, inset = inset,
-            cuts = rects.map { HeaderFit.Cut(it.left, it.top, it.right, it.bottom) },
+            width = limits.maxWidth, statusBar = top, inset = if (addressed) top else inset,
+            cuts = if (addressed) emptyList() else rects.map { HeaderFit.Cut(it.left, it.top, it.right, it.bottom) },
             gap = CAMERA_GAP.roundToPx(), start = startW,
             titles = SIZES.map { measurer.measure(title, font.sized(it), maxLines = 1, softWrap = false, density = this).size.width },
-            end = endW, clock = clock.box?.let { HeaderFit.Cut(it.left, 0, limits.maxWidth, it.bottom) },
+            end = endW, clock = clock.box?.takeIf { !addressed }?.let { HeaderFit.Cut(it.left, 0, limits.maxWidth, it.bottom) },
         )
         val name = subcompose("title") {
             Text(title, color = color, style = font.sized(SIZES[place.size]), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
@@ -121,8 +130,8 @@ private fun BackLabel(text: String, onBack: () -> Unit) = Box(
 }
 
 /**
- * A whole screen under the top line. Landscape keeps its own look: the small "back" here and the big title, which
- * scrolls with the rest ([ScrolledTitle]).
+ * A whole screen under the top line. Landscape without an address keeps its own look: the small "back" here and the big
+ * title, which scrolls with the rest ([ScrolledTitle]).
  */
 @Composable
 internal fun HeadedScreen(
@@ -133,7 +142,7 @@ internal fun HeadedScreen(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Column(modifier.fillMaxSize()) {
-        if (isLandscape()) {
+        if (isLandscape() && LocalScreenPath.current == null) {
             Row(Modifier.fillMaxWidth().topInset().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     stringResource(R.string.back), color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold,
@@ -146,10 +155,10 @@ internal fun HeadedScreen(
     }
 }
 
-/** The title inside the content: only in landscape, in portrait it stands in the top line. */
+/** The title inside the content: only in landscape without an address, otherwise it stands in the top line. */
 @Composable
 internal fun ScrolledTitle(text: String) {
-    if (isLandscape()) Text(text, color = TextMain, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
+    if (isLandscape() && LocalScreenPath.current == null) Text(text, color = TextMain, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
 }
 
 /** Lets the top line reach the edges of the screen from inside a column with [side] margins. */

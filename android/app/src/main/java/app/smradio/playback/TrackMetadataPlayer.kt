@@ -16,6 +16,8 @@ class TrackMetadataPlayer(
     player: Player,
     /** a pause pressed anywhere: the app, the notification, a headset; also when the radio is silent already */
     private val onPause: () -> Unit = {},
+    /** a play pressed there, before the player acts on it; also when play is asked for already and Android has silenced it */
+    private val onPlay: () -> Unit = {},
 ) : ForwardingPlayer(player) {
     private val listeners = CopyOnWriteArraySet<Player.Listener>()
     private var lines: NowPlayingText? = null
@@ -35,8 +37,13 @@ class TrackMetadataPlayer(
         super.pause()
     }
 
+    override fun play() {
+        onPlay()
+        super.play()
+    }
+
     override fun setPlayWhenReady(playWhenReady: Boolean) {
-        if (!playWhenReady) onPause()
+        if (playWhenReady) onPlay() else onPause()
         super.setPlayWhenReady(playWhenReady)
     }
 

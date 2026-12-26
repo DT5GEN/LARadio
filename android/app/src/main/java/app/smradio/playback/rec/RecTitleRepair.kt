@@ -6,6 +6,9 @@ package app.smradio.playback.rec
  * The file itself is not renamed.
  */
 object RecTitleRepair {
+    /** Saved while the artist stood in the title once more ([TakeTitle.songOnce]): shown and looked for without it, the file keeps its name. */
+    fun once(r: Recording): Recording = TakeTitle.songOnce(r.artist, r.title).let { if (it == r.title) r else r.copy(title = it) }
+
     /** the fixed recording, or null when it is fine */
     fun repair(r: Recording, label: (timeMs: Long) -> String): Recording? {
         val badTitle = IcyMetadata.isJunk(r.title)

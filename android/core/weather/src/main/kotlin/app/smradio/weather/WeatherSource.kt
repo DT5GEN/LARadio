@@ -35,6 +35,8 @@ interface WeatherPrefs {
     var test: TestWeather?
     /** the frost and fog layer over the interface (the weather in the corner stays) */
     var glass: Boolean
+    /** that layer over the whole screen, wiped and breathed on; otherwise only the light one ([LightGlass]) */
+    var glassFull: Boolean
     /** the look of the frost (hidden weather test) */
     var frostStyle: FrostStyle
 

@@ -81,7 +81,8 @@ internal fun maskOf(w: GlassWipe): ImageBitmap {
 /** The glass the weather [w] asks for. Switched off, there is no glass at all: no frames, no pictures of the screen. */
 @Composable
 fun WeatherGlass(w: WeatherUi, onWipeDone: () -> Unit, breathListener: BreathListener?, behind: BehindGlass, keeper: GlassKeeper = remember { GlassKeeper() }) {
-    if (w.glassShown) GlassOverlay(w.shownGlass, w.frostStyle, w.wiping, onWipeDone, breathListener, behind, keeper)
+    if (w.glassShown && !w.glassFull) LightGlassOverlay(w.shownGlass, w.frostStyle)
+    else if (w.glassShown) GlassOverlay(w.shownGlass, w.frostStyle, w.wiping, onWipeDone, breathListener, behind, keeper)
 }
 
 /**

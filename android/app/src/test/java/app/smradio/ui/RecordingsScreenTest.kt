@@ -91,7 +91,7 @@ class RecordingsScreenTest {
         show(play = RecPlayState(id = "2", playing = false, posMs = 30_000, durMs = 200_000))
         assertTrue(has("Artist — Smells"))
         assertTrue(has("0:30"))
-        compose.onNodeWithText("▶").performClick()
+        compose.onNode(labelled("▶")).performClick()
         assertEquals(1, toggles)
     }
 }

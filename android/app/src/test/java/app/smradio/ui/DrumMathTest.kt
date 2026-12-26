@@ -1,6 +1,7 @@
 package app.smradio.ui
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.Calendar
@@ -65,5 +66,21 @@ class DrumMathTest {
         val c = Calendar.getInstance(la).apply { set(2027, Calendar.MARCH, 14, 12, 0) }
         val start = StartTime.combine(StartTime.dayOf(c.timeInMillis, la), 9, 0, la)
         assertEquals(9, Calendar.getInstance(la).apply { timeInMillis = start }.get(Calendar.HOUR_OF_DAY))
+    }
+
+    @Test fun `a click for every row a finger turns, none for the first look and for what the app turns`() {
+        val t = DrumTicks()
+        assertFalse("opened", t.pass(100, byFinger = false, now = 0))
+        assertEquals(20, (1..20).count { t.pass(100 + it, byFinger = true, now = it * 40L) })
+        assertEquals(0, (1..20).count { t.pass(120 - it, byFinger = false, now = 1_000 + it * 40L) })
+        assertFalse("the same row", t.pass(100, byFinger = true, now = 5_000))
+    }
+
+    @Test fun `a fast drum clicks once in 30 ms at the most`() {
+        val t = DrumTicks()
+        t.pass(0, byFinger = false, now = 0)
+        val at = (1..100).map { it * 8L }.filter { t.pass((it / 8).toInt() * 3, byFinger = true, now = it) }
+        assertTrue("$at", at.zipWithNext().all { (a, b) -> b - a >= 30 })
+        assertTrue("it goes on clicking: ${at.size}", at.size >= 20)
     }
 }

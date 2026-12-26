@@ -20,6 +20,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Density
 import app.smradio.R
+import app.smradio.debug.DebugLog
 import app.smradio.playback.rec.RecPlayState
 import app.smradio.ui.nav.Destination
 import java.text.SimpleDateFormat
@@ -41,6 +42,12 @@ internal class PlayControls(
     }
 }
 
+/** The button of a screen: the second press closes what the first one opened. */
+private fun AppModels.toggle(d: Destination) {
+    nav.toggle(d)
+    DebugLog.i("UI", "кнопка $d: ${if (d in nav.stack.value.entries) "открыто" else "закрыто вторым нажатием"}")
+}
+
 /** "TXT" in the panel: shown when the song has a text, marked when the text follows the song. */
 internal class LyricsButton(val ready: Boolean, val synced: Boolean, val open: () -> Unit)
 
@@ -60,6 +67,7 @@ internal fun PortraitFrame(
     content: @Composable () -> Unit,
 ) {
     val vm = m.player
+    val nav by m.nav.stack.collectAsState()
     val eq by vm.eq.collectAsState()
     val rec by vm.rec.collectAsState()
     val runningShows by m.recordings.running.collectAsState()
@@ -77,19 +85,21 @@ internal fun PortraitFrame(
                 onNext = controls.next,
                 onOfficial = onOfficial,
                 eqOn = eq.works,
-                onEq = { m.nav.open(Destination.Eq) },
+                onEq = { m.toggle(Destination.Eq) },
                 rec = rec,
-                onRec = vm::toggleRecord,
+                onRec = ticking(vm::toggleRecord),
                 bufferedSec = vm.bufferedSec,
                 sleepEnd = m.settings.sleepEnd,
                 debug = debug,
                 onLog = { m.nav.open(Destination.Log) },
-                onCancelArm = vm::cancelArm,
+                onCancelArm = ticking(vm::cancelArm),
                 onStopBackground = vm::stopBackground,
                 // "TXT" in the info row instead of a tab over the screen (it covered the lyrics and other screens)
                 lyricsReady = lyrics.ready,
                 lyricsSynced = lyrics.synced,
                 onLyrics = lyrics.open,
+                eqOpen = Destination.Eq in nav.entries,
+                lyricsOpen = Destination.Lyrics in nav.entries,
                 corner = corner,
                 scheduled = runningShows.firstOrNull()?.let { s ->
                     stringResource(R.string.rec_scheduled_running, s.stationName, SimpleDateFormat("HH:mm", Locale.US).format(Date(s.endMs)))
@@ -129,6 +139,7 @@ internal fun LandscapeFrame(
     content: @Composable () -> Unit,
 ) {
     val vm = m.player
+    val nav by m.nav.stack.collectAsState()
     val eq by vm.eq.collectAsState()
     val rec by vm.rec.collectAsState()
     val d = LocalDensity.current
@@ -137,7 +148,7 @@ internal fun LandscapeFrame(
             ui = ui,
             eqOn = eq.works,
             rec = rec,
-            onRec = vm::toggleRecord,
+            onRec = ticking(vm::toggleRecord),
             canBack = canBack,
             onBack = m.nav::back,
             onToggle = controls.toggle,
@@ -145,14 +156,15 @@ internal fun LandscapeFrame(
             onPowerOff = controls.powerOff,
             onPrev = controls.prev,
             onNext = controls.next,
-            onEq = { m.nav.open(Destination.Eq) },
-            onSettings = { m.nav.open(Destination.Settings) },
+            onEq = { m.toggle(Destination.Eq) },
+            onSettings = { m.toggle(Destination.Settings) },
             onCar = onCar,
-            onRecs = { m.nav.open(Destination.Recordings) },
+            onRecs = { m.toggle(Destination.Recordings) },
             onOfficial = onOfficial,
             onLyrics = lyrics.open,
             lyricsReady = lyrics.ready,
             lyricsSynced = lyrics.synced,
+            isOpen = { it in nav.entries },
             weather = weather,
             content = content,
         )

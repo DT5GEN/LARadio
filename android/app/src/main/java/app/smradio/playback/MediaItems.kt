@@ -1,10 +1,12 @@
 package app.smradio.playback
 
+import android.net.Uri
 import android.os.Bundle
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import app.smradio.data.Station
 import app.smradio.playback.rec.Recording
+import app.smradio.ui.UiPalette
 
 const val ROOT_ID = LibraryTree.ROOT
 
@@ -13,8 +15,13 @@ const val ROOT_ID = LibraryTree.ROOT
  * ExoPlayer replaces the title with the current track, so "title != artist" means
  * "now playing info is available".
  */
-/** [artwork]: the retro cover ([RetroArtwork]) for items that play; browse lists go without it. */
-fun Station.toMediaItem(streamUrl: String?, artwork: android.net.Uri? = null): MediaItem {
+/** For the lists that are only looked through; what plays is made by the other one, with its cover. */
+fun Station.toMediaItem(streamUrl: String?): MediaItem = stationItem(streamUrl, null)
+
+/** What plays always has the retro cover ([RetroArtwork]): without one the system paints the notification itself. */
+fun Station.toMediaItem(streamUrl: String?, palette: UiPalette): MediaItem = stationItem(streamUrl, RetroArtwork.uriOf(id, palette))
+
+private fun Station.stationItem(streamUrl: String?, artwork: Uri?): MediaItem {
     val metadata = MediaMetadata.Builder()
         .setTitle(name)
         .setArtist(name)
@@ -31,7 +38,7 @@ fun Station.toMediaItem(streamUrl: String?, artwork: android.net.Uri? = null): M
 }
 
 /** A saved recording as a session item: id "rec:<id>", the file itself as the uri. */
-fun Recording.toMediaItem(): MediaItem = MediaItem.Builder()
+fun Recording.toMediaItem(palette: UiPalette): MediaItem = MediaItem.Builder()
     .setMediaId(MediaIds.recording(id))
     .setUri(uri)
     .setMediaMetadata(
@@ -42,9 +49,16 @@ fun Recording.toMediaItem(): MediaItem = MediaItem.Builder()
             .setIsPlayable(true)
             .setIsBrowsable(false)
             .setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC)
+            .setArtworkUri(RetroArtwork.uriOfRecording(stationId, palette))
             .build()
     )
     .build()
+
+/** What a play request came to, ready for the player. */
+fun PlayRequest.Entry.toMediaItem(palette: UiPalette): MediaItem = when (this) {
+    is PlayRequest.Entry.Saved -> recording.toMediaItem(palette)
+    is PlayRequest.Entry.Radio -> station.toMediaItem(url, palette)
+}
 
 private fun folder(id: String, title: String, type: Int): MediaItem = MediaItem.Builder()
     .setMediaId(id)

@@ -61,7 +61,7 @@ class RecordingStore(private val context: Context) : RecordingLibrary {
     override val items: StateFlow<List<Recording>> get() = _items
 
     private fun load(): List<Recording> = try {
-        if (file.exists()) json.decodeFromString(serializer, file.readText()) else emptyList()
+        if (file.exists()) json.decodeFromString(serializer, file.readText()).map(RecTitleRepair::once) else emptyList()
     } catch (t: Throwable) {
         Log.w(TAG, "load failed", t)
         emptyList()

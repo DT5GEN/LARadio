@@ -11,6 +11,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
@@ -40,7 +41,7 @@ import kotlinx.coroutines.delay
  * the panel in [PortraitFrame] and [LandscapeFrame].
  */
 @Composable
-fun AppRoot(
+internal fun AppRoot(
     vm: PlayerViewModel,
     settingsVm: SettingsViewModel,
     routingVm: RoutingViewModel,
@@ -57,17 +58,28 @@ fun AppRoot(
     navVm: NavViewModel,
     /** the station check and the log */
     diagVm: DiagnosticsViewModel,
+    alarmVm: AlarmViewModel,
     /** is the app on screen (lookups ahead stop in the background, [BackgroundPolicy]) */
     isVisible: () -> Boolean = { true },
-    /** the segment display style (hidden menu, experimental) */
+    /** the style of the digits */
     segments: SegmentStyle = SegmentStyle.OFF,
     onSegments: (SegmentStyle) -> Unit = {},
     /** brighter on the charger (hidden menu, experimental) */
     boost: Boolean = false,
     onBoost: (Boolean) -> Unit = {},
-    /** the colour of the whole interface (hidden menu, experimental) */
+    /** the colour of the whole interface */
     palette: UiPalette = UiPalette.GREEN,
     onPalette: (UiPalette) -> Unit = {},
+    /** the light of the genre dial in the green theme */
+    dial: DialLight = DialLight.AMBER,
+    onDial: (DialLight) -> Unit = {},
+    /** the hearts of the favourites and of the liked photos */
+    hearts: HeartLook = HeartLook.RED,
+    onHearts: (HeartLook) -> Unit = {},
+    /** the press on the clock opens the board of the phone (hidden menu) */
+    board: HiddenSwitch = HiddenSwitch(),
+    /** the countries are chosen in the old list instead of on the globe (hidden menu) */
+    oldCountries: HiddenSwitch = HiddenSwitch(),
     /** what the radio does when another app plays sound */
     otherAudio: OtherAudio.Mode = OtherAudio.Mode.PAUSE,
     onOtherAudio: (OtherAudio.Mode) -> Unit = {},
@@ -83,8 +95,8 @@ fun AppRoot(
     onHeaderRotate: () -> Unit = {},
     onHeaderPhoto: (LoadedPhoto) -> Unit = {},
 ) {
-    val m = remember(vm, settingsVm, routingVm, recordingsVm, countriesVm, lyricsVm, savedLyricsVm, translationVm, listenVm, notesVm, aiVm, weatherVm, navVm, diagVm) {
-        AppModels(vm, settingsVm, routingVm, recordingsVm, countriesVm, lyricsVm, savedLyricsVm, translationVm, listenVm, notesVm, aiVm, weatherVm, navVm, diagVm)
+    val m = remember(vm, settingsVm, routingVm, recordingsVm, countriesVm, lyricsVm, savedLyricsVm, translationVm, listenVm, notesVm, aiVm, weatherVm, navVm, diagVm, alarmVm) {
+        AppModels(vm, settingsVm, routingVm, recordingsVm, countriesVm, lyricsVm, savedLyricsVm, translationVm, listenVm, notesVm, aiVm, weatherVm, navVm, diagVm, alarmVm)
     }
     val catalog by vm.catalog.collectAsState()
     val favorites by vm.favorites.collectAsState(initial = emptySet())
@@ -128,16 +140,29 @@ fun AppRoot(
     val crtJumps = CrtFx.on(settings.crtJumps)
     SideEffect { CrtFx.level = crtLevel; CrtFx.band = crtBand; CrtFx.jumps = crtJumps }
 
-    val region = RegionView.of(catalog, selectedIds, savedRegion)
+    val region = RegionView.of(catalog, selectedIds, savedRegion, nav.guest)
     val onRegion: (String) -> Unit = { id ->
-        if (id != region.regionId) { navVm.withoutGenres(); vm.setRegion(id); countriesVm.syncIfEmpty(id) }
+        if (id != region.regionId) { navVm.withoutGenres(); navVm.leaveGuest(); vm.setRegion(id); countriesVm.syncIfEmpty(id) }
+    }
+    // from the address line: the open genre stays when the country has it. A country that is not one of the three is a
+    // guest: it lives in the back stack and is saved nowhere
+    val onCountry: (String) -> Unit = { id ->
+        val own = region.tabs.any { it.id == id }
+        DebugLog.i("UI", "адрес: страна $id" + if (own) "" else ", в гостях")
+        if (own) {
+            if (nav.genre?.let { catalog.hasGenre(id, it) } != true) navVm.withoutGenres()
+            navVm.leaveGuest()
+            vm.setRegion(id)
+        } else navVm.openGuest(id)
+        countriesVm.syncIfEmpty(id)
     }
     val back: () -> Unit = navVm::back
     val open: (Destination) -> Unit = navVm::open
 
     // open lyrics go on in the car, a text opened to be read too if it is of the song that sounds
+    val readerSounds: (Song?) -> Boolean = { NowPlaying.sounds(it, lyricsState.song.takeIf { lyricsReady }) }
     val openCar: () -> Unit = {
-        navVm.openCar(readerSounds = NowPlaying.sounds(savedLyricsVm.opened.value?.song, lyricsState.song.takeIf { lyricsReady }))
+        navVm.openCar(readerSounds = readerSounds(savedLyricsVm.opened.value?.song))
         DebugLog.i("UI", if (navVm.stack.value.carText) "машина: открыта с текстом" else "машина: открыта со станциями")
     }
     val leaveCar: () -> Unit = {
@@ -186,7 +211,7 @@ fun AppRoot(
             textOpen = nav.carText, onText = navVm::showCarText,
             onExit = leaveCar,
             landscape = landscape,
-            rec = rec, onRec = vm::toggleRecord, onRecs = { open(Destination.CarRecordings) },
+            rec = rec, onRec = ticking(vm::toggleRecord), onRecs = { open(Destination.CarRecordings) },
             // landscape: big, under ▶, as on the landscape home screen
             weather = weatherOf(if (landscape) WeatherSize.FAR else WeatherSize.CAR),
         )
@@ -199,12 +224,21 @@ fun AppRoot(
         }
     }
     val state = RootState(
-        m = m, nav = nav, landscape = landscape, catalog = catalog, region = region, onRegion = onRegion,
+        m = m, nav = nav, landscape = landscape, catalog = catalog, region = region, onRegion = onRegion, onCountry = onCountry,
         selectedIds = selectedIds, favorites = favorites, ui = ui, recordings = recordings, recPlay = recPlay,
         recShuffle = recShuffle, weather = weather, openOfficial = openOfficial, deleteRecording = deleteRecording,
-        openCar = openCar,
+        openCar = openCar, openCountries = { open(if (oldCountries.on) Destination.Countries else Destination.Globe) }, readerSounds = readerSounds,
     )
-    val looks = HiddenLooks(segments, onSegments, boost, onBoost, palette, onPalette)
+    if (nav.top == Destination.Globe) {
+        GlobeSection(state)
+        return
+    }
+    if (nav.top == Destination.Alarm) {
+        CompositionLocalProvider(LocalScreenPath provides addressOf(nav.top, state)) { AlarmSection(state) }
+        return
+    }
+    val looks = HiddenLooks(boost, onBoost, board, oldCountries)
+    val look = InterfaceLook(segments, onSegments, palette, onPalette, dial, onDial, hearts, onHearts)
     val sound = OtherAudioChoice(otherAudio, onOtherAudio, afterMusic, onAfterMusic)
     val iconChoice = AppIconChoice(icon, onIcon)
     val headerLook = HeaderLook(header, onHeaderSkin, onHeaderRotate, onHeaderPhoto)
@@ -217,7 +251,7 @@ fun AppRoot(
     val body: @Composable () -> Unit = {
         Box(Modifier.fillMaxSize()) {
             // the lyrics page slides over the screen it was opened from; it leaves as a picture, no longer alive
-            AppSection(if (nav.top == Destination.Lyrics) nav.back().top else nav.top, state, looks, headerLook, sound, iconChoice)
+            AppSection(if (nav.top == Destination.Lyrics) nav.back().top else nav.top, state, looks, look, headerLook, sound, iconChoice)
             CapturedAnimatedVisibility(
                 visible = nav.top == Destination.Lyrics,
                 enter = slideInVertically { it } + fadeIn(),
@@ -231,6 +265,7 @@ fun AppRoot(
                     songNow = songNow,
                     position = songPosition,
                     playing = songPlaying,
+                    onCar = openCar,
                 )
             }
         }
@@ -238,7 +273,10 @@ fun AppRoot(
 
     val shownUi = NowPlaying.shown(ui, playingRec, recPlay, T.REC_SOURCE, T.REC_INFO, recPlay.error?.asString())
     val controls = PlayControls.of(vm, recMode = playingRec != null)
-    val lyricsButton = LyricsButton(ready = lyricsReady, synced = lyricsSynced, open = { lyricsVm.load(songNow()); open(Destination.Lyrics) })
+    val lyricsButton = LyricsButton(ready = lyricsReady, synced = lyricsSynced, open = {
+        if (Destination.Lyrics !in nav.entries) lyricsVm.load(songNow())
+        navVm.toggle(Destination.Lyrics)
+    })
     if (landscape) {
         LandscapeFrame(
             m = m, ui = shownUi, controls = controls, canBack = nav.canGoBack, lyrics = lyricsButton, onCar = openCar,

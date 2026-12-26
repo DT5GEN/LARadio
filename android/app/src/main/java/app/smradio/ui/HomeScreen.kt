@@ -25,6 +25,7 @@ import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -33,7 +34,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.FirstBaseline
-import androidx.compose.ui.layout.SubcomposeLayout
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -88,13 +90,58 @@ internal fun HomeScreen(
     /** "choose countries" in the line of the first heading; hidden in the settings */
     countriesButton: Boolean = true,
 ) {
-    val choose = onCountries.takeIf { countriesButton }
-    val favStations = catalog.stations.filter { it.id in favorites }
     Column(Modifier.fillMaxSize()) {
-    // pinned: title and buttons stay in place, only the lists below scroll
-    if (!landscape) HomeHeader(onRecs, onCar, onSettings, header, onHeaderRotate, onHeaderPhoto)
+        // pinned: title and buttons stay in place, only the lists below scroll
+        if (!landscape) HomeHeader(onRecs, onCar, onSettings, header, onHeaderRotate, onHeaderPhoto)
+        CountryStations(
+            catalog, regions, regionId, onRegion, favorites, currentId, landscape, onGenre, onCountries.takeIf { countriesButton }, onPlay, onFavorite, onOfficial, sync, onSync,
+            Modifier.weight(1f),
+        )
+    }
+}
+
+/** A country looked into from the address line: its favourites and genres under its address, without the tabs of the three. */
+@Composable
+internal fun GuestScreen(
+    catalog: Catalog,
+    regionId: String,
+    favorites: Set<String>,
+    currentId: String?,
+    landscape: Boolean,
+    onGenre: (Genre) -> Unit,
+    onPlay: (Station, List<Station>) -> Unit,
+    onFavorite: (String) -> Unit,
+    onOfficial: (String) -> Unit,
+    sync: CountrySyncState,
+    onSync: () -> Unit,
+    onBack: () -> Unit,
+) = Column(Modifier.fillMaxSize()) {
+    ScreenHeader("", onBack)
+    CountryStations(catalog, emptyList(), regionId, {}, favorites, currentId, landscape, onGenre, null, onPlay, onFavorite, onOfficial, sync, onSync, Modifier.weight(1f))
+}
+
+/** The favourites and the genres of one country; [choose]: "choose countries" in the line of the first heading. */
+@Composable
+private fun CountryStations(
+    catalog: Catalog,
+    regions: List<Region>,
+    regionId: String,
+    onRegion: (String) -> Unit,
+    favorites: Set<String>,
+    currentId: String?,
+    landscape: Boolean,
+    onGenre: (Genre) -> Unit,
+    choose: (() -> Unit)?,
+    onPlay: (Station, List<Station>) -> Unit,
+    onFavorite: (String) -> Unit,
+    onOfficial: (String) -> Unit,
+    sync: CountrySyncState,
+    onSync: () -> Unit,
+    modifier: Modifier,
+) {
+    val favStations = catalog.stations.filter { it.id in favorites }
     LazyColumn(
-        modifier = Modifier.weight(1f).fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -149,7 +196,6 @@ internal fun HomeScreen(
                 if (row.size == 1) Spacer(Modifier.weight(1f))
             }
         }
-    }
     }
 }
 
@@ -228,26 +274,17 @@ internal fun HomeHeader(
     }
 }
 
-/** The tagline beside the camera: with big letters of the system it takes a smaller size, then goes without "/ LIVE". */
+/** The city beside the camera, in the letters of the name of the radio on the other screens ([TopName]) and at its place. */
 @Composable
 private fun HomeTagline(modifier: Modifier) {
-    val looks = listOf(T.TAGLINE, T.TAGLINE_SHORT).flatMap { text -> TAGLINE_SIZES.map { text to it } }
-    val font = LocalTextStyle.current.merge(TextStyle(color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold))
-    val measurer = rememberTextMeasurer()
-    val cuts = cameraRects().map { HeaderFit.Cut(it.left, it.top, it.right, it.bottom) }
-    SubcomposeLayout(modifier) { limits ->
-        val sizes = looks.map { (text, size) -> measurer.measure(text, font.copy(fontSize = size), maxLines = 1, softWrap = false, density = this).size }
+    val place = LocalClockPlace.current
+    Layout({ TopName(T.TAGLINE, T.TAGLINE_SHORT, Modifier.testTag("tagline")) }, modifier) { names, limits ->
         val start = CLOCK_SIDE.roundToPx()
-        val at = Tagline.look(
-            sizes.map { it.width }, TAGLINE_SIZES.size, start, clock = start + limits.maxWidth, gap = 4.dp.roundToPx(), cuts = cuts,
-            height = CLOCK_TOP.roundToPx() + sizes[0].height,
-        )
-        val line = subcompose(at) { Text(looks[at].first, style = font.copy(fontSize = looks[at].second), maxLines = 1, softWrap = false) }.first().measure(limits.copy(minWidth = 0, minHeight = 0))
-        layout(limits.maxWidth, line.height, mapOf(FirstBaseline to line[FirstBaseline])) { line.placeRelative(0, 0) }
+        val room = place.name ?: NameRoom(start, limits.maxWidth)
+        val line = names.first().measure(Constraints(maxWidth = room.width))
+        layout(limits.maxWidth, line.height, if (line.height > 0) mapOf(FirstBaseline to line[FirstBaseline]) else emptyMap()) { line.place(room.left - start, 0) }
     }
 }
-
-private val TAGLINE_SIZES = listOf(12.sp, 11.sp, 10.sp, 9.sp)
 
 /** the band of the photos: the polaroids with the three-line title, or the collage with the title on top */
 private val ART_HEIGHT = 116.dp
@@ -260,38 +297,8 @@ private val COLLAGE_UNDER_BUTTONS = 27.dp
 private const val ROTATE_CHECK_MS = 10 * 60 * 1000L
 
 @Composable
-internal fun GenreScreen(
-    genre: Genre,
-    landscape: Boolean,
-    stations: List<Station>,
-    favorites: Set<String>,
-    currentId: String?,
-    onBack: () -> Unit,
-    onPlay: (Station, List<Station>) -> Unit,
-    onFavorite: (String) -> Unit,
-    onOfficial: (String) -> Unit,
-) {
-    Column(Modifier.fillMaxSize()) {
-        if (!landscape) ScreenHeader(genre.nameRu, onBack, color = parseColor(genre.color))
-        LazyColumn(
-            modifier = Modifier.weight(1f).fillMaxWidth(),
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 16.dp, end = 16.dp, top = if (landscape) 8.dp else 0.dp, bottom = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            if (landscape) item {
-                Text(genre.nameRu, color = parseColor(genre.color), fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
-            } else item {
-                Text(genre.name, color = Muted, fontFamily = FontFamily.Monospace, fontSize = 12.sp)
-            }
-            items(stations, key = { it.id }) { station ->
-                StationRow(station, station.id == currentId, station.id in favorites, { onPlay(station, stations) }, { onFavorite(station.id) }, { onOfficial(station.id) })
-            }
-        }
-    }
-}
-
-@Composable
 fun RegionTabs(regions: List<Region>, selectedId: String, onSelect: (String) -> Unit, modifier: Modifier = Modifier, textSize: TextUnit = 12.sp) {
+    val tick = rememberChoiceTick()
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         for (r in regions) {
             val on = r.id == selectedId
@@ -302,7 +309,7 @@ fun RegionTabs(regions: List<Region>, selectedId: String, onSelect: (String) -> 
                     .clip(shape)
                     .background(if (on) Lit else Panel2)
                     .border(BorderStroke(1.dp, if (on) Lit else Line), shape)
-                    .clickable { onSelect(r.id) }
+                    .clickable { tick(); onSelect(r.id) }
                     .padding(vertical = 11.dp),
                 contentAlignment = Alignment.Center,
             ) {
@@ -464,7 +471,7 @@ internal fun StationRow(
         }
         if (isCurrent) Text("●", color = Lit, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 6.dp))
         Box(Modifier.size(HEART_SIZE).clickable(onClick = onFavorite), contentAlignment = Alignment.Center) {
-            Text(if (isFavorite) "♥" else "♡", color = if (isFavorite) Hot else Muted, fontSize = 22.sp)
+            Heart(isFavorite, 22.sp, red = Hot, empty = Muted)
         }
     }
 }

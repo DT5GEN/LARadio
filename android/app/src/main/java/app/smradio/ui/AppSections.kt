@@ -1,13 +1,22 @@
 package app.smradio.ui
 
+import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import app.smradio.R
+import app.smradio.alarm.AlarmService
+import app.smradio.alarm.AlarmTrouble
+import app.smradio.alarm.PhoneVolume
 import app.smradio.data.Catalog
+import app.smradio.debug.DebugLog
 import app.smradio.lyrics.RecordingMatch
+import app.smradio.lyrics.Song
 import app.smradio.playback.OtherAudio
 import app.smradio.skins.AppIcon
 import app.smradio.playback.rec.RecPlayState
@@ -35,6 +44,7 @@ internal class AppModels(
     val weather: WeatherViewModel,
     val nav: NavViewModel,
     val diag: DiagnosticsViewModel,
+    val alarm: AlarmViewModel,
 )
 
 /** What the section screens share: the back stack, the orientation, the chosen country, the station, the recordings. */
@@ -46,6 +56,8 @@ internal class RootState(
     val catalog: Catalog,
     val region: RegionView,
     val onRegion: (String) -> Unit,
+    /** a country chosen in the address line, one of the three or a guest */
+    val onCountry: (String) -> Unit,
     val selectedIds: List<String>,
     val favorites: Set<String>,
     val ui: PlayerUi,
@@ -56,19 +68,24 @@ internal class RootState(
     val openOfficial: (String?) -> Unit,
     val deleteRecording: (Recording) -> Unit,
     val openCar: () -> Unit,
+    /** where the countries are chosen */
+    val openCountries: () -> Unit,
+    /** is the text opened to be read of the song that sounds now */
+    val readerSounds: (Song?) -> Boolean,
 ) {
     val open: (Destination) -> Unit = m.nav::open
     val back: () -> Unit = m.nav::back
 }
 
+/** A switch of the hidden menu. */
+internal class HiddenSwitch(val on: Boolean = false, val set: (Boolean) -> Unit = {})
+
 /** The experimental looks of the hidden menu. */
 internal data class HiddenLooks(
-    val segments: SegmentStyle,
-    val onSegments: (SegmentStyle) -> Unit,
     val boost: Boolean,
     val onBoost: (Boolean) -> Unit,
-    val palette: UiPalette,
-    val onPalette: (UiPalette) -> Unit,
+    val board: HiddenSwitch,
+    val oldCountries: HiddenSwitch,
 )
 
 /** What the radio does when another app plays sound. */
@@ -87,7 +104,12 @@ internal data class HeaderLook(
 
 /** The screen of a section; the station list (by country, or of one genre) is the default. */
 @Composable
-internal fun AppSection(under: Destination?, s: RootState, looks: HiddenLooks, header: HeaderLook, sound: OtherAudioChoice, icon: AppIconChoice) {
+internal fun AppSection(under: Destination?, s: RootState, looks: HiddenLooks, look: InterfaceLook, header: HeaderLook, sound: OtherAudioChoice, icon: AppIconChoice) {
+    CompositionLocalProvider(LocalScreenPath provides addressOf(under, s)) { SectionScreen(under, s, looks, look, header, sound, icon) }
+}
+
+@Composable
+private fun SectionScreen(under: Destination?, s: RootState, looks: HiddenLooks, look: InterfaceLook, header: HeaderLook, sound: OtherAudioChoice, icon: AppIconChoice) {
     val m = s.m
     when (under) {
         Destination.Countries -> CountriesSection(s)
@@ -104,7 +126,7 @@ internal fun AppSection(under: Destination?, s: RootState, looks: HiddenLooks, h
         Destination.AiServices -> AiServicesSection(s)
         Destination.CountryRules -> CountryRulesSection(s)
         Destination.Proxy -> ProxySection(s, looks)
-        Destination.Settings -> SettingsSection(s, header, sound, icon)
+        Destination.Settings -> SettingsSection(s, look, header, sound, icon)
         Destination.Eq -> {
             val eq by m.player.eq.collectAsState()
             EqScreen(state = eq, onChange = m.player::setEq, onBack = s.back, onCompare = m.player::compareEq)
@@ -134,6 +156,43 @@ private fun CountriesSection(s: RootState) {
         onAddStation = vm::addManualStation,
         onImport = vm::importStationsFile,
         onClearMsg = vm::clearUserMsg,
+    )
+}
+
+/** The globe, where the countries are chosen. The chosen one is opened: from the settings at home, else where it was asked for. */
+@Composable
+internal fun GlobeSection(s: RootState) {
+    val vm = s.m.countries
+    val info by vm.syncInfo.collectAsState()
+    val state by vm.syncState.collectAsState()
+    val msg by vm.userMsg.collectAsState()
+    val busy by vm.userBusy.collectAsState()
+    GlobeScreen(
+        s.region.regionId, s.landscape, s.region.tabs,
+        CountryWork(info, state, msg, busy, vm::refresh, vm::addManualStation, vm::importStationsFile, vm::clearUserMsg),
+        onStar = vm::star, onBack = s.back,
+    ) { id ->
+        if (Destination.Settings in s.nav.entries) s.m.nav.home() else s.back()
+        // a guest that has got its star here is one of the favourites now
+        if (id != s.region.regionId || s.nav.guest != null) s.onCountry(id)
+    }
+}
+
+@Composable
+internal fun AlarmSection(s: RootState) {
+    val vm = s.m.alarm
+    val alarm by vm.alarm.collectAsState()
+    val again by vm.again.collectAsState()
+    val context = LocalContext.current
+    val loud = remember { PhoneVolume(context) }
+    AlarmScreen(
+        alarm, again,
+        AlarmActions(vm::change, vm::turn, vm::settle, vm::setStation, vm::setEnabled, { vm.keep(); AlarmService.ring(context, vm.alarm.value.id, test = true) }, vm::cancelAgain, loud::raise, s.back),
+        stations = { search, onPick ->
+            StationChoice(s.catalog, s.region.tabs, s.catalog.stations.find { it.id == (alarm.stationId ?: s.ui.stationId) }?.region, s.favorites, search, onPick)
+        },
+        troubles = { AlarmTrouble.find(context) },
+        volume = loud::read,
     )
 }
 
@@ -259,6 +318,7 @@ private fun LyricsReaderSection(s: RootState) {
         aiReady = aiConfig.profiles.isNotEmpty(), onAddKey = { s.open(Destination.AiServices) },
         onEngine = m.translation::setEngine,
         onHintShown = m.translation::hintShown,
+        onCar = s.openCar.takeIf { s.readerSounds(o.song) },
     )
 }
 
@@ -300,18 +360,17 @@ private fun ProxySection(s: RootState, looks: HiddenLooks) {
         aiCount = aiConfig.profiles.size,
         onAi = { s.open(Destination.AiServices) },
         onWeatherTest = { s.open(Destination.WeatherTest) },
-        segments = looks.segments,
-        onSegments = looks.onSegments,
         boost = looks.boost,
         onBoost = looks.onBoost,
-        palette = looks.palette,
-        onPalette = looks.onPalette,
+        board = looks.board,
+        oldCountries = looks.oldCountries,
+        glassFull = HiddenSwitch(s.weather.glassFull, s.m.weather::setGlassFull),
         onBack = s.back,
     )
 }
 
 @Composable
-private fun SettingsSection(s: RootState, header: HeaderLook, sound: OtherAudioChoice, icon: AppIconChoice) {
+private fun SettingsSection(s: RootState, look: InterfaceLook, header: HeaderLook, sound: OtherAudioChoice, icon: AppIconChoice) {
     val vm = s.m.settings
     val diag = s.m.diag
     val weather = s.m.weather
@@ -338,8 +397,10 @@ private fun SettingsSection(s: RootState, header: HeaderLook, sound: OtherAudioC
         onStopScan = diag::stopScan,
         onDebug = vm::setDebug,
         onOpenLog = { s.open(Destination.Log) },
+        alarm = s.m.alarm.shownTime(),
+        onAlarm = { s.open(Destination.Alarm) },
         onShareLog = diag::shareLog,
-        onCountries = { s.open(Destination.Countries) },
+        onCountries = s.openCountries,
         onAdmin = { s.open(Destination.Proxy) },
         onBack = s.back,
         aiCount = aiConfig.profiles.size,
@@ -350,6 +411,7 @@ private fun SettingsSection(s: RootState, header: HeaderLook, sound: OtherAudioC
         onAfterMusic = sound.onAfterMusic,
         icon = icon.icon,
         onIcon = icon.onIcon,
+        looks = { LookSettings(look) },
         header = { HeaderSkinSettings(header.ui, header.onSkin) },
         weather = {
             WeatherSettings(s.weather, weather::setEnabled, weather::search, weather::pickCity, weather::stepInterval, weather::setGlass)
@@ -357,13 +419,51 @@ private fun SettingsSection(s: RootState, header: HeaderLook, sound: OtherAudioC
     )
 }
 
+/** The address of a section: the country over its stations, the screens it belongs to over the others. The home screen and the text page have none. */
+@Composable
+internal fun addressOf(under: Destination?, s: RootState): ScreenPath? {
+    val nav = s.m.nav
+    val home = { DebugLog.i("UI", "адрес: на главный экран"); nav.home() }
+    return when (under) {
+        null, Destination.LyricsReader -> null
+        is Destination.Genre, is Destination.Guest -> rememberCountryPath(
+            s.catalog, s.region, s.nav.genre, home, s.onCountry,
+            onAdd = { id, instead -> s.m.countries.addToMine(id, instead) { nav.leaveGuest() } },
+            onOther = { DebugLog.i("UI", "адрес: глобус стран"); nav.open(Destination.Globe) },
+        )
+        else -> {
+            val stack = if (s.nav.top == Destination.Lyrics) s.nav.back() else s.nav
+            ScreenPath(home, stack.way.mapNotNull { d -> nameOf(d)?.let { name -> Crumb.Screen(stringResource(name)) { DebugLog.i("UI", "адрес: к экрану $d"); nav.goTo(d) } } })
+        }
+    }
+}
+
+/** The names of the screens other screens belong to. */
+@StringRes
+private fun nameOf(d: Destination): Int? = when (d) {
+    Destination.Settings -> R.string.settings_title
+    Destination.Recordings -> R.string.recs_title
+    Destination.Proxy -> R.string.proxy_title
+    else -> null
+}
+
 /** The stations of the chosen country by genre, or of one genre. */
 @Composable
 private fun StationsSection(s: RootState, header: HeaderLook) {
     val vm = s.m.player
     val genre = s.region.catalog.genres.find { it.id == s.nav.genre }
-    if (genre == null) {
-        val syncState by s.m.countries.syncState.collectAsState()
+    val syncState by s.m.countries.syncState.collectAsState()
+    if (genre == null && s.region.guest != null) {
+        // the stations have come and the genre is not among them: its genres stay, back leads home
+        val syncInfo by s.m.countries.syncInfo.collectAsState()
+        val known = s.region.stations.isNotEmpty() || syncInfo[s.region.regionId]?.second == 0
+        LaunchedEffect(s.nav.genre, known) { if (known && s.nav.genre != null) s.m.nav.withoutGenres() }
+        GuestScreen(
+            catalog = s.region.catalog, regionId = s.region.regionId, favorites = s.favorites, currentId = s.ui.stationId, landscape = s.landscape,
+            onGenre = { s.open(Destination.Genre(it.id)) }, onPlay = { station, list -> vm.play(station, list) }, onFavorite = vm::toggleFavorite, onOfficial = s.openOfficial,
+            sync = syncState[s.region.regionId] ?: CountrySyncState(), onSync = { s.m.countries.syncCountry(s.region.regionId) }, onBack = s.back,
+        )
+    } else if (genre == null) {
         val settings by s.m.settings.settings.collectAsState()
         HomeScreen(
             catalog = s.region.catalog,
@@ -377,7 +477,7 @@ private fun StationsSection(s: RootState, header: HeaderLook) {
             onSettings = { s.open(Destination.Settings) },
             onCar = s.openCar,
             onRecs = { s.open(Destination.Recordings) },
-            onCountries = { s.open(Destination.Countries) },
+            onCountries = s.openCountries,
             onPlay = { station, list -> vm.play(station, list) },
             onFavorite = vm::toggleFavorite,
             onOfficial = s.openOfficial,
@@ -399,6 +499,8 @@ private fun StationsSection(s: RootState, header: HeaderLook) {
             onPlay = { station, list -> vm.play(station, list) },
             onFavorite = vm::toggleFavorite,
             onOfficial = s.openOfficial,
+            genres = s.region.catalog.genres.sortedBy { it.order },
+            onGenre = { DebugLog.i("UI", "шкала: жанр $it"); s.m.nav.changeGenre(it) },
         )
     }
 }

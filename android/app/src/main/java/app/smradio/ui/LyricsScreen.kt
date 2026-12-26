@@ -14,9 +14,12 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -130,6 +133,8 @@ fun LyricsScreen(
     big: Boolean = false,
     /** the place in the song from a tapped line, for a song whose [position] is unknown */
     tap: LyricsTap = LyricsTap(),
+    /** portrait: the way into the car with this text; null: no button (the text is not of the song that sounds) */
+    onCar: (() -> Unit)? = null,
 ) {
     val zoom = if (landscape && big) BIG_ZOOM else 1f
     val currentPosition by rememberUpdatedState(position)
@@ -490,34 +495,45 @@ fun LyricsScreen(
                             val copied = stringResource(R.string.lyrics_copied)
                             // all buttons equally wide in one row; with the translation on they shrink to signs to make room
                             val compact = translation != null && translateMode
-                            Row(
-                                Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 8.dp),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                val cell = Modifier.weight(1f)
-                                ControlChip(stringResource(if (compact) R.string.lyrics_copy_sign else R.string.lyrics_copy_short), modifier = cell) {
-                                    clipboard.setText(AnnotatedString(lyricsText(state.song, l)))
-                                    android.widget.Toast.makeText(context, copied, android.widget.Toast.LENGTH_SHORT).show()
-                                }
-                                if (translation != null) {
-                                    ControlChip(stringResource(if (compact) R.string.lyrics_translate_sign else R.string.lyrics_translate), translateMode, cell) {
-                                        translateMode = !translateMode; if (translateMode) listenMode = false
+                            // the way into the car: upright only, on the side there is the one in the column
+                            val car = onCar?.takeIf { !landscape && !compact }
+                            BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 8.dp)) {
+                                val labels = listOfNotNull(
+                                    ChipLabel(stringResource(R.string.lyrics_copy_short), stringResource(R.string.lyrics_copy_word), stringResource(R.string.lyrics_copy_sign)),
+                                    if (translation == null) null else ChipLabel(stringResource(R.string.lyrics_translate), stringResource(R.string.lyrics_translate_word), stringResource(R.string.lyrics_translate_sign)),
+                                    if (!canListen) null else ChipLabel(stringResource(R.string.lyrics_listen), stringResource(R.string.lyrics_listen_word), stringResource(R.string.lyrics_listen_sign)),
+                                    if (car == null) null else ChipLabel(T.CAR),
+                                )
+                                val written = if (compact) labels.map { it.sign } else fitChips(labels, (maxWidth - CHIP_GAP * (labels.size - 1)) / labels.size)
+                                // "⧉" comes from another, higher font: the others are stretched to it
+                                Row(Modifier.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(CHIP_GAP)) {
+                                    val cell = Modifier.weight(1f).fillMaxHeight()
+                                    val label = written.iterator()
+                                    ControlChip(label.next(), modifier = cell) {
+                                        clipboard.setText(AnnotatedString(lyricsText(state.song, l)))
+                                        android.widget.Toast.makeText(context, copied, android.widget.Toast.LENGTH_SHORT).show()
                                     }
-                                }
-                                if (canListen) {
-                                    ControlChip(stringResource(if (compact) R.string.lyrics_listen_sign else R.string.lyrics_listen), listening, cell) {
-                                        listenMode = !listenMode; if (listenMode) translateMode = false
+                                    if (translation != null) {
+                                        ControlChip(label.next(), translateMode, cell) {
+                                            translateMode = !translateMode; if (translateMode) listenMode = false
+                                        }
                                     }
-                                }
-                                if (translation != null && translateMode) {
-                                    LanguageChip(translation.language, onLanguage, cell)
-                                    ControlChip(stringResource(R.string.lyrics_all_short), modifier = cell, onClick = onTranslateAll)
-                                    val ai = translation.engine == TranslationViewModel.ENGINE_AI
-                                    ControlChip(stringResource(R.string.lyrics_engine_ai_short), ai, cell) {
-                                        when {
-                                            ai -> onEngine(TranslationViewModel.ENGINE_DEVICE)
-                                            aiReady -> onEngine(TranslationViewModel.ENGINE_AI)
-                                            else -> askForKey()
+                                    if (canListen) {
+                                        ControlChip(label.next(), listening, cell) {
+                                            listenMode = !listenMode; if (listenMode) translateMode = false
+                                        }
+                                    }
+                                    if (car != null) ControlChip(label.next(), modifier = cell, onClick = car)
+                                    if (translation != null && translateMode) {
+                                        LanguageChip(translation.language, onLanguage, cell)
+                                        ControlChip(stringResource(R.string.lyrics_all_short), modifier = cell, onClick = onTranslateAll)
+                                        val ai = translation.engine == TranslationViewModel.ENGINE_AI
+                                        ControlChip(stringResource(R.string.lyrics_engine_ai_short), ai, cell) {
+                                            when {
+                                                ai -> onEngine(TranslationViewModel.ENGINE_DEVICE)
+                                                aiReady -> onEngine(TranslationViewModel.ENGINE_AI)
+                                                else -> askForKey()
+                                            }
                                         }
                                     }
                                 }
@@ -546,3 +562,4 @@ private const val TEXT_FOCUS = 0.33f
 private const val SMALL_STEP_MS = 500L
 private const val BIG_STEP_MS = 5_000L
 private val CLOSE_DRAG = 96.dp
+private val CHIP_GAP = 6.dp

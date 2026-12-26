@@ -12,12 +12,15 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -31,10 +34,14 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -82,16 +89,39 @@ internal fun NoteButton(text: String, gem: Gem, glow: Color, onClick: () -> Unit
 @Composable
 internal fun ControlChip(text: String, on: Boolean = false, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val shape = RoundedCornerShape(8.dp)
-    Text(
-        text, color = if (on) Bg else Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1,
-        textAlign = androidx.compose.ui.text.style.TextAlign.Center, overflow = TextOverflow.Clip,
+    SignText(
+        text, color = if (on) Bg else Sand, style = CHIP_STYLE, maxLines = 1, overflow = TextOverflow.Clip,
         modifier = modifier
             .clip(shape)
             .background(if (on) Sand else Bg)
             .border(BorderStroke(1.dp, Sand.copy(alpha = if (on) 1f else 0.5f)), shape)
             .clickable(onClick = onClick)
-            .padding(horizontal = 4.dp, vertical = 4.dp),
+            .padding(horizontal = CHIP_SIDE, vertical = 4.dp)
+            .wrapContentHeight(),
     )
+}
+
+private val CHIP_STYLE = TextStyle(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 12.sp, textAlign = TextAlign.Center)
+private val CHIP_SIDE = 4.dp
+
+/** The label of a chip: [full] ("⧉ КОПИЯ"), without the sign ([word]), or the [sign] alone. */
+internal class ChipLabel(val full: String, val word: String = full, val sign: String = word)
+
+/**
+ * What to write on [labels] standing in equal cells [cell] wide, so that no word is cut: all with their signs, or none
+ * with them, and the words that are still too long give way to their signs.
+ */
+@Composable
+internal fun fitChips(labels: List<ChipLabel>, cell: Dp): List<String> {
+    val measurer = rememberTextMeasurer()
+    val style = LocalTextStyle.current.merge(CHIP_STYLE)
+    val room = with(LocalDensity.current) { (cell - CHIP_SIDE * 2).toPx() }
+    fun fits(text: String): Boolean {
+        val line = SignedLine(text)
+        return measurer.measure(line.annotated, style, softWrap = false, maxLines = 1, placeholders = line.placeholders).size.width <= room
+    }
+    if (labels.all { fits(it.full) }) return labels.map { it.full }
+    return labels.map { if (fits(it.word)) it.word else it.sign }
 }
 
 @Composable
@@ -99,7 +129,7 @@ internal fun LanguageChip(language: String, onLanguage: (String) -> Unit, modifi
     var open by remember { mutableStateOf(false) }
     Box(modifier) {
         // short on the button ("РУС ▾"), the full names in the list
-        ControlChip((SHORT[language] ?: language.uppercase()) + " ▾", modifier = Modifier.fillMaxWidth()) { open = true }
+        ControlChip((SHORT[language] ?: language.uppercase()) + " ▾", modifier = Modifier.fillMaxWidth().fillMaxHeight()) { open = true }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }, containerColor = Panel) {
             for ((code, name) in LANGUAGES) {
                 DropdownMenuItem(

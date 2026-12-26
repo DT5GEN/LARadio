@@ -30,6 +30,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -95,6 +97,8 @@ fun SettingsScreen(
     onCountries: () -> Unit,
     onAdmin: () -> Unit,
     onBack: () -> Unit,
+    /** the colour of the interface and the style of the digits ([LookSettings]) */
+    looks: @Composable () -> Unit = {},
     /** the WEATHER section (its own view model) */
     weather: @Composable () -> Unit = {},
     /** the HEADER section: the look of the home header (its own view model, D-151) */
@@ -117,36 +121,63 @@ fun SettingsScreen(
     onCrtJumps: (Boolean) -> Unit = {},
     /** "choose countries" on the home screen */
     onCountriesButton: (Boolean) -> Unit = {},
+    /** the time of the alarm; null: it is off */
+    alarm: String? = null,
+    onAlarm: () -> Unit = {},
 ) {
     // the top line is pinned: it stays in place while the settings scroll; same action as the system back gesture
     HeadedScreen(stringResource(R.string.settings_title), onBack = { DebugLog.i("UI", "назад: стрелка (настройки)"); onBack() }) {
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 8.dp)) {
         ScrolledTitle(stringResource(R.string.settings_title))
-        Spacer(Modifier.height(if (isLandscape()) 18.dp else 8.dp))
+        Spacer(Modifier.height(if (isLandscape() && LocalScreenPath.current == null) 18.dp else 8.dp))
 
 
-        Section(stringResource(R.string.settings_section_countries))
-        Text(
-            stringResource(R.string.settings_countries_open), color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 14.sp,
-            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Panel2).clickable(onClick = onCountries).padding(14.dp),
-        )
-        Spacer(Modifier.height(14.dp))
-        Section(stringResource(R.string.settings_countries_button))
-        Chips(listOf(stringResource(R.string.settings_countries_button_show) to true, stringResource(R.string.settings_countries_button_hide) to false), settings.countriesButton, onCountriesButton)
+        Group(stringResource(R.string.settings_group_look))
+        looks()
         Spacer(Modifier.height(22.dp))
 
-        Section(stringResource(R.string.ai_section))
-        Text(
-            stringResource(R.string.ai_open) + if (aiCount > 0) "   ✦ $aiCount" else "", color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 14.sp,
-            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Panel2).clickable(onClick = onAi).padding(14.dp),
+        Section(stringResource(R.string.settings_section_crt))
+        Chips(listOf(stringResource(R.string.settings_off) to 0, stringResource(R.string.settings_crt_light) to 1, stringResource(R.string.settings_crt_full) to 2, stringResource(R.string.settings_crt_hardcore) to 3), settings.crt, onCrt)
+        Hint(
+            when (settings.crt) {
+                0 -> stringResource(R.string.settings_crt_off_hint)
+                1 -> stringResource(R.string.settings_crt_light_hint)
+                2 -> stringResource(R.string.settings_crt_full_hint)
+                else -> stringResource(R.string.settings_crt_hardcore_hint)
+            }
         )
-        Hint(stringResource(R.string.ai_open_hint))
+        Hint(stringResource(R.string.settings_crt_car_note), dim = true)
+        // the disturbances are drawn by the shader: from "full" up and from Android 13; the jumps only in "hardcore"
+        if (settings.crt >= 2 && Build.VERSION.SDK_INT >= 33) {
+            Switch(stringResource(R.string.settings_crt_band), CrtFx.on(settings.crtBand), "crt-band", onCrtBand)
+            if (settings.crt >= 3) Switch(stringResource(R.string.settings_crt_jumps), CrtFx.on(settings.crtJumps), "crt-jumps", onCrtJumps)
+        }
+        CrtPreview()
+        Spacer(Modifier.height(22.dp))
+
+        Section(stringResource(R.string.settings_section_header))
+        header()
         Spacer(Modifier.height(22.dp))
 
         Section(stringResource(R.string.settings_section_weather))
         weather()
         Spacer(Modifier.height(22.dp))
 
+        Section(stringResource(R.string.settings_section_lyrics))
+        Chips(listOf(stringResource(R.string.settings_lyrics_usual) to false, stringResource(R.string.settings_lyrics_big) to true), settings.bigLyrics, onBigLyrics)
+        Hint(stringResource(R.string.settings_lyrics_hint))
+        Spacer(Modifier.height(22.dp))
+
+        Section(stringResource(R.string.settings_section_icon))
+        Chips(listOf(stringResource(R.string.settings_icon_sunset) to AppIcon.SUNSET, stringResource(R.string.settings_icon_night) to AppIcon.NIGHT), icon, onIcon)
+        Hint(stringResource(R.string.settings_icon_hint))
+        Spacer(Modifier.height(22.dp))
+
+        Section(stringResource(R.string.settings_countries_button))
+        Chips(listOf(stringResource(R.string.settings_countries_button_show) to true, stringResource(R.string.settings_countries_button_hide) to false), settings.countriesButton, onCountriesButton)
+        Spacer(Modifier.height(34.dp))
+
+        Group(stringResource(R.string.settings_group_sound))
         Section(stringResource(R.string.settings_section_quality))
         Chips(labels(QUALITY_OPTIONS), settings.quality, onQuality)
         Hint(stringResource(QUALITY_HINT.getValue(settings.quality)))
@@ -186,39 +217,28 @@ fun SettingsScreen(
         )
         Spacer(Modifier.height(22.dp))
 
-
-        Section(stringResource(R.string.settings_section_lyrics))
-        Chips(listOf(stringResource(R.string.settings_lyrics_usual) to false, stringResource(R.string.settings_lyrics_big) to true), settings.bigLyrics, onBigLyrics)
-        Hint(stringResource(R.string.settings_lyrics_hint))
+        Section(stringResource(R.string.settings_section_sleep))
+        Chips(labels(SLEEP_OPTIONS), if (sleepEnd == null) 0 else -1, onSleep)
+        if (sleepEnd != null) SleepLeft(sleepEnd)
+        Hint(stringResource(R.string.settings_sleep_fade), dim = true)
         Spacer(Modifier.height(22.dp))
 
-        Section(stringResource(R.string.settings_section_crt))
-        Chips(listOf(stringResource(R.string.settings_off) to 0, stringResource(R.string.settings_crt_light) to 1, stringResource(R.string.settings_crt_full) to 2, stringResource(R.string.settings_crt_hardcore) to 3), settings.crt, onCrt)
-        Hint(
-            when (settings.crt) {
-                0 -> stringResource(R.string.settings_crt_off_hint)
-                1 -> stringResource(R.string.settings_crt_light_hint)
-                2 -> stringResource(R.string.settings_crt_full_hint)
-                else -> stringResource(R.string.settings_crt_hardcore_hint)
-            }
+        Section(stringResource(R.string.alarm_caps))
+        Text(
+            (alarm ?: stringResource(R.string.alarm_is_off)) + " ›", color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 14.sp,
+            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Panel2).clickable(onClick = onAlarm).padding(14.dp).testTag("settings-alarm"),
         )
-        Hint(stringResource(R.string.settings_crt_car_note), dim = true)
-        // the disturbances are drawn by the shader: from "full" up and from Android 13; the jumps only in "hardcore"
-        if (settings.crt >= 2 && Build.VERSION.SDK_INT >= 33) {
-            Switch(stringResource(R.string.settings_crt_band), CrtFx.on(settings.crtBand), "crt-band", onCrtBand)
-            if (settings.crt >= 3) Switch(stringResource(R.string.settings_crt_jumps), CrtFx.on(settings.crtJumps), "crt-jumps", onCrtJumps)
-        }
-        CrtPreview()
+        Hint(stringResource(R.string.alarm_hint))
+        Spacer(Modifier.height(34.dp))
+
+        Group(stringResource(R.string.settings_group_stations))
+        Section(stringResource(R.string.settings_section_countries))
+        Text(
+            stringResource(R.string.settings_countries_open), color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 14.sp,
+            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Panel2).clickable(onClick = onCountries).padding(14.dp),
+        )
         Spacer(Modifier.height(22.dp))
 
-        Section(stringResource(R.string.settings_section_header))
-        header()
-        Spacer(Modifier.height(22.dp))
-
-        Section(stringResource(R.string.settings_section_icon))
-        Chips(listOf(stringResource(R.string.settings_icon_sunset) to AppIcon.SUNSET, stringResource(R.string.settings_icon_night) to AppIcon.NIGHT), icon, onIcon)
-        Hint(stringResource(R.string.settings_icon_hint))
-        Spacer(Modifier.height(22.dp))
         Section(stringResource(R.string.settings_section_scan))
         Chips(listOf(stringResource(R.string.settings_on) to true, stringResource(R.string.settings_off) to false), settings.healthScan, onHealthScan)
         Hint(
@@ -238,6 +258,15 @@ fun SettingsScreen(
             if (scan.running) stringResource(R.string.settings_scan_stop) else stringResource(R.string.settings_scan_now), color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 13.sp,
             modifier = Modifier.padding(top = 8.dp).clip(RoundedCornerShape(12.dp)).background(Panel2).clickable { if (scan.running) onStopScan() else onScanNow() }.padding(14.dp),
         )
+        Spacer(Modifier.height(34.dp))
+
+        Group(stringResource(R.string.settings_group_rest))
+        Section(stringResource(R.string.ai_section))
+        Text(
+            stringResource(R.string.ai_open) + if (aiCount > 0) "   ✦ $aiCount" else "", color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 14.sp,
+            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Panel2).clickable(onClick = onAi).padding(14.dp),
+        )
+        Hint(stringResource(R.string.ai_open_hint))
         Spacer(Modifier.height(22.dp))
 
         Section(stringResource(R.string.settings_section_debug))
@@ -252,13 +281,8 @@ fun SettingsScreen(
         )
         Text(stringResource(R.string.settings_log_share), color = Muted, fontFamily = FontFamily.Monospace, fontSize = 12.sp, modifier = Modifier.padding(top = 10.dp, bottom = 4.dp))
         Chips(listOf(stringResource(R.string.settings_log_3) to 3, stringResource(R.string.settings_log_5) to 5, stringResource(R.string.settings_log_15) to 15), -1, onShareLog)
-        Spacer(Modifier.height(22.dp))
+        Spacer(Modifier.height(34.dp))
 
-        Section(stringResource(R.string.settings_section_sleep))
-        Chips(labels(SLEEP_OPTIONS), if (sleepEnd == null) 0 else -1, onSleep)
-        if (sleepEnd != null) SleepLeft(sleepEnd)
-        Hint(stringResource(R.string.settings_sleep_fade), dim = true)
-        Spacer(Modifier.height(24.dp))
         // seven taps open the hidden administrator screen
         var taps by remember { androidx.compose.runtime.mutableIntStateOf(0) }
         val context = LocalContext.current
@@ -309,6 +333,13 @@ private fun Switch(name: String, on: Boolean, tag: String, onChange: (Boolean) -
     Spacer(Modifier.height(14.dp))
     Section(name)
     Chips(listOf(stringResource(R.string.settings_on) to true, stringResource(R.string.settings_off) to false), on, onChange) { if (it) "$tag-on" else "$tag-off" }
+}
+
+/** The big heading of one of the four parts of the settings. */
+@Composable
+private fun Group(text: String) {
+    Text(text, color = Sand, fontFamily = FontFamily.Monospace, fontSize = 19.sp, lineHeight = 25.sp, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
+    Spacer(Modifier.padding(top = 6.dp, bottom = 16.dp).fillMaxWidth().height(1.dp).background(Line))
 }
 
 @Composable

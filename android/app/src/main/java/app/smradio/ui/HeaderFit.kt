@@ -43,36 +43,46 @@ internal object HeaderFit {
     }
 }
 
-/** The first line of the home screen, left of the clock: it is not laid under the camera. */
-internal object Tagline {
-    /**
-     * Which of the looks fits: [widths] are those of the whole line from the biggest size to the smallest, and from
-     * [short] on, those of the line without its second part. [clock]: where the clock begins; [height] of the line.
-     */
-    fun look(widths: List<Int>, short: Int, start: Int, clock: Int, gap: Int, cuts: List<HeaderFit.Cut>, height: Int): Int {
-        require(short in 1 until widths.size)
-        // a hole over the very beginning is not to be avoided by a smaller line
-        val camera = cuts.filter { it.top < height && it.left > start + widths.last() / 2 }.minOfOrNull { it.left - gap }
-        val room = minOf(clock - gap, camera ?: clock) - start
-        return widths.indexOfFirst { it <= room }.let { if (it < 0) widths.lastIndex else it }
+/** Where the clock stands in the top line, in pixels: [left] edge; [look]: which of the looks fits, 0 is the whole one. */
+internal data class ClockSpot(val left: Int, val look: Int) {
+    companion object {
+        /**
+         * At the right [margin], or left of a camera that is in that corner. [looks]: the widths of the clock from all its
+         * signs to the fewest; those are for a narrow screen with big letters, where the camera is in the way.
+         */
+        fun place(width: Int, margin: Int, gap: Int, cuts: List<HeaderFit.Cut>, height: Int, looks: List<Int>): ClockSpot {
+            val holes = cuts.filter { it.top < height }
+            for ((look, w) in looks.withIndex()) {
+                val edges = listOf(width - margin) + holes.map { it.left - gap }.filter { it - w >= width / 2 }
+                val right = edges.firstOrNull { r -> holes.none { it.left < r + gap && r - w < it.right + gap } }
+                if (right != null) return ClockSpot(right - w, look)
+            }
+            return ClockSpot(width - margin - looks.last(), looks.lastIndex)
+        }
     }
 }
 
-/** Where the clock stands in the top line, in pixels: [left] edge; not [full]: only the time and the percent. */
-internal data class ClockSpot(val left: Int, val full: Boolean) {
+/** The room at the left of the line of the clock, in pixels: for the name of the radio, on the home screen for its first line. */
+internal data class NameRoom(val left: Int, val width: Int) {
+    companion object {
+        /** From the left [margin], or right of a camera in that corner, up to the next camera or the [clock]. */
+        fun of(margin: Int, gap: Int, clock: Int, cuts: List<HeaderFit.Cut>, height: Int): NameRoom {
+            val holes = cuts.filter { it.top < height }
+            val left = holes.filter { it.left < margin + gap }.maxOfOrNull { maxOf(margin, it.right + gap) } ?: margin
+            val right = minOf(clock, holes.filter { it.left >= margin + gap }.minOfOrNull { it.left } ?: clock) - gap
+            return NameRoom(left, (right - left).coerceAtLeast(0))
+        }
+    }
+}
+
+/** The size of the letters there, in pixels; [short]: without the second part. */
+internal data class NameFit(val short: Boolean, val size: Float) {
     companion object {
         /**
-         * At the right [margin], or left of a camera that is in that corner. [full] and [short]: how wide the clock is
-         * with "BAT" and without; the short one is for a narrow screen with big letters, where the camera is in the way.
+         * The biggest size up to [most] that has the [room]; when it would be under [least], that of the short line; null:
+         * that one does not fit either. [whole] and [short]: how wide the longest of the lines is in the size of one pixel.
          */
-        fun place(width: Int, margin: Int, gap: Int, cuts: List<HeaderFit.Cut>, height: Int, full: Int, short: Int): ClockSpot {
-            val holes = cuts.filter { it.top < height }
-            for (w in listOf(full, short)) {
-                val edges = listOf(width - margin) + holes.map { it.left - gap }.filter { it - w >= width / 2 }
-                val right = edges.firstOrNull { r -> holes.none { it.left < r + gap && r - w < it.right + gap } }
-                if (right != null) return ClockSpot(right - w, full = w == full)
-            }
-            return ClockSpot(width - margin - short, full = false)
-        }
+        fun of(room: Int, whole: Float, short: Float, least: Float, most: Float): NameFit? =
+            listOf(whole, short).map { minOf(most, room / it) }.withIndex().firstOrNull { it.value >= least }?.let { NameFit(it.index == 1, it.value) }
     }
 }

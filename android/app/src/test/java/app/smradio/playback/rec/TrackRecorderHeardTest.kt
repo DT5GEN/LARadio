@@ -104,6 +104,8 @@ class TrackRecorderHeardTest {
         play("Artist - Song A", "Artist - Song B", "Artist - Song C")
         recorder.aheadMs = 100_000
         recorder.onHeard("Artist - Song A")
+        // the log is one for all the tests of the process
+        DebugLog.clear()
         recorder.toggle(RecMeta("s", "Station", emptyList()))
         val line = waitFor { l -> l.startsWith("слушатель на") }
         assertTrue(line, line.contains("в песне «Artist - Song A»") && line.contains("по названию в плеере") && line.contains("кбит/с по кадрам"))

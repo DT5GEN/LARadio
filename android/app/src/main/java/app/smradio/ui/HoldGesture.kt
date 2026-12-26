@@ -1,6 +1,7 @@
 package app.smradio.ui
 
 import android.os.Build
+import androidx.annotation.StringRes
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
@@ -44,6 +45,8 @@ fun Modifier.tapOrHold(
     longHoldMs: Long = LONG_HOLD_MS,
     canHold: () -> Boolean = { true },
     onHolding: (Boolean) -> Unit = {},
+    /** what the hold does, for reading aloud */
+    @StringRes holdLabel: Int = R.string.hold_go_live,
     onTap: () -> Unit,
 ): Modifier = composed {
     val haptic = LocalHapticFeedback.current
@@ -53,7 +56,7 @@ fun Modifier.tapOrHold(
     val can by rememberUpdatedState(canHold)
     val holding by rememberUpdatedState(onHolding)
     var pressed by remember { mutableStateOf(false) }
-    val goLiveLabel = stringResource(R.string.hold_go_live)
+    val goLiveLabel = stringResource(holdLabel)
     this
         .alpha(if (pressed) 0.6f else 1f)
         .semantics {

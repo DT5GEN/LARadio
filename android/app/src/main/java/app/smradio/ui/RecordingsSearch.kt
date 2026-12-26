@@ -68,6 +68,20 @@ internal fun keyboardOpen(): Boolean {
     return open
 }
 
+/**
+ * The screen makes room for the keyboard itself: without this the system also slides the whole window up. Only on such
+ * screens: the others with fields count on that slide.
+ */
+@Composable
+internal fun RoomForKeyboard() {
+    val window = LocalActivity.current?.window
+    DisposableEffect(window) {
+        val before = window?.attributes?.softInputMode
+        window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+        onDispose { if (before != null) window.setSoftInputMode(before) }
+    }
+}
+
 /** The round button over the list of the recordings, drawn: no icon font has the right line. */
 @Composable
 internal fun SearchLens(modifier: Modifier = Modifier, onClick: () -> Unit) {
@@ -99,14 +113,7 @@ internal fun SearchField(query: String, onSearch: (String?) -> Unit) {
     val keyboard = LocalSoftwareKeyboardController.current
     // the keyboard comes with the magnifier; a query that came through a turn of the phone is only shown
     LaunchedEffect(Unit) { if (query.isEmpty()) { focus.requestFocus(); keyboard?.show() } }
-    // the screen makes room for the keyboard itself: without this the system also slides the whole window up. Only
-    // here: the other screens with fields count on that slide
-    val window = LocalActivity.current?.window
-    DisposableEffect(window) {
-        val before = window?.attributes?.softInputMode
-        window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
-        onDispose { if (before != null) window.setSoftInputMode(before) }
-    }
+    RoomForKeyboard()
     Row(
         Modifier.fillMaxWidth().background(Panel).border(BorderStroke(1.dp, Line)).padding(start = 16.dp),
         verticalAlignment = Alignment.CenterVertically,

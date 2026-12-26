@@ -61,6 +61,8 @@ class RecoveryPolicy(
     private var ready = false
     private var playedOnce = false
     private var retryPending = false
+    /** the stream is lost and the next try is counted down */
+    val retrying: Boolean get() = retryPending
     /** offline polls in a row; on screen they do not count towards [OFFLINE_POLLS_IN_BACKGROUND] */
     private var offlinePolls = 0
     private val stalls = ArrayDeque<Long>()

@@ -10,6 +10,8 @@ interface RadioPlayer {
     val currentId: String?
     val itemCount: Int
     val playWhenReady: Boolean
+    /** play is asked for, but Android has silenced it for a while: another app has the sound */
+    val silenced: Boolean get() = false
     val state: State
     /** null while unknown (live streams, not yet loaded) */
     val durationMs: Long?

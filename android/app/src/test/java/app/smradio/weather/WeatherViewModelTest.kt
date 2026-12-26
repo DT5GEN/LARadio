@@ -36,6 +36,7 @@ class WeatherViewModelTest {
         override var intervalMin = WeatherInterval.DEFAULT_MIN
         override var test: TestWeather? = null
         override var glass = true
+        override var glassFull = true
         override var frostStyle = FrostStyle.AUTO
     }
 
@@ -176,6 +177,32 @@ class WeatherViewModelTest {
         assertTrue(vm.state.value.wiping)
         vm.setTest(null)
         vm.setGlass(false)
+        assertFalse(vm.state.value.wiping)
+        vm.stop()
+    }
+
+    @Test fun `the light glass is not wiped, the whole one is`() = runTest(dispatcher) {
+        prefs.glassFull = false
+        val vm = WeatherViewModel(source, prefs, io = dispatcher)
+        runCurrent()
+        assertTrue(vm.state.value.glassShown)
+        vm.toggleWiping()
+        assertFalse(vm.state.value.wiping)
+        vm.setGlassFull(true)
+        assertTrue(prefs.glassFull)
+        vm.toggleWiping()
+        assertTrue(vm.state.value.wiping)
+        vm.setGlassFull(false)
+        assertFalse("its mode ends with it", vm.state.value.wiping)
+        vm.stop()
+    }
+
+    @Test fun `the whole glass does not switch the glass on`() = runTest(dispatcher) {
+        prefs.glass = false
+        val vm = WeatherViewModel(source, prefs, io = dispatcher)
+        runCurrent()
+        assertFalse(vm.state.value.glassShown)
+        vm.toggleWiping()
         assertFalse(vm.state.value.wiping)
         vm.stop()
     }

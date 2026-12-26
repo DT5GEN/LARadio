@@ -81,7 +81,7 @@ class LandscapeHomeTest {
     }
 
     /** A tile, a row or a button: the clickable node that carries the text. */
-    private fun box(text: String): DpRect = compose.onNodeWithText(text, substring = true).getUnclippedBoundsInRoot()
+    private fun box(text: String): DpRect = compose.onNode(labelled(text, substring = true)).getUnclippedBoundsInRoot()
     /** The text itself. */
     private fun text(text: String): DpRect = compose.onNodeWithText(text, useUnmergedTree = true).getUnclippedBoundsInRoot()
     private val DpRect.center get() = (left + right) / 2
@@ -147,7 +147,7 @@ class LandscapeHomeTest {
         shadowOf(context.getSystemService(BatteryManager::class.java)).setIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY, 100)
         val cold = WeatherUi(true, City("Kyiv", "UA", 50.0, 30.0), 30, test = TestWeather(-17.0, 80, false))
         showShell(weather = { WeatherCorner(cold, {}, {}, WeatherSize.FAR) })
-        val battery = text("BAT 100%")
+        val battery = compose.onNodeWithTag("battery", useUnmergedTree = true).getUnclippedBoundsInRoot()
         val digits = clock.getUnclippedBoundsInRoot()
         near("centred under the digits", digits.center, battery.center)
         assertTrue("under the clock", battery.top >= digits.bottom - 1.dp)
@@ -170,7 +170,7 @@ class LandscapeHomeTest {
         assertTrue("above back", c.bottom <= back.top && c.top >= 0.dp)
         assertTrue("readable: ${c.height}", c.height >= 18.dp && c.height < big.height)
         near("in the middle of the panel", back.center, c.center)
-        compose.onNodeWithText("BAT", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("100%", substring = true).assertDoesNotExist()
     }
 
     @Config(qualifiers = "w640dp-h360dp-land")

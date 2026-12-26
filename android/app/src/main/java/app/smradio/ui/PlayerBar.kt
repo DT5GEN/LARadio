@@ -44,6 +44,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -85,12 +87,15 @@ internal fun MiniPlayer(
     lyricsReady: Boolean = false,
     lyricsSynced: Boolean = false,
     onLyrics: () -> Unit = {},
+    /** the equalizer, the lyrics are on the screen now: their button says so and closes them */
+    eqOpen: Boolean = false,
+    lyricsOpen: Boolean = false,
     /** the bottom right corner under "⏭": the weather */
     corner: (@Composable () -> Unit)? = null,
     /** a scheduled recording runs now: "● ЗАПИСЬ ЭФИРА: POWER 106 до 02:10" (D-135) */
     scheduled: String? = null,
 ) {
-    val txt: (@Composable () -> Unit)? = if (lyricsReady) ({ TxtTag(lyricsSynced, onLyrics) }) else null
+    val txt: (@Composable () -> Unit)? = if (lyricsReady) ({ TxtTag(lyricsSynced, onLyrics, lyricsOpen) }) else null
     // station, track and the info line scroll one after another
     val lines = rememberMarqueeSequence(if (recPlay.id != null) 2 else 3)
     val held = rememberPlayHeld(ui)
@@ -107,7 +112,7 @@ internal fun MiniPlayer(
         if (recPlay.id != null) {
             RecProgress(recPlay, onRecSeek, onRecStop, txt)
         } else {
-            InfoLine(ui.info.asString(), bufferedSec, sleepEnd, rec, onRec, eqOn, onEq, onCancelArm, lines, onStopBackground, txt, scheduled)
+            InfoLine(ui.info.asString(), bufferedSec, sleepEnd, rec, onRec, eqOn, onEq, onCancelArm, lines, onStopBackground, txt, scheduled, eqOpen)
         }
         Box {
             if (debug) {
@@ -152,9 +157,9 @@ internal fun MiniPlayer(
                     modifier = Modifier.fillMaxWidth(), sequence = lines, slot = 1,
                 )
             }
-            PlayerButton("⏮", onPrev)
+            PlayerButton(PlayerIcon.PREVIOUS, onPrev)
             PlayButton(ui, onToggle, onGoLive, onPowerOff, held)
-            PlayerButton("⏭", onNext)
+            PlayerButton(PlayerIcon.NEXT, onNext)
         }
         if (ui.failed) {
             Text(
@@ -198,6 +203,7 @@ internal fun InfoLine(
     onStopBackground: () -> Unit = {},
     txt: (@Composable () -> Unit)? = null,
     scheduled: String? = null,
+    eqOpen: Boolean = false,
 ) {
     val buffered by bufferedSec.collectAsState()
     val end by sleepEnd.collectAsState()
@@ -236,18 +242,19 @@ internal fun InfoLine(
             if (rec.recording) T.STOP else if (rec.armed) T.NOW else if (rec.backgroundHere) T.STOP_BACKGROUND else T.REC,
             recBusy, if (recBusy || rec.canRecord) ErrorRed else Dim, onRec, rememberRecShape(recBusy),
         )
-        InfoChip("EQ", eqOn, if (eqOn) Lit else Muted, onEq)
+        InfoChip("EQ", eqOn, if (eqOn) Lit else Muted, onEq, open = eqOpen)
     }
 }
 
 @Composable
-internal fun InfoChip(text: String, filled: Boolean, color: Color, onClick: () -> Unit, shape: Shape = RoundedCornerShape(8.dp)) {
+internal fun InfoChip(text: String, filled: Boolean, color: Color, onClick: () -> Unit, shape: Shape = RoundedCornerShape(8.dp), open: Boolean = false) {
     Box(
         Modifier
             .padding(start = 6.dp)
             .height(CHIP_HEIGHT)
             .clip(shape)
-            .border(BorderStroke(1.dp, color.copy(alpha = if (filled) 0.9f else 0.4f)), shape)
+            .border(if (open) OPEN_BORDER else BorderStroke(1.dp, color.copy(alpha = if (filled) 0.9f else 0.4f)), shape)
+            .semantics { selected = open }
             .clickable(onClick = onClick)
             .padding(horizontal = 10.dp),
         contentAlignment = Alignment.Center,
@@ -255,6 +262,9 @@ internal fun InfoChip(text: String, filled: Boolean, color: Color, onClick: () -
         Text(text, color = color, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1)
     }
 }
+
+/** Around the button of the screen that is open; the colour of the letters goes on saying what it said. */
+internal val OPEN_BORDER: BorderStroke get() = BorderStroke(2.dp, TextMain)
 
 /** All chips of the info line share one height, so their borders line up; the line itself is exactly this high. */
 internal val CHIP_HEIGHT = 32.dp
@@ -282,7 +292,7 @@ private fun StatChip(label: String, value: String, number: String? = null) {
 internal fun clock(sec: Int) = "%d:%02d".format(sec / 60, sec % 60)
 
 @Composable
-internal fun PlayerButton(label: String, onClick: () -> Unit, big: Boolean = false, onLongClick: (() -> Unit)? = null) {
+internal fun PlayerButton(icon: PlayerIcon, onClick: () -> Unit, big: Boolean = false, onLongClick: (() -> Unit)? = null) {
     Box(
         Modifier
             .size(if (big) 52.dp else 44.dp)
@@ -291,7 +301,7 @@ internal fun PlayerButton(label: String, onClick: () -> Unit, big: Boolean = fal
             .then(if (onLongClick != null) Modifier.tapOrHold(onLongClick, onTap = onClick) else Modifier.clickable(onClick = onClick)),
         contentAlignment = Alignment.Center,
     ) {
-        Text(label, color = if (big) Bg else TextMain, fontSize = if (big) 22.sp else 20.sp)
+        PlayerSign(icon, if (big) Bg else TextMain, if (big) 22.sp else 20.sp)
     }
 }
 
@@ -328,7 +338,7 @@ internal fun PlayButton(ui: PlayerUi, onToggle: () -> Unit, onGoLive: (() -> Uni
     if (!ui.off) {
         val off = onPowerOff?.let { switchOff -> { switchOff(); held.step = PlayHeld.Step.OFF } }
         val isBehind by rememberUpdatedState(behind(ui))
-        val label = if (ui.isPlaying || ui.buffering || ui.reconnecting || ui.offline) "⏸" else "▶"
+        val icon = if (ui.isPlaying || ui.buffering || ui.reconnecting || ui.offline) PlayerIcon.PAUSE else PlayerIcon.PLAY
         Box(
             Modifier.size(52.dp).clip(CircleShape).background(Lit)
                 .then(if (onGoLive != null) Modifier.tapOrHold(
@@ -338,7 +348,7 @@ internal fun PlayButton(ui: PlayerUi, onToggle: () -> Unit, onGoLive: (() -> Uni
                 ) else Modifier.clickable(onClick = onToggle)),
             contentAlignment = Alignment.Center,
         ) {
-            Text(label, color = Bg, fontSize = 22.sp)
+            PlayerSign(icon, Bg, 22.sp)
         }
         return
     }
@@ -384,11 +394,13 @@ internal fun LiveTag(ui: PlayerUi) {
 
 /** Landscape: "♪ ТЕКСТ" in the status row once the lyrics of the song are found (dim: text without timing). */
 @Composable
-internal fun TxtTag(synced: Boolean, onClick: () -> Unit) {
+internal fun TxtTag(synced: Boolean, onClick: () -> Unit, open: Boolean = false) {
     // the size and font of the song time; amber when the lines will be lit, dim for a text without timing
     // exactly the chips' height: the info line must not grow when "TXT" appears (D-125)
     Box(
-        Modifier.height(CHIP_HEIGHT).clip(RoundedCornerShape(6.dp)).clickable(onClick = onClick).padding(horizontal = 8.dp),
+        Modifier.height(CHIP_HEIGHT).clip(RoundedCornerShape(6.dp))
+            .then(if (open) Modifier.border(OPEN_BORDER, RoundedCornerShape(6.dp)) else Modifier)
+            .semantics { selected = open }.clickable(onClick = onClick).padding(horizontal = 8.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text("TXT", color = if (synced) Sand else Muted, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 11.sp, maxLines = 1)
@@ -396,7 +408,7 @@ internal fun TxtTag(synced: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-internal fun LyricsTag(available: Boolean, synced: Boolean, onClick: () -> Unit) {
+internal fun LyricsTag(available: Boolean, synced: Boolean, onClick: () -> Unit, open: Boolean = false) {
     if (!available) return
     val color = if (synced) Sand else Muted
     Text(
@@ -404,7 +416,8 @@ internal fun LyricsTag(available: Boolean, synced: Boolean, onClick: () -> Unit)
         modifier = Modifier
             .padding(start = 6.dp)
             .clip(RoundedCornerShape(6.dp))
-            .border(BorderStroke(1.dp, color.copy(alpha = 0.6f)), RoundedCornerShape(6.dp))
+            .border(if (open) OPEN_BORDER else BorderStroke(1.dp, color.copy(alpha = 0.6f)), RoundedCornerShape(6.dp))
+            .semantics { selected = open }
             .clickable(onClick = onClick)
             .padding(horizontal = 6.dp, vertical = 1.dp),
     )

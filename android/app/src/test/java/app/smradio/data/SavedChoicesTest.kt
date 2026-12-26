@@ -23,6 +23,7 @@ class SavedChoicesTest {
 
     @Test fun `a new installation has no glass effects, another app pauses the radio`() {
         assertFalse(SharedWeatherPrefs(context).glass)
+        assertFalse("the glass over the whole screen", SharedWeatherPrefs(context).glassFull)
         assertEquals(OtherAudio.Mode.PAUSE, SharedOtherAudio(context).mode)
         assertTrue("goes on after YouTube", SharedOtherAudio(context).afterMusic)
     }

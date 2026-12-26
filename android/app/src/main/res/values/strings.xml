@@ -3,6 +3,7 @@
 
     <!-- player, main screen, landscape panel -->
     <string name="tagline">ЛОС-АНДЖЕЛЕС / LIVE</string>
+    <string name="cover_recording">ЗАПИСЬ</string>
     <string name="tagline_short">ЛОС-АНДЖЕЛЕС</string>
     <string name="favorites">ИЗБРАННОЕ</string>
     <string name="genres">ЖАНРЫ</string>
@@ -11,6 +12,87 @@
     <string name="unavailable">Станция недоступна</string>
     <string name="official_player">Официальный плеер</string>
     <string name="back">‹ Назад</string>
+    <!-- The address line and the signs at the clock -->
+    <string name="path_home">На главный экран</string>
+    <string name="path_country_say" formatted="true">Страна: %1$s, сменить</string>
+    <string name="path_country_guest_say" formatted="true">Страна: %1$s, в гостях, сменить</string>
+    <string name="path_list">Список стран</string>
+    <string name="dial_say" formatted="true">Жанр: %1$s, %2$d из %3$d</string>
+    <string name="dial_next">следующий</string>
+    <string name="dial_before">предыдущий</string>
+    <string name="path_guest">в гостях</string>
+    <string name="path_add">ДОБАВИТЬ В МОИ ТРИ</string>
+    <string name="path_other">ДРУГАЯ СТРАНА…</string>
+    <string name="globe_choose">ВЫБРАТЬ СТРАНУ</string>
+    <string name="path_search">Найти страну</string>
+    <string name="path_not_found">Такой страны нет в списке.</string>
+    <string name="path_replace_title">Какую страну заменить?</string>
+    <string name="path_replace_text" formatted="true">На главном экране три страны. %1$s встанет на место той, которую вы выберете.</string>
+    <string name="sign_wifi">Wi-Fi</string>
+    <string name="sign_mobile">Мобильная сеть</string>
+    <string name="sign_battery">Батарея</string>
+    <string name="sign_battery_charging">Батарея заряжается</string>
+    <string name="alarm_open">Открыть будильник</string>
+    <string name="board_section">ТАБЛО ТЕЛЕФОНА ПО НАЖАТИЮ НА ЧАСЫ</string>
+    <string name="board_section_hint">Сеть, навигация и заряд в окошке. Выключено — часы открывают будильник.</string>
+    <string name="glass_full_section">СТЕКЛО НА ВЕСЬ ЭКРАН</string>
+    <string name="glass_full_hint">Иней, туман и капли по всему экрану; нажатие на погоду в углу — протереть или подышать. Работает, когда в «Настройках» включено «Стекло по погоде». Выключено — лёгкое стекло по краям.</string>
+    <string name="old_countries_section">СТАРЫЙ ВЫБОР СТРАН</string>
+    <string name="old_countries_hint">«ВЫБРАТЬ СТРАНЫ» и «Настройки» открывают прежний список с галочками вместо глобуса.</string>
+    <string name="board_open">Сеть, навигация и заряд</string>
+    <string name="board_wifi_on">Wi-Fi включён</string>
+    <string name="board_wifi_off_mobile">Wi-Fi выключен, мобильная сеть</string>
+    <string name="board_wifi_idle_mobile">Wi-Fi не подключён, мобильная сеть</string>
+    <string name="board_no_net">Нет сети</string>
+    <string name="board_gps_on">Навигация включена</string>
+    <string name="board_gps_off">Навигация выключена</string>
+    <string name="board_wifi_window">ОКНО Wi-Fi ›</string>
+    <string name="board_settings">НАСТРОЙКИ ›</string>
+    <string name="board_battery" formatted="true">%1$d %%</string>
+    <string name="board_battery_charging" formatted="true">%1$d %%, заряжается</string>
+    <string name="board_note">Переключает сам телефон: Android не даёт этого приложениям. Потом вернётесь в радио.</string>
+    <string name="alarm_title">Будильник</string>
+    <string name="alarm_caps">БУДИЛЬНИК</string>
+    <string name="alarm_is_off">выкл</string>
+    <string name="alarm_hint">Сначала мелодия, потом радио. Нет связи — свои записи.</string>
+    <string-array name="alarm_days"><item>Пн</item><item>Вт</item><item>Ср</item><item>Чт</item><item>Пт</item><item>Сб</item><item>Вс</item></string-array>
+    <string name="alarm_hours">Часы</string>
+    <string name="alarm_minutes">Минуты</string>
+    <string name="alarm_station">Станция</string>
+    <string name="alarm_first">Сначала</string>
+    <string name="alarm_tune_own">мелодия 15 с</string>
+    <string name="alarm_tune_phone">звук телефона 15 с</string>
+    <string name="alarm_instead">Если радио молчит</string>
+    <string name="alarm_instead_recordings">мои записи</string>
+    <string name="alarm_instead_tune">мелодия</string>
+    <string name="alarm_volume">Громкость</string>
+    <string name="alarm_volume_gently">плавно за 30 с</string>
+    <string name="alarm_volume_at_once">сразу</string>
+    <string name="alarm_on">ВКЛЮЧИТЬ</string>
+    <string name="alarm_off">ВЫКЛЮЧИТЬ</string>
+    <string name="alarm_quiet" formatted="true">Громкость будильника %1$d из %2$d, утром можно не услышать</string>
+    <string name="alarm_louder">ПРИБАВИТЬ</string>
+    <string name="alarm_test">ПРОВЕРИТЬ</string>
+    <string name="alarm_rings" formatted="true">прозвенит через %1$s</string>
+    <string name="alarm_would_ring" formatted="true">если включить, прозвенит через %1$s</string>
+    <string name="alarm_in_dh" formatted="true">%1$d дн %2$d ч</string>
+    <string name="alarm_in_hm" formatted="true">%1$d ч %2$d мин</string>
+    <string name="alarm_in_m" formatted="true">%1$d мин</string>
+    <string name="alarm_again" formatted="true">Отложен до %1$s</string>
+    <string name="alarm_again_cancel">отменить</string>
+    <string name="alarm_allow">РАЗРЕШИТЬ</string>
+    <string name="alarm_need_notifications">Уведомления запрещены: звонок будет слышно, но выключить его можно только в приложении.</string>
+    <string name="alarm_need_full_screen">Телефон не разрешает показать звонок поверх экрана блокировки.</string>
+    <string name="alarm_need_exact">Точные будильники запрещены: звонок может опоздать на несколько минут.</string>
+    <string name="alarm_snooze">ЕЩЁ 10 МИНУТ</string>
+    <string name="alarm_listen">СЛУШАТЬ ДАЛЬШЕ</string>
+    <string name="alarm_connecting">радио подключается…</string>
+    <string name="alarm_from_recordings">Мои записи</string>
+    <string name="alarm_ringing" formatted="true">Будильник %1$s</string>
+    <string name="alarm_channel">Будильник</string>
+    <string name="alarm_missed_channel">Пропущенный будильник</string>
+    <string name="alarm_missed" formatted="true">Будильник %1$s пропущен</string>
+    <string name="alarm_missed_why">В это время телефон был выключен.</string>
     <string name="back_caps">‹ НАЗАД</string>
     <string name="connecting">Подключение…</string>
     <string name="live">В эфире</string>
@@ -23,6 +105,11 @@
     <string name="settings">НАСТРОЙКИ</string>
     <string name="recordings">ЗАПИСИ</string>
     <string name="car">МАШИНА</string>
+    <!-- what the screen reader says on the round buttons of the player -->
+    <string name="icon_play">Играть</string>
+    <string name="icon_pause">Пауза</string>
+    <string name="icon_previous">Предыдущая</string>
+    <string name="icon_next">Следующая</string>
     <string name="los_angeles">Лос-Анджелес</string>
     <string name="reconnecting">Переподключение…</string>
     <string name="offline">Нет сети — ждём…</string>
@@ -69,6 +156,26 @@
     <string name="settings_sleep_60">60</string>
     <string name="settings_sleep_90">90</string>
     <string name="settings_title">Настройки</string>
+    <string name="settings_group_look">ВНЕШНИЙ ВИД</string>
+    <string name="palette_section">ЦВЕТ ИНТЕРФЕЙСА</string>
+    <string name="palette_hint">Основной цвет всего приложения: текст, панели, столбики эквалайзера, кнопки. Акценты (верх столбиков, янтарные надписи, запись) остаются другого цвета, чтобы экран не сливался в один цвет. Цвет цифр ниже выбирается отдельно.</string>
+    <string name="dial_section">ШКАЛА ЖАНРОВ</string>
+    <string name="dial_amber">ЯНТАРНАЯ</string>
+    <string name="dial_green">ЗЕЛЁНАЯ</string>
+    <string name="dial_sample">Джаз|Рок|Соул|Поп</string>
+    <string name="hearts_section">СЕРДЕЧКИ</string>
+    <string name="hearts_red">КРАСНЫЕ</string>
+    <string name="hearts_theme">В ЦВЕТ ИНТЕРФЕЙСА</string>
+    <string name="segments_section">СТИЛЬ ЦИФР</string>
+    <string name="segments_off">ВЫКЛ</string>
+    <string name="segments_green">ЗЕЛЁНЫЙ</string>
+    <string name="segments_amber">ЯНТАРНЫЙ</string>
+    <string name="segments_blue">СИНИЙ</string>
+    <string name="segments_red">КРАСНЫЙ</string>
+    <string name="segments_hint">Частоты станций, часы, буфер и таймер сна — цифрами сегментного табло, с подсветкой снизу.</string>
+    <string name="settings_group_sound">РАДИО И ЗВУК</string>
+    <string name="settings_group_stations">СТРАНЫ И СТАНЦИИ</string>
+    <string name="settings_group_rest">ОСТАЛЬНОЕ</string>
     <string name="settings_section_countries">СТРАНЫ</string>
     <string name="settings_countries_open">Выбрать страны и обновить станции ›</string>
     <string name="settings_section_quality">КАЧЕСТВО ПОТОКА</string>
@@ -298,9 +405,19 @@
     <string name="countries_station_added" formatted="true">Станция «%1$s» добавлена.</string>
     <string name="countries_file_unreadable">не удалось открыть файл</string>
     <string name="countries_import_all_known">Все станции из файла уже были добавлены.</string>
+    <string name="countries_not_mine">Этой страны нет в избранных: откройте её на глобусе.</string>
+    <string name="countries_la_update">Подборка Лос-Анджелеса обновляется сама.</string>
+    <string name="countries_updating_one" formatted="true">Обновляю: %1$s…</string>
+    <string name="countries_said" formatted="true">%1$s: %2$s</string>
+    <string name="countries_count" formatted="true">%1$s ст.</string>
+    <string name="countries_tools">Станции: обновить, добавить свою, импорт</string>
+    <string name="countries_tools_title">Станции</string>
+    <string name="countries_tools_update">ОБНОВИТЬ СТАНЦИИ</string>
+    <string name="countries_tools_add">СВОЯ СТАНЦИЯ</string>
+    <string name="countries_tools_import">ИМПОРТ ФАЙЛА</string>
+    <string name="countries_star_add">Добавить в избранные страны</string>
+    <string name="countries_star_remove">Убрать из избранных стран</string>
     <string name="countries_imported" formatted="true">Импортировано станций: %1$d. Рабочий ли поток, проверяется при запуске.</string>
-    <string name="countries_tab_full">Страна не выбрана: уберите одну из трёх, чтобы увидеть её вкладку.</string>
-    <string name="countries_tab_added">Страна добавлена во вкладки.</string>
     <string name="station_check_scheme">Адрес должен начинаться с http:// или https://</string>
     <string name="station_check_http" formatted="true">станция ответила HTTP %1$d</string>
     <string name="station_check_no_stream">в плейлисте нет адреса потока</string>
@@ -405,6 +522,10 @@
     <string name="translate_unsupported">Этот язык перевод не поддерживает</string>
     <string name="lyrics_listen">▶ СЛУШАТЬ</string>
     <string name="lyrics_copy_short">⧉ КОПИЯ</string>
+    <!-- the same without the sign, for a narrow row -->
+    <string name="lyrics_copy_word">КОПИЯ</string>
+    <string name="lyrics_translate_word">ПЕРЕВОД</string>
+    <string name="lyrics_listen_word">СЛУШАТЬ</string>
     <string name="lyrics_copy_sign">⧉</string>
     <string name="lyrics_translate_sign">Аа</string>
     <string name="lyrics_listen_sign">▶</string>
@@ -448,7 +569,7 @@
     <string name="weather_glass">СТЕКЛО ПО ПОГОДЕ</string>
     <string name="weather_glass_on">ВКЛ</string>
     <string name="weather_glass_off">ВЫКЛ</string>
-    <string name="weather_glass_hint">Иней, туман, капли дождя и снежинки на экране — как на улице. Нажмите на погоду в углу, чтобы протереть стекло.</string>
+    <string name="weather_glass_hint">Лёгкий иней или туман по краям экрана, редкие снежинки и капли — как на улице. Середина всегда чистая.</string>
     <string name="weather_wipe_hint">Проведите пальцем — соскрести иней. Держите палец на месте — растопить (в сильный мороз дольше). «ПОДЫШАТЬ» — выдох на низ телефона запотевает стекло.</string>
     <string name="weather_wipe_done">ГОТОВО</string>
     <string name="weather_breath_hint">Подышите на стекло: нажмите «ПОДЫШАТЬ» и сделайте выдох на низ телефона, где микрофон. Микрофон слушает 6 секунд, ничего не записывается.</string>

@@ -1,7 +1,14 @@
 package app.smradio
 
 import android.app.Application
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.os.UserManager
 import android.util.Log
+import app.smradio.alarm.AlarmStore
+import app.smradio.alarm.RingMark
 import app.smradio.debug.CpuWatchdog
 import app.smradio.debug.CrashReports
 import app.smradio.debug.DebugLog
@@ -17,14 +24,31 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 class App : Application() {
-    lateinit var container: AppContainer
-        private set
+    /** Not to be asked for before the phone is unlocked for the first time since its start: nothing of it can be read then. */
+    private val built = lazy { AppContainer(this) }
+    val container: AppContainer by built
+
+    /** the alarms can be read also on a phone that is still locked after its start */
+    val alarms by lazy { AlarmStore(this) }
+    val unlocked: Boolean get() = getSystemService(UserManager::class.java).isUserUnlocked
+    /** is a screen of the app on now */
+    val seen: Boolean get() = built.isInitialized() && container.visibility.visible.value
 
     override fun onCreate() {
         super.onCreate()
-        DebugLog.init(this)
         reportCrashes()
-        container = AppContainer(this)
+        if (unlocked) start() else {
+            DebugLog.i("App", "телефон ещё не разблокирован: работает только будильник")
+            registerReceiver(object : BroadcastReceiver() {
+                override fun onReceive(context: Context, intent: Intent) { unregisterReceiver(this); start() }
+            }, IntentFilter(Intent.ACTION_USER_UNLOCKED))
+        }
+        alarms.restore("запуск приложения")
+        RingMark(this).resume(this)
+    }
+
+    private fun start() {
+        DebugLog.init(this)
         PreviousExits(this).log()
         NetworkLog(this, container.network.monitor).start()
         container.recording.schedule.armAll() // restore alarms of scheduled recordings
@@ -40,9 +64,11 @@ class App : Application() {
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { t, e ->
             DebugLog.e("CRASH", "необработанное исключение в потоке ${t.name}\n" + Log.getStackTraceString(e).take(2500))
-            val header = try { if (::container.isInitialized) container.debugHeader() else "" } catch (_: Throwable) { "" }
+            val header = try { if (built.isInitialized()) container.debugHeader() else "" } catch (_: Throwable) { "" }
             CrashReports.saveJava(this, t, e, header)
             DebugLog.flush()
+            // the ring goes on without waiting for the system to start the app anew
+            runCatching { RingMark(this).goOn(this) }
             previous?.uncaughtException(t, e)
         }
     }

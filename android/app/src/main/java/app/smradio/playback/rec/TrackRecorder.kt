@@ -6,9 +6,13 @@ import app.smradio.text.UiText
 import app.smradio.text.resolve
 
 import android.content.Context
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.os.VibrationAttributes
+import android.os.VibrationEffect
+import android.os.Vibrator
 import android.util.Log
 import androidx.media3.common.util.UnstableApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -196,10 +200,12 @@ class TrackRecorder(
         }
     }
 
-    private fun buzz(ms: Long) {
+    /** A recording has begun or is saved; the switch of the phone for the feedback of touches rules it. */
+    private fun buzz() {
         try {
-            val v = context.getSystemService(android.os.Vibrator::class.java) ?: return
-            v.vibrate(android.os.VibrationEffect.createOneShot(ms, android.os.VibrationEffect.DEFAULT_AMPLITUDE))
+            val v = context.getSystemService(Vibrator::class.java) ?: return
+            val bump = VibrationEffect.createOneShot(BUZZ_MS, VibrationEffect.DEFAULT_AMPLITUDE)
+            if (Build.VERSION.SDK_INT >= 33) v.vibrate(bump, VibrationAttributes.createForUsage(VibrationAttributes.USAGE_TOUCH)) else v.vibrate(bump)
         } catch (_: Throwable) {
         }
     }
@@ -399,7 +405,7 @@ class TrackRecorder(
         val sink = openSink(m.title, meta.stationName ?: icyName, f) ?: return say(UiText.res(R.string.rec_file_failed))
         active = ActiveTake(sink.first, m.title, partial = false, kind = RecPress.Kind.SONG, startedAt = SystemClock.elapsedRealtime(), meta = meta, close = sink.second, ext = f.ext)
         active?.let(::onSongStarted)
-        buzz(150)
+        buzz()
         say(UiText.res(R.string.rec_started, m.title))
         publish(force = true)
     }
@@ -531,7 +537,10 @@ class TrackRecorder(
         backfill(a, startAbs, endAbs ?: buf.total)
         active = a
         onSongStarted(a)
-        if (endAbs != null) finish() else publish(force = true)
+        // a song that is over already is saved at once: the bump of its end is enough
+        if (endAbs != null) return finish()
+        buzz()
+        publish(force = true)
     }
 
     /** The user hears a song the metadata calls a jingle: record from the listening position until STOP. */
@@ -542,6 +551,7 @@ class TrackRecorder(
         val a = ActiveTake(sink.first, title, partial = true, kind = RecPress.Kind.UNTIL_NEXT_SONG, startedAt = SystemClock.elapsedRealtime(), meta = meta, close = sink.second, ext = f.ext, song = cur?.title)
         backfill(a, playAbs, buf.total)
         active = a
+        buzz()
         say(UiText.res(R.string.rec_forced))
         publish(force = true)
     }
@@ -695,7 +705,7 @@ class TrackRecorder(
                 }
             }
         }
-        if (!tooShort && name != null) buzz(60)
+        if (!tooShort && name != null) buzz()
         say(
             when {
                 tooShort -> UiText.res(R.string.rec_too_short)
@@ -744,6 +754,7 @@ class TrackRecorder(
         private const val BUFFER_MS = 15 * 60 * 1000L
         private const val ARM_TIMEOUT_MS = 15 * 60 * 1000L
         private const val MAX_BYTES = 40L * 1024 * 1024
+        private const val BUZZ_MS = 60L
         private const val MIN_BYTES = 150_000L
         /** a minute and more of 6-second segments */
         private const val SEGMENTS_REMEMBERED = 32

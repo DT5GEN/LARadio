@@ -44,6 +44,16 @@ internal fun Modifier.outOfFocus(on: Boolean): Modifier = if (!CAN_BLUR) this el
     }
 }
 
+/** Called from a window: the screen behind it is out of focus while the window is there. */
+@Composable
+internal fun CoversScreen() {
+    val behind = LocalBackdrop.current
+    DisposableEffect(behind) {
+        behind.opened()
+        onDispose { behind.closed() }
+    }
+}
+
 /** A window of the app: the screen behind it is out of focus. */
 @Composable
 internal fun RetroDialog(
@@ -53,11 +63,7 @@ internal fun RetroDialog(
     title: @Composable (() -> Unit)? = null,
     text: @Composable (() -> Unit)? = null,
 ) {
-    val behind = LocalBackdrop.current
-    DisposableEffect(behind) {
-        behind.opened()
-        onDispose { behind.closed() }
-    }
+    CoversScreen()
     AlertDialog(onDismissRequest, confirmButton, dismissButton = dismissButton, title = title, text = text, containerColor = Panel)
 }
 

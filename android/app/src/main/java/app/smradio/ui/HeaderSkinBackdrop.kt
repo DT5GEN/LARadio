@@ -63,6 +63,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.smradio.skins.CollageLayout
@@ -116,10 +117,9 @@ internal fun HeaderPolaroids(
                     image, contentDescription = null, contentScale = ContentScale.Crop, colorFilter = faded,
                     modifier = Modifier.fillMaxWidth().aspectRatio(1f),
                 )
-                Text(
-                    (if (photo.photo.title in liked) "♥ " else "") + photo.photo.caption,
-                    color = PolaroidInk, fontFamily = FontFamily.Monospace, fontSize = 7.sp, lineHeight = 9.sp,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 1.dp),
+                LikedText(
+                    photo.photo.title in liked, photo.photo.caption, PolaroidInk,
+                    TextStyle(fontFamily = FontFamily.Monospace, fontSize = 7.sp, lineHeight = 9.sp), Modifier.padding(top = 1.dp),
                 )
             }
         }
@@ -268,12 +268,9 @@ internal fun PhotoViewer(
                     shown.video?.let { videoLayer(it) { on -> playing = on } }
                 }
                 Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(seen?.let { "▶ " + it.clip.caption } ?: shown.photo.photo.caption, color = PolaroidInk, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                    SignText(seen?.let { "▶ " + it.clip.caption } ?: shown.photo.photo.caption, color = PolaroidInk, style = TextStyle(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 15.sp), modifier = Modifier.weight(1f))
                     val on = shown.photo.photo.title in liked
-                    Text(
-                        if (on) "♥" else "♡", color = if (on) LikeRed else PolaroidInk, fontSize = 28.sp,
-                        modifier = Modifier.clickable(onClick = onLike).padding(horizontal = 6.dp),
-                    )
+                    Heart(on, 28.sp, red = LikeRed, empty = PolaroidInk, modifier = Modifier.clickable(onClick = onLike).padding(horizontal = 6.dp))
                 }
                 Text(
                     seen?.let { "${it.author} · ${it.license}" } ?: "${shown.photo.photo.author} · ${shown.photo.photo.license}", color = PolaroidInk.copy(alpha = 0.7f),

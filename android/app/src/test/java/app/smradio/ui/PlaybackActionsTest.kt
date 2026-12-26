@@ -15,6 +15,7 @@ class PlaybackActionsTest {
         override var currentId: String? = null
         override var itemCount = 0
         override var playWhenReady = false
+        override var silenced = false
         override var state = State.IDLE
         override var durationMs: Long? = null
         override var positionMs = 0L
@@ -64,6 +65,14 @@ class PlaybackActionsTest {
         player.playWhenReady = true
         actions.toggleRadio(false, false)
         assertEquals(listOf("play", "pause"), player.calls)
+    }
+
+    @Test fun `silenced by another app for a while it shows play, and the first press plays`() {
+        player.state = State.READY; player.currentId = "a"; player.itemCount = 1
+        player.playWhenReady = true; player.silenced = true
+        actions.toggleRadio(false, false)
+        actions.toggleRecording()
+        assertEquals(listOf("play", "play"), player.calls)
     }
 
     @Test fun `a finished recording list starts again from the beginning`() {
