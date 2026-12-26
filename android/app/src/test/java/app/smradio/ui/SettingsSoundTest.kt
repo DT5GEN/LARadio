@@ -42,7 +42,7 @@ class SettingsSoundTest {
             settings = Settings(), sleepEnd = null, onQuality = {}, onBuffer = {}, onSleep = {}, onCrt = {}, onRecMode = {}, scan = ScanState(),
             onHealthScan = {}, onHideDead = {}, onScanNow = {}, onStopScan = {}, onDebug = {}, onOpenLog = {}, onShareLog = {}, onCountries = {},
             onAdmin = {}, onBack = {}, otherAudio = mode, onOtherAudio = { mode = it }, afterMusic = afterMusic, onAfterMusic = { afterMusic = it }, icon = icon, onIcon = { icon = it },
-            looks = { CompositionLocalProvider(LocalSegments provides look.segments) { LookSettings(look.copy(onSegments = { look = look.copy(segments = it) }, onPalette = { look = look.copy(palette = it) })) } },
+            looks = { CompositionLocalProvider(LocalSegments provides look.segments) { LookSettings(look.copy(onSegments = { look = look.copy(segments = it) }, onPalette = { look = look.copy(palette = it) }, onDial = { look = look.copy(dial = it) }, onHearts = { look = look.copy(hearts = it) })) } },
             weather = { WeatherSettings(weather, {}, {}, {}, {}, onGlass = { weather = weather.copy(glassOn = it) }) },
         )
     }
@@ -52,7 +52,7 @@ class SettingsSoundTest {
     @Test fun `four parts, and everything has its place in them`() {
         settings()
         val order = listOf(
-            "ВНЕШНИЙ ВИД", "ЦВЕТ ИНТЕРФЕЙСА", "СТИЛЬ ЦИФР", "СТИЛЬ ЭЛТ", "ШАПКА", "ПОГОДА", "ТЕКСТ ПЕСНИ ГОРИЗОНТАЛЬНО", "ИКОНКА", "КНОПКА НА ГЛАВНОМ ЭКРАНЕ",
+            "ВНЕШНИЙ ВИД", "ЦВЕТ ИНТЕРФЕЙСА", "ШКАЛА ЖАНРОВ", "СЕРДЕЧКИ", "СТИЛЬ ЦИФР", "СТИЛЬ ЭЛТ", "ШАПКА", "ПОГОДА", "ТЕКСТ ПЕСНИ ГОРИЗОНТАЛЬНО", "ИКОНКА", "КНОПКА НА ГЛАВНОМ ЭКРАНЕ",
             "РАДИО И ЗВУК", "КАЧЕСТВО ПОТОКА", "БУФЕР И СВЯЗЬ", "КОГДА ИГРАЕТ ДРУГОЕ ПРИЛОЖЕНИЕ", "ЗАПИСЬ (REC)", "ТАЙМЕР СНА, МИН", "БУДИЛЬНИК",
             "СТРАНЫ И СТАНЦИИ", "СТРАНЫ", "ПРОВЕРКА СТАНЦИЙ",
             "ОСТАЛЬНОЕ", "ИИ-СЕРВИСЫ", "РЕЖИМ ОТЛАДКИ",
@@ -70,6 +70,22 @@ class SettingsSoundTest {
         compose.onAllNodesWithText("СИНИЙ")[0].performScrollTo().performClick()
         assertEquals(UiPalette.BLUE, look.palette)
         assertEquals(SegmentStyle.AMBER, look.segments)
+    }
+
+    @Test fun `the light of the dial is asked only in the green theme, the hearts in every one`() {
+        settings()
+        compose.onNodeWithText("ЗЕЛЁНАЯ").performScrollTo().performClick()
+        assertEquals(DialLight.GREEN, look.dial)
+        compose.onNodeWithText("ЯНТАРНАЯ").performScrollTo().performClick()
+        assertEquals(DialLight.AMBER, look.dial)
+        compose.onNodeWithTag("dial-sample").assertExists()
+        for (t in listOf("ЯНТАРНАЯ", "ЗЕЛЁНАЯ")) assertTrue(t, bounds(t).let { it.left >= 0.dp && it.right <= 260.dp })
+        compose.onAllNodesWithText("СИНИЙ")[0].performScrollTo().performClick()
+        compose.onNodeWithText("ШКАЛА ЖАНРОВ").assertDoesNotExist()
+        compose.onNodeWithText("В ЦВЕТ ИНТЕРФЕЙСА").performScrollTo().performClick()
+        assertEquals(HeartLook.THEME, look.hearts)
+        compose.onNodeWithText("КРАСНЫЕ").performScrollTo().performClick()
+        assertEquals(HeartLook.RED, look.hearts)
     }
 
     private fun bounds(text: String) = compose.onNodeWithText(text).getUnclippedBoundsInRoot()

@@ -6,6 +6,7 @@ import app.smradio.skins.HeaderSkin
 import app.smradio.skins.HeaderSkinStore
 import app.smradio.skins.PhotoTurn
 import app.smradio.ui.DialLight
+import app.smradio.ui.HeartLook
 import app.smradio.ui.SegmentStyle
 import app.smradio.ui.UiPalette
 
@@ -29,6 +30,10 @@ class DisplayPrefs(context: Context) : HeaderSkinStore {
     var dial: DialLight
         get() = DialLight.of(prefs.getString(DIAL, null))
         set(v) = prefs.edit { putString(DIAL, v.name) }
+
+    var hearts: HeartLook
+        get() = HeartLook.of(prefs.getString(HEARTS, null))
+        set(v) = prefs.edit { putString(HEARTS, v.name) }
 
     override var headerSkin: HeaderSkin
         get() = HeaderSkin.of(prefs.getString(HEADER_SKIN, null))
@@ -62,6 +67,7 @@ class DisplayPrefs(context: Context) : HeaderSkinStore {
         const val PALETTE = "palette"
         const val SEGMENTS = "segments"
         const val DIAL = "genre_dial"
+        const val HEARTS = "hearts"
         const val BOOST = "boost_on_charge"
         const val HEADER_SKIN = "header_skin"
         const val LIKED_PHOTOS = "liked_photos"

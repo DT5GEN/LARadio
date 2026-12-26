@@ -73,6 +73,9 @@ internal fun AppRoot(
     /** the light of the genre dial in the green theme */
     dial: DialLight = DialLight.AMBER,
     onDial: (DialLight) -> Unit = {},
+    /** the hearts of the favourites and of the liked photos */
+    hearts: HeartLook = HeartLook.RED,
+    onHearts: (HeartLook) -> Unit = {},
     /** the press on the clock opens the board of the phone (hidden menu) */
     board: HiddenSwitch = HiddenSwitch(),
     /** the countries are chosen in the old list instead of on the globe (hidden menu) */
@@ -235,7 +238,7 @@ internal fun AppRoot(
         return
     }
     val looks = HiddenLooks(boost, onBoost, board, oldCountries)
-    val look = InterfaceLook(segments, onSegments, palette, onPalette, dial, onDial)
+    val look = InterfaceLook(segments, onSegments, palette, onPalette, dial, onDial, hearts, onHearts)
     val sound = OtherAudioChoice(otherAudio, onOtherAudio, afterMusic, onAfterMusic)
     val iconChoice = AppIconChoice(icon, onIcon)
     val headerLook = HeaderLook(header, onHeaderSkin, onHeaderRotate, onHeaderPhoto)

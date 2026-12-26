@@ -471,7 +471,7 @@ internal fun StationRow(
         }
         if (isCurrent) Text("●", color = Lit, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 6.dp))
         Box(Modifier.size(HEART_SIZE).clickable(onClick = onFavorite), contentAlignment = Alignment.Center) {
-            Text(if (isFavorite) "♥" else "♡", color = if (isFavorite) Hot else Muted, fontSize = 22.sp)
+            Heart(isFavorite, 22.sp, red = Hot, empty = Muted)
         }
     }
 }

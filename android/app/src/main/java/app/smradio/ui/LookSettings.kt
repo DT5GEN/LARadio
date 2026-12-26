@@ -28,9 +28,11 @@ internal data class InterfaceLook(
     val onPalette: (UiPalette) -> Unit = {},
     val dial: DialLight = DialLight.AMBER,
     val onDial: (DialLight) -> Unit = {},
+    val hearts: HeartLook = HeartLook.RED,
+    val onHearts: (HeartLook) -> Unit = {},
 )
 
-/** The first two sections of the settings: the colour of the interface; the digits, with a sample. */
+/** The first sections of the settings: the colour of the interface; the dial of the genres; the hearts; the digits, with a sample. */
 @Composable
 internal fun LookSettings(look: InterfaceLook) = Column(Modifier.fillMaxWidth()) {
     Text(stringResource(R.string.palette_section), color = Muted, fontFamily = FontFamily.Monospace, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 8.dp))
@@ -55,6 +57,12 @@ internal fun LookSettings(look: InterfaceLook) = Column(Modifier.fillMaxWidth())
             // it turns under the finger like the real one
             GenreDial(rememberDial(stringResource(R.string.dial_sample).split("|"), start = 1, scale = 0.6f), Modifier.weight(1f).testTag("dial-sample"))
         }
+    }
+
+    Text(stringResource(R.string.hearts_section), color = Muted, fontFamily = FontFamily.Monospace, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 22.dp, bottom = 8.dp))
+    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FilterChip(stringResource(R.string.hearts_red), look.hearts == HeartLook.RED, ErrorRed) { look.onHearts(HeartLook.RED) }
+        FilterChip(stringResource(R.string.hearts_theme), look.hearts == HeartLook.THEME, Lit) { look.onHearts(HeartLook.THEME) }
     }
 
     Text(stringResource(R.string.segments_section), color = Muted, fontFamily = FontFamily.Monospace, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 22.dp, bottom = 8.dp))

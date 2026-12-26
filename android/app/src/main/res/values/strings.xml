@@ -163,6 +163,9 @@
     <string name="dial_amber">ЯНТАРНАЯ</string>
     <string name="dial_green">ЗЕЛЁНАЯ</string>
     <string name="dial_sample">Джаз|Рок|Соул|Поп</string>
+    <string name="hearts_section">СЕРДЕЧКИ</string>
+    <string name="hearts_red">КРАСНЫЕ</string>
+    <string name="hearts_theme">В ЦВЕТ ИНТЕРФЕЙСА</string>
     <string name="segments_section">СТИЛЬ ЦИФР</string>
     <string name="segments_off">ВЫКЛ</string>
     <string name="segments_green">ЗЕЛЁНЫЙ</string>

@@ -94,6 +94,7 @@ class RadioActivity : ComponentActivity() {
                 // the segment display style: numbers in the DSEG font
                 var segments by remember { mutableStateOf(displayPrefs.segments) }
                 var dial by remember { mutableStateOf(displayPrefs.dial) }
+                var hearts by remember { mutableStateOf(displayPrefs.hearts) }
                 var boost by remember { mutableStateOf(displayPrefs.boostOnCharge) }
                 var clockBoard by remember { mutableStateOf(displayPrefs.clockBoard) }
                 var oldCountries by remember { mutableStateOf(displayPrefs.oldCountries) }
@@ -105,7 +106,7 @@ class RadioActivity : ComponentActivity() {
                 val launcherIcon = remember { app.smradio.display.LauncherIcon(this) }
                 var icon by remember { mutableStateOf(launcherIcon.icon) }
                 val header by headerSkinViewModel.state.collectAsState()
-                CompositionLocalProvider(LocalSegments provides segments, app.smradio.ui.LocalDialLight provides dial, app.smradio.ui.LocalOnScreen provides (application as App).container.visibility.visible, app.smradio.ui.LocalBackdrop provides remember { app.smradio.ui.Backdrop() }) {
+                CompositionLocalProvider(LocalSegments provides segments, app.smradio.ui.LocalDialLight provides dial, app.smradio.ui.LocalHearts provides hearts, app.smradio.ui.LocalOnScreen provides (application as App).container.visibility.visible, app.smradio.ui.LocalBackdrop provides remember { app.smradio.ui.Backdrop() }) {
                     Box(Modifier.fillMaxSize()) {
                         val behind = remember { app.smradio.ui.BehindGlass() }
                         val backdrop = app.smradio.ui.LocalBackdrop.current
@@ -134,6 +135,12 @@ class RadioActivity : ComponentActivity() {
                                         dial = it
                                         displayPrefs.dial = it
                                         DebugLog.i("Settings", "шкала жанров: ${it.name}")
+                                    },
+                                    hearts = hearts,
+                                    onHearts = {
+                                        hearts = it
+                                        displayPrefs.hearts = it
+                                        DebugLog.i("Settings", "сердечки: ${it.name}")
                                     },
                                     boost = boost,
                                     onBoost = {

@@ -117,10 +117,9 @@ internal fun HeaderPolaroids(
                     image, contentDescription = null, contentScale = ContentScale.Crop, colorFilter = faded,
                     modifier = Modifier.fillMaxWidth().aspectRatio(1f),
                 )
-                Text(
-                    (if (photo.photo.title in liked) "♥ " else "") + photo.photo.caption,
-                    color = PolaroidInk, fontFamily = FontFamily.Monospace, fontSize = 7.sp, lineHeight = 9.sp,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 1.dp),
+                LikedText(
+                    photo.photo.title in liked, photo.photo.caption, PolaroidInk,
+                    TextStyle(fontFamily = FontFamily.Monospace, fontSize = 7.sp, lineHeight = 9.sp), Modifier.padding(top = 1.dp),
                 )
             }
         }
@@ -271,10 +270,7 @@ internal fun PhotoViewer(
                 Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     SignText(seen?.let { "▶ " + it.clip.caption } ?: shown.photo.photo.caption, color = PolaroidInk, style = TextStyle(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 15.sp), modifier = Modifier.weight(1f))
                     val on = shown.photo.photo.title in liked
-                    Text(
-                        if (on) "♥" else "♡", color = if (on) LikeRed else PolaroidInk, fontSize = 28.sp,
-                        modifier = Modifier.clickable(onClick = onLike).padding(horizontal = 6.dp),
-                    )
+                    Heart(on, 28.sp, red = LikeRed, empty = PolaroidInk, modifier = Modifier.clickable(onClick = onLike).padding(horizontal = 6.dp))
                 }
                 Text(
                     seen?.let { "${it.author} · ${it.license}" } ?: "${shown.photo.photo.author} · ${shown.photo.photo.license}", color = PolaroidInk.copy(alpha = 0.7f),
