@@ -71,6 +71,13 @@ class AlarmTimeTest {
         assertEquals(at(28, 7, 30, zone = osh), AlarmTime.check(set, at(26, 23), osh).alarm.due)
     }
 
+    @Test fun `it is kept whole, also the parts that are as usual`() {
+        val json = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
+        val all = Alarm("x", 6, 5, setOf(1, 7), "power", "Power 106", listOf("https://a"), Alarm.Tune.PHONE, Alarm.Instead.TUNE, gently = false, enabled = true, due = 5L, snoozed = true)
+        for (a in listOf(all, Alarm())) assertEquals(a, json.decodeFromString(Alarm.serializer(), json.encodeToString(Alarm.serializer(), a)))
+        assertEquals(Alarm(hour = 9), json.decodeFromString(Alarm.serializer(), """{"hour":9,"later":1}"""))
+    }
+
     @Test fun `one that is off or was never set`() {
         assertEquals(Check.Wait(alarm), AlarmTime.check(alarm, 0, la))
         assertEquals(at(27, 7, 30), AlarmTime.check(alarm.copy(enabled = true), at(26, 22), la).alarm.due)

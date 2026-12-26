@@ -74,11 +74,11 @@ class AlarmFlowTest {
 
     @Test fun `the radio falls silent - the tune is back, then the recordings`() {
         val r = Ring(flow(), radio = { it > 3 && it < 60 }).play(120)
-        assertNull("a pause between songs", r.at(63.0).tune)
-        assertTrue(r.at(66.8).tune!! > 0.8f)
+        assertNull("a hitch", r.at(60.6).tune)
+        assertTrue(r.at(63.0).tune!! > 0.8f)
         assertEquals(Phase.RADIO, r.at(78.0).phase)
         assertEquals(Phase.RECORDINGS, r.at(80.0).phase)
-        assertTrue("silent for ${r.silence}", r.silence < 5.5)
+        assertTrue("silent for ${r.silence}", r.silence < 1.5)
     }
 
     @Test fun `the radio comes back in time and stays`() {
@@ -91,6 +91,12 @@ class AlarmFlowTest {
         val r = Ring(flow(), radio = { false }, track = { _, s -> if (s < 0.4) Track.LOADING else if (s < 20) Track.SOUNDS else Track.ENDED }).play(150)
         assertEquals(listOf("a", "b", "c", "a", "b"), r.played.take(5))
         assertTrue(r.silence < 1)
+    }
+
+    @Test fun `the only song is opened anew when it is over`() {
+        val r = Ring(flow(order = listOf("a")), radio = { false }, track = { _, s -> if (s < 0.4) Track.LOADING else if (s < 10) Track.SOUNDS else Track.ENDED }).play(80)
+        assertEquals("a", r.at(80.0).recording)
+        assertTrue("opened ${r.at(80.0).turn} times", r.at(80.0).turn in 3..4)
     }
 
     @Test fun `a file that does not open gives way to the next`() {
@@ -115,7 +121,7 @@ class AlarmFlowTest {
 
     @Test fun `the files break in the middle of the ring`() {
         val r = Ring(flow(), radio = { false }, track = { _, s -> if (s in 0.4..9.0) Track.SOUNDS else if (s < 0.4) Track.LOADING else Track.FAILED }).play(300)
-        assertTrue("silent for ${r.silence}", r.silence < 5.5)
+        assertTrue("silent for ${r.silence}", r.silence < 1.5)
     }
 
     @Test fun `no recordings - the tune over and over`() {
