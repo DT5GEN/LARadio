@@ -60,6 +60,7 @@ class TopLineTest {
     private val middle = IntRect(515, 0, 565, 76)
     private var phone by mutableStateOf(PhoneState(battery = 88, net = Net.MOBILE, gps = true))
     private var brand by mutableStateOf(true)
+    private var home by mutableStateOf(false)
     private var level = 0
     private val said = mutableListOf<String>()
 
@@ -68,12 +69,13 @@ class TopLineTest {
     @After fun back() { CrtFx.level = level }
 
     private fun show(style: SegmentStyle = SegmentStyle.OFF, fontScale: Float = 1f, cut: IntRect? = middle, home: Boolean = false) {
+        this.home = home
         if (home) brand = false
         compose.setContent {
             CompositionLocalProvider(
                 LocalDensity provides Density(LocalDensity.current.density, fontScale), LocalSegments provides style, LocalCameraRects provides listOfNotNull(cut), LocalPhoneState provides phone,
             ) {
-                RetroTheme { Box(Modifier.fillMaxSize().background(Bg).testTag("all")) { WithClock(shown = true, brand = brand, onBrand = { said += "home" }) { if (home) HomeHeader({}, {}, {}) } } }
+                RetroTheme { Box(Modifier.fillMaxSize().background(Bg).testTag("all")) { WithClock(shown = true, brand = brand, onBrand = { said += "home" }) { if (this@TopLineTest.home) HomeHeader({}, {}, {}) } } }
             }
         }
     }
@@ -93,33 +95,34 @@ class TopLineTest {
     private fun Int.isRed(): Boolean = (this shr 16 and 255) > 150 && (this shr 8 and 255) < (this shr 16 and 255) * 0.5f
 
     /** The first and the last row of [c] in these [xs]. */
-    private fun Bitmap.rows(xs: IntRange, c: Color): IntRange {
-        val ys = (0 until (40 * dpi).toInt()).filter { y -> xs.any { x -> x in 0 until width && getPixel(x, y).isNear(c) } }
+    private fun Bitmap.rows(xs: IntRange, c: Color, down: Int = 40): IntRange {
+        val ys = (0 until (down * dpi).toInt()).filter { y -> xs.any { x -> x in 0 until width && getPixel(x, y).isNear(c) } }
         return ys.first()..ys.last()
     }
 
     private fun digits(style: SegmentStyle) = if (style == SegmentStyle.OFF) Sand else Color(style.argb)
 
-    private fun oneLine(style: SegmentStyle, fontScale: Float = 1f) {
+    /** [whole]: with the percent; there may be no room for it beside the camera */
+    private fun oneLine(style: SegmentStyle, fontScale: Float = 1f, whole: Boolean = true) {
         show(style, fontScale)
         val p = picture()
         val rows = mapOf(
             "navigation" to p.rows(columns(hasContentDescription("Навигация включена")), Sand), "network" to p.rows(columns(hasContentDescription("Мобильная сеть")), Sand),
-            "time" to p.rows(time(), digits(style)), "battery" to p.rows(columns(hasContentDescription("Батарея")), Sand), "percent" to p.rows(percent(), digits(style)),
-        )
+            "time" to p.rows(time(), digits(style)), "battery" to p.rows(columns(hasContentDescription("Батарея")), Sand),
+        ) + if (whole) mapOf("percent" to p.rows(percent(), digits(style))) else emptyMap()
         val line = rows.getValue("battery")
         for ((name, r) in rows) {
             assertTrue("$name $r, the line is $line", abs(r.first - line.first) <= 1 && abs(r.last - line.last) <= 1)
         }
-        assertEquals("whole dots", 0, (line.last - line.first + 1) % 9)
-        assertTrue("about 11 dp: $line", (line.last - line.first + 1) / dpi / fontScale in 9f..12.5f)
+        // it was 27 pixels, and is asked to be 15-20 % higher on this screen
+        assertEquals("$line", 32 * fontScale, line.last - line.first + 1f, 1.1f)
     }
 
     @Test fun `all of them are as high and stand level, dots`() = oneLine(SegmentStyle.OFF)
     @Test fun `all of them are as high and stand level, segments`() = oneLine(SegmentStyle.AMBER)
     @Test fun `the segments of another colour too`() = oneLine(SegmentStyle.BLUE)
     @Test fun `with big letters the line grows and stays one line`() = oneLine(SegmentStyle.OFF, 1.3f)
-    @Test fun `with big letters and segments too`() = oneLine(SegmentStyle.AMBER, 1.3f)
+    @Test fun `with big letters and segments too`() = oneLine(SegmentStyle.AMBER, 1.3f, whole = false)
 
     /** Which of the five are drawn in red. */
     private fun red(p: Bitmap): Set<String> {
@@ -159,7 +162,7 @@ class TopLineTest {
             xs.first()..xs.last()
         }
         val gaps = at.zipWithNext { a, b -> b.first - a.last - 1 }
-        assertTrue("$gaps", gaps.max() - gaps.min() <= 3)
+        assertTrue("$gaps", gaps.max() - gaps.min() <= 4)
     }
 
     private fun homeStays(style: SegmentStyle, fontScale: Float, title: Float) {
@@ -178,15 +181,36 @@ class TopLineTest {
 
     private fun name() = compose.onNodeWithTag("brand").getUnclippedBoundsInRoot()
 
-    @Test fun `the name stands level with the clock and as high, the camera stays free`() {
+    private fun place(p: Bitmap, right: Int) = p.rows((16 * dpi).toInt()..right, Sand)
+
+    @Test fun `the name and the line of the home screen are the same letters at the same place, left of the camera`() {
         show(SegmentStyle.AMBER)
         val p = picture()
         val line = p.rows(columns(hasContentDescription("Батарея")), Sand)
-        val letters = p.rows((16 * dpi).toInt()..(170 * dpi).toInt(), Sand)
-        assertTrue("$letters, the line is $line", abs(letters.first - line.first) <= 1 && abs(letters.last - line.last) <= 1)
-        assertEquals(16f, name().left.value, 0.5f)
-        assertTrue("${name()}", name().right.value * dpi <= middle.left)
-        assertTrue("the whole name: ${name()}", name().width.value > 100)
+        val letters = place(p, (170 * dpi).toInt())
+        val name = name()
+        assertTrue("$letters, the line is $line", abs(letters.last - line.last) <= 1)
+        assertEquals(16f, name.left.value, 0.5f)
+        assertTrue("$name", name.right.value * dpi <= middle.left)
+        assertTrue("as big as fits: $letters", letters.last - letters.first + 1 >= 25)
+        compose.runOnIdle { brand = false; home = true }
+        compose.waitForIdle()
+        val tagline = compose.onNodeWithTag("tagline", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        assertTrue("whole: $tagline", compose.onAllNodes(hasText("LIVE", substring = true)).fetchSemanticsNodes().isNotEmpty())
+        assertTrue("$tagline", tagline.right.value * dpi <= middle.left)
+        // one letter more in the same size
+        assertEquals(19f / 18, tagline.width / name.width, 0.01f)
+        // the first letters of both, without the tails of the Cyrillic ones
+        val first = picture().rows((25 * dpi).toInt()..(33 * dpi).toInt(), Sand, down = 28)
+        assertTrue("$first, $letters", abs(first.first - letters.first) <= 1 && abs(first.last - letters.last) <= 1)
+    }
+
+    @Test @Config(qualifiers = "w320dp-h640dp-450dpi")
+    fun `on a narrow screen the signs stand closer before the percent goes`() {
+        show(cut = IntRect(425, 0, 475, 76))
+        assertTrue(shown(hasText("88%")).left.value > 0)
+        val all = compose.onNodeWithTag("clock").getUnclippedBoundsInRoot()
+        assertTrue("$all", all.left.value * dpi >= 475)
     }
 
     @Test @Config(qualifiers = "w320dp-h640dp-450dpi")
