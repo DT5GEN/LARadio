@@ -84,7 +84,8 @@ class AlarmService : Service() {
     private var quiet = false
 
     private var way: ListenableFuture<MediaController>? = null
-    private var wayUntil = 0L
+    /** the ring gives way to the usual player; null: not asked for */
+    private var hand: HandOver? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -151,10 +152,14 @@ class AlarmService : Service() {
         val chooser = StreamChooser({ net.catalog.full.stations }, { runCatching { c.settings.state.value.quality }.getOrDefault(QualitySetting.AUTO) }, { net.monitor.isCellular && net.monitor.downKbps in 1..2_999 }, { 0 })
         streams = chooser.station(alarm.stationId)?.let(chooser::streams)?.map { it.url }.orEmpty().ifEmpty { alarm.streams }
         if (alarm.instead == Alarm.Instead.RECORDINGS) {
-            val all = c.recording.store.items.value.filter { !it.broken }
-            songs = all.filter { it.kind == "song" }.ifEmpty { all }.shuffled()
+            songs = shuffled()
         }
         DebugLog.i(TAG, "потоков: ${streams.size} · своих записей: ${songs.size} · сеть: ${net.monitor.describe()}")
+    }
+
+    private fun shuffled(): List<Recording> {
+        val all = app.container.recording.store.items.value.filter { !it.broken }
+        return all.filter { it.kind == "song" }.ifEmpty { all }.shuffled()
     }
 
     private val tick = object : Runnable {
@@ -182,7 +187,7 @@ class AlarmService : Service() {
             })
             show { it.copy(phase = s.phase, track = if (s.phase == AlarmFlow.Phase.RADIO) it.track else null) }
         }
-        tune?.loud(s.tune)
+        tune?.loud(hand.let { if (it == null) s.tune else it.tune(s.tune) })
         guarded("радио") { radio(s.radio) }
         guarded("запись") { song(s) }
         if (now - watched > 10_000) {
@@ -217,7 +222,7 @@ class AlarmService : Service() {
 
     private fun show(change: (AlarmRing) -> AlarmRing) { AlarmRing.now.value = AlarmRing.now.value?.let(change) }
 
-    /** "Listen on": the usual player takes over as music; the ring leaves when that one sounds. */
+    /** "Listen on": the usual player takes over as music; the ring leaves when that one sounds ([HandOver]). */
     private fun listen() {
         if (way != null) return
         DebugLog.i(TAG, "слушать дальше")
@@ -225,37 +230,44 @@ class AlarmService : Service() {
         val playing = if (phase == AlarmFlow.Phase.RECORDINGS) songs.find { it.id == songNow } else null
         val stations = app.container.network.catalog.full.stations
         val here = stations.find { it.id == alarm.stationId }
-        val ids: List<String>
-        val at: Int
-        var from = C.TIME_UNSET
-        if (playing != null) {
-            ids = songs.map { MediaIds.recording(it.id) }
-            at = songs.indexOf(playing)
-            from = song?.positionMs ?: C.TIME_UNSET
-        } else if (here != null) {
-            val genre = here.genres.firstOrNull()
-            ids = stations.filter { it.playable && it.region == here.region && (genre == null || genre in it.genres) }.map { it.id }.let { if (here.id in it) it else listOf(here.id) + it }
-            at = ids.indexOf(here.id)
-        } else return stop("слушать дальше: нечего")
+        if (songs.isEmpty()) guarded("записи") { songs = shuffled() }
+        if (playing == null && here == null && songs.isEmpty()) return stop("слушать дальше: нечего")
+        hand = HandOver(SystemClock.elapsedRealtime(), station = playing != null || here != null, recordings = songs.isNotEmpty())
         dropFocus()
-        wayUntil = SystemClock.elapsedRealtime() + 15_000
-        way = MediaController.Builder(this, SessionToken(this, ComponentName(this, PlaybackService::class.java))).buildAsync().also { f ->
-            f.addListener({
-                guarded("слушать дальше") {
-                    f.get().run {
-                        setMediaItems(ids.map { MediaItem.Builder().setMediaId(it).build() }, at, from)
-                        prepare()
-                        play()
-                    }
-                }
-            }, ContextCompat.getMainExecutor(this))
+        way = MediaController.Builder(this, SessionToken(this, ComponentName(this, PlaybackService::class.java))).buildAsync()
+        if (playing != null) usual(songs.map { MediaIds.recording(it.id) }, songs.indexOf(playing), song?.positionMs ?: C.TIME_UNSET)
+        else if (here != null) {
+            val genre = here.genres.firstOrNull()
+            val ids = stations.filter { it.playable && it.region == here.region && (genre == null || genre in it.genres) }.map { it.id }.let { if (here.id in it) it else listOf(here.id) + it }
+            usual(ids, ids.indexOf(here.id), C.TIME_UNSET)
         }
+    }
+
+    /** The usual player is to play [ids]. */
+    private fun usual(ids: List<String>, at: Int, from: Long) {
+        val f = way ?: return
+        f.addListener({
+            guarded("слушать дальше") {
+                f.get().run {
+                    setMediaItems(ids.map { MediaItem.Builder().setMediaId(it).build() }, at, from)
+                    prepare()
+                    play()
+                }
+            }
+        }, ContextCompat.getMainExecutor(this))
     }
 
     private fun handOver(now: Long) {
         val f = way ?: return
-        val plays = f.isDone && runCatching { f.get().isPlaying }.getOrDefault(false)
-        if (plays) stop("играет обычный плеер") else if (now > wayUntil) stop("обычный плеер подключается сам")
+        when (hand?.tick(now, plays = f.isDone && runCatching { f.get().isPlaying }.getOrDefault(false))) {
+            HandOver.Step.DONE -> stop("играет обычный плеер")
+            HandOver.Step.RECORDINGS -> {
+                DebugLog.w(TAG, "слушать дальше: станция не заиграла — свои записи вперемешку, ${songs.size}")
+                usual(songs.map { MediaIds.recording(it.id) }, 0, C.TIME_UNSET)
+            }
+            HandOver.Step.GIVE_UP -> stop("обычный плеер не заиграл")
+            HandOver.Step.WAIT, null -> {}
+        }
     }
 
     private fun stop(why: String) {
@@ -277,7 +289,7 @@ class AlarmService : Service() {
 
     private fun release() {
         for (free in listOf<() -> Unit>({ tune?.release() }, { radio?.release() }, { song?.release() }, ::dropFocus, { way?.let(MediaController::releaseFuture) }, { volumeBefore?.let { audio.setStreamVolume(AudioManager.STREAM_ALARM, it, 0) } }, { wake?.release() }, { wifi?.release() })) guarded("конец", free)
-        tune = null; radio = null; song = null; way = null; volumeBefore = null; wake = null; wifi = null
+        tune = null; radio = null; song = null; way = null; hand = null; volumeBefore = null; wake = null; wifi = null
     }
 
     override fun onDestroy() {
