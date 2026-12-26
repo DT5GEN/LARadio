@@ -139,6 +139,28 @@ class GlassOverlayTest {
         assertEquals(1, clicks)
     }
 
+    private fun falling(fall: app.smradio.weather.Fall) {
+        val ui = WeatherUi(true, app.smradio.weather.City("Kyiv", "UA", 50.0, 30.0), 30, glass = Glass(0f, 0f, fall), glassOn = true)
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            Box(Modifier.fillMaxSize().background(Color.Black).testTag("all")) { WeatherGlass(ui, onWipeDone = {}, breathListener = null, behind = BehindGlass(MistOptics.MATRIX)) }
+        }
+        var most = 0
+        repeat(12) {
+            run(500)
+            Thread.sleep(60)
+            val b = picture()
+            var lit = 0
+            for (y in 0 until b.height step 2) for (x in 0 until b.width step 2) if (b.getPixel(x, y) shr 8 and 0xFF > 25) lit++
+            most = maxOf(most, lit)
+        }
+        assertTrue("$most", most in 3..600)
+    }
+
+    @Test fun `flakes are seen falling past the light glass`() = falling(app.smradio.weather.Fall(0f, 1f))
+
+    @Test fun `drops are seen falling past the light glass`() = falling(app.smradio.weather.Fall(1f, 0f))
+
     @Test fun `the light goes with the screen and leaves no stain`() {
         var top by mutableStateOf(false)
         compose.mainClock.autoAdvance = false
