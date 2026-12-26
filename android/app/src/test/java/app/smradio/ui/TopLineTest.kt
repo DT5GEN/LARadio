@@ -124,6 +124,24 @@ class TopLineTest {
     @Test fun `with big letters the line grows and stays one line`() = oneLine(SegmentStyle.OFF, 1.3f)
     @Test fun `with big letters and segments too`() = oneLine(SegmentStyle.AMBER, 1.3f, whole = false)
 
+    /** Samsung saves the battery with fewer pixels: 720 across and 300 to the inch. */
+    @Test @Config(qualifiers = "w384dp-h832dp-300dpi")
+    fun `with few pixels the line is even, the signs do not run together and the name is whole`() {
+        show(SegmentStyle.AMBER, cut = IntRect(343, 0, 377, 50))
+        val p = picture()
+        val scale = 300f / 160
+        fun box(what: SemanticsMatcher) = shown(what).let { (it.left.value * scale).toInt() - 1..(it.right.value * scale).toInt() + 1 }
+        val rows = listOf(hasContentDescription("Навигация включена"), hasContentDescription("Мобильная сеть"), hasContentDescription("Батарея")).map { p.rows(box(it), Sand, down = 24) }
+        assertEquals("$rows", 1, rows.toSet().size)
+        assertEquals(21, rows[0].last - rows[0].first + 1)
+        assertEquals(Glyph.SATELLITE_LOW, Glyph.satellite(21))
+        assertEquals("where there are pixels for the fine one it stays", Glyph.SATELLITE, Glyph.satellite(27))
+        val name = name()
+        compose.onNodeWithTag("brand").assertExists()
+        assertTrue("$name", name.right.value * scale <= 343 && name.width.value > 130)
+        assertTrue(compose.onAllNodes(hasText("88%")).fetchSemanticsNodes().isNotEmpty())
+    }
+
     /** Which of the five are drawn in red. */
     private fun red(p: Bitmap): Set<String> {
         val all = mapOf(

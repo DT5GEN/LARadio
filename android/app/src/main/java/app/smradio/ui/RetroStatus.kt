@@ -82,7 +82,7 @@ private fun RetroStatus(now: ClockAndBattery, look: Int, modifier: Modifier = Mo
     val digits = if (style == SegmentStyle.OFF) Sand else Color(style.argb)
     val gap = with(LocalDensity.current) { (high * if (look < 1) SIGN_GAP else SIGN_GAP_LEAST).roundToInt().toDp() }
     Row(modifier.onTopLine(high), horizontalArrangement = Arrangement.spacedBy(gap)) {
-        if (phone.gps && look < 3) Sign(Glyph.SATELLITE, high, stringResource(R.string.board_gps_on))
+        if (phone.gps && look < 3) Sign(Glyph.satellite(high), high, stringResource(R.string.board_gps_on))
         Sign(phone.net.glyph, high, stringResource(phone.net.label))
         Box(Modifier.testTag("clock-time").semantics { text = AnnotatedString(now.time) }) { LineDigits(now.time, high, digits, style) }
         phone.battery?.let { charge ->

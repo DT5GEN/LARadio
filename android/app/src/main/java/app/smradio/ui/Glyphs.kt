@@ -35,6 +35,10 @@ internal enum class Glyph(val rows: List<String>) {
             ".##.........#.#####", "..##.........#####.", "...####.......###..",
         ),
     ),
+    /** the same with bigger dots, for a line so low that the ones of [SATELLITE] would run together */
+    SATELLITE_LOW(
+        listOf("###........", "###........", "###........", "...#.......", "....###....", "....###....", "....###....", "#......#...", "#..#....###", ".#......###", "..##....###"),
+    ),
     LENS(
         listOf(
             "..####.....", ".#....#....", "#......#...", "#......#...", "#......#...", "#......#...", ".#....#....", "..#####....", ".......##..", "........##.", ".........##",
@@ -49,6 +53,9 @@ internal enum class Glyph(val rows: List<String>) {
     ;
 
     companion object {
+        /** The satellite in a line [high] pixels high: a dot of the fine one must have a pixel and a half. */
+        fun satellite(high: Int): Glyph = if (high * 2 >= SATELLITE.rows.size * 3) SATELLITE else SATELLITE_LOW
+
         /** The battery with [cells] of its three cells lit. */
         fun battery(cells: Int): List<String> {
             val inside = "#." + (1..3).joinToString(".") { if (it <= cells) "###" else "ooo" } + ".#"
