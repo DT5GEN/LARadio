@@ -10,6 +10,7 @@ import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.hypot
 import kotlin.math.sin
+import kotlin.math.sqrt
 
 /**
  * The globe seen from far away: a place becomes a point of a sphere of radius 1 once ([read]), a turn of the globe is
@@ -90,6 +91,44 @@ internal object GlobeMath {
         }
         return n
     }
+
+    /**
+     * The first [n] numbers of [lines] (x0, y0, x1, y1 of each) as ribbons for one drawing: thousands of separate lines
+     * are too slow for a frame. Eight corners of each go to [out]: four across its beginning, four across its end, [half]
+     * from the middle and [soft] farther, where the colour fades away. Returns how many numbers there are.
+     */
+    fun ribbons(lines: FloatArray, n: Int, half: Float, soft: Float, out: FloatArray): Int {
+        var o = 0
+        for (i in 0 until n step 4) {
+            val dx = lines[i + 2] - lines[i]; val dy = lines[i + 3] - lines[i + 1]
+            val len = sqrt(dx * dx + dy * dy).coerceAtLeast(1e-6f)
+            val ax = -dy / len; val ay = dx / len
+            for (end in 0..2 step 2) {
+                val x = lines[i + end]; val y = lines[i + end + 1]; val far = half + soft
+                out[o] = x - ax * far; out[o + 1] = y - ay * far
+                out[o + 2] = x - ax * half; out[o + 3] = y - ay * half
+                out[o + 4] = x + ax * half; out[o + 5] = y + ay * half
+                out[o + 6] = x + ax * far; out[o + 7] = y + ay * far
+                o += 8
+            }
+        }
+        return o
+    }
+
+    /** The corners of the triangles of [count] ribbons: three stripes each, two triangles a stripe. */
+    fun stripes(count: Int): ShortArray {
+        require(count * 8 <= 0x10000) { "$count lines do not fit into one drawing" }
+        val out = ShortArray(count * STRIPES)
+        var o = 0
+        for (r in 0 until count) for (s in 0..2) {
+            val a = r * 8 + s
+            for (corner in intArrayOf(a, a + 1, a + 4, a + 1, a + 5, a + 4)) out[o++] = corner.toShort()
+        }
+        return out
+    }
+
+    /** the corners of the triangles of one ribbon */
+    const val STRIPES = 18
 
     /** Which of the [places] is nearest to the middle; -1 when there is none. */
     fun nearest(places: List<Place>, lon: Float, lat: Float): Int = places.indices.maxByOrNull { point(places[it], lon, lat).depth } ?: -1
