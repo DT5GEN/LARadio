@@ -119,7 +119,7 @@ private fun LightFalling(fall: Fall, size: IntSize) {
             tick++
         }
     }
-    LaunchedEffect(ice, fall.snow > 0) { if (falls && now.snow > 0) withContext(Dispatchers.Default) { ice.prepare() } }
+    LaunchedEffect(ice, falls, fall.snow > 0) { if (falls && now.snow > 0) withContext(Dispatchers.Default) { ice.prepare() } }
     Canvas(Modifier.fillMaxSize().graphicsLayer()) {
         if (tick < 0) return@Canvas
         for (b in live.bits) {
