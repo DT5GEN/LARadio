@@ -101,7 +101,7 @@ class GenreChoiceTest {
         assertEquals("$changes", 1, changes.size)
         val passed = (changes[0].drop(1).toInt() - 2).mod(11)
         assertTrue("$passed", passed > 1)
-        assertEquals("one click for each, one more when it stands", List(passed) { DRUM_TICK } + CHOICE_TICK, clicks)
+        assertEquals("one click for each, one more when it stands", List(passed) { DRUM_TICK } + STOP_TICK, clicks)
         compose.onNodeWithText("Станция ${changes[0].drop(1)}-1").assertIsDisplayed()
     }
 
@@ -114,7 +114,7 @@ class GenreChoiceTest {
         dial().performTouchInput { click(center.copy(x = center.x + 100)) }
         compose.waitForIdle()
         assertEquals(listOf("g3"), changes)
-        assertEquals(listOf(DRUM_TICK, CHOICE_TICK), clicks)
+        assertEquals(listOf(DRUM_TICK, STOP_TICK), clicks)
         compose.onNodeWithText("Станция 3-1").assertIsDisplayed()
     }
 

@@ -51,7 +51,7 @@ internal fun Heart(on: Boolean, size: TextUnit, red: Color, empty: Color, modifi
         modifier = modifier.testTag(HEART_TAG).drawBehind {
             val em = size.toPx()
             val heart = Size(em * WIDE, em * HIGH)
-            translate((this.size.width - heart.width) / 2, (this.size.height - heart.height) / 2) { heart(heart, color, glows) }
+            translate((this.size.width - heart.width) / 2 - em * LEFT, (this.size.height - heart.height) / 2) { heart(heart, color, glows) }
         },
     )
 }
@@ -101,5 +101,6 @@ private fun DrawScope.heart(room: Size, color: Color, glows: Boolean) {
 internal const val HEART_TAG = "heart"
 
 /** in parts of the letter size, as the red one is on Samsung */
-private const val WIDE = 1.07f
-private const val HIGH = 1.05f
+private const val WIDE = 1.1f
+private const val HIGH = 1.07f
+private const val LEFT = 0.045f

@@ -1,5 +1,7 @@
 package app.smradio.ui
 
+import android.view.HapticFeedbackConstants
+import android.view.View
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material3.Text
@@ -9,6 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -23,6 +26,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 /** The clicks of a drum under a finger, and its word that it has stopped. */
@@ -68,5 +72,19 @@ class DrumHapticTest {
         compose.waitForIdle()
         assertTrue(rows.size - 1 > before)
         assertEquals(before, clicks)
+    }
+
+    /** A Samsung with Android 14 takes the ticks of Android 14 and plays nothing for them. */
+    @Test fun `the ticks go to the phone as the ones every phone plays`() {
+        lateinit var view: View
+        lateinit var haptic: HapticFeedback
+        val rest = object : HapticFeedback { override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) { clicks++ } }
+        compose.setContent { CompositionLocalProvider(LocalHapticFeedback provides rest) { RetroTheme { view = LocalView.current; haptic = LocalHapticFeedback.current } } }
+        fun sent(type: HapticFeedbackType): Int { compose.runOnIdle { haptic.performHapticFeedback(type) }; return shadowOf(view).lastHapticFeedbackPerformed() }
+        assertEquals(HapticFeedbackConstants.CLOCK_TICK, sent(DRUM_TICK))
+        assertEquals(HapticFeedbackConstants.CONTEXT_CLICK, sent(CHOICE_TICK))
+        assertEquals("these two are not sent twice", 0, clicks)
+        sent(HapticFeedbackType.LongPress)
+        assertEquals("the others go as before", 1, clicks)
     }
 }

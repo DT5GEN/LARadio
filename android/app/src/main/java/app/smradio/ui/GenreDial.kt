@@ -148,7 +148,7 @@ private class DialClicks(private val turn: DialTurn, private val haptic: HapticF
     fun pass(now: Long) { if (ticks.pass(turn.index, turn.turning, now)) { count++; haptic.performHapticFeedback(DRUM_TICK) } }
 
     fun stop(name: String) {
-        haptic.performHapticFeedback(CHOICE_TICK)
+        haptic.performHapticFeedback(STOP_TICK)
         DebugLog.i("UI", "шкала жанров: встала на «$name», щелчков по пути $count")
         count = 0
     }
