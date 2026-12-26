@@ -61,6 +61,8 @@
     <string name="alarm_volume_at_once">сразу</string>
     <string name="alarm_on">ВКЛЮЧИТЬ</string>
     <string name="alarm_off">ВЫКЛЮЧИТЬ</string>
+    <string name="alarm_quiet" formatted="true">Громкость будильника %1$d из %2$d, утром можно не услышать</string>
+    <string name="alarm_louder">ПРИБАВИТЬ</string>
     <string name="alarm_test">ПРОВЕРИТЬ</string>
     <string name="alarm_rings" formatted="true">прозвенит через %1$s</string>
     <string name="alarm_would_ring" formatted="true">если включить, прозвенит через %1$s</string>

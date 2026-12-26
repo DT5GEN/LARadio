@@ -12,6 +12,7 @@ import androidx.compose.ui.res.stringResource
 import app.smradio.R
 import app.smradio.alarm.AlarmService
 import app.smradio.alarm.AlarmTrouble
+import app.smradio.alarm.PhoneVolume
 import app.smradio.data.Catalog
 import app.smradio.debug.DebugLog
 import app.smradio.lyrics.RecordingMatch
@@ -161,13 +162,15 @@ internal fun AlarmSection(s: RootState) {
     val alarm by vm.alarm.collectAsState()
     val again by vm.again.collectAsState()
     val context = LocalContext.current
+    val loud = remember { PhoneVolume(context) }
     AlarmScreen(
         alarm, again,
-        AlarmActions(vm::change, vm::setStation, vm::setEnabled, { vm.keep(); AlarmService.ring(context, vm.alarm.value.id, test = true) }, vm::cancelAgain, s.back),
+        AlarmActions(vm::change, vm::turn, vm::settle, vm::setStation, vm::setEnabled, { vm.keep(); AlarmService.ring(context, vm.alarm.value.id, test = true) }, vm::cancelAgain, loud::raise, s.back),
         stations = { search, onPick ->
             StationChoice(s.catalog, s.region.tabs, s.catalog.stations.find { it.id == (alarm.stationId ?: s.ui.stationId) }?.region, s.favorites, search, onPick)
         },
         troubles = { AlarmTrouble.find(context) },
+        volume = loud::read,
     )
 }
 

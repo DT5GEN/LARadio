@@ -81,6 +81,7 @@ class AlarmService : Service() {
     /** the volume of the alarms the listener had, when it was at nothing */
     private var volumeBefore: Int? = null
     private var inCall = false
+    private var quiet = false
 
     private var way: ListenableFuture<MediaController>? = null
     private var wayUntil = 0L
@@ -168,8 +169,9 @@ class AlarmService : Service() {
         val f = flow ?: return
         val now = SystemClock.elapsedRealtime()
         val call = audio.mode.let { it == AudioManager.MODE_IN_CALL || it == AudioManager.MODE_IN_COMMUNICATION || it == AudioManager.MODE_RINGTONE }
-        if (call != inCall) { inCall = call; DebugLog.i(TAG, if (call) "разговор по телефону — тихо" else "разговор окончен") }
+        if (call != inCall) { inCall = call; DebugLog.i(TAG, if (call) "идёт разговор" else "разговор окончен") }
         val s = f.tick(now, AlarmFlow.Heard(radio?.sounds == true, song?.track() ?: AlarmFlow.Track.LOADING, call))
+        if (s.quiet != quiet) { quiet = s.quiet; DebugLog.i(TAG, if (quiet) "из-за разговора тихо" else if (call) "разговор шёл ещё до звонка: минута прошла, громкость растёт" else "снова громко") }
         if (s.phase != phase) {
             phase = s.phase
             DebugLog.i(TAG, "сейчас: " + when (s.phase) {

@@ -35,7 +35,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -56,10 +58,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.LifecycleStartEffect
 import app.smradio.R
 import app.smradio.alarm.Alarm
 import app.smradio.alarm.AlarmTime
 import app.smradio.alarm.AlarmTrouble
+import app.smradio.alarm.AlarmVolume
 import app.smradio.data.Station
 import app.smradio.schedule.PlanTime
 import kotlinx.coroutines.delay
@@ -70,10 +74,14 @@ import java.util.Locale
 /** What the alarm screen does; [stations]: the list to choose one from, inside the screen. */
 internal class AlarmActions(
     val change: ((Alarm) -> Alarm) -> Unit,
+    /** a drum passes this hour or minute; [settle]: the drums stand */
+    val turn: (hour: Int, minute: Int) -> Unit,
+    val settle: () -> Unit,
     val station: (Station) -> Unit,
     val enable: (Boolean) -> Unit,
     val test: () -> Unit,
     val cancelAgain: () -> Unit,
+    val louder: () -> Unit,
     val back: () -> Unit,
 )
 
@@ -88,7 +96,10 @@ internal fun AlarmScreen(
     does: AlarmActions,
     stations: @Composable ColumnScope.(search: TextFieldState, onPick: (Station) -> Unit) -> Unit,
     troubles: () -> List<AlarmTrouble> = { emptyList() },
+    volume: () -> AlarmVolume? = { null },
 ) {
+    val leave by rememberUpdatedState(does.settle)
+    LifecycleStartEffect(Unit) { onStopOrDispose { leave() } }
     var picking by rememberTurnSaved("alarm.pick") { false }
     val typed = rememberTurnSavedObject("alarm.search", TextFieldState.Saver) { TextFieldState() }
     val title = stringResource(R.string.alarm_title)
@@ -100,8 +111,8 @@ internal fun AlarmScreen(
             within = if (picking) Crumb.Screen(title) { picking = false } else null,
         )
         if (picking) { stations(typed) { does.station(it); picking = false }; return@Column }
-        val drums: @Composable () -> Unit = { Drums(alarm) { h, m -> does.change { it.copy(hour = h, minute = m) } } }
-        val rest: @Composable () -> Unit = { Choices(alarm, again, does, troubles, onStation = { picking = true }) }
+        val drums: @Composable () -> Unit = { Drums(alarm, does) }
+        val rest: @Composable () -> Unit = { Choices(alarm, again, does, troubles, volume, onStation = { picking = true }) }
         if (isLandscape()) Row(Modifier.weight(1f).padding(horizontal = 14.dp), Arrangement.spacedBy(16.dp)) {
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(vertical = 8.dp)) { drums() }
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(vertical = 8.dp)) { rest() }
@@ -114,13 +125,13 @@ internal fun AlarmScreen(
 }
 
 @Composable
-private fun Drums(alarm: Alarm, onTime: (Int, Int) -> Unit) = Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp)) {
-    TimeDrum(24, alarm.hour, stringResource(R.string.alarm_hours), Modifier.weight(1f).testTag("alarm-hours")) { onTime(it, alarm.minute) }
-    TimeDrum(60, alarm.minute, stringResource(R.string.alarm_minutes), Modifier.weight(1f).testTag("alarm-minutes")) { onTime(alarm.hour, it) }
+private fun Drums(alarm: Alarm, does: AlarmActions) = Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp)) {
+    TimeDrum(24, alarm.hour, stringResource(R.string.alarm_hours), Modifier.weight(1f).testTag("alarm-hours"), does.settle) { does.turn(it, alarm.minute) }
+    TimeDrum(60, alarm.minute, stringResource(R.string.alarm_minutes), Modifier.weight(1f).testTag("alarm-minutes"), does.settle) { does.turn(alarm.hour, it) }
 }
 
 @Composable
-private fun TimeDrum(count: Int, value: Int, name: String, modifier: Modifier, onValue: (Int) -> Unit) {
+private fun TimeDrum(count: Int, value: Int, name: String, modifier: Modifier, onStop: () -> Unit, onValue: (Int) -> Unit) {
     val shape = RoundedCornerShape(12.dp)
     // the digits belong to the drum, not to the text: they keep their size
     val size = with(LocalDensity.current) { 38.dp.toSp() }
@@ -131,31 +142,34 @@ private fun TimeDrum(count: Int, value: Int, name: String, modifier: Modifier, o
     ) {
         Drum(
             count, value, DRUM_ROW, wraps = true, onValue = { if (it != value) onValue(it) }, Modifier.fillMaxWidth().requiredHeight(DRUM_ROW * DrumMath.VISIBLE),
-            eye = 40f, look = { DrumMath.look(it, fade = 0.68f, shrink = 0.45f).copy(rotationX = 0f) },
+            onStop = onStop, eye = 40f, look = { DrumMath.look(it, fade = 0.68f, shrink = 0.45f).copy(rotationX = 0f) },
         ) { v, _ -> Segments("%02d".format(v), size, Sand, SegmentStyle.Light(ghost = 0.12f, glow = 0.45f)) }
     }
 }
 
 @Composable
-private fun Choices(alarm: Alarm, again: Alarm?, does: AlarmActions, troubles: () -> List<AlarmTrouble>, onStation: () -> Unit) {
-    Days(alarm.days) { d -> does.change { it.copy(days = if (d in it.days) it.days - d else it.days + d) } }
+private fun Choices(alarm: Alarm, again: Alarm?, does: AlarmActions, troubles: () -> List<AlarmTrouble>, volume: () -> AlarmVolume?, onStation: () -> Unit) {
+    val tick = rememberChoiceTick()
+    val switch = { f: (Alarm) -> Alarm -> tick(); does.change(f) }
+    Days(alarm.days) { d -> switch { it.copy(days = if (d in it.days) it.days - d else it.days + d) } }
     Spacer(Modifier.height(10.dp))
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Choice(stringResource(R.string.alarm_station), alarm.stationName.ifEmpty { stringResource(R.string.schedule_pick) }, onStation)
         Choice(stringResource(R.string.alarm_first), stringResource(if (alarm.tune == Alarm.Tune.OWN) R.string.alarm_tune_own else R.string.alarm_tune_phone)) {
-            does.change { it.copy(tune = if (it.tune == Alarm.Tune.OWN) Alarm.Tune.PHONE else Alarm.Tune.OWN) }
+            switch { it.copy(tune = if (it.tune == Alarm.Tune.OWN) Alarm.Tune.PHONE else Alarm.Tune.OWN) }
         }
         Choice(stringResource(R.string.alarm_instead), stringResource(if (alarm.instead == Alarm.Instead.RECORDINGS) R.string.alarm_instead_recordings else R.string.alarm_instead_tune)) {
-            does.change { it.copy(instead = if (it.instead == Alarm.Instead.RECORDINGS) Alarm.Instead.TUNE else Alarm.Instead.RECORDINGS) }
+            switch { it.copy(instead = if (it.instead == Alarm.Instead.RECORDINGS) Alarm.Instead.TUNE else Alarm.Instead.RECORDINGS) }
         }
-        Choice(stringResource(R.string.alarm_volume), stringResource(if (alarm.gently) R.string.alarm_volume_gently else R.string.alarm_volume_at_once)) { does.change { it.copy(gently = !it.gently) } }
+        Choice(stringResource(R.string.alarm_volume), stringResource(if (alarm.gently) R.string.alarm_volume_gently else R.string.alarm_volume_at_once)) { switch { it.copy(gently = !it.gently) } }
     }
     Spacer(Modifier.height(16.dp))
-    AlarmButton(stringResource(if (alarm.enabled) R.string.alarm_off else R.string.alarm_on), Lit, high = 48.dp, lit = !alarm.enabled) { does.enable(!alarm.enabled) }
+    AlarmButton(stringResource(if (alarm.enabled) R.string.alarm_off else R.string.alarm_on), Lit, high = 48.dp, lit = !alarm.enabled) { tick(); does.enable(!alarm.enabled) }
     Text(
         rings(alarm), color = if (alarm.enabled) Lit else Muted, fontFamily = FontFamily.Monospace, fontSize = 12.sp, textAlign = TextAlign.Center,
         modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp).testTag("alarm-in"),
     )
+    TooQuiet(volume, does.louder)
     if (again?.due != null) Choice(stringResource(R.string.alarm_again, SimpleDateFormat("HH:mm", Locale.US).format(Date(again.due!!))), stringResource(R.string.alarm_again_cancel), does.cancelAgain)
     if (alarm.enabled) Troubles(troubles)
     Spacer(Modifier.height(10.dp))
@@ -180,15 +194,28 @@ private fun rings(alarm: Alarm): String {
     return stringResource(if (alarm.enabled) R.string.alarm_rings else R.string.alarm_would_ring, time)
 }
 
+/** The alarms of the phone are turned down: said, and made louder only by a press. */
+@Composable
+private fun TooQuiet(read: () -> AlarmVolume?, louder: () -> Unit) {
+    var volume by remember { mutableStateOf(read()) }
+    val onScreen = LocalOnScreen.current
+    LaunchedEffect(Unit) { while (true) { onScreen.awaitOnScreen(); volume = read(); delay(1_000) } }
+    val v = volume?.takeIf { it.low } ?: return
+    Warning(stringResource(R.string.alarm_quiet, v.now, v.max), stringResource(R.string.alarm_louder)) { louder(); volume = read() }
+}
+
+@Composable
+private fun Warning(text: String, button: String, onClick: () -> Unit) = Column(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 8.dp)) {
+    Text(text, color = ErrorRed, fontFamily = FontFamily.Monospace, fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(bottom = 8.dp))
+    AlarmButton(button, Sand, onClick = onClick)
+}
+
 /** Asked again whenever the listener comes back from the settings of the phone. */
 @Composable
 private fun Troubles(find: () -> List<AlarmTrouble>) {
     val seen by LocalOnScreen.current.collectAsState()
     val context = LocalContext.current
-    for (t in remember(seen) { find() }) Column(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 8.dp)) {
-        Text(stringResource(t.text), color = ErrorRed, fontFamily = FontFamily.Monospace, fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(bottom = 8.dp))
-        AlarmButton(stringResource(R.string.alarm_allow), Sand) { t.open(context) }
-    }
+    for (t in remember(seen) { find() }) Warning(stringResource(t.text), stringResource(R.string.alarm_allow)) { t.open(context) }
 }
 
 @Composable

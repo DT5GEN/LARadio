@@ -8,6 +8,9 @@ package app.smradio.alarm
  * The tune plays first and the radio connects meanwhile. After [TUNE_MS] a radio that sounds takes over. One that has not
  * sounded by [RADIO_WAIT_MS], or falls silent for [RADIO_SILENT_MS] later, is given up for this ring: the recordings
  * play in [order], and the tune when none of them can be played.
+ *
+ * In a call it is quiet: to the end of one that began while it rings, but no longer than [OLD_CALL_MS] in one from before
+ * it, because the one who talked may have fallen asleep; then it grows from the beginning.
  */
 class AlarmFlow(
     private val start: Long,
@@ -23,7 +26,7 @@ class AlarmFlow(
     data class Heard(val radio: Boolean = false, val track: Track = Track.LOADING, val inCall: Boolean = false)
 
     /** The loudness of each source from 0 to 1; null: it must not be there at all. */
-    data class Scene(val phase: Phase, val tune: Float?, val radio: Float?, val recording: String?, val recordingLoud: Float = 0f, /** grows with every recording to be opened, also when it is the same one again */ val turn: Int = 0)
+    data class Scene(val phase: Phase, val tune: Float?, val radio: Float?, val recording: String?, val recordingLoud: Float = 0f, /** grows with every recording to be opened, also when it is the same one again */ val turn: Int = 0, /** held down for a call */ val quiet: Boolean = false)
 
     var phase = if (radio) Phase.WAITING else Phase.TUNE
         private set
@@ -38,6 +41,9 @@ class AlarmFlow(
     private var trackSince = start
     private var trackHeard = start
     private var failures = 0
+    /** the call from before the ring is still going on; null: not asked yet */
+    private var oldCall: Boolean? = null
+    private var growsFrom = start
 
     fun tick(now: Long, heard: Heard): Scene {
         val dt = (now - last).coerceIn(0, 1_000)
@@ -57,7 +63,8 @@ class AlarmFlow(
         tune = to(tune, !radioOn && !trackOn, dt)
         radioLoud = to(radioLoud, phase == Phase.RADIO, dt)
         trackLoud = to(trackLoud, phase == Phase.RECORDINGS && heardOnce, dt)
-        val all = loud(now) * if (heard.inCall) IN_CALL else 1f
+        val quiet = quiet(now, heard.inCall)
+        val all = loud(now) * if (quiet) IN_CALL else 1f
         return Scene(
             phase,
             tune = if (tune > 0f) tune * all else null,
@@ -65,7 +72,17 @@ class AlarmFlow(
             recording = if (phase == Phase.RECORDINGS) order[at] else null,
             recordingLoud = trackLoud * all,
             turn = turn,
+            quiet = quiet,
         )
+    }
+
+    private fun quiet(now: Long, inCall: Boolean): Boolean {
+        val old = oldCall ?: inCall.also { oldCall = it }
+        if (!old) return inCall
+        if (inCall && now - start < OLD_CALL_MS) return true
+        if (growsFrom == start) growsFrom = now
+        if (!inCall) oldCall = false
+        return false
     }
 
     /** a recording has sounded since the recordings began: until then the tune is not to leave */
@@ -95,7 +112,7 @@ class AlarmFlow(
     private fun toRecordings(now: Long) { phase = Phase.RECORDINGS; trackSince = now; trackHeard = now }
 
     /** From a tenth to the full loudness in half a minute. */
-    private fun loud(now: Long): Float = if (!gently) 1f else (0.1f + 0.9f * (now - start) / GROW_MS).coerceIn(0.1f, 1f)
+    private fun loud(now: Long): Float = if (!gently) 1f else (0.1f + 0.9f * (now - growsFrom) / GROW_MS).coerceIn(0.1f, 1f)
 
     private fun to(from: Float, up: Boolean, dt: Long): Float = (from + (if (up) dt else -dt) / FADE_MS).coerceIn(0f, 1f)
 
@@ -109,5 +126,6 @@ class AlarmFlow(
         const val GROW_MS = 30_000L
         const val FADE_MS = 2_000f
         const val IN_CALL = 0.05f
+        const val OLD_CALL_MS = 60_000L
     }
 }
