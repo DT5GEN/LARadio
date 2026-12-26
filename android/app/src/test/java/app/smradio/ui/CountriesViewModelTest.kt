@@ -120,14 +120,52 @@ class CountriesViewModelTest {
         assertEquals(UiText.Raw("timeout"), s.error)
     }
 
-    @Test fun `a station added by hand reports success and adds its country if there is room`() {
+    @Test fun `the star changes the favourites and opens nothing`() {
+        start(listOf("la", "es"))
+        vm.star("ua", instead = null)
+        assertEquals(listOf("la", "es", "ua"), selection.selectedRegions.value)
+        assertEquals("the open country stays", "", selection.region)
+        assertTrue("downloaded", "ua" in stations.synced)
+        vm.star("fr", instead = null)
+        assertEquals("full: the listener says which one goes", listOf("la", "es", "ua"), selection.selectedRegions.value)
+        vm.star("fr", instead = "es")
+        assertEquals(listOf("la", "fr", "ua"), selection.selectedRegions.value)
+        vm.star("fr", instead = null)
+        vm.star("la", instead = null)
+        vm.star("ua", instead = null)
+        assertEquals("the last one stays", listOf("ua"), selection.selectedRegions.value)
+        assertEquals("", selection.region)
+    }
+
+    @Test fun `the update tells how many stations each country has, or why it has none`() {
+        start(listOf("la"))
+        vm.refresh(listOf("la", "es", "es", "ua"))
+        assertEquals(listOf("es", "ua"), stations.synced)
+        assertFalse(vm.userBusy.value)
+        val (text, error) = vm.userMsg.value!!
+        assertFalse(error)
+        assertTrue(text.ids(), text.ids().contains("Испания") && text.ids().contains("Украина") && text.ids().contains("10"))
+        stations.failWith = "timeout"
+        vm.refresh(listOf("es"))
+        assertTrue(vm.userMsg.value!!.second)
+        assertTrue(vm.userMsg.value!!.first.ids().contains("timeout"))
+    }
+
+    @Test fun `Los Angeles alone has nothing to update and says so`() {
+        start(listOf("la"))
+        vm.refresh(listOf("la"))
+        assertEquals(emptyList<String>(), stations.synced)
+        assertTrue(vm.userMsg.value!!.first.ids().contains("[${R.string.countries_la_update}]"))
+    }
+
+    @Test fun `a station added by hand reports success, the favourites are not touched`() {
         start(listOf("la"))
         vm.addManualStation("ua", "Радіо", "http://x", "", "")
         val (text, error) = vm.userMsg.value!!
         assertFalse(error)
         assertTrue(text.ids().contains("[${R.string.countries_station_added}]Радіо"))
-        assertTrue(text.ids().contains("[${R.string.countries_tab_added}]"))
-        assertEquals(listOf("la", "ua"), selection.selectedRegions.value)
+        assertTrue(text.ids().contains("[${R.string.countries_not_mine}]"))
+        assertEquals(listOf("la"), selection.selectedRegions.value)
     }
 
     @Test fun `a duplicate station is reported as an error`() {

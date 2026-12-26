@@ -14,7 +14,18 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.onNodeWithContentDescription
+import app.smradio.data.Region
+import app.smradio.data.regionOf
+import app.smradio.text.UiText
 import androidx.compose.ui.unit.dp
 import app.smradio.ui.nav.BackStack
 import app.smradio.ui.nav.Destination
@@ -33,9 +44,26 @@ class GlobeScreenTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
     private val picked = mutableListOf<String>()
     private var backs = 0
+    private var mine by mutableStateOf(listOf("ru", "ua"))
+    private var msg by mutableStateOf<Pair<UiText, Boolean>?>(null)
+    private var state by mutableStateOf<Map<String, CountrySyncState>>(emptyMap())
+    private val events = mutableListOf<String>()
+    private fun star(add: Boolean) = compose.onNodeWithContentDescription(if (add) "Добавить в избранные страны" else "Убрать из избранных стран")
+    private fun tools() = compose.onNodeWithContentDescription("Станции: обновить, добавить свою, импорт")
 
     private fun show(current: String = "it", landscape: Boolean = false) {
-        compose.setContent { RetroTheme { GlobeScreen(current, landscape, onBack = { backs++ }, onPick = { picked += it }) } }
+        compose.setContent {
+            RetroTheme {
+                GlobeScreen(
+                    current, landscape, mine = mine.map { regionOf(it) ?: Region("la", nameRu = "Лос-Анджелес") },
+                    work = CountryWork(
+                        info = mapOf("ua" to (System.currentTimeMillis() to 210)), state = state, msg = msg, busy = false,
+                        onUpdate = { events += "update ${it.joinToString()}" }, onAdd = { code, name, _, _, _ -> events += "add $code $name" }, onImport = { _, _ -> }, onClear = { msg = null },
+                    ),
+                    onStar = { id, instead -> events += "star $id $instead" }, onBack = { backs++ }, onPick = { picked += it },
+                )
+            }
+        }
         compose.waitForIdle()
     }
     private fun row(name: String) = compose.onNodeWithText(name)
@@ -111,6 +139,82 @@ class GlobeScreenTest {
         show()
         compose.onNodeWithTag("globe").assertIsDisplayed()
         row("Италия").assertIsDisplayed()
+        choose().assertIsDisplayed()
+    }
+
+    @Test fun `a favourite above leads the globe and the drum to its country and opens nothing`() {
+        show()
+        val fav = compose.onNodeWithText("Украина", substring = true)
+        assertTrue(fav.getUnclippedBoundsInRoot().bottom <= compose.onNodeWithTag("globe").getUnclippedBoundsInRoot().top)
+        fav.performClick()
+        compose.waitForIdle()
+        assertEquals(emptyList<String>(), picked)
+        row("Украина").assertIsSelected()
+        choose().performClick()
+        assertEquals(listOf("ua"), picked)
+    }
+
+    @Test fun `a favourite is found again after a search for another`() {
+        show()
+        search().performTextInput("казах")
+        compose.waitForIdle()
+        compose.onNodeWithText("Украина", substring = true).performClick()
+        compose.waitForIdle()
+        row("Украина").assertIsSelected()
+    }
+
+    @Test fun `the star adds the country at the arrow, on a favourite it takes it away`() {
+        show()
+        star(add = true).performClick()
+        assertEquals(listOf("star it null"), events)
+        mine = listOf("ru", "it")
+        compose.waitForIdle()
+        star(add = false).performClick()
+        assertEquals("star it null", events.last())
+        assertEquals("the country is not opened", emptyList<String>(), picked)
+    }
+
+    @Test fun `with three the listener says which one goes`() {
+        mine = listOf("ru", "ua", "la")
+        show()
+        star(add = true).performClick()
+        assertEquals(emptyList<String>(), events)
+        compose.onNodeWithText("Какую страну заменить?").assertIsDisplayed()
+        compose.onNode(hasText("Россия") and hasClickAction() and hasAnyAncestor(isDialog())).performClick()
+        assertEquals(listOf("star it ru"), events)
+        compose.onNodeWithText("Какую страну заменить?").assertDoesNotExist()
+    }
+
+    @Test fun `the last favourite stays, and why is said`() {
+        mine = listOf("it")
+        show()
+        star(add = false).performClick()
+        assertEquals(emptyList<String>(), events)
+        compose.onNodeWithText("Должна остаться хотя бы одна страна.").assertIsDisplayed()
+    }
+
+    @Test fun `all that the old screen could is behind one button`() {
+        show()
+        tools().performClick()
+        compose.onNodeWithText("Украина: 210 ст.", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("ИМПОРТ ФАЙЛА").assertIsDisplayed()
+        compose.onNodeWithText("ОБНОВИТЬ СТАНЦИИ").performClick()
+        assertEquals(listOf("update ru, ua, it"), events)
+        tools().performClick()
+        compose.onNodeWithText("СВОЯ СТАНЦИЯ").performClick()
+        compose.onNode(hasText("Италия", substring = true) and hasAnyAncestor(isDialog())).assertIsDisplayed()
+        compose.onNodeWithText("Новая станция").assertIsDisplayed()
+    }
+
+    @Test fun `what goes on and what went wrong is said on the screen`() {
+        show()
+        msg = UiText.Raw("Обновляю") to false
+        compose.waitForIdle()
+        compose.onNodeWithText("Обновляю").assertIsDisplayed()
+        msg = null
+        state = mapOf("it" to CountrySyncState(error = UiText.Raw("нет сети")))
+        compose.waitForIdle()
+        compose.onNodeWithText("нет сети", substring = true).assertIsDisplayed()
         choose().assertIsDisplayed()
     }
 
