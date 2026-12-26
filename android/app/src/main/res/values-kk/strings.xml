@@ -54,7 +54,7 @@
     <string name="alarm_caps">ОЯТҚЫШ</string>
     <string name="alarm_is_off">өшірулі</string>
     <string name="alarm_hint">Алдымен әуен, сосын радио. Байланыс жоқ болса: өз жазбаларыңыз.</string>
-    <string-array name="alarm_days"><item>Дс</item><item>Сс</item><item>Ср</item><item>Бс</item><item>Жм</item><item>Сн</item><item>Жс</item></string-array>
+    <string-array name="alarm_days"><item>Дс</item><item>Сс</item><item>Ср</item><item>Бс</item><item>Жм</item><item>Сб</item><item>Жс</item></string-array>
     <string name="alarm_hours">Сағат</string>
     <string name="alarm_minutes">Минут</string>
     <string name="alarm_station">Станция</string>
