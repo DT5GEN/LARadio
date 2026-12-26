@@ -238,6 +238,7 @@ android/
 │   ├── playback/        PlaybackService, PlaybackLibraryCallback, PlayRequest, OtherAudioWatcher, NetworkMonitor
 │   │   ├── dsp/         EqAudioProcessor, FftTapProcessor, EqController
 │   │   └── rec/         TrackRecorder, IcyTeeDataSource, RecordingStore, RecVerify, BackgroundRecordingService
+│   ├── alarm/           AlarmStore, SystemBell, AlarmService (звонок), AlarmActivity, ExactAlarm
 │   ├── schedule/        ScheduleStore, Scheduler (будильники), ScheduledRecordingService
 │   ├── lyrics/          ML Kit-переводчик, сдвиг записи, поиск записи для текста
 │   ├── ai/              HTTP-клиент ИИ-сервисов
@@ -403,12 +404,23 @@ android/
 расписанием (`Drum`). Кто ведёт — барабан глобус или глобус барабан — решает `GlobeLead`. Места стран — `COUNTRY_PLACES`, контуры —
 `assets/globe/lines.txt` (спорная линия у Крыма убрана намеренно, файл из исходника не выгружать).
 
+### 5.9а Будильник (D-219)
+
+Правила — чистый Kotlin в `:core:playback` (`app.smradio.alarm`): `Alarm` и `AlarmTime` (дни, следующий звонок, пропущен, «ещё
+10 минут»), `AlarmFlow` (что звучит: мелодия → радио → свои записи → мелодия), `AlarmTune` (мелодия, считается в памяти).
+В `:app`: `AlarmStore` (`alarms.json` в хранилище, доступном до первой разблокировки телефона), `SystemBell` и `ExactAlarm`
+(`setAlarmClock`, общий с расписанием записей), `AlarmService` — звонок со своими плеерами `USAGE_ALARM`, `AlarmActivity` —
+экран звонка поверх блокировки. Обычный плеер звонок только ставит на паузу; «СЛУШАТЬ ДАЛЬШЕ» передаёт станцию ему.
+Начатый звонок записан на диск (`RingMark`): процесс упал или телефон перезагрузился — звонок продолжается одной мелодией.
+До разблокировки телефона `AppContainer` не создаётся (`App.unlocked`): его файлы ещё зашифрованы.
+
 ### 5.10 Разрешения
 
 | Разрешение | Зачем |
 |-----------|-------|
 | `INTERNET`, `ACCESS_NETWORK_STATE`, `WAKE_LOCK` | потоки, ожидание сети |
 | `FOREGROUND_SERVICE`, `…_MEDIA_PLAYBACK`, `…_DATA_SYNC`, `POST_NOTIFICATIONS` | плеер, запись по расписанию и в фоне |
+| `USE_FULL_SCREEN_INTENT` | будильник поверх экрана блокировки (D-219) |
 | `RECEIVE_BOOT_COMPLETED` | вернуть будильники расписания после перезагрузки (приёмник не экспортирован) |
 | `USE_EXACT_ALARM`, `SCHEDULE_EXACT_ALARM` (до Android 12L) | точное время записи по расписанию (D-134) |
 | `RECORD_AUDIO` | только «подышать на стекло», запрашивается при первом нажатии; звук не сохраняется |
