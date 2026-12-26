@@ -51,7 +51,7 @@ object IcyMetadata {
     fun classify(title: String, stationName: String?): IcyTitle {
         if (isJunk(title)) return IcyTitle("", false)
         val structured = title.contains("text=\"") || title.contains("song_spot=") || title.startsWith("title=\"")
-        if (!structured) return IcyTitle(title, !(stationName != null && title.equals(stationName, ignoreCase = true)))
+        if (!structured) return IcyTitle(TakeTitle.once(title), !(stationName != null && title.equals(stationName, ignoreCase = true)))
         val spot = tritonSpot.find(title)?.groupValues?.get(1)
         val text = if (title.startsWith("title=\"")) {
             val song = iheartTitle.find(title)?.groupValues?.get(1)?.trim().orEmpty()
@@ -63,7 +63,7 @@ object IcyMetadata {
             listOf(artist, song).filter { it.isNotEmpty() }.joinToString(" - ")
         }
         val notMusic = text.isEmpty() || spot.equals("T", ignoreCase = true) || adMarker.containsMatchIn(text)
-        return IcyTitle(text, !notMusic)
+        return IcyTitle(TakeTitle.once(text), !notMusic)
     }
 
     /** The track line under the station name: the song, or null for jingles, ads, the station's own name and junk. */
@@ -74,7 +74,7 @@ object IcyMetadata {
     fun id3Track(title: String?, artist: String?): String? {
         val t = title?.trim()?.takeIf { it.isNotEmpty() } ?: return null
         val a = artist?.trim()?.takeIf { it.isNotEmpty() }
-        return if (a != null) "$a - $t" else t
+        return TakeTitle.once(if (a != null) "$a - $t" else t)
     }
 
     private val webAddress = Regex("""^(https?://|www\.)\S+$""", RegexOption.IGNORE_CASE)

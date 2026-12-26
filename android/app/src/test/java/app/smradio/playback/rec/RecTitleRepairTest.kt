@@ -26,6 +26,13 @@ class RecTitleRepairTest {
         assertNull(fixed?.artist)
     }
 
+    @Test fun `the artist inside the title goes, the file keeps its name`() {
+        val old = rec("KAZKA - Plakala", artist = "KAZKA")
+        assertEquals(old.copy(title = "Plakala"), RecTitleRepair.once(old))
+        val fine = rec("Duran Duran", artist = "Duran Duran")
+        assertEquals(fine, RecTitleRepair.once(fine))
+    }
+
     @Test fun `a good recording is left alone`() =
         assertNull(RecTitleRepair.repair(rec("Check Yo Self", artist = "Ice Cube"), label))
 }
