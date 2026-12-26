@@ -235,7 +235,7 @@ class LanguageScreensTest {
             text,
             when {
                 !scrolls && node.boundsInRoot.height > 0 && node.boundsInRoot.width < node.size.width - 1 -> "pushed out"
-                laid.hasVisualOverflow || (0 until laid.lineCount).any { laid.isLineEllipsized(it) } -> "cut"
+                laid.didOverflowHeight || (0 until laid.lineCount).any { laid.isLineEllipsized(it) || laid.getLineRight(it) > laid.size.width + 1 } -> "cut"
                 broken -> "a word is broken"
                 caps && text.length < 24 && laid.lineCount > 1 + text.count { it == '\n' } -> "in ${laid.lineCount} lines"
                 else -> null
