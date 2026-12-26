@@ -43,21 +43,6 @@ internal object HeaderFit {
     }
 }
 
-/** The first line of the home screen, left of the clock: it is not laid under the camera. */
-internal object Tagline {
-    /**
-     * Which of the looks fits: [widths] are those of the whole line from the biggest size to the smallest, and from
-     * [short] on, those of the line without its second part. [clock]: where the clock begins; [height] of the line.
-     */
-    fun look(widths: List<Int>, short: Int, start: Int, clock: Int, gap: Int, cuts: List<HeaderFit.Cut>, height: Int): Int {
-        require(short in 1 until widths.size)
-        // a hole over the very beginning is not to be avoided by a smaller line
-        val camera = cuts.filter { it.top < height && it.left > start + widths.last() / 2 }.minOfOrNull { it.left - gap }
-        val room = minOf(clock - gap, camera ?: clock) - start
-        return widths.indexOfFirst { it <= room }.let { if (it < 0) widths.lastIndex else it }
-    }
-}
-
 /** Where the clock stands in the top line, in pixels: [left] edge; [look]: which of the looks fits, 0 is the whole one. */
 internal data class ClockSpot(val left: Int, val look: Int) {
     companion object {
@@ -77,16 +62,27 @@ internal data class ClockSpot(val left: Int, val look: Int) {
     }
 }
 
-/** Where the name of the radio stands at the left of the line of the clock, in pixels; [look]: 0 the whole one, 1 the short one. */
-internal data class BrandSpot(val left: Int, val look: Int) {
+/** The room at the left of the line of the clock, in pixels: for the name of the radio, on the home screen for its first line. */
+internal data class NameRoom(val left: Int, val width: Int) {
     companion object {
-        /** From the left [margin], or right of a camera in that corner, up to the next camera or the [clock]; null: none of the [widths] fits. */
-        fun place(margin: Int, gap: Int, clock: Int, cuts: List<HeaderFit.Cut>, height: Int, widths: List<Int>): BrandSpot? {
+        /** From the left [margin], or right of a camera in that corner, up to the next camera or the [clock]. */
+        fun of(margin: Int, gap: Int, clock: Int, cuts: List<HeaderFit.Cut>, height: Int): NameRoom {
             val holes = cuts.filter { it.top < height }
             val left = holes.filter { it.left < margin + gap }.maxOfOrNull { maxOf(margin, it.right + gap) } ?: margin
             val right = minOf(clock, holes.filter { it.left >= margin + gap }.minOfOrNull { it.left } ?: clock) - gap
-            val look = widths.indexOfFirst { left + it <= right }
-            return if (look < 0) null else BrandSpot(left, look)
+            return NameRoom(left, (right - left).coerceAtLeast(0))
         }
+    }
+}
+
+/** The size of the letters there, in pixels; [short]: without the second part. */
+internal data class NameFit(val short: Boolean, val size: Float) {
+    companion object {
+        /**
+         * The biggest size up to [most] that has the [room]; when it would be under [least], that of the short line; null:
+         * that one does not fit either. [whole] and [short]: how wide the longest of the lines is in the size of one pixel.
+         */
+        fun of(room: Int, whole: Float, short: Float, least: Float, most: Float): NameFit? =
+            listOf(whole, short).map { minOf(most, room / it) }.withIndex().firstOrNull { it.value >= least }?.let { NameFit(it.index == 1, it.value) }
     }
 }

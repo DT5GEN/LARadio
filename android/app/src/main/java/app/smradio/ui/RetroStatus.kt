@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -26,11 +27,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.layout.FirstBaseline
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -47,10 +47,12 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextGeometricTransform
+import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.offset
 import androidx.compose.ui.unit.sp
 import app.smradio.R
@@ -69,7 +71,8 @@ fun Modifier.topInset(): Modifier = this.windowInsetsPadding(WindowInsets.status
 /**
  * ...and the app draws its own line, in amber: the navigation, the network, the time, the battery, the percent. All of
  * them are exactly as high ([lineHigh]) and stand on one line. The digits are segments when those are on, else dots
- * like the signs. [look]: 0 with all of them, 1 without the percent, 2 without the navigation too.
+ * like the signs. [look]: 0 with all of them, 1 the same but closer together, 2 without the percent, 3 without the
+ * navigation too.
  */
 @Composable
 private fun RetroStatus(now: ClockAndBattery, look: Int, modifier: Modifier = Modifier) {
@@ -77,15 +80,15 @@ private fun RetroStatus(now: ClockAndBattery, look: Int, modifier: Modifier = Mo
     val high = lineHigh()
     val style = LocalSegments.current
     val digits = if (style == SegmentStyle.OFF) Sand else Color(style.argb)
-    val gap = with(LocalDensity.current) { (high * SIGN_GAP).roundToInt().toDp() }
+    val gap = with(LocalDensity.current) { (high * if (look < 1) SIGN_GAP else SIGN_GAP_LEAST).roundToInt().toDp() }
     Row(modifier.onTopLine(high), horizontalArrangement = Arrangement.spacedBy(gap)) {
-        if (phone.gps && look < 2) Sign(Glyph.SATELLITE, high, stringResource(R.string.board_gps_on))
+        if (phone.gps && look < 3) Sign(Glyph.SATELLITE, high, stringResource(R.string.board_gps_on))
         Sign(phone.net.glyph, high, stringResource(phone.net.label))
         Box(Modifier.testTag("clock-time").semantics { text = AnnotatedString(now.time) }) { LineDigits(now.time, high, digits, style) }
         phone.battery?.let { charge ->
             val name = stringResource(if (phone.charging) R.string.sign_battery_charging else R.string.sign_battery)
-            DotsHigh({ Glyph.battery(now.cells()) }, high, now.batteryColor, Modifier.semantics { contentDescription = name })
-            if (look < 1) {
+            DotsHigh({ Glyph.battery(now.cells()) }, high, now.batteryColor, Modifier.semantics { contentDescription = name }, tail = 1)
+            if (look < 2) {
                 val color = if (now.low) ErrorRed else digits
                 Row(Modifier.semantics { text = AnnotatedString("$charge%") }) {
                     if (style == SegmentStyle.OFF) LineDigits("$charge%", high, color, style)
@@ -105,7 +108,10 @@ private fun Sign(glyph: Glyph, high: Int, name: String) = DotsHigh({ glyph.rows 
 /** [text] exactly [high] pixels high and without the empty margins of the font, so the gaps around it are the visible ones. */
 @Composable
 private fun LineDigits(text: String, high: Int, color: Color, style: SegmentStyle) {
-    if (style == SegmentStyle.OFF) return DotsHigh({ DotDigits.rows(text) }, high, color)
+    // every digit by itself: then it is even on both sides
+    if (style == SegmentStyle.OFF) return Row(horizontalArrangement = Arrangement.spacedBy(with(LocalDensity.current) { (high / 9f).roundToInt().toDp() })) {
+        for (sign in DotDigits.signs(text)) DotsHigh({ sign }, high, color)
+    }
     val size = with(LocalDensity.current) { high.toFloat().toSp() }
     Box(
         Modifier.clearAndSetSemantics {}.layout { measurable, _ ->
@@ -116,9 +122,9 @@ private fun LineDigits(text: String, high: Int, color: Color, style: SegmentStyl
     ) { Segments(text, size, color, SegmentStyle.light(false), under = SegmentStyle.UNDER_LINE) }
 }
 
-/** The height of the line in pixels: nine whole dots, about 11 dp; with big letters of the system up to 1.3 of that. */
+/** The height of the line in pixels; with big letters of the system up to 1.3 of the usual one. Its nine rows of dots need not be whole pixels ([DotGrid]). */
 @Composable
-private fun lineHigh(): Int = with(LocalDensity.current) { (LINE_HIGH.toPx() * fontScale.coerceIn(0.85f, 1.3f) / 9).roundToInt().coerceAtLeast(1) * 9 }
+private fun lineHigh(): Int = with(LocalDensity.current) { (LINE_HIGH.toPx() * fontScale.coerceIn(0.85f, 1.3f)).roundToInt().coerceAtLeast(9) }
 
 /** Puts what is [high] pixels high on the first line of the screen, where the texts of the home screen stand too. */
 private fun Modifier.onTopLine(high: Int): Modifier = layout { measurable, limits ->
@@ -128,27 +134,42 @@ private fun Modifier.onTopLine(high: Int): Modifier = layout { measurable, limit
     layout(p.width, (letters * LINE_BOX).roundToInt().coerceAtLeast(base), mapOf(FirstBaseline to base)) { p.place(0, base - high) }
 }
 
-/** The name of the radio at the left of the line: its capitals are as high as the digits and stand on the same line. */
+/**
+ * What stands at the left of the line of the clock: the name of the radio inside, the city on the home screen. Both have
+ * the same letters: the biggest in which either of the two fits in the room there, but not higher than the digits. When
+ * there is too little of it, [short]; when that does not fit either, nothing.
+ */
 @Composable
-private fun Brand(look: Int, shown: Boolean) {
-    val high = lineHigh()
-    val size = with(LocalDensity.current) { (high / CAPITAL).toSp() }
-    val glow = if (CrtFx.level >= 1) Shadow(Sand.copy(alpha = 0.45f), Offset.Zero, 9f) else null
-    Text(
-        BRANDS[look], maxLines = 1, softWrap = false,
-        style = TextStyle(
-            color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = size, letterSpacing = 0.sp, shadow = glow,
-            // a little narrower than usual: all of it stands between the edge and the camera
-            textGeometricTransform = TextGeometricTransform(scaleX = BRAND_NARROW),
-        ),
-        // the title is on every screen already and the radio in the address leads home: it is not read aloud
-        modifier = Modifier.clearAndSetSemantics { if (shown) testTag = "brand" },
-    )
+internal fun TopName(text: String, short: String, modifier: Modifier = Modifier) {
+    val most = lineHigh() / CAPITAL
+    val font = LocalTextStyle.current.merge(TextStyle(color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, letterSpacing = NAME_AIR, platformStyle = PlatformTextStyle(includeFontPadding = false)))
+    val measurer = rememberTextMeasurer()
+    val lines = listOf(listOf(BRAND, T.TAGLINE), listOf(BRAND_SHORT, T.TAGLINE_SHORT))
+    val density = LocalDensity.current
+    val wide = remember(lines, font, density) {
+        lines.map { pair -> pair.maxOf { measurer.measure(it, font.copy(fontSize = with(density) { 100f.toSp() }), maxLines = 1, softWrap = false, density = density).size.width } / 100f }
+    }
+    SubcomposeLayout { limits ->
+        // the letters are laid out in whole pixels at the ends
+        val fit = NameFit.of(limits.maxWidth - 2, wide[0], wide[1], NAME_LEAST.toPx(), most) ?: return@SubcomposeLayout layout(0, 0) {}
+        val line = subcompose(fit) {
+            Text(if (fit.short) short else text, modifier, style = font.copy(fontSize = with(LocalDensity.current) { fit.size.toSp() }), maxLines = 1, softWrap = false)
+        }.first().measure(Constraints())
+        layout(line.width, line.height, mapOf(FirstBaseline to line[FirstBaseline])) { line.place(0, 0) }
+    }
 }
 
-/** The name alone, on a screen without the clock. */
+/** The name alone, on a screen without the clock; [side]: how far from the edges of the screen the line stands already. */
 @Composable
-internal fun BrandLine() = Brand(0, true)
+internal fun BrandLine(side: Dp) {
+    val cuts = cameraRects().map { HeaderFit.Cut(it.left, it.top, it.right, it.bottom) }
+    // the title is on every screen already: it is not read aloud
+    Layout({ TopName(BRAND, BRAND_SHORT, Modifier.clearAndSetSemantics { testTag = "brand" }) }) { names, limits ->
+        val room = NameRoom.of(CLOCK_SIDE.roundToPx(), CLOCK_GAP.roundToPx(), limits.maxWidth + (side * 2 - CLOCK_SIDE).roundToPx(), cuts, (CLOCK_TOP + LINE_HIGH * 2).roundToPx())
+        val name = names.first().measure(Constraints(maxWidth = room.width))
+        layout(limits.maxWidth, name.height) { name.place(room.left - side.roundToPx(), 0) }
+    }
+}
 
 /** How high a capital letter of the monospace font is, in its size. */
 private val CAPITAL: Float by lazy {
@@ -167,7 +188,9 @@ internal class ClockPlace {
 
     /** the name of the radio is at the left: every screen begins under the line */
     var brand by mutableStateOf(false)
-    var brandLook by mutableIntStateOf(0)
+
+    /** the room for it; the first line of the home screen stands there too */
+    var name by mutableStateOf<NameRoom?>(null)
 
     /** opens the board of the phone's state ([StatusBoard]) */
     var openBoard: () -> Unit = {}
@@ -196,7 +219,7 @@ internal fun WithClock(shown: Boolean, brand: Boolean = false, onBrand: () -> Un
     val cuts = cameraRects().map { HeaderFit.Cut(it.left, it.top, it.right, it.bottom) }
     val slots = listOf(
         content, { if (shown) Clocks(place) }, { if (shown && pressed) ClockPress { place.openBoard() } },
-        { if (shown && brand) for (look in BRANDS.indices) Brand(look, look == place.brandLook) },
+        { if (shown && brand) TopName(BRAND, BRAND_SHORT, Modifier.clearAndSetSemantics { testTag = "brand" }) },
         { if (shown && brand && pressed) Spacer(Modifier.clickable(interactionSource = null, indication = null, onClick = onBrand).clearAndSetSemantics { testTag = "brand-press" }) },
     )
     CompositionLocalProvider(LocalClockPlace provides place) {
@@ -210,9 +233,9 @@ internal fun WithClock(shown: Boolean, brand: Boolean = false, onBrand: () -> Un
             val clock = spot?.let { looks[it.look] }
             place.box = clock?.let { ClockBox(spot.left, limits.maxWidth - margin, top, top + it.height, it[FirstBaseline]) }
             if (spot != null) place.look = spot.look
-            val brands = names.map { it.measure(Constraints()) }
-            val at = if (clock == null || brands.isEmpty()) null else BrandSpot.place(margin, gap, spot.left, cuts, top + clock.height, brands.map { it.width })
-            place.brandLook = at?.look ?: -1
+            val room = clock?.let { NameRoom.of(margin, gap, spot.left, cuts, top + it.height) }
+            place.name = room
+            val name = room?.let { r -> names.firstOrNull()?.measure(Constraints(maxWidth = r.width)) }?.takeIf { it.width > 0 }
             val under = screen.map { it.measure(limits) }
             layout(limits.maxWidth, limits.maxHeight) {
                 under.forEach { it.place(0, 0) }
@@ -223,10 +246,9 @@ internal fun WithClock(shown: Boolean, brand: Boolean = false, onBrand: () -> Un
                     val left = spot.left - around
                     presses.forEach { it.measure(Constraints.fixed(limits.maxWidth - left, top + clock.height + around)).place(left, 0) }
                 }
-                if (clock != null && at != null) {
-                    val name = brands[at.look]
-                    name.place(at.left, top + clock[FirstBaseline] - name[FirstBaseline])
-                    namePress.forEach { it.measure(Constraints.fixed(minOf(at.left + name.width + around, spot.left - around), top + clock.height + around)).place(0, 0) }
+                if (clock != null && name != null) {
+                    name.place(room.left, top + clock[FirstBaseline] - name[FirstBaseline])
+                    namePress.forEach { it.measure(Constraints.fixed(minOf(room.left + name.width + around, spot.left - around), top + clock.height + around)).place(0, 0) }
                 }
             }
         }
@@ -264,18 +286,22 @@ internal val CLOCK_SIDE = 16.dp
 internal val CLOCK_TOP = 4.dp
 private val CLOCK_GAP = 4.dp
 private val CLOCK_AROUND = 8.dp
-private const val LOOKS = 3
+private const val LOOKS = 4
 
-private val BRANDS = listOf("SANTA MONICA RADIO", "SANTA MONICA")
-private const val BRAND_NARROW = 0.78f
+private const val BRAND = "SANTA MONICA RADIO"
+private const val BRAND_SHORT = "SANTA MONICA"
+private val NAME_LEAST = 9.sp
+/** a little air between the letters */
+private val NAME_AIR = 0.04.em
 
-private val LINE_HIGH = 11.dp
+private val LINE_HIGH = 11.4.dp
 /** the box of the line and its base in it are those of a usual text of this size: the home screen stands by them */
 private val LINE_TEXT = 13.sp
 private const val LINE_BOX = 1.85f
 private const val LINE_BASE = 1.27f
 /** in heights of the line: the gap between the signs, before the percent sign, and the empty side of a segment digit */
 private const val SIGN_GAP = 0.6f
+private const val SIGN_GAP_LEAST = 0.4f
 private const val PERCENT_GAP = 0.18f
 private const val SEGMENT_SIDE = 0.099f
 

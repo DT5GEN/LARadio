@@ -3,6 +3,7 @@ package app.smradio.ui
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -75,25 +76,35 @@ internal fun Dots(rows: () -> List<String>, height: Dp, color: Color, modifier: 
     DotsHigh(rows, with(LocalDensity.current) { (height.toPx() / n).roundToInt().coerceAtLeast(1) } * n, color, modifier)
 }
 
-/** [rows] of dots exactly [high] pixels high; every dot begins where the one before it ends. */
+/** [rows] of dots exactly [high] pixels high; every dot begins where the one before it ends. The last [tail] columns stand outside the even part. */
 @Composable
-internal fun DotsHigh(rows: () -> List<String>, high: Int, color: Color, modifier: Modifier = Modifier) {
+internal fun DotsHigh(rows: () -> List<String>, high: Int, color: Color, modifier: Modifier = Modifier, tail: Int = 0) {
     // not read here: on the charger only the drawing changes
     val first = Snapshot.withoutReadObservation { rows() }
-    val size = with(LocalDensity.current) { Modifier.size(edge(first[0].length, first.size, high).toDp(), high.toDp()) }
-    Spacer(modifier.then(size).drawBehind { dots(rows(), high, color) })
+    val across = remember(first[0].length, first.size, high, tail) { DotGrid.edges(first[0].length - tail, first.size, high, tail) }
+    val down = remember(first.size, high) { DotGrid.edges(first.size, first.size, high) }
+    val size = with(LocalDensity.current) { Modifier.size(across.last().toDp(), high.toDp()) }
+    Spacer(modifier.then(size).drawBehind { dots(rows(), across, down, color) })
 }
 
-/** Where the dot [i] begins when [rows] of them are [high] pixels. */
-private fun edge(i: Int, rows: Int, high: Int): Int = (i * high / rows.toFloat()).roundToInt()
+/** Where the dots begin when a whole number of pixels does not come out for each of them. */
+internal object DotGrid {
+    /** [n] dots and the end of the last one, when [rows] of them are [high] pixels: 3 and 4 pixels in turn, the same from both sides; then [tail] more dots. */
+    fun edges(n: Int, rows: Int, high: Int, tail: Int = 0): IntArray {
+        val dot = high / rows.toFloat()
+        // an even number of dots has its middle between two of them
+        val whole = if (n % 2 == 0) (n * dot / 2).roundToInt() * 2 else (n * dot).roundToInt()
+        fun at(i: Int) = (i * whole / n.toFloat()).roundToInt()
+        return IntArray(n + 1 + tail) { i -> if (i > n) whole + ((i - n) * dot).roundToInt() else if (i <= n / 2) at(i) else whole - at(n - i) }
+    }
+}
 
 /** The sign with its [name] for reading aloud. */
 @Composable
 internal fun GlyphIcon(glyph: Glyph, height: Dp, color: Color, name: String?, modifier: Modifier = Modifier) =
     Dots({ glyph.rows }, height, color, if (name == null) modifier else modifier.semantics { contentDescription = name })
 
-private fun DrawScope.dots(rows: List<String>, high: Int, color: Color) {
-    fun at(i: Int) = edge(i, rows.size, high).toFloat()
+private fun DrawScope.dots(rows: List<String>, across: IntArray, down: IntArray, color: Color) {
     val half = color.copy(alpha = 0.5f)
     val dim = color.copy(alpha = 0.25f)
     for ((y, row) in rows.withIndex()) {
@@ -103,7 +114,7 @@ private fun DrawScope.dots(rows: List<String>, high: Int, color: Color) {
             var end = x + 1
             while (end < row.length && row[end] == c) end++
             // a run of dots is one piece: no seams between them
-            if (c != '.') drawRect(if (c == '#') color else if (c == 'h') half else dim, Offset(at(x), at(y)), Size(at(end) - at(x), at(y + 1) - at(y)))
+            if (c != '.') drawRect(if (c == '#') color else if (c == 'h') half else dim, Offset(across[x].toFloat(), down[y].toFloat()), Size((across[end] - across[x]).toFloat(), (down[y + 1] - down[y]).toFloat()))
             x = end
         }
     }
@@ -121,9 +132,7 @@ internal object DotDigits {
         ".###. #...# #...# #...# .###. #...# #...# #...# .###.", ".###. #...# #...# #...# .#### ....# ....# #...# .###.",
     ).map { it.split(' ') }
 
-    /** [text] of digits (of any script), a colon and a percent sign; a dot of room between them. */
-    fun rows(text: String): List<String> {
-        val signs = text.mapNotNull { c -> if (c == ':') COLON else if (c == '%') PERCENT else c.digitToIntOrNull()?.let { DIGITS[it] } }
-        return List(PERCENT.size) { y -> signs.joinToString(".") { it[y] } }
-    }
+    /** The signs of [text]: digits (of any script), a colon and a percent sign. */
+    fun signs(text: String): List<List<String>> =
+        text.mapNotNull { c -> if (c == ':') COLON else if (c == '%') PERCENT else c.digitToIntOrNull()?.let { DIGITS[it] } }
 }

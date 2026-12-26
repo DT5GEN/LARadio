@@ -57,6 +57,8 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+private val RING_SIDE = 14.dp
+
 /** The ring: the time, what plays, and three buttons, the one that switches it off the biggest. */
 @Composable
 internal fun AlarmRingScreen(ring: AlarmRing, onSnooze: () -> Unit, onListen: () -> Unit, onStop: () -> Unit) {
@@ -75,7 +77,7 @@ internal fun AlarmRingScreen(ring: AlarmRing, onSnooze: () -> Unit, onListen: ()
     ) {
         Sounds(ring, time, Modifier.weight(1f).verticalScroll(rememberScrollState()))
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), Arrangement.spacedBy(10.dp)) { buttons() }
-    } else Column(Modifier.fillMaxSize().background(Bg).windowInsetsPadding(safe.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)).padding(start = 14.dp, end = 14.dp, bottom = 24.dp)) {
+    } else Column(Modifier.fillMaxSize().background(Bg).windowInsetsPadding(safe.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)).padding(start = RING_SIDE, end = RING_SIDE, bottom = 24.dp)) {
         Brand()
         // big letters on a small screen: the upper part scrolls, the buttons stay
         Box(Modifier.weight(1f).fillMaxWidth()) { Sounds(ring, time, Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(top = 72.dp)) }
@@ -104,7 +106,7 @@ private fun Sounds(ring: AlarmRing, time: String, modifier: Modifier) = Column(m
 private fun Brand() {
     val view = LocalView.current
     val free = Build.VERSION.SDK_INT >= 29 && view.rootWindowInsets?.displayCutout?.boundingRectTop.let { it == null || it.isEmpty || it.left > view.width * 0.4f }
-    Box(if (free) Modifier else Modifier.topInset()) { Box(Modifier.padding(top = CLOCK_TOP)) { BrandLine() } }
+    Box(if (free) Modifier else Modifier.topInset()) { Box(Modifier.padding(top = CLOCK_TOP)) { BrandLine(RING_SIDE) } }
 }
 
 @Composable

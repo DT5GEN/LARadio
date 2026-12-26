@@ -34,7 +34,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.FirstBaseline
-import androidx.compose.ui.layout.SubcomposeLayout
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -273,26 +274,17 @@ internal fun HomeHeader(
     }
 }
 
-/** The tagline beside the camera: with big letters of the system it takes a smaller size, then goes without "/ LIVE". */
+/** The city beside the camera, in the letters of the name of the radio on the other screens ([TopName]) and at its place. */
 @Composable
 private fun HomeTagline(modifier: Modifier) {
-    val looks = listOf(T.TAGLINE, T.TAGLINE_SHORT).flatMap { text -> TAGLINE_SIZES.map { text to it } }
-    val font = LocalTextStyle.current.merge(TextStyle(color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold))
-    val measurer = rememberTextMeasurer()
-    val cuts = cameraRects().map { HeaderFit.Cut(it.left, it.top, it.right, it.bottom) }
-    SubcomposeLayout(modifier) { limits ->
-        val sizes = looks.map { (text, size) -> measurer.measure(text, font.copy(fontSize = size), maxLines = 1, softWrap = false, density = this).size }
+    val place = LocalClockPlace.current
+    Layout({ TopName(T.TAGLINE, T.TAGLINE_SHORT, Modifier.testTag("tagline")) }, modifier) { names, limits ->
         val start = CLOCK_SIDE.roundToPx()
-        val at = Tagline.look(
-            sizes.map { it.width }, TAGLINE_SIZES.size, start, clock = start + limits.maxWidth, gap = 4.dp.roundToPx(), cuts = cuts,
-            height = CLOCK_TOP.roundToPx() + sizes[0].height,
-        )
-        val line = subcompose(at) { Text(looks[at].first, style = font.copy(fontSize = looks[at].second), maxLines = 1, softWrap = false) }.first().measure(limits.copy(minWidth = 0, minHeight = 0))
-        layout(limits.maxWidth, line.height, mapOf(FirstBaseline to line[FirstBaseline])) { line.placeRelative(0, 0) }
+        val room = place.name ?: NameRoom(start, limits.maxWidth)
+        val line = names.first().measure(Constraints(maxWidth = room.width))
+        layout(limits.maxWidth, line.height, if (line.height > 0) mapOf(FirstBaseline to line[FirstBaseline]) else emptyMap()) { line.place(room.left - start, 0) }
     }
 }
-
-private val TAGLINE_SIZES = listOf(12.sp, 11.sp, 10.sp, 9.sp)
 
 /** the band of the photos: the polaroids with the three-line title, or the collage with the title on top */
 private val ART_HEIGHT = 116.dp
