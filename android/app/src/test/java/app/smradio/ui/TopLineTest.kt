@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -30,6 +31,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.width
 import org.junit.After
@@ -209,25 +211,46 @@ class TopLineTest {
 
     // --- the unlit segments
 
-    @Test fun `the unlit eight lies exactly under the lit one, without the light of the theme`() {
+    /** how far the lit segments shine by themselves, in pixels */
+    private val REACH = 10
+
+    /** Rows of the picture where [xs] has light at all, and where it has lit segments; the colour of the light under them. */
+    private fun under(content: @androidx.compose.runtime.Composable () -> Unit): Triple<IntRange, IntRange, Int> {
         CrtFx.level = 1
         compose.setContent {
-            CompositionLocalProvider(LocalSegments provides SegmentStyle.AMBER) {
-                RetroTheme { Box(Modifier.fillMaxSize().background(Bg).testTag("all")) { SegmentNumber("188", 60.sp, Modifier.testTag("number")) {} } }
-            }
+            CompositionLocalProvider(LocalSegments provides SegmentStyle.AMBER) { RetroTheme { Box(Modifier.fillMaxSize().background(Bg)) { content() } } }
         }
         val p = picture()
-        val cell = (60 * dpi * 0.816f)
-        // left half of the first digit: "1" lights nothing there
-        val unlit = 0..(cell * 0.45f).toInt()
-        val lit = (cell * 2.2f).toInt()..(cell * 2.8f).toInt()
-        val rows = (0 until (90 * dpi).toInt())
         val back = Color(ThemePalette.current.bg)
-        val ghost = rows.filter { y -> unlit.count { x -> !near(p.getPixel(x, y), back, 9) } > 3 }
-        val bright = rows.filter { y -> lit.any { x -> p.getPixel(x, y).isNear(Color(SegmentStyle.AMBER.argb)) } }
-        assertTrue("${ghost.first()}..${ghost.last()} under ${bright.first()}..${bright.last()}", abs(ghost.first() - bright.first()) <= 2 && abs(ghost.last() - bright.last()) <= 2)
-        for (y in ghost) for (x in unlit) p.getPixel(x, y).let { c -> assertTrue("green at $x, $y", (c shr 8 and 255) <= (c shr 16 and 255) + 8) }
+        val xs = 0 until p.width / 2
+        val rows = 0 until (150 * dpi).toInt()
+        val any = rows.filter { y -> xs.count { x -> !near(p.getPixel(x, y), back, 9) } > 6 }
+        val lit = rows.filter { y -> xs.any { x -> p.getPixel(x, y).isNear(Color(SegmentStyle.AMBER.argb)) || p.getPixel(x, y).isNear(Sand) } }
+        val glow = xs.map { p.getPixel(it, lit.last() + REACH) }.maxBy { it shr 8 and 255 }
+        return Triple(any.first()..any.last(), lit.first()..lit.last(), glow)
     }
+
+    /** Meant so, the look of the app: the unlit segments hang under the lit ones and shine green, as if lit from below. */
+    private fun litFromBelow(content: @androidx.compose.runtime.Composable () -> Unit) {
+        val (any, lit, glow) = under(content)
+        assertTrue("the light $any under the digits $lit", any.last - lit.last > REACH + 3)
+        assertTrue("green: ${Integer.toHexString(glow)}", (glow shr 8 and 255) > (glow shr 16 and 255) + 8)
+    }
+
+    @Test fun `a frequency is lit from below in green`() = litFromBelow { SegmentNumber("188.8", 16.sp) {} }
+    @Test fun `the buffer and the timer too`() = litFromBelow { SegmentNumber("18:08", 11.sp) {} }
+    @Test fun `the drums and the ring too`() = litFromBelow { Segments("18", 38.sp, Sand, SegmentStyle.Light(ghost = 0.12f, glow = 0.45f)) }
+
+    @Test fun `the light under the clock is as low as it was at 12 sp, and is not cut off`() {
+        val (any, lit, _) = under { WithClockAlone() }
+        assertTrue("$any, the digits $lit", (any.last - lit.last) / (lit.last - lit.first + 1f) in 0.4f..0.75f)
+    }
+
+    @androidx.compose.runtime.Composable private fun WithClockAlone() =
+        CompositionLocalProvider(LocalPhoneState provides PhoneState(null, net = Net.NONE), LocalCameraRects provides emptyList()) {
+            // at the left half of the picture
+            Box(Modifier.width(150.dp)) { WithClock(shown = true) {} }
+        }
 
     private fun near(pixel: Int, c: Color, by: Int): Boolean = c.toArgb().let { a -> listOf(16, 8, 0).all { abs((pixel shr it and 255) - (a shr it and 255)) < by } }
 }
