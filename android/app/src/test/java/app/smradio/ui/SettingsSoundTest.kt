@@ -1,5 +1,6 @@
 package app.smradio.ui
 
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -81,6 +82,20 @@ class SettingsSoundTest {
             )
         }
         for (t in listOf("ТИШЕ", "ЧУЖОЙ ЗВУК")) assertTrue(t, compose.onAllNodesWithText(t, substring = true).fetchSemanticsNodes().isEmpty())
+    }
+
+    @Test fun `the board of the phone by the press on the clock is switched on there`() {
+        var board by mutableStateOf(false)
+        compose.setContent {
+            ProxyScreen(
+                config = ProxyConfig(), tests = emptyMap(), onMode = {}, onImport = { _, _ -> UiText.Raw("") }, onRemove = {}, onTest = {},
+                onTestAll = {}, lockedCount = 0, onRules = {}, aiCount = 0, onAi = {}, onBack = {}, board = HiddenSwitch(board) { board = it },
+            )
+        }
+        compose.onNodeWithTag("board-on").performScrollTo().performClick()
+        assertTrue(board)
+        compose.onNodeWithTag("board-off").performScrollTo().performClick()
+        assertTrue(!board)
     }
 
     @Test fun `the glass switch comes before the city and says in a line what it is`() {

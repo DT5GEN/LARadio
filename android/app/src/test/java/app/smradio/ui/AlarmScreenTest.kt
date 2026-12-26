@@ -13,6 +13,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -216,7 +217,7 @@ class AlarmScreenTest {
     @Test fun `the board has the line of the alarm`() {
         var opened = 0
         var time by mutableStateOf<String?>(null)
-        compose.setContent { Box(Modifier.fillMaxSize()) { WithClock(shown = true, alarm = BoardAlarm(time) { opened++ }) {} } }
+        compose.setContent { Box(Modifier.fillMaxSize()) { WithClock(shown = true, board = true, alarm = BoardAlarm(time) { opened++ }) {} } }
         compose.onNodeWithTag("clock-press").performClick()
         compose.onNodeWithText("выкл").assertIsDisplayed()
         compose.runOnIdle { time = "07:30" }
@@ -225,6 +226,17 @@ class AlarmScreenTest {
         compose.waitForIdle()
         assertEquals(1, opened)
         compose.onNodeWithTag("board-alarm").assertDoesNotExist()
+    }
+
+    @Test fun `the press on the clock opens the alarm, there is no board unless it is asked for`() {
+        var opened = 0
+        compose.setContent { Box(Modifier.fillMaxSize()) { WithClock(shown = true, alarm = BoardAlarm(null) { opened++ }) {} } }
+        compose.onNodeWithTag("clock-press").performClick()
+        compose.waitForIdle()
+        assertEquals(1, opened)
+        compose.onNodeWithTag("board-alarm").assertDoesNotExist()
+        compose.onNodeWithText("Wi-Fi", substring = true).assertDoesNotExist()
+        compose.onNodeWithContentDescription("Открыть будильник").assertExists()
     }
 
     @Test fun `the ring says what plays and has three buttons`() {

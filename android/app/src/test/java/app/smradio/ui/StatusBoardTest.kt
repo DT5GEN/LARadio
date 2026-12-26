@@ -49,7 +49,7 @@ class StatusBoardTest {
 
     private fun show(fontScale: Float = 1f, cut: IntRect = IntRect(183, 0, 201, 27)) = compose.setContent {
         CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale), LocalCameraRects provides listOf(cut), LocalPhoneState provides phone) {
-            Box(Modifier.fillMaxSize()) { WithClock(shown = true) {} }
+            Box(Modifier.fillMaxSize()) { WithClock(shown = true, board = true) {} }
         }
     }
 
