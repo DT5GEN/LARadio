@@ -1,26 +1,38 @@
 package app.smradio.ui
 
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.view.View
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import app.smradio.ai.AiConfig
+import app.smradio.alarm.Alarm
+import app.smradio.alarm.AlarmRing
+import app.smradio.alarm.AlarmTrouble
+import app.smradio.alarm.AlarmVolume
 import app.smradio.data.Catalog
 import app.smradio.data.Genre
 import app.smradio.data.Region
@@ -42,6 +54,7 @@ import app.smradio.skins.LoadedPhoto
 import app.smradio.text.UiText
 import app.smradio.weather.City
 import app.smradio.weather.TestWeather
+import java.io.File
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Rule
 import org.junit.Test
@@ -50,7 +63,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import java.io.File
 
 /**
  * The phone is turned there and back on every screen. On the way the window may have any size, none at all too, and
@@ -102,14 +114,18 @@ class TurningTest {
         size = PHONES.first()
         restoration.setContent {
             view = LocalView.current
-            Box(Modifier.requiredSize(size)) { if (framed) Framed(screen) else screen() }
+            // the screens that ask the phone itself how it lies are turned with the rest
+            val lies = Configuration(LocalConfiguration.current).apply { orientation = if (landscape) Configuration.ORIENTATION_LANDSCAPE else Configuration.ORIENTATION_PORTRAIT }
+            CompositionLocalProvider(LocalConfiguration provides lies, LocalCameraRects provides if (landscape) emptyList() else listOf(IntRect(183, 0, 201, 27)), LocalPhoneState provides PhoneState(87)) {
+                Box(Modifier.requiredSize(size)) { WithClock(shown = clockShown(landscape), brand = !landscape) { if (framed) Framed(screen) else screen() } }
+            }
         }
         frames(30)
         prepare()
         for (phone in PHONES) for (lying in listOf(true, false)) {
             val to = if (lying) DpSize(phone.height, phone.width) else phone
             // the new frame first gets the old size, no size, or a part of it
-            for (first in listOf(size, DpSize(0.dp, 0.dp), DpSize(to.width, 0.dp), DpSize(0.dp, to.height))) {
+            for (first in listOf(size, DpSize(0.dp, 0.dp), DpSize(1.dp, 1.dp), DpSize(to.width, 0.dp), DpSize(0.dp, to.height))) {
                 at("$first, landscape $lying") {
                     size = first
                     landscape = lying
@@ -223,6 +239,69 @@ class TurningTest {
             onGoLive = {}, onPrev = {}, onNext = {}, onExit = {}, landscape = landscape, rec = rec, onRec = {}, onRecs = {},
             weather = { WeatherCorner(weather, {}, {}, if (landscape) WeatherSize.FAR else WeatherSize.CAR) },
         )
+    }
+
+    private val path = ScreenPath({}, listOf(Crumb.Screen("Настройки") {}))
+    @Composable private fun Addressed(screen: @Composable () -> Unit) = CompositionLocalProvider(LocalScreenPath provides path, content = screen)
+
+    private fun globe(prepare: () -> Unit = {}) = turn(framed = false, prepare = prepare) {
+        GlobeScreen(
+            "it", landscape, mine = regions + Region("la", nameRu = "Лос-Анджелес"), work = CountryWork(emptyMap(), emptyMap(), UiText.Raw("Обновляю") to false, false, {}, { _, _, _, _, _ -> }, { _, _ -> }, {}),
+            onStar = { _, _ -> }, onBack = {}, onPick = {},
+        )
+    }
+
+    @Test fun `the globe`() = globe()
+
+    @Test fun `the globe with the search and the keyboard`() = globe { compose.onNode(hasSetTextAction()).performTextInput("ка"); keyboard(300) }
+
+    @Test fun `the globe with what is done with the stations`() = globe {
+        compose.onNodeWithContentDescription("Станции: обновить, добавить свою, импорт").performClick()
+        frames(5)
+        compose.onNodeWithText("ИМПОРТ ФАЙЛА").assertExists()
+    }
+
+    @Test fun `the globe with the question which favourite goes`() = globe {
+        compose.onNodeWithContentDescription("Добавить в избранные страны").performClick()
+        frames(5)
+        compose.onNodeWithText("Какую страну заменить?").assertExists()
+    }
+
+    @Composable private fun Stations(guest: String?, screen: @Composable (RegionView) -> Unit) {
+        val view = RegionView.of(catalog, listOf("ua", "ru"), "ua", guest)
+        CompositionLocalProvider(LocalScreenPath provides rememberCountryPath(catalog, view, if (guest == null) "pop" else null, {}, {}, { _, _ -> })) { screen(view) }
+    }
+
+    @Test fun `a genre`() = turn { Stations(null) { GenreScreen(catalog.genres[0], landscape, List(9) { station.copy(id = "$it") }, setOf("1"), "2", {}, { _, _ -> }, {}, {}) } }
+
+    @Test fun `a guest country`() = turn { Stations("fr") { GuestScreen(catalog, "fr", setOf("s"), null, landscape, {}, { _, _ -> }, {}, {}, CountrySyncState(), {}, {}) } }
+
+    private val alarm = Alarm(enabled = true, stationId = "s", stationName = "Хіт ФМ")
+
+    @Test fun `the alarm`() = turn(framed = false) {
+        Addressed {
+            AlarmScreen(alarm, alarm.copy(id = "again", due = 1), AlarmActions({}, { _, _ -> }, {}, {}, {}, {}, {}, {}, {}), stations = { _, _ -> }, troubles = { AlarmTrouble.entries }, volume = { AlarmVolume(1, 15) })
+        }
+    }
+
+    @Test fun `the alarm that rings`() = turn(framed = false) { AlarmRingScreen(AlarmRing(alarm, "KAZKA - Плакала"), {}, {}, {}) }
+
+    @Test fun `the time of a recording`() = turn { StartTimeOverlay(System.currentTimeMillis(), {}, {}) }
+
+    @Test fun `the old list of countries`() = turn {
+        Addressed { CountriesScreen(listOf("ua", "ru"), emptyMap(), emptyMap(), landscape, {}, {}, {}, {}, UiText.Raw("Обновляю") to false, false, { _, _, _, _, _ -> }, { _, _ -> }, {}) }
+    }
+
+    @Test fun `the pages of the settings`() = turn {
+        Addressed {
+            // each in the whole room of the screen
+            Box {
+                AiServicesScreen(AiConfig(), emptyMap(), { _, _, _, _, _, _ -> null }, {}, { _, _ -> }, {}, {}, {}, {}, {}, showRoutes = true)
+                DebugScreen(ScanState(), landscape, {}, {})
+                WeatherTestScreen(weather, {}, {}, {})
+                CountryRulesScreen(setOf("ua"), listOf("ua"), 0, { _, _ -> }, {})
+            }
+        }
     }
 
     @Test fun `home with a photo open`() {
