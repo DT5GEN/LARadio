@@ -205,7 +205,7 @@ fun AppRoot(
             textOpen = nav.carText, onText = navVm::showCarText,
             onExit = leaveCar,
             landscape = landscape,
-            rec = rec, onRec = vm::toggleRecord, onRecs = { open(Destination.CarRecordings) },
+            rec = rec, onRec = ticking(vm::toggleRecord), onRecs = { open(Destination.CarRecordings) },
             // landscape: big, under ▶, as on the landscape home screen
             weather = weatherOf(if (landscape) WeatherSize.FAR else WeatherSize.CAR),
         )

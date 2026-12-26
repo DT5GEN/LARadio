@@ -266,6 +266,7 @@ internal fun rememberCountryPath(catalog: Catalog, view: RegionView, genre: Stri
     var list by rememberTurnSaved("path.list") { false }
     var genres by rememberTurnSaved("path.genres") { false }
     var replace by rememberTurnSaved("path.replace") { false }
+    val tick = rememberChoiceTick()
     val current = view.current ?: return ScreenPath(onHome, emptyList())
     val guest = view.guest
     if (replace && guest != null) ReplaceDialog(view.tabs, nameOf(guest), onDismiss = { replace = false }) { replace = false; onAdd(guest.id, it) }
@@ -277,14 +278,14 @@ internal fun rememberCountryPath(catalog: Catalog, view: RegionView, genre: Stri
             Crumb.Country(current, nameOf(current), guest != null, list, open) {
                 if (list) CountryMenu(
                     CountryRow.of(catalog, view, genre), genreName, onDismiss = { list = false },
-                    onPick = { list = false; if (it != view.regionId) onCountry(it) },
+                    onPick = { tick(); list = false; if (it != view.regionId) onCountry(it) },
                     onAdd = { list = false; if (view.tabs.size < CountryTabs.MAX) onAdd(guest!!.id, null) else replace = true },
                     onOther = { list = false; onOther() },
                 )
             },
         ),
         choice = if (genre == null) null else TitleChoice(genres, { genres = true; DebugLog.i("UI", "адрес: список жанров") }) {
-            if (genres) GenreMenu(view.catalog, genre, onDismiss = { genres = false }) { genres = false; if (it != genre) onGenre(it) }
+            if (genres) GenreMenu(view.catalog, genre, onDismiss = { genres = false }) { tick(); genres = false; if (it != genre) onGenre(it) }
         },
     )
 }

@@ -53,10 +53,8 @@ import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -191,11 +189,10 @@ private class GlobeLead(
         places.getOrNull(goal)?.let(turn::aim)
     }
 
-    /** The row at the arrow of the drum. True: it was brought there by the listener. */
-    fun atArrow(n: Int): Boolean {
-        if (leads) return false
+    /** The row at the arrow of the drum. */
+    fun atArrow(n: Int) {
+        if (leads) return
         places.getOrNull(n)?.let { onChosen(n); turn.aim(it) }
-        return drum.isScrollInProgress
     }
 
     /** A press on a row beside brings it to the arrow; the globe follows the rows that pass. */
@@ -216,7 +213,6 @@ private class GlobeLead(
 /** The countries on the drum of the schedule, the chosen one at the arrow. */
 @Composable
 private fun CountryDrum(found: List<AllCountries.Entry>, at: Int, drum: LazyListState, lead: GlobeLead, modifier: Modifier, onPick: (Int) -> Unit) {
-    val haptic = LocalHapticFeedback.current
     val shape = RoundedCornerShape(16.dp)
     val row = GlobeFit.ROW.dp
     val round = Brush.verticalGradient(0f to Color.Black, 0.3f to lerp(Bg, Lit, 0.07f), 0.5f to lerp(Bg, Lit, 0.16f), 0.7f to lerp(Bg, Lit, 0.07f), 1f to Color.Black)
@@ -228,7 +224,7 @@ private fun CountryDrum(found: List<AllCountries.Entry>, at: Int, drum: LazyList
         Spacer(Modifier.fillMaxWidth().height(row).drawBehind { arrow() })
         Drum(
             found.size, at, row, wraps = false, state = drum, onRow = { if (it == at) onPick(it) else lead.bring(it) }, eye = 40f, look = { DrumMath.look(it, fade = 0.34f, shrink = 0f) },
-            onValue = { if (lead.atArrow(it)) haptic.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick) },
+            onValue = lead::atArrow,
             // with three rows its middle stays the middle
             modifier = Modifier.fillMaxWidth().requiredHeight(row * DrumMath.VISIBLE),
         ) { n, chosen ->

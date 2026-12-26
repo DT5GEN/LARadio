@@ -47,6 +47,21 @@ object DrumMath {
     fun rows(count: Int, wraps: Boolean): Int = if (wraps) count * LOOPS else count + 2 * PADS
 }
 
+/** When a drum clicks: at every row a finger or its fling brings by, but not so often that the clicks run together. */
+class DrumTicks(private val gapMs: Long = 30) {
+    private var row: Int? = null
+    private var last: Long? = null
+
+    /** [row] has come to the middle; the first one is where the drum was opened. */
+    fun pass(row: Int, byFinger: Boolean, now: Long): Boolean {
+        val moved = this.row.let { it != null && it != row }
+        this.row = row
+        if (!moved || !byFinger || last.let { it != null && now - it < gapMs }) return false
+        last = now
+        return true
+    }
+}
+
 /** The start of a scheduled recording from the three drums: the day, the hour, the minute (local time). */
 object StartTime {
     /** Midnight of the day of [ms]. */

@@ -337,6 +337,7 @@ internal fun GenreScreen(
 
 @Composable
 fun RegionTabs(regions: List<Region>, selectedId: String, onSelect: (String) -> Unit, modifier: Modifier = Modifier, textSize: TextUnit = 12.sp) {
+    val tick = rememberChoiceTick()
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         for (r in regions) {
             val on = r.id == selectedId
@@ -347,7 +348,7 @@ fun RegionTabs(regions: List<Region>, selectedId: String, onSelect: (String) -> 
                     .clip(shape)
                     .background(if (on) Lit else Panel2)
                     .border(BorderStroke(1.dp, if (on) Lit else Line), shape)
-                    .clickable { onSelect(r.id) }
+                    .clickable { tick(); onSelect(r.id) }
                     .padding(vertical = 11.dp),
                 contentAlignment = Alignment.Center,
             ) {
