@@ -249,11 +249,11 @@ internal fun WithClock(shown: Boolean, brand: Boolean = false, onBrand: () -> Un
                 val around = CLOCK_AROUND.roundToPx()
                 if (clock != null) {
                     val left = spot.left - around
-                    presses.forEach { it.measure(Constraints.fixed(limits.maxWidth - left, top + clock.height + around)).place(left, 0) }
+                    presses.forEach { it.measure(Constraints.fixed((limits.maxWidth - left).coerceAtLeast(0), top + clock.height + around)).place(left, 0) }
                 }
                 if (clock != null && name != null) {
                     name.place(room.left, top + clock[FirstBaseline] - name[FirstBaseline])
-                    namePress.forEach { it.measure(Constraints.fixed(minOf(room.left + name.width + around, spot.left - around), top + clock.height + around)).place(0, 0) }
+                    namePress.forEach { it.measure(Constraints.fixed(minOf(room.left + name.width + around, spot.left - around).coerceAtLeast(0), top + clock.height + around)).place(0, 0) }
                 }
             }
         }

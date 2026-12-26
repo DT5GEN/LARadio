@@ -198,12 +198,13 @@ private fun OnItsSide(fit: GlobeFit, search: @Composable () -> Unit, buttons: @C
         val gap = 10.dp.roundToPx()
         val between = 14.dp.roundToPx()
         val high = limits.maxHeight
-        val wide = (limits.maxWidth - between) / 2
+        // while the phone is turned the first frame may have no room at all
+        val wide = ((limits.maxWidth - between) / 2).coerceAtLeast(0)
         val free = limits.copy(minWidth = wide, maxWidth = wide, minHeight = 0)
         val field = parts[0].measure(free)
         val keys = parts[1].measure(free)
-        val rest = if (fit.beside) high else high - field.height - keys.height - 2 * gap
-        val rows = parts[2].measure(free.copy(maxHeight = rest.coerceAtLeast(0)))
+        val rest = if (fit.beside) high else (high - field.height - keys.height - 2 * gap).coerceAtLeast(0)
+        val rows = parts[2].measure(free.copy(maxHeight = rest))
         val ball = parts.getOrNull(3)?.measure(Constraints.fixed(wide, high))
         layout(limits.maxWidth, high) {
             val right = wide + between
