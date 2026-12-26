@@ -59,6 +59,8 @@ class LandscapeHomeTest {
 
     private var landscape by mutableStateOf(true)
     private var canBack by mutableStateOf(false)
+    /** null: asked from the phone */
+    private var phone: PhoneState? = null
 
     @Composable private fun Home(catalog: Catalog) = HomeScreen(
         catalog = catalog, regions = listOf(Region("ru", nameRu = "Россия"), Region("ua", nameRu = "Украина")), regionId = "ua", onRegion = {},
@@ -71,7 +73,7 @@ class LandscapeHomeTest {
     /** The whole landscape screen at the scale [AppRoot] gives it. */
     private fun showShell(weather: (@Composable () -> Unit)? = null) = compose.setContent {
         val d = LocalDensity.current
-        CompositionLocalProvider(LocalDensity provides Density(d.density * 0.85f, d.fontScale)) {
+        CompositionLocalProvider(LocalDensity provides Density(d.density * 0.85f, d.fontScale), LocalPhoneState provides phone) {
             LandscapeShell(
                 ui = PlayerUi(stationId = "s", stationName = "Хіт ФМ", info = UiText.Raw("32K · MP3")), eqOn = false, rec = RecState(), onRec = {}, canBack = canBack, onBack = {},
                 onToggle = {}, onGoLive = null, onPrev = {}, onNext = {}, onEq = {}, onSettings = {}, onCar = {}, onRecs = {}, onOfficial = {},
@@ -157,6 +159,7 @@ class LandscapeHomeTest {
     }
 
     @Test fun `with back the clock is smaller, stands over it and nothing moves`() {
+        phone = PhoneState(87)
         showShell()
         val rec = box("REC")
         val big = clock.getUnclippedBoundsInRoot()
@@ -169,8 +172,21 @@ class LandscapeHomeTest {
         assertTrue("back is not squeezed", back.height >= box("EQ").height - 0.5.dp)
         assertTrue("above back", c.bottom <= back.top && c.top >= 0.dp)
         assertTrue("readable: ${c.height}", c.height >= 18.dp && c.height < big.height)
-        near("in the middle of the panel", back.center, c.center)
-        compose.onNodeWithText("100%", substring = true).assertDoesNotExist()
+        // one line: the time, the battery, the percent, in the middle of the panel together
+        val battery = compose.onNodeWithTag("battery", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        assertTrue("after the time", battery.left >= c.right)
+        near("level", (c.top + c.bottom) / 2, (battery.top + battery.bottom) / 2)
+        assertTrue("lower than the digits", text("87%").height <= c.height)
+        near("in the middle of the panel", back.center, (c.left + battery.right) / 2)
+    }
+
+    @Test fun `the percent gives way first, then the battery, the time never`() {
+        fun fit(wide: Int) = ClockRowFit.of(wide.dp, time = 80.dp, battery = 30.dp, percent = 35.dp, gap = 10.dp, near = 5.dp)
+        assertEquals(ClockRowFit.PERCENT, fit(160))
+        assertEquals(ClockRowFit.BATTERY, fit(159))
+        assertEquals(ClockRowFit.BATTERY, fit(120))
+        assertEquals(ClockRowFit.TIME, fit(119))
+        assertEquals(ClockRowFit.TIME, fit(10))
     }
 
     @Config(qualifiers = "ru-w640dp-h360dp-land")
