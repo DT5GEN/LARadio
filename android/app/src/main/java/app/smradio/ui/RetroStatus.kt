@@ -113,7 +113,7 @@ private fun LineDigits(text: String, high: Int, color: Color, style: SegmentStyl
             val side = (high * SEGMENT_SIDE).roundToInt()
             layout(p.width - 2 * side, high) { p.place(-side, (high - p.height) / 2) }
         },
-    ) { Segments(text, size, color, SegmentStyle.light(false)) }
+    ) { Segments(text, size, color, SegmentStyle.light(false), under = SegmentStyle.UNDER_LINE) }
 }
 
 /** The height of the line in pixels: nine whole dots, about 11 dp; with big letters of the system up to 1.3 of that. */

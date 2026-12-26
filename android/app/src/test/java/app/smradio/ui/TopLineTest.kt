@@ -239,7 +239,7 @@ class TopLineTest {
 
     @Test fun `a frequency is lit from below in green`() = litFromBelow { SegmentNumber("188.8", 16.sp) {} }
     @Test fun `the buffer and the timer too`() = litFromBelow { SegmentNumber("18:08", 11.sp) {} }
-    @Test fun `the drums and the ring too`() = litFromBelow { Segments("18", 38.sp, Sand, SegmentStyle.Light(ghost = 0.12f, glow = 0.45f)) }
+    @Test fun `the drums and the ring too`() = litFromBelow { Segments("18", 38.sp, Sand, SegmentStyle.Light(ghost = 0.12f, glow = 0.45f), under = SegmentStyle.UNDER_BIG) }
 
     @Test fun `the light under the clock is as low as it was at 12 sp, and is not cut off`() {
         val (any, lit, _) = under { WithClockAlone() }

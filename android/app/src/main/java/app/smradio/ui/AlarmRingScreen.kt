@@ -88,7 +88,7 @@ private fun Sounds(ring: AlarmRing, time: String, modifier: Modifier) = Column(m
     BoxWithConstraints(Modifier.fillMaxWidth().padding(vertical = 14.dp), contentAlignment = Alignment.Center) {
         // 0.83 of the size for a digit and 0.2 for the colon; big letters of the system do not make the clock bigger
         val size = with(LocalDensity.current) { (maxWidth * 0.81f / 3.5f).toSp() }
-        Segments(time, size, Sand, SegmentStyle.Light(ghost = 0.12f, glow = 0.45f), Modifier.testTag("alarm-clock"))
+        Segments(time, size, Sand, SegmentStyle.Light(ghost = 0.12f, glow = 0.45f), Modifier.testTag("alarm-clock"), under = SegmentStyle.UNDER_BIG)
     }
     val radio = ring.phase == AlarmFlow.Phase.WAITING || ring.phase == AlarmFlow.Phase.RADIO
     val name = if (radio && ring.alarm.stationName.isNotEmpty()) ring.alarm.stationName

@@ -109,7 +109,7 @@ internal fun StartTimeOverlay(startMs: Long, onDone: (Long) -> Unit, onDismiss: 
 /** Two digits as on the frequency display: DSEG7 with the unlit "88" faintly behind. */
 @Composable
 private fun DrumDigits(value: Int, chosen: Boolean) =
-    Segments("%02d".format(value), DIGITS_SIZE, if (chosen) Sand else TextMain, SegmentStyle.Light(ghost = 0.08f, glow = 0f))
+    Segments("%02d".format(value), DIGITS_SIZE, if (chosen) Sand else TextMain, SegmentStyle.Light(ghost = 0.08f, glow = 0f), under = SegmentStyle.UNDER_BIG)
 
 @Composable
 private fun DialogButton(text: String, lit: Boolean, modifier: Modifier, onClick: () -> Unit) {

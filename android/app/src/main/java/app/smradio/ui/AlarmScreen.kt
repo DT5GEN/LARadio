@@ -143,7 +143,7 @@ private fun TimeDrum(count: Int, value: Int, name: String, modifier: Modifier, o
         Drum(
             count, value, DRUM_ROW, wraps = true, onValue = { if (it != value) onValue(it) }, Modifier.fillMaxWidth().requiredHeight(DRUM_ROW * DrumMath.VISIBLE),
             onStop = onStop, eye = 40f, look = { DrumMath.look(it, fade = 0.68f, shrink = 0.45f).copy(rotationX = 0f) },
-        ) { v, _ -> Segments("%02d".format(v), size, Sand, SegmentStyle.Light(ghost = 0.12f, glow = 0.45f)) }
+        ) { v, _ -> Segments("%02d".format(v), size, Sand, SegmentStyle.Light(ghost = 0.12f, glow = 0.45f), under = SegmentStyle.UNDER_BIG) }
     }
 }
 
