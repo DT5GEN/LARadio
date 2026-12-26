@@ -76,6 +76,7 @@ class AlarmBootReceiver : BroadcastReceiver() {
  * A ring that has begun is written down until it is switched off: when the process dies or the phone restarts, it goes on.
  * [Mark.crashed] is so when it did not come to its end: then the radio, the likely culprit, is not touched.
  */
+@android.annotation.SuppressLint("ApplySharedPref") // on the disk at once: the next step may be the crash
 class RingMark(context: Context) {
     private val prefs = context.createDeviceProtectedStorageContext().getSharedPreferences("alarm_ring", Context.MODE_PRIVATE)
 

@@ -109,6 +109,7 @@ internal class AlarmPlayer(context: Context, source: DataSource.Factory?, privat
 }
 
 /** The station: its addresses one after another until one of them sounds. */
+@OptIn(UnstableApi::class)
 internal class RadioVoice(context: Context, private val streams: List<String>, source: DataSource.Factory?, private val station: String, private val onTrack: (String?) -> Unit) {
     private val player = AlarmPlayer(context, source, "радио")
     private var at = 0

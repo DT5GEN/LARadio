@@ -71,10 +71,10 @@ internal fun AlarmRingScreen(ring: AlarmRing, onSnooze: () -> Unit, onListen: ()
     ) {
         Sounds(ring, time, Modifier.weight(1f).verticalScroll(rememberScrollState()))
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), Arrangement.spacedBy(10.dp)) { buttons() }
-    } else Column(Modifier.fillMaxSize().background(Bg).windowInsetsPadding(safe).padding(start = 14.dp, end = 14.dp, bottom = 14.dp)) {
+    } else Column(Modifier.fillMaxSize().background(Bg).windowInsetsPadding(safe).padding(start = 14.dp, end = 14.dp, bottom = 24.dp)) {
         Brand()
         // big letters on a small screen: the upper part scrolls, the buttons stay
-        Box(Modifier.weight(1f).fillMaxWidth()) { Sounds(ring, time, Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(top = 44.dp)) }
+        Box(Modifier.weight(1f).fillMaxWidth()) { Sounds(ring, time, Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(top = 72.dp)) }
         Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp)) { buttons() }
     }
 }
@@ -83,7 +83,7 @@ internal fun AlarmRingScreen(ring: AlarmRing, onSnooze: () -> Unit, onListen: ()
 private fun Sounds(ring: AlarmRing, time: String, modifier: Modifier) = Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
     BoxWithConstraints(Modifier.fillMaxWidth().padding(vertical = 14.dp), contentAlignment = Alignment.Center) {
         // 0.83 of the size for a digit and 0.2 for the colon; big letters of the system do not make the clock bigger
-        val size = with(LocalDensity.current) { (maxWidth * 0.75f / 3.5f).toSp() }
+        val size = with(LocalDensity.current) { (maxWidth * 0.81f / 3.5f).toSp() }
         Segments(time, size, Sand, SegmentStyle.Light(ghost = 0.12f, glow = 0.45f), Modifier.testTag("alarm-clock"))
     }
     val radio = ring.phase == AlarmFlow.Phase.WAITING || ring.phase == AlarmFlow.Phase.RADIO
