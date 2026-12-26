@@ -3,6 +3,7 @@ package app.smradio.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -28,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -49,7 +51,7 @@ private fun mask(url: String) = url.replace(Regex("//([^:@/]+):[^@/]*@"), "//$1:
  * embedded Xray core turns into local proxies.
  */
 @Composable
-fun ProxyScreen(
+internal fun ProxyScreen(
     config: ProxyConfig,
     tests: Map<Int, UiText>,
     onMode: (Int) -> Unit,
@@ -68,6 +70,8 @@ fun ProxyScreen(
     onBoost: (Boolean) -> Unit = {},
     palette: UiPalette = UiPalette.GREEN,
     onPalette: (UiPalette) -> Unit = {},
+    /** the press on the clock opens the board of the phone */
+    board: HiddenSwitch = HiddenSwitch(),
     onBack: () -> Unit,
 ) {
     // a plain remember: an address may hold a password, it must not go into the saved state
@@ -261,7 +265,18 @@ fun ProxyScreen(
             stringResource(R.string.screen_hint),
             color = Muted.copy(alpha = 0.8f), fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(top = 8.dp),
         )
+        Hidden(R.string.board_section, R.string.board_section_hint, "board", board)
         Spacer(Modifier.height(24.dp))
         }
     }
+}
+
+@Composable
+private fun Hidden(name: Int, hint: Int, tag: String, switch: HiddenSwitch) {
+    Text(stringResource(name), color = Muted, fontFamily = FontFamily.Monospace, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 18.dp, bottom = 8.dp))
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Box(Modifier.testTag("$tag-off")) { FilterChip(stringResource(R.string.settings_off), !switch.on, Lit) { switch.set(false) } }
+        Box(Modifier.testTag("$tag-on")) { FilterChip(stringResource(R.string.settings_on), switch.on, Lit) { switch.set(true) } }
+    }
+    Text(stringResource(hint), color = Muted.copy(alpha = 0.8f), fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(top = 8.dp))
 }

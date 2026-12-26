@@ -192,8 +192,11 @@ internal class ClockPlace {
     /** the room for it; the first line of the home screen stands there too */
     var name by mutableStateOf<NameRoom?>(null)
 
-    /** opens the board of the phone's state ([StatusBoard]) */
-    var openBoard: () -> Unit = {}
+    /** the press on the clock: opens the alarm, or the board of the phone's state ([StatusBoard]) when the hidden menu says so */
+    var press: () -> Unit = {}
+
+    /** what it does, for reading aloud */
+    var presses by mutableIntStateOf(R.string.alarm_open)
 }
 
 internal val LocalClockPlace = staticCompositionLocalOf { ClockPlace() }
@@ -207,18 +210,20 @@ internal fun brandShown(landscape: Boolean, nav: BackStack) = !landscape && nav.
 /**
  * The line of the clock over the [content]: one for all the screens, so it neither moves nor blinks when they change. It
  * is measured first and says where it stands ([LocalClockPlace]); the top lines leave that place free. [brand]: the name
- * of the radio is at the left, the press on it is [onBrand]. Not [pressed] in the car.
+ * of the radio is at the left, the press on it is [onBrand]. Not [pressed] in the car. The press on the clock opens the
+ * [alarm]; with [board] the board of the phone, where the alarm is a line.
  */
 @Composable
-internal fun WithClock(shown: Boolean, brand: Boolean = false, onBrand: () -> Unit = {}, pressed: Boolean = true, alarm: BoardAlarm? = null, content: @Composable () -> Unit) {
+internal fun WithClock(shown: Boolean, brand: Boolean = false, onBrand: () -> Unit = {}, pressed: Boolean = true, alarm: BoardAlarm? = null, board: Boolean = false, content: @Composable () -> Unit) {
     val place = remember { ClockPlace() }
-    var board by rememberTurnSaved("board") { false }
-    place.openBoard = { board = true; DebugLog.i("UI", "табло: открыто нажатием на часы") }
+    var open by rememberTurnSaved("board") { false }
+    place.press = { if (board) { open = true; DebugLog.i("UI", "табло: открыто нажатием на часы") } else alarm?.onOpen() }
+    place.presses = if (board) R.string.board_open else R.string.alarm_open
     place.brand = brand
-    if (board) StatusBoard(phoneState(), alarm?.let { a -> BoardAlarm(a.time) { board = false; a.onOpen() } }, onClose = { board = false })
+    if (board && open) StatusBoard(phoneState(), alarm?.let { a -> BoardAlarm(a.time) { open = false; a.onOpen() } }, onClose = { open = false })
     val cuts = cameraRects().map { HeaderFit.Cut(it.left, it.top, it.right, it.bottom) }
     val slots = listOf(
-        content, { if (shown) Clocks(place) }, { if (shown && pressed) ClockPress { place.openBoard() } },
+        content, { if (shown) Clocks(place) }, { if (shown && pressed) ClockPress(stringResource(place.presses)) { place.press() } },
         { if (shown && brand) TopName(BRAND, BRAND_SHORT, Modifier.clearAndSetSemantics { testTag = "brand" }) },
         { if (shown && brand && pressed) Spacer(Modifier.clickable(interactionSource = null, indication = null, onClick = onBrand).clearAndSetSemantics { testTag = "brand-press" }) },
     )
@@ -255,14 +260,13 @@ internal fun WithClock(shown: Boolean, brand: Boolean = false, onBrand: () -> Un
     }
 }
 
-/** The press on the clock opens the board; holding it does nothing. */
+/** The press on the clock; holding it does nothing. */
 @Composable
-private fun ClockPress(onPress: () -> Unit) {
-    val say = stringResource(R.string.board_open)
-    Spacer(Modifier.pressBoard(onPress).clearAndSetSemantics { testTag = "clock-press"; contentDescription = say; role = Role.Button; onClick(say) { onPress(); true } })
+private fun ClockPress(say: String, onPress: () -> Unit) {
+    Spacer(Modifier.pressClock(onPress).clearAndSetSemantics { testTag = "clock-press"; contentDescription = say; role = Role.Button; onClick(say) { onPress(); true } })
 }
 
-internal fun Modifier.pressBoard(onPress: () -> Unit): Modifier =
+internal fun Modifier.pressClock(onPress: () -> Unit): Modifier =
     combinedClickable(interactionSource = null, indication = null, hapticFeedbackEnabled = false, onLongClick = {}, onClick = onPress)
 
 /** The looks of the clock, of which one is placed; the others must not be read aloud either. */

@@ -31,6 +31,9 @@
     <string name="sign_mobile">Мобильная сеть</string>
     <string name="sign_battery">Батарея</string>
     <string name="sign_battery_charging">Батарея заряжается</string>
+    <string name="alarm_open">Открыть будильник</string>
+    <string name="board_section">ТАБЛО ТЕЛЕФОНА ПО НАЖАТИЮ НА ЧАСЫ</string>
+    <string name="board_section_hint">Сеть, навигация и заряд в окошке. Выключено — часы открывают будильник.</string>
     <string name="board_open">Сеть, навигация и заряд</string>
     <string name="board_wifi_on">Wi-Fi включён</string>
     <string name="board_wifi_off_mobile">Wi-Fi выключен, мобильная сеть</string>

@@ -75,6 +75,9 @@ internal class RootState(
     val back: () -> Unit = m.nav::back
 }
 
+/** A switch of the hidden menu. */
+internal class HiddenSwitch(val on: Boolean = false, val set: (Boolean) -> Unit = {})
+
 /** The experimental looks of the hidden menu. */
 internal data class HiddenLooks(
     val segments: SegmentStyle,
@@ -83,6 +86,7 @@ internal data class HiddenLooks(
     val onBoost: (Boolean) -> Unit,
     val palette: UiPalette,
     val onPalette: (UiPalette) -> Unit,
+    val board: HiddenSwitch,
 )
 
 /** What the radio does when another app plays sound. */
@@ -344,6 +348,7 @@ private fun ProxySection(s: RootState, looks: HiddenLooks) {
         onBoost = looks.onBoost,
         palette = looks.palette,
         onPalette = looks.onPalette,
+        board = looks.board,
         onBack = s.back,
     )
 }

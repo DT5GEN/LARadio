@@ -80,7 +80,7 @@ internal fun LandscapeShell(
                 // the clock, with or without "back", takes the room the buttons leave: nothing jumps when "back" comes;
                 // playback sits at the bottom, under the thumb
                 Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
-                    if (canBack) ClockWithBack(onBack) else BigClock(onPress = LocalClockPlace.current.openBoard)
+                    if (canBack) ClockWithBack(onBack) else BigClock(onPress = LocalClockPlace.current.press)
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     SideButton(if (rec.recording) "■ ${clock(rec.seconds)}" else if (rec.armed) T.WAITING else if (rec.backgroundHere) T.STOP_BACKGROUND else T.REC, onRec, active = rec.recording || rec.armed || rec.backgroundHere, danger = true)
@@ -136,14 +136,14 @@ internal fun LandscapeShell(
 internal fun BigClock(
     /** the highest the digits may be (the width may make them lower) */
     most: Dp = CLOCK_HEIGHT,
-    /** opens the board of the phone's state; none in the car */
+    /** opens the alarm; none in the car */
     onPress: (() -> Unit)? = null,
 ) {
     val now = clockAndBattery()
     BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         val wide = maxWidth
         val high = minOf(most, maxHeight - CLOCK_INFO_HEIGHT - 4.dp).coerceAtLeast(CLOCK_LEAST_HEIGHT)
-        Column(if (onPress == null) Modifier else Modifier.pressBoard(onPress), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(if (onPress == null) Modifier else Modifier.pressClock(onPress), horizontalAlignment = Alignment.CenterHorizontally) {
             ClockDigits(now, high, wide)
             Box(Modifier.padding(top = 4.dp).height(CLOCK_INFO_HEIGHT), contentAlignment = Alignment.Center) {
                 BatterySign(now, 16.dp, 8.dp, 17.sp)
@@ -159,7 +159,7 @@ internal fun BigClock(
 @Composable
 private fun ClockWithBack(onBack: () -> Unit) {
     val now = clockAndBattery()
-    val openBoard = LocalClockPlace.current.openBoard
+    val press = LocalClockPlace.current.press
     SubcomposeLayout(Modifier.fillMaxSize()) { room ->
         // the first frame after the phone is turned may come with no room at all
         if (!room.hasBoundedWidth || !room.hasBoundedHeight || room.maxWidth == 0 || room.maxHeight == 0) return@SubcomposeLayout layout(room.minWidth, room.minHeight) {}
@@ -171,7 +171,7 @@ private fun ClockWithBack(onBack: () -> Unit) {
         val isOver = over >= CLOCK_OVER_BACK_LEAST.roundToPx()
         val back = button.measure(if (isOver) loose else loose.copy(maxWidth = half))
         val high = minOf(back.height, if (isOver) over else room.maxHeight).toDp()
-        val digits = subcompose("clock") { Box(Modifier.pressBoard(openBoard)) { ClockDigits(now, high, (if (isOver) room.maxWidth else half).toDp()) } }.first().measure(loose)
+        val digits = subcompose("clock") { Box(Modifier.pressClock(press)) { ClockDigits(now, high, (if (isOver) room.maxWidth else half).toDp()) } }.first().measure(loose)
         layout(room.maxWidth, room.maxHeight) {
             back.place(0, room.maxHeight - back.height)
             if (isOver) digits.place((room.maxWidth - digits.width) / 2, (over - digits.height) / 2)

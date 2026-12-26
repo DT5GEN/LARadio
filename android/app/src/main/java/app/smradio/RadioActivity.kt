@@ -94,6 +94,7 @@ class RadioActivity : ComponentActivity() {
                 // the segment display style (experimental, hidden menu): numbers in the DSEG font
                 var segments by remember { mutableStateOf(displayPrefs.segments) }
                 var boost by remember { mutableStateOf(displayPrefs.boostOnCharge) }
+                var clockBoard by remember { mutableStateOf(displayPrefs.clockBoard) }
                 val palette = app.smradio.ui.ThemePalette.current
                 // another app's sound: pause or duck the radio; the service reads the same choice
                 val otherAudioChoice = remember { app.smradio.playback.SharedOtherAudio(this) }
@@ -110,8 +111,9 @@ class RadioActivity : ComponentActivity() {
                             // a window or a photo held open is in focus, the screen behind it is not
                             Box(Modifier.fillMaxSize().outOfFocus(backdrop.covered || header.viewing != null)) {
                                 val nav by navViewModel.stack.collectAsState()
+                                val openAlarm = { DebugLog.i("UI", "будильник: открыт с часов"); val alarm = app.smradio.ui.nav.Destination.Alarm; if (alarm in nav.entries) navViewModel.goTo(alarm) else navViewModel.open(alarm) }
                                 val turned = app.smradio.ui.isLandscape()
-                                app.smradio.ui.WithClock(app.smradio.ui.clockShown(turned), brand = app.smradio.ui.brandShown(turned, nav), onBrand = navViewModel::home, pressed = !nav.carScreen, alarm = app.smradio.ui.BoardAlarm(alarmViewModel.shownTime()) { DebugLog.i("UI", "табло: будильник"); navViewModel.open(app.smradio.ui.nav.Destination.Alarm) }) { AppRoot(viewModel, settingsViewModel, routingViewModel, recordingsViewModel, countriesViewModel, lyricsViewModel, savedLyricsViewModel, translationViewModel, listenViewModel, songNotesViewModel, aiServicesViewModel, weatherViewModel, navViewModel, diagnosticsViewModel, alarmViewModel,
+                                app.smradio.ui.WithClock(app.smradio.ui.clockShown(turned), brand = app.smradio.ui.brandShown(turned, nav), onBrand = navViewModel::home, pressed = !nav.carScreen, board = clockBoard, alarm = app.smradio.ui.BoardAlarm(alarmViewModel.shownTime(), openAlarm)) { AppRoot(viewModel, settingsViewModel, routingViewModel, recordingsViewModel, countriesViewModel, lyricsViewModel, savedLyricsViewModel, translationViewModel, listenViewModel, songNotesViewModel, aiServicesViewModel, weatherViewModel, navViewModel, diagnosticsViewModel, alarmViewModel,
                                     isVisible = { (application as App).container.visibility.visible.value },
                                     segments = segments,
                                     onSegments = {
@@ -131,6 +133,11 @@ class RadioActivity : ComponentActivity() {
                                         displayPrefs.boostOnCharge = it
                                         DebugLog.i("Settings", "ярче на зарядке: $it")
                                         screenKeeper.check()
+                                    },
+                                    board = app.smradio.ui.HiddenSwitch(clockBoard) {
+                                        clockBoard = it
+                                        displayPrefs.clockBoard = it
+                                        DebugLog.i("Settings", "табло по нажатию на часы: $it")
                                     },
                                     header = header,
                                     onHeaderSkin = headerSkinViewModel::setSkin,

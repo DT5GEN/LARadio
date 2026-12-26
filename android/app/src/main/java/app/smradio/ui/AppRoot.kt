@@ -41,7 +41,7 @@ import kotlinx.coroutines.delay
  * the panel in [PortraitFrame] and [LandscapeFrame].
  */
 @Composable
-fun AppRoot(
+internal fun AppRoot(
     vm: PlayerViewModel,
     settingsVm: SettingsViewModel,
     routingVm: RoutingViewModel,
@@ -70,6 +70,8 @@ fun AppRoot(
     /** the colour of the whole interface (hidden menu, experimental) */
     palette: UiPalette = UiPalette.GREEN,
     onPalette: (UiPalette) -> Unit = {},
+    /** the press on the clock opens the board of the phone (hidden menu) */
+    board: HiddenSwitch = HiddenSwitch(),
     /** what the radio does when another app plays sound */
     otherAudio: OtherAudio.Mode = OtherAudio.Mode.PAUSE,
     onOtherAudio: (OtherAudio.Mode) -> Unit = {},
@@ -227,7 +229,7 @@ fun AppRoot(
         CompositionLocalProvider(LocalScreenPath provides addressOf(nav.top, state)) { AlarmSection(state) }
         return
     }
-    val looks = HiddenLooks(segments, onSegments, boost, onBoost, palette, onPalette)
+    val looks = HiddenLooks(segments, onSegments, boost, onBoost, palette, onPalette, board)
     val sound = OtherAudioChoice(otherAudio, onOtherAudio, afterMusic, onAfterMusic)
     val iconChoice = AppIconChoice(icon, onIcon)
     val headerLook = HeaderLook(header, onHeaderSkin, onHeaderRotate, onHeaderPhoto)

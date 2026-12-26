@@ -40,7 +40,13 @@ class DisplayPrefs(context: Context) : HeaderSkinStore {
         get() = prefs.getBoolean(BOOST, false)
         set(v) = prefs.edit { putBoolean(BOOST, v) }
 
+    /** the press on the clock opens the board of the phone instead of the alarm (hidden menu) */
+    var clockBoard: Boolean
+        get() = prefs.getBoolean(CLOCK_BOARD, false)
+        set(v) = prefs.edit { putBoolean(CLOCK_BOARD, v) }
+
     private companion object {
+        const val CLOCK_BOARD = "clock_board"
         const val PALETTE = "palette"
         const val SEGMENTS = "segments"
         const val BOOST = "boost_on_charge"
