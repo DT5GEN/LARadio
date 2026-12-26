@@ -16,6 +16,7 @@ import androidx.media3.session.SessionResult
 import app.smradio.AppContainer
 import app.smradio.R
 import app.smradio.debug.DebugLog
+import app.smradio.ui.UiPalette
 import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
@@ -46,8 +47,8 @@ class PlaybackLibraryCallback(private val host: Host) : MediaLibrarySession.Call
         fun playableIds(): Set<String>
         /** REC / TXT in the notification and on the lock screen ([SessionButtonsController]); false: not ours */
         fun sessionButton(action: String): Boolean
-        /** the retro cover of a station for the notification and the lock screen ([RetroArtwork]) */
-        fun artworkOf(stationId: String): android.net.Uri?
+        /** the colours of the interface: the covers of what plays are drawn in them ([RetroArtwork]) */
+        fun palette(): UiPalette
     }
 
     private val repo get() = host.container.network.catalog
@@ -116,8 +117,8 @@ class PlaybackLibraryCallback(private val host: Host) : MediaLibrarySession.Call
         val station = repo.current.stations.find { it.id == mediaId }
         return Futures.immediateFuture(
             when {
-                recording != null -> LibraryResult.ofItem(recording.toMediaItem(), null)
-                station != null -> LibraryResult.ofItem(station.toMediaItem(null), null)
+                recording != null -> LibraryResult.ofItem(recording.toMediaItem(host.palette()), null)
+                station != null -> LibraryResult.ofItem(station.toMediaItem(null, host.palette()), null)
                 else -> LibraryResult.ofError(SessionError.ERROR_BAD_VALUE)
             }
         )
@@ -154,12 +155,8 @@ class PlaybackLibraryCallback(private val host: Host) : MediaLibrarySession.Call
         val r = PlayRequest.resolve(asks, repo.full.stations, host.container.recording.store.items.value, host.quality())
         for ((query, id) in r.voice) DebugLog.i("Library", "голосовой запрос «$query» → ${id?.let { host.nameOf(it) } ?: "ничего"}")
         if (r.dropped > 0) DebugLog.w("Library", "при подготовке списка отброшено ${r.dropped} из ${mediaItems.size} станций (нет в каталоге или без потока)")
-        return r.entries.map { e ->
-            when (e) {
-                is PlayRequest.Entry.Saved -> e.recording.toMediaItem()
-                is PlayRequest.Entry.Radio -> e.station.toMediaItem(e.url, host.artworkOf(e.station.id))
-            }
-        }.toMutableList()
+        val palette = host.palette()
+        return r.entries.map { it.toMediaItem(palette) }.toMutableList()
     }
 
     override fun onAddMediaItems(

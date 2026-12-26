@@ -32,19 +32,33 @@ object RetroArtwork {
     /** The cover address of a station; the palette is part of it, so a new colour draws a new cover. */
     fun uriOf(stationId: String, palette: UiPalette): Uri = "$SCHEME://station/${Uri.encode(stationId)}?p=${palette.name}".toUri()
 
+    /** ...and of a saved recording: the station it was recorded from gives its frequency, when it is known. */
+    fun uriOfRecording(stationId: String?, palette: UiPalette): Uri = "$SCHEME://$RECORDING/${Uri.encode(stationId.orEmpty())}?p=${palette.name}".toUri()
+
+    private const val RECORDING = "recording"
+
+    fun isRecording(uri: Uri): Boolean = uri.host == RECORDING
+
+    /** When the cover cannot be drawn: a plain plate in the colours of the interface, so the system does not paint its own. */
+    fun plain(palette: UiPalette): Bitmap = createBitmap(SIZE, SIZE).apply {
+        eraseColor(palette.bg.toInt())
+        val p = Paint().apply { color = palette.dim.toInt() }
+        for (y in 0 until SIZE step 4) Canvas(this).drawRect(0f, y.toFloat(), SIZE.toFloat(), y + 1f, p)
+    }
+
     /** 75 % of a colour: the bars lie under the system's white title */
     private fun dimmed(color: Int): Int {
         val r = (color shr 16 and 0xFF) * 3 / 4; val g = (color shr 8 and 0xFF) * 3 / 4; val b = (color and 0xFF) * 3 / 4
         return (0xFF shl 24) or (r shl 16) or (g shl 8) or b
     }
 
-    fun render(context: Context, station: Station?, palette: UiPalette, layout: ArtworkLayout = ArtworkLayout.of(android.os.Build.MANUFACTURER)): Bitmap {
+    fun render(context: Context, station: Station?, palette: UiPalette, layout: ArtworkLayout = ArtworkLayout.of(android.os.Build.MANUFACTURER), recorded: Boolean = false): Bitmap {
         val bmp = createBitmap(SIZE, SIZE)
         val c = Canvas(bmp)
         val bg = palette.bg.toInt(); val lit = palette.lit.toInt(); val dim = palette.dim.toInt()
         val sand = palette.sand.toInt(); val hot = palette.hot.toInt(); val line = palette.line.toInt()
         c.drawColor(bg)
-        val text = ArtworkText.of(station?.frequency)
+        val text = if (recorded) ArtworkText.ofRecording(station?.frequency, context.getString(R.string.cover_recording)) else ArtworkText.of(station?.frequency)
         val p = Paint(Paint.ANTI_ALIAS_FLAG)
         // Where things sit depends on the phone maker's player ([ArtworkLayout]): on Samsung the bars lie behind
         // the title (a little dimmer, the white text stays readable) and the bottom is left to the buttons; on stock
@@ -69,7 +83,7 @@ object RetroArtwork {
             }
         }
         p.clearShadowLayer()
-        // the frequency in segment digits, unlit "8"s behind, the band small beside it; "LIVE" for an internet station
+        // the frequency in segment digits, unlit "8"s behind, the band small beside it; a word for an internet station and for a recording
         val mono = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
         val right = layout.digitsRight; val left = layout.digitsLeft; val base = layout.digitsBase
         p.textAlign = Paint.Align.RIGHT
@@ -87,8 +101,9 @@ object RetroArtwork {
             c.drawText(digits, right, base, p)
         } else {
             p.typeface = mono; p.textSize = layout.digitsMaxSize * 0.85f; p.color = lit; p.setShadowLayer(12f, 0f, 0f, lit)
-            c.drawText("LIVE", right, base, p)
-            shownWidth = p.measureText("LIVE")
+            while (p.textSize > 24f && p.measureText(text.word) > right - left - 30) p.textSize -= 2f
+            c.drawText(text.word, right, base, p)
+            shownWidth = p.measureText(text.word)
         }
         p.typeface = mono; p.textSize = 17f; p.color = sand; p.setShadowLayer(6f, 0f, 0f, sand)
         c.drawText(text.band, right - shownWidth - 8, base, p)
@@ -111,7 +126,7 @@ object RetroArtwork {
 
 /**
  * The session's bitmap loader: our covers ([RetroArtwork.SCHEME]) are drawn on a background thread, anything else
- * (a recording's art, if it ever has one) goes to the standard loader.
+ * goes to the standard loader.
  */
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 class RetroArtworkLoader(
@@ -129,10 +144,10 @@ class RetroArtworkLoader(
             val id = uri.lastPathSegment.orEmpty()
             val palette = UiPalette.of(uri.getQueryParameter("p"))
             try {
-                RetroArtwork.render(context, station(id), palette)
-            } catch (e: Exception) {
-                DebugLog.w("Service", "обложка не нарисовалась: $id · ${e.message}")
-                throw e
+                RetroArtwork.render(context, station(id), palette, recorded = RetroArtwork.isRecording(uri))
+            } catch (e: Throwable) {
+                DebugLog.w("Service", "обложка не нарисовалась, простая плашка: $id · ${e.message}")
+                RetroArtwork.plain(palette)
             }
         }
     }

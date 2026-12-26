@@ -6,6 +6,13 @@ import org.junit.Test
 
 /** What the player's cover shows in segment digits: the frequency and its band, or "LIVE" for an internet station. */
 class ArtworkTextTest {
+    @Test fun `a recording says so beside the frequency of its station, or alone`() {
+        assertEquals(ArtworkText("92.3", "ЗАПИСЬ", "ЗАПИСЬ"), ArtworkText.ofRecording("92.3 FM", "ЗАПИСЬ"))
+        assertEquals(ArtworkText(null, "", "ЗАПИСЬ"), ArtworkText.ofRecording("WEB", "ЗАПИСЬ"))
+        assertEquals(ArtworkText(null, "", "ЗАПИСЬ"), ArtworkText.ofRecording(null, "ЗАПИСЬ"))
+        assertEquals("LIVE", ArtworkText.of(null).word)
+    }
+
     @Test fun `an FM frequency splits into digits and band`() =
         assertEquals(ArtworkText("92.3", "FM"), ArtworkText.of("92.3 FM"))
 

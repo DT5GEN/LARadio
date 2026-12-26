@@ -400,7 +400,7 @@ class PlaybackService : MediaLibraryService() {
         override fun resetStationState(id: String?) = this@PlaybackService.resetStationState(id)
         override fun playableIds(): Set<String> = this@PlaybackService.playableIds()
         override fun sessionButton(action: String): Boolean = sessionButtons.handle(action)
-        override fun artworkOf(stationId: String): android.net.Uri = RetroArtwork.uriOf(stationId, palette())
+        override fun palette() = this@PlaybackService.palette()
     }
 
     /** REC and TXT beside play/pause in the notification and on the lock screen (D-141). */
@@ -591,7 +591,7 @@ class PlaybackService : MediaLibraryService() {
         DebugLog.i("Player", "открываю поток: ${station.id} «${station.name}» ${stream.format} ${stream.bitrate ?: "?"}K → ${stream.url}")
         player.stop()
         if (currentUrl() != stream.url) {
-            player.replaceMediaItem(player.currentMediaItemIndex, station.toMediaItem(stream.url, RetroArtwork.uriOf(station.id, palette())))
+            player.replaceMediaItem(player.currentMediaItemIndex, station.toMediaItem(stream.url, palette()))
         }
         player.prepare()
         player.play()

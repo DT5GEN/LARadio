@@ -2,10 +2,18 @@ package app.smradio.playback
 
 /**
  * What the player's cover shows (D-143): the frequency in segment digits and its band, or "LIVE" with "WEB" for an
- * internet station, plus a still of the equaliser bars that looks the same for a station every time.
+ * internet station and the word of a recording for a saved song, plus a still of the equaliser bars that looks the same for a station every time.
  */
-data class ArtworkText(val digits: String?, val band: String) {
+data class ArtworkText(val digits: String?, val band: String, /** instead of the [digits] when there are none */ val word: String = LIVE) {
     companion object {
+        const val LIVE = "LIVE"
+
+        /** A saved recording: [word] beside the frequency of its station, or alone when that is not known. */
+        fun ofRecording(frequency: String?, word: String): ArtworkText {
+            val digits = of(frequency).digits
+            return ArtworkText(digits, if (digits == null) "" else word, word)
+        }
+
         private val NUMBER = Regex("""(\d{2,4}(?:[.,]\d)?)""")
 
         fun of(frequency: String?): ArtworkText {
