@@ -117,7 +117,7 @@ internal fun ProxyScreen(
             Column(Modifier.fillMaxWidth().padding(bottom = 8.dp).clip(RoundedCornerShape(12.dp)).background(Panel2).padding(12.dp)) {
                 Text("${i + 1}. ${p.name}", color = TextMain, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                 if (core) {
-                    Text(XrayLinks.label(p.url), color = Sand, fontFamily = FontFamily.Monospace, fontSize = 12.sp)
+                    Text(XrayLinks.label(p.url, stringResource(R.string.proxy_no_tls)), color = Sand, fontFamily = FontFamily.Monospace, fontSize = 12.sp)
                     Text(XrayLinks.target(p.url), color = Muted, fontFamily = FontFamily.Monospace, fontSize = 12.sp)
                 } else {
                     Text(mask(p.url), color = Sand, fontFamily = FontFamily.Monospace, fontSize = 12.sp)
@@ -136,7 +136,7 @@ internal fun ProxyScreen(
                 title = { Text(stringResource(R.string.proxy_remove_title), color = TextMain) },
                 text = {
                     Text(
-                        stringResource(R.string.proxy_remove_text, "${i + 1}. ${p.name}", if (XrayLinks.isLink(p.url)) XrayLinks.label(p.url) else mask(p.url)),
+                        stringResource(R.string.proxy_remove_text, "${i + 1}. ${p.name}", if (XrayLinks.isLink(p.url)) XrayLinks.label(p.url, stringResource(R.string.proxy_no_tls)) else mask(p.url)),
                         color = Muted,
                     )
                 },

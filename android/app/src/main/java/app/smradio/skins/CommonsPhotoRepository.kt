@@ -44,8 +44,11 @@ class CommonsPhotoRepository(
     private fun saved(): PhotoPool = pool ?: run {
         // the list of fifteen photos of the versions before D-168
         File(folder, "photos.json").delete()
-        (if (poolFile.isFile) PhotoPool.decode(poolFile.readText()).only(keys) else PhotoPool()).also { pool = it }
+        (if (poolFile.isFile) PhotoPool.decode(poolFile.readText()).only(keys).named(::captionOf) else PhotoPool()).also { pool = it }
     }
+
+    private fun captionOf(key: String, title: String): String? =
+        if (key == PICKS) LaPhotos.picks.firstOrNull { it.fileTitle == title }?.caption else LaPlaces.all.firstOrNull { it.key == key }?.caption
 
     /** Asks for the places [due] one by one; a refusal or no network ends it, the rest are asked next time. */
     private fun ask(due: List<String>, saved: PhotoPool, liked: Set<String>): PhotoPool {

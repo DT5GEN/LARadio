@@ -1,5 +1,8 @@
 package app.smradio.ui
 
+import androidx.compose.ui.res.pluralStringResource
+import app.smradio.text.regionName
+import app.smradio.text.genreName
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -317,7 +320,7 @@ fun RegionTabs(regions: List<Region>, selectedId: String, onSelect: (String) -> 
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (la) CaliforniaFlag()
                     Text(
-                        if (la) T.LOS_ANGELES else "${r.flag} ${r.nameRu.ifEmpty { r.name }}",
+                        if (la) T.LOS_ANGELES else "${r.flag} ${regionName(r)}",
                         color = if (on) Bg else TextMain, fontWeight = FontWeight.Bold, fontSize = textSize, maxLines = 1, overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(start = if (la) 6.dp else 4.dp, end = 4.dp),
                     )
@@ -416,10 +419,10 @@ internal fun GenreTile(genre: Genre, count: Int, modifier: Modifier, centered: B
             horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start,
         ) {
             Text(
-                genre.nameRu, color = TextMain, fontWeight = FontWeight.Bold, fontSize = 16.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                genreName(genre), color = TextMain, fontWeight = FontWeight.Bold, fontSize = 16.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
                 textAlign = if (centered) TextAlign.Center else null,
             )
-            Text("$count ${T.STATIONS_SUFFIX}", color = Muted, fontFamily = FontFamily.Monospace, fontSize = 12.sp)
+            Text(pluralStringResource(R.plurals.stations_count, count, count), color = Muted, fontFamily = FontFamily.Monospace, fontSize = 12.sp)
         }
     }
 }

@@ -1,5 +1,7 @@
 package app.smradio.ui
 
+import app.smradio.text.regionName
+import app.smradio.text.genreName
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
@@ -212,7 +214,7 @@ private fun mark(open: Boolean) = if (open) "▴" else "▾"
 
 /** as on the tabs of the home screen */
 @Composable
-private fun nameOf(r: Region): String = if (r.id == "la") T.LOS_ANGELES else r.nameRu.ifEmpty { r.name }
+private fun nameOf(r: Region): String = regionName(r)
 
 @Composable
 private fun Flag(region: Region, style: TextStyle) {
@@ -241,7 +243,7 @@ internal fun rememberCountryPath(catalog: Catalog, view: RegionView, genre: Stri
     val current = view.current ?: return ScreenPath(onHome, emptyList())
     val guest = view.guest
     if (replace && guest != null) ReplaceDialog(view.tabs, nameOf(guest), onDismiss = { replace = false }) { replace = false; onAdd(guest.id, it) }
-    val genreName = catalog.genres.find { it.id == genre }?.nameRu?.lowercase()
+    val genreName = catalog.genres.find { it.id == genre }?.let { genreName(it) }?.lowercase()
     val open = { list = true; DebugLog.i("UI", "адрес: список стран") }
     return ScreenPath(
         onHome,

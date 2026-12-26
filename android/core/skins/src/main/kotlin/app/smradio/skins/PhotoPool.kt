@@ -36,6 +36,10 @@ data class PhotoPool(val places: List<PlacePhotos> = emptyList()) {
     /** Without the places that left the app's list. */
     fun only(keys: Collection<String>): PhotoPool = PhotoPool(places.filter { it.key in keys })
 
+    /** The captions as [captionOf] gives them now by the place and the title: a list kept by an older version had its own. */
+    fun named(captionOf: (String, String) -> String?): PhotoPool =
+        PhotoPool(places.map { place -> place.copy(photos = place.photos.map { it.copy(caption = captionOf(place.key, it.title) ?: it.caption) }) })
+
     fun encode(): String = JsonArray(places.map { place ->
         JsonObject(mapOf(
             "key" to JsonPrimitive(place.key), "askedAt" to JsonPrimitive(place.askedAtMs),

@@ -109,7 +109,7 @@ fun AiServicesScreen(
             config.profiles.forEachIndexed { i, p ->
                 Column(Modifier.fillMaxWidth().padding(bottom = 8.dp).clip(RoundedCornerShape(12.dp)).background(Panel2).padding(12.dp)) {
                     Text("${i + 1}. ${p.name}", color = TextMain, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                    Text(AiKinds.of(p.kind).label + " · " + maskKey(p.apiKey), color = Sand, fontFamily = FontFamily.Monospace, fontSize = 12.sp)
+                    Text(kindName(AiKinds.of(p.kind)) + " · " + maskKey(p.apiKey), color = Sand, fontFamily = FontFamily.Monospace, fontSize = 12.sp)
                     Text(stringResource(R.string.ai_models, p.model, p.deep), color = Muted, fontFamily = FontFamily.Monospace, fontSize = 12.sp)
                     tests[p.id]?.asString()?.let {
                         Text(it, color = if (it.startsWith("✗")) ErrorRed else Lit, fontFamily = FontFamily.Monospace, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
@@ -149,7 +149,7 @@ fun AiServicesScreen(
             Spacer(Modifier.height(12.dp))
             Text(stringResource(R.string.ai_section_add), color = Muted, fontFamily = FontFamily.Monospace, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 8.dp))
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                for (x in AiKinds.ALL) FilterChip(x.label, x.id == kind, Lit) { kind = x.id; report = null; added = false }
+                for (x in AiKinds.ALL) FilterChip(kindName(x), x.id == kind, Lit) { kind = x.id; report = null; added = false }
             }
             Text(
                 when (kind) {
@@ -171,7 +171,7 @@ fun AiServicesScreen(
                 stringResource(R.string.ai_paste_key), color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 12.sp,
                 modifier = Modifier.padding(top = 4.dp).clip(RoundedCornerShape(8.dp)).clickable { key.setTextAndPlaceCursorAtEnd(clipboard.getText()?.text?.trim().orEmpty()); report = null }.padding(8.dp),
             )
-            RetroField(name, stringResource(R.string.ai_name), Modifier.fillMaxWidth(), k.label)
+            RetroField(name, stringResource(R.string.ai_name), Modifier.fillMaxWidth(), kindName(k))
             Spacer(Modifier.height(8.dp))
             RetroField(model, stringResource(R.string.ai_model), Modifier.fillMaxWidth(), k.model)
             Spacer(Modifier.height(8.dp))
@@ -195,3 +195,7 @@ fun AiServicesScreen(
         }
     }
 }
+
+/** The services are called as they call themselves, the last one is any other with the same protocol. */
+@Composable
+private fun kindName(k: AiKinds.Kind): String = if (k.id == AiKinds.OPENAI) stringResource(R.string.ai_kind_openai) else k.label

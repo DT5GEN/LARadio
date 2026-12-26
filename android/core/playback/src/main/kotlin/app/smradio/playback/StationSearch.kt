@@ -3,38 +3,40 @@ package app.smradio.playback
 import app.smradio.data.Station
 
 /**
- * Finding a station from a spoken or typed request ("play Power 106", "включи REAL 92.3", "106.7", "rock"): the
+ * Finding a station from a spoken or typed request ("play Power 106", "106.7", "rock"): the
  * voice assistant, Android Auto and other media apps pass the words, not an id. Plain Kotlin.
  * Name, call sign and frequency count most; genre and description less; stations without a stream are skipped.
  */
 object StationSearch {
-    /** words that only say "play something" */
-    private val FILLER = setOf(
-        "play", "listen", "to", "the", "radio", "station", "on", "fm", "am", "please",
-        "включи", "включить", "поставь", "играй", "слушать", "радио", "радиостанцию", "станцию", "пожалуйста",
-    )
+    /** [filler]: words that only say "play something"; [genres]: how each genre is called, in every language of the app */
+    class Words(filler: Set<String> = emptySet(), genres: Map<String, List<String>> = emptyMap()) {
+        internal val filler = FILLER + filler.map { it.lowercase() }
+        internal val genres = genres.mapValues { (_, names) -> names.flatMap(::words) }
+    }
+
+    private val FILLER = setOf("play", "listen", "to", "the", "radio", "station", "on", "fm", "am", "please")
 
     private fun words(s: String): List<String> =
         s.lowercase().replace(Regex("[^\\p{L}\\p{N}.]+"), " ").trim().split(' ').filter { it.isNotEmpty() && it != "." }
 
-    fun best(query: String, stations: List<Station>): Station? {
-        val asked = words(query).filter { it !in FILLER }
+    fun best(query: String, stations: List<Station>, known: Words = Words()): Station? {
+        val asked = words(query).filter { it !in known.filler }
         if (asked.isEmpty()) return null
         var top: Station? = null
         var topScore = 0
         for (s in stations) {
             if (!s.playable) continue
-            val score = score(asked, s)
+            val score = score(asked, s, known)
             if (score > topScore) { top = s; topScore = score }
         }
         return top
     }
 
-    private fun score(asked: List<String>, s: Station): Int {
+    private fun score(asked: List<String>, s: Station, known: Words): Int {
         val name = words(s.name)
-        val freq = words(s.frequency).filter { it !in FILLER }
+        val freq = words(s.frequency).filter { it !in known.filler }
         val call = s.callsign?.lowercase()
-        val other = words(listOfNotNull(s.description, s.city).joinToString(" ")) + s.genres.flatMap { words(it) }
+        val other = words(listOfNotNull(s.description, s.city).joinToString(" ")) + s.genres.flatMap { words(it) + known.genres[it].orEmpty() }
         var score = 0
         if (asked == name) score += 100
         for (w in asked) {

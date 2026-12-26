@@ -2,86 +2,86 @@
 <!-- Texts of the hidden screens (Settings → seven taps on the version line). Not used by public screens. -->
 <resources>
     <!-- Country rules (hidden) -->
-    <string name="rules_title">Правила для стран</string>
-    <string name="rules_intro">Горящий щит с замком: все станции этой страны открываются ТОЛЬКО через VPN-профили. Напрямую приложение даже не пытается, какой бы режим ни стоял в «Маршрутизации». Если профилей нет или они не отвечают, станция не играет.</string>
-    <string name="rules_no_profiles">Профилей VPN пока нет — станции стран с замком не будут играть. Добавьте профили: «Настройки» → семь нажатий на строку версии.</string>
+    <string name="rules_title">Country rules</string>
+    <string name="rules_intro">A lit shield with a lock: all the stations of this country are opened ONLY through VPN profiles. The app does not even try directly, whatever the mode in “Routing”. If there are no profiles or they do not answer, the station does not play.</string>
+    <string name="rules_no_profiles">There are no VPN profiles yet: the stations of locked countries will not play. Add profiles: Settings → seven taps on the version line.</string>
 
     <!-- Routing (hidden) -->
-    <string name="proxy_clipboard_empty">✗ Буфер обмена пуст. Скопируйте ссылки в V2RayTun (или другом клиенте) и вернитесь сюда.</string>
-    <string name="proxy_link_missing">✗ Вставьте ссылку.</string>
-    <string name="proxy_title">Маршрутизация</string>
-    <string name="proxy_intro">Для станций, которые блокирует провайдер или страна. Приложение открывает станцию напрямую, а если не вышло, пробует профили из списка по порядку и запоминает, какой путь сработал. Встроенное ядро Xray понимает ссылки vless://, vmess://, trojan://, ss:// — отдельный VPN-клиент не нужен.</string>
-    <string name="proxy_section_mode">РЕЖИМ</string>
-    <string name="proxy_mode_off">ВЫКЛ</string>
-    <string name="proxy_mode_auto">АВТО</string>
-    <string name="proxy_mode_always">ВСЕГДА</string>
-    <string name="proxy_mode_off_hint">Прокси не используются.</string>
-    <string name="proxy_mode_auto_hint">Сначала напрямую (4 с), затем через профили.</string>
-    <string name="proxy_mode_always_hint">Всё идёт через профили; прямое подключение не пробуется.</string>
-    <string name="proxy_mode_empty_hint">\nСписок пуст — добавьте профили ниже, иначе режим не действует.</string>
-    <string name="proxy_section_profiles">ПРОФИЛИ</string>
-    <string name="proxy_test_all">ПРОВЕРИТЬ ВСЕ</string>
-    <string name="proxy_none">Пока нет ни одного.</string>
-    <string name="proxy_test">ПРОВЕРИТЬ</string>
-    <string name="proxy_remove">УДАЛИТЬ</string>
-    <string name="proxy_add">ДОБАВИТЬ</string>
-    <string name="proxy_paste">ВСТАВИТЬ ИЗ БУФЕРА</string>
-    <string name="proxy_paste_hint">Можно сразу все ссылки одним куском: по одной в строке, а также подписка целиком. Каждая станет отдельным профилем.</string>
-    <string name="proxy_section_manual">ИЛИ ВРУЧНУЮ</string>
-    <string name="proxy_name">Название (необязательно)</string>
-    <string name="proxy_url">Ссылка или адрес: vless://…, socks5://127.0.0.1:10808</string>
-    <string name="proxy_formats_hint">Другие форматы: socks5://логин:пароль@сервер:1080, http://логин:пароль@сервер:8080. Если на телефоне включён системный VPN, весь трафик и так идёт через него: чтобы «напрямую» было настоящим, исключите это приложение из VPN в настройках клиента.</string>
-    <string name="proxy_section_rules">ПРАВИЛА ДЛЯ СТРАН</string>
-    <string name="proxy_rules_open">Правила для стран ›</string>
-    <string name="proxy_rules_hint">Страны со щитом открываются только через профили, без попытки напрямую.</string>
-    <string name="proxy_remove_title">Удалить профиль?</string>
-    <string name="proxy_remove_text" formatted="true">%1$s\n%2$s\n\nВернуть его можно, только вставив ссылку заново.</string>
+    <string name="proxy_clipboard_empty">✗ The clipboard is empty. Copy the links in V2RayTun (or another client) and come back here.</string>
+    <string name="proxy_link_missing">✗ Paste a link.</string>
+    <string name="proxy_title">Routing</string>
+    <string name="proxy_intro">For stations blocked by the provider or the country. The app opens a station directly, and if that fails it tries the profiles in the list in order and remembers which way worked. The built-in Xray core understands vless://, vmess://, trojan:// and ss:// links: no separate VPN client is needed.</string>
+    <string name="proxy_section_mode">MODE</string>
+    <string name="proxy_mode_off">OFF</string>
+    <string name="proxy_mode_auto">AUTO</string>
+    <string name="proxy_mode_always">ALWAYS</string>
+    <string name="proxy_mode_off_hint">Proxies are not used.</string>
+    <string name="proxy_mode_auto_hint">Directly first (4 s), then through the profiles.</string>
+    <string name="proxy_mode_always_hint">Everything goes through the profiles; no direct connection is tried.</string>
+    <string name="proxy_mode_empty_hint">\nThe list is empty: add profiles below, otherwise the mode has no effect.</string>
+    <string name="proxy_section_profiles">PROFILES</string>
+    <string name="proxy_test_all">TEST ALL</string>
+    <string name="proxy_none">None yet.</string>
+    <string name="proxy_test">TEST</string>
+    <string name="proxy_remove">DELETE</string>
+    <string name="proxy_add">ADD</string>
+    <string name="proxy_paste">PASTE FROM CLIPBOARD</string>
+    <string name="proxy_paste_hint">All the links at once will do: one per line, or a whole subscription. Each becomes a profile of its own.</string>
+    <string name="proxy_section_manual">OR BY HAND</string>
+    <string name="proxy_name">Name (optional)</string>
+    <string name="proxy_url">Link or address: vless://…, socks5://127.0.0.1:10808</string>
+    <string name="proxy_formats_hint">Other formats: socks5://login:password@server:1080, http://login:password@server:8080. If a system VPN is on, all the traffic goes through it anyway: for “directly” to be true, exclude this app from the VPN in the settings of the client.</string>
+    <string name="proxy_section_rules">COUNTRY RULES</string>
+    <string name="proxy_rules_open">Country rules ›</string>
+    <string name="proxy_rules_hint">Countries with a shield are opened only through the profiles, without trying directly.</string>
+    <string name="proxy_remove_title">Delete the profile?</string>
+    <string name="proxy_remove_text" formatted="true">%1$s\n%2$s\n\nTo get it back you will have to paste the link again.</string>
 
     <!-- Routing reports -->
-    <string name="proxy_import_none">✗ В тексте нет ссылок (vless://, vmess://, trojan://, ss://, socks5://, http://).</string>
-    <string name="proxy_import_added" formatted="true">✓ Добавлено: %1$d</string>
-    <string name="proxy_import_nothing">✗ Ничего не добавлено</string>
-    <string name="proxy_import_duplicates" formatted="true">уже были: %1$d</string>
-    <string name="proxy_import_failed" formatted="true">не разобрано: %1$d</string>
-    <string name="proxy_import_unsupported" formatted="true">Не поддерживается ядром: %1$s</string>
-    <string name="proxy_testing">проверяю…</string>
-    <string name="proxy_test_ok" formatted="true">✓ работает, %1$d мс</string>
-    <string name="proxy_test_ok_exit" formatted="true">✓ работает, %1$d мс · выход: %2$s</string>
-    <string name="proxy_test_bad_answer" formatted="true">✗ ответ не 2xx за %1$d мс</string>
+    <string name="proxy_import_none">✗ There are no links in the text (vless://, vmess://, trojan://, ss://, socks5://, http://).</string>
+    <string name="proxy_import_added" formatted="true">✓ Added: %1$d</string>
+    <string name="proxy_import_nothing">✗ Nothing added</string>
+    <string name="proxy_import_duplicates" formatted="true">already there: %1$d</string>
+    <string name="proxy_import_failed" formatted="true">not understood: %1$d</string>
+    <string name="proxy_import_unsupported" formatted="true">Not supported by the core: %1$s</string>
+    <string name="proxy_testing">testing…</string>
+    <string name="proxy_test_ok" formatted="true">✓ works, %1$d ms</string>
+    <string name="proxy_test_ok_exit" formatted="true">✓ works, %1$d ms · exit: %2$s</string>
+    <string name="proxy_test_bad_answer" formatted="true">✗ the answer is not 2xx, %1$d ms</string>
     <!-- the way of the requests to the AI services (hidden) -->
-    <string name="ai_section_route">ПУТЬ ЗАПРОСОВ</string>
-    <string name="ai_route_all_auto">АВТО</string>
-    <string name="ai_route_all_vpn">ТОЛЬКО VPN</string>
-    <string name="ai_route_all_direct">НАПРЯМУЮ</string>
-    <string name="ai_route_auto">ПУТЬ: АВТО</string>
-    <string name="ai_route_vpn">ПУТЬ: ТОЛЬКО VPN</string>
-    <string name="ai_route_direct">ПУТЬ: НАПРЯМУЮ</string>
-    <string name="ai_route_hint">«Авто»: напрямую, а если сервис не пускает из страны (403) или не открывается — через VPN-профили по очереди. «Только VPN»: сразу через профили, без попытки напрямую. Профили VPN — те же, что для станций. Путь можно поменять и у отдельного сервиса кнопкой «ПУТЬ» на его карточке. Если модель перегружена (429), пробуется следующая: в поле модели можно перечислить несколько через запятую.</string>
+    <string name="ai_section_route">ROUTE OF REQUESTS</string>
+    <string name="ai_route_all_auto">AUTO</string>
+    <string name="ai_route_all_vpn">VPN ONLY</string>
+    <string name="ai_route_all_direct">DIRECT</string>
+    <string name="ai_route_auto">ROUTE: AUTO</string>
+    <string name="ai_route_vpn">ROUTE: VPN ONLY</string>
+    <string name="ai_route_direct">ROUTE: DIRECT</string>
+    <string name="ai_route_hint">“Auto”: directly, and if the service refuses the country (403) or does not open, through the VPN profiles in turn. “VPN only”: through the profiles at once, without trying directly. The VPN profiles are the same as for the stations. The route of a single service can be changed with “ROUTE” on its card. If a model is overloaded (429), the next is tried: several can be listed in the model field, separated by commas.</string>
     <!-- weather test (hidden) -->
-    <string name="weather_test_section">ТЕСТ ПОГОДЫ</string>
-    <string name="screen_section">ЭКРАН НА ЗАРЯДКЕ (ЭКСПЕРИМЕНТ)</string>
-    <string name="screen_boost_off">КАК ОБЫЧНО</string>
-    <string name="screen_boost_on">ЯРЧЕ ДНЁМ</string>
-    <string name="screen_hint">Пока играет радио, экран не гаснет на зарядке, а в альбомной ориентации — 20 минут после последнего касания. «ЯРЧЕ ДНЁМ»: на зарядке с 7 до 22 экран ярче (80 %), ночью яркость остаётся системной.</string>
-    <string name="weather_test_open">Тест «стекла по погоде» →</string>
-    <string name="weather_test_title">Тест погоды</string>
-    <string name="weather_test_intro">Погода, заданная вручную, вместо настоящей: стекло сразу покажет иней, запотевание, дождь или снег. Выключите — снова настоящая погода.</string>
-    <string name="weather_test_on">ВКЛ</string>
-    <string name="weather_test_off">ВЫКЛ</string>
-    <string name="weather_test_temp">ТЕМПЕРАТУРА</string>
-    <string name="weather_test_humidity">ВЛАЖНОСТЬ</string>
-    <string name="weather_test_fog">ТУМАН</string>
-    <string name="weather_test_fall">ОСАДКИ</string>
-    <string name="weather_fall_none">НЕТ</string>
-    <string name="weather_fall_drizzle">МОРОСЬ</string>
-    <string name="weather_fall_rain">ДОЖДЬ</string>
-    <string name="weather_fall_storm">ЛИВЕНЬ</string>
-    <string name="weather_fall_snow">СНЕГ</string>
-    <string name="weather_fall_sleet">МОКРЫЙ СНЕГ</string>
-    <string name="weather_test_style">УЗОР ИНЕЯ</string>
-    <string name="weather_style_auto">АВТО</string>
-    <string name="weather_style_fern">ПЕРЬЯ</string>
-    <string name="weather_style_stars">ЗВЁЗДЫ</string>
-    <string name="weather_style_matte">МАТОВЫЙ</string>
-    <string name="weather_test_glass">Стекло: иней %1$d %%, запотевание %2$d %%</string>
+    <string name="weather_test_section">WEATHER TEST</string>
+    <string name="screen_section">SCREEN WHILE CHARGING (EXPERIMENT)</string>
+    <string name="screen_boost_off">AS USUAL</string>
+    <string name="screen_boost_on">DAY BOOST</string>
+    <string name="screen_hint">While the radio plays, the screen stays on when charging, and in landscape for 20 minutes after the last touch. “DAY BOOST”: when charging from 7 to 22 the screen is brighter (80 %), at night the system brightness stays.</string>
+    <string name="weather_test_open">Weather glass test →</string>
+    <string name="weather_test_title">Weather test</string>
+    <string name="weather_test_intro">Weather set by hand instead of the real one: the glass shows frost, fog, rain or snow at once. Turn it off for the real weather again.</string>
+    <string name="weather_test_on">ON</string>
+    <string name="weather_test_off">OFF</string>
+    <string name="weather_test_temp">TEMPERATURE</string>
+    <string name="weather_test_humidity">HUMIDITY</string>
+    <string name="weather_test_fog">FOG</string>
+    <string name="weather_test_fall">PRECIPITATION</string>
+    <string name="weather_fall_none">NONE</string>
+    <string name="weather_fall_drizzle">DRIZZLE</string>
+    <string name="weather_fall_rain">RAIN</string>
+    <string name="weather_fall_storm">DOWNPOUR</string>
+    <string name="weather_fall_snow">SNOW</string>
+    <string name="weather_fall_sleet">SLEET</string>
+    <string name="weather_test_style">FROST PATTERN</string>
+    <string name="weather_style_auto">AUTO</string>
+    <string name="weather_style_fern">FERNS</string>
+    <string name="weather_style_stars">STARS</string>
+    <string name="weather_style_matte">MATTE</string>
+    <string name="weather_test_glass">Glass: frost %1$d %%, fog %2$d %%</string>
 </resources>

@@ -1,5 +1,7 @@
 package app.smradio.ui
 
+import androidx.compose.ui.res.pluralStringResource
+import app.smradio.text.genreName
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
@@ -58,7 +60,6 @@ import kotlinx.coroutines.delay
 
 private typealias Entry = AllCountries.Entry
 
-private val ENTRIES get() = AllCountries.entries
 
 @Composable
 internal fun ago(ms: Long): String {
@@ -102,8 +103,9 @@ fun CountriesScreen(
         }
     }
     val tools = rememberStationTools(selected, userBusy, onAddStation, onImport)
-    val chosen = selected.mapNotNull { id -> ENTRIES.find { it.id == id } }
-    val others = ENTRIES.filter { it.id !in selected }
+    val all = rememberAllCountries().inList
+    val chosen = selected.mapNotNull { id -> all.find { it.id == id } }
+    val others = all.filter { it.id !in selected }
     // the list scrolls under a translucent header; once it moves, the long explanation folds away and the buttons
     // move up (scrolling back to the top unfolds it again)
     val listState = rememberLazyListState()
@@ -130,7 +132,7 @@ fun CountriesScreen(
                     e.id == "la" -> stringResource(R.string.countries_la_sub)
                     st?.busy == true -> stringResource(R.string.countries_updating)
                     st?.error != null -> st.error.asString()
-                    i != null -> stringResource(R.string.countries_info, i.second, ago(i.first))
+                    i != null -> pluralStringResource(R.plurals.stations_count, i.second, i.second) + " · " + ago(i.first)
                     else -> stringResource(R.string.countries_not_loaded)
                 }
                 Row(
@@ -261,8 +263,9 @@ internal fun rememberStationTools(
 /** Country list in a dialog: the chosen countries first, then all. */
 @Composable
 private fun CountryPickDialog(title: String, selected: List<String>, onDismiss: () -> Unit, onPick: (String) -> Unit) {
-    val first = selected.mapNotNull { id -> ENTRIES.find { it.id == id } }
-    val list = first + ENTRIES.filter { it.id !in selected }
+    val all = rememberAllCountries().inList
+    val first = selected.mapNotNull { id -> all.find { it.id == id } }
+    val list = first + all.filter { it.id !in selected }
     RetroDialog(
         onDismissRequest = onDismiss,
         title = { Text(title, color = TextMain, fontSize = 16.sp) },
@@ -298,7 +301,7 @@ private fun AddStationDialog(
     var genre by rememberTurnSaved("station.genre") { "eclectic" }
     var pickCountry by rememberTurnSaved("station.country.pick") { false }
     if (pickCountry) CountryPickDialog(stringResource(R.string.station_country_pick), selected, { pickCountry = false }) { code = it; pickCountry = false }
-    val ent = ENTRIES.find { it.id == code }
+    val ent = rememberAllCountries().inList.find { it.id == code }
     RetroDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.station_new_title), color = TextMain, fontSize = 18.sp) },
@@ -314,7 +317,7 @@ private fun AddStationDialog(
                 Text(stringResource(R.string.station_genre), color = Muted, fontFamily = FontFamily.Monospace, fontSize = 12.sp)
                 val genres = DEFAULT_GENRES
                 androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    genres.forEach { g -> FilterChip(g.nameRu, genre == g.id, Lit) { genre = g.id } }
+                    genres.forEach { g -> FilterChip(genreName(g), genre == g.id, Lit) { genre = g.id } }
                 }
                 Spacer(Modifier.height(2.dp))
                 Text(stringResource(R.string.station_save_note), color = Muted, fontFamily = FontFamily.Monospace, fontSize = 11.sp)

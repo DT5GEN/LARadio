@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Names kept by their ids (genres, countries, places) and what the code used to say itself. Lists: name=name, one after another by "|". -->
+<resources>
+    <!-- the names of the languages in themselves, on the button and in the list: never translated -->
+    <string name="language_names" translatable="false">ru=РУС=Русский|en=ENG=English|uk=УКР=Українська|es=ESP=Español|kk=ҚАЗ=Қазақша|de=DEU=Deutsch|fr=FRA=Français|it=ITA=Italiano|pt=POR=Português|pl=POL=Polski|tr=TUR=Türkçe|zh=中文=中文|ja=日本=日本語|ko=한국=한국어</string>
+    <string name="language_section" translatable="false">ЯЗЫК / LANGUAGE</string>
+    <string name="language_code">en</string>
+    <string name="language_phone">Same as phone</string>
+    <string name="language_hint">The language of the whole app, its notifications and Android Auto.</string>
+    <string name="genre_hiphop">Hip-hop</string>
+    <string name="genre_classic_hiphop">Old school</string>
+    <string name="genre_rnb">R&amp;B / Soul</string>
+    <string name="genre_top40">Pop / Hits</string>
+    <string name="genre_latin">Latin</string>
+    <string name="genre_alternative">Alternative</string>
+    <string name="genre_rock">Rock</string>
+    <string name="genre_classic_hits">70s–90s hits</string>
+    <string name="genre_jazz">Jazz</string>
+    <string name="genre_classical">Classical</string>
+    <string name="genre_eclectic">Independent</string>
+    <string name="genre_country">Country</string>
+    <string name="genre_electronic">Electronic</string>
+    <string name="genre_adult">Easy listening</string>
+    <string name="genre_news">News</string>
+    <string name="genre_folk">Folk &amp; traditional</string>
+    <string name="genre_schlager">Schlager</string>
+    <string name="los_angeles_list">Los Angeles (curated)</string>
+    <string name="country_names">US=USA (whole country)|AE=UAE</string>
+    <string name="first_city">Los Angeles|United States|34.05|-118.24</string>
+    <string name="voice_words">play|listen|to|the|radio|station|on|fm|am|please</string>
+    <string name="photo_captions"></string>
+    <string name="ai_kind_openai">OpenAI-compatible</string>
+    <string name="proxy_error_address_short">could not read the address</string>
+    <string name="proxy_error_protocol">the protocol is not supported</string>
+    <string name="proxy_error_bad_address">wrong address</string>
+    <string name="proxy_error_no_host">no server address</string>
+    <string name="proxy_error_port">wrong port</string>
+    <string name="proxy_error_transport" formatted="true">the transport “%1$s” is not supported</string>
+    <string name="proxy_error_security" formatted="true">the security “%1$s” is not supported</string>
+    <string name="proxy_error_reality">the REALITY link has no public key (pbk)</string>
+    <string name="proxy_error_uuid">no UUID</string>
+    <string name="proxy_error_password">no password</string>
+    <string name="proxy_error_vmess">vmess: unreadable (base64 with JSON expected)</string>
+    <string name="proxy_error_plugin" formatted="true">the Shadowsocks plugin “%1$s” is not supported</string>
+    <string name="proxy_error_login" formatted="true">ss: unreadable login (%1$s…)</string>
+    <string name="proxy_error_base64">ss: unreadable base64</string>
+    <string name="proxy_error_method">ss: no cipher or password</string>
+    <string name="proxy_error_core" formatted="true">core: %1$s</string>
+    <string name="proxy_error_core_missing">the Xray core did not load</string>
+    <string name="proxy_error_core_config">the core did not accept the config</string>
+    <string name="proxy_error_core_stopped">the core is not running</string>
+    <string name="proxy_error_not_ready">the client is not ready yet</string>
+    <string name="proxy_error_no_profile">no such profile</string>
+    <string name="proxy_error_locked">the country is locked: no VPN profiles</string>
+    <string name="proxy_error_no_route">no route</string>
+    <string name="proxy_no_tls">no TLS</string>
+    <plurals name="stations_count">
+        <item quantity="one">%d station</item>
+        <item quantity="other">%d stations</item>
+    </plurals>
+    <string name="scan_recent">all checked recently</string>
+    <string name="scan_paused">paused, the app is not on screen</string>
+    <string name="scan_waits">no network, waiting</string>
+    <string name="scan_broken_off">no internet, the check has stopped</string>
+    <string name="scan_ready">done</string>
+</resources>

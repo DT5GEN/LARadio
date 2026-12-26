@@ -1,5 +1,7 @@
 package app.smradio.ui
 
+import androidx.compose.ui.res.pluralStringResource
+import app.smradio.text.countryName
 import android.net.Uri
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -103,7 +105,8 @@ internal fun GlobeScreen(
     val typed = rememberTurnSavedObject("globe.search", TextFieldState.Saver) { TextFieldState() }
     var chosen by rememberTurnSaved("globe.country") { current.takeIf { it in COUNTRY_PLACES } ?: "la" }
     val query = typed.text.toString()
-    val found = remember(query) { AllCountries.find(query, AllCountries.byName) }
+    val all = rememberAllCountries()
+    val found = remember(query, all) { all.find(query) }
     val at = found.indexOfFirst { it.id == chosen }.coerceAtLeast(0)
     val drum = remember(found) { LazyListState(DrumMath.firstFor(at, found.size, wraps = false)) }
     val turn = remember { GlobeTurn(COUNTRY_PLACES.getValue(chosen)) }
@@ -126,7 +129,7 @@ internal fun GlobeScreen(
         }
     }
     val tools = rememberStationTools(ids, work.busy, work.onAdd, work.onImport, start = chosen)
-    if (replace) ReplaceDialog(mine, AllCountries.byName.first { it.id == chosen }.name, onDismiss = { replace = false }) { replace = false; onStar(chosen, it) }
+    if (replace) ReplaceDialog(mine, all.name(chosen), onDismiss = { replace = false }) { replace = false; onStar(chosen, it) }
     if (menu) ToolsDialog(ids + (chosen.takeIf { it !in ids && found.isNotEmpty() }?.let(::listOf) ?: emptyList()), work, tools) { menu = false }
     RoomForKeyboard()
 
@@ -380,11 +383,11 @@ private fun ToolsDialog(ids: List<String>, work: CountryWork, tools: StationTool
                         id == "la" -> stringResource(R.string.countries_la_sub)
                         s?.busy == true -> stringResource(R.string.countries_updating)
                         s?.error != null -> s.error.asString()
-                        i != null -> stringResource(R.string.countries_info, i.second, ago(i.first))
+                        i != null -> pluralStringResource(R.plurals.stations_count, i.second, i.second) + " · " + ago(i.first)
                         else -> stringResource(R.string.countries_not_loaded)
                     }
                     Text(
-                        stringResource(R.string.countries_said, AllCountries.byName.find { it.id == id }?.name ?: id, known), color = if (s?.error != null) ErrorRed else Muted, fontSize = 12.sp, lineHeight = 17.sp,
+                        stringResource(R.string.countries_said, countryName(id), known), color = if (s?.error != null) ErrorRed else Muted, fontSize = 12.sp, lineHeight = 17.sp,
                         modifier = Modifier.padding(horizontal = 12.dp),
                     )
                 }

@@ -44,5 +44,6 @@ object PhotoLicense {
 
 /** The settings screen lists every photo shown: «place — author, license». */
 object PhotoCredits {
-    fun line(p: HeaderPhoto): String = "${p.caption} — ${p.author}, ${p.license}"
+    /** [caption]: as the interface calls the place */
+    fun line(p: HeaderPhoto, caption: String = p.caption): String = "$caption — ${p.author}, ${p.license}"
 }

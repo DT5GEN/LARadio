@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Names kept by their ids (genres, countries, places) and what the code used to say itself. Lists: name=name, one after another by "|". -->
+<resources>
+    <string name="language_code">ru</string>
+    <string name="language_phone">Как в телефоне</string>
+    <string name="language_hint">Язык всего приложения, уведомлений и Android Auto.</string>
+    <string name="genre_hiphop">Хип-хоп</string>
+    <string name="genre_classic_hiphop">Олдскул</string>
+    <string name="genre_rnb">R&amp;B / Соул</string>
+    <string name="genre_top40">Поп / Хиты</string>
+    <string name="genre_latin">Латино</string>
+    <string name="genre_alternative">Альтернатива</string>
+    <string name="genre_rock">Рок</string>
+    <string name="genre_classic_hits">Хиты 70–90-х</string>
+    <string name="genre_jazz">Джаз</string>
+    <string name="genre_classical">Классика</string>
+    <string name="genre_eclectic">Независимое</string>
+    <string name="genre_country">Кантри</string>
+    <string name="genre_electronic">Электроника</string>
+    <string name="genre_adult">Лёгкая музыка</string>
+    <string name="genre_news">Новости</string>
+    <string name="genre_folk">Фолк и традиции</string>
+    <string name="genre_schlager">Шлягер и данс-банд</string>
+    <string name="los_angeles_list">Лос-Анджелес (подборка)</string>
+    <string name="country_names">US=США (вся страна)|GB=Великобритания|DE=Германия|FR=Франция|ES=Испания|IT=Италия|PT=Португалия|NL=Нидерланды|BE=Бельгия|CH=Швейцария|AT=Австрия|SE=Швеция|NO=Норвегия|DK=Дания|FI=Финляндия|IE=Ирландия|PL=Польша|CZ=Чехия|SK=Словакия|HU=Венгрия|RO=Румыния|BG=Болгария|GR=Греция|RS=Сербия|HR=Хорватия|SI=Словения|TR=Турция|UA=Украина|RU=Россия|BY=Беларусь|KZ=Казахстан|KG=Кыргызстан|UZ=Узбекистан|GE=Грузия|AM=Армения|AZ=Азербайджан|LV=Латвия|LT=Литва|EE=Эстония|IL=Израиль|AE=ОАЭ|SA=Саудовская Аравия|EG=Египет|MA=Марокко|ZA=ЮАР|NG=Нигерия|IN=Индия|PK=Пакистан|CN=Китай|JP=Япония|KR=Южная Корея|TH=Таиланд|VN=Вьетнам|ID=Индонезия|PH=Филиппины|MY=Малайзия|SG=Сингапур|AU=Австралия|NZ=Новая Зеландия|CA=Канада|MX=Мексика|BR=Бразилия|AR=Аргентина|CL=Чили|CO=Колумбия|PE=Перу|VE=Венесуэла|CU=Куба</string>
+    <string name="first_city">Бишкек|Киргизия|42.87|74.59</string>
+    <string name="voice_words">включи|включить|поставь|играй|слушать|радио|радиостанцию|станцию|пожалуйста</string>
+    <string name="photo_captions">Leo Carrillo=Лео-Каррильо|Point Dume=Мыс Дьюм|Malibu Beaches=Пляжи Малибу|Will Rogers=Уилл Роджерс|Palisades Park=Палисейдс-парк|Santa Monica Pier=Пирс Санта-Моники|Santa Monica Beach=Пляж Санта-Моники|Venice Beach=Венис-Бич|Venice Canals=Каналы Венис|Marina del Rey=Марина-дель-Рей|Manhattan Beach=Манхэттен-Бич|Hermosa Beach=Хермоса-Бич|Point Vicente=Мыс Висенте|Point Fermin Light=Маяк Пойнт-Фермин|San Pedro Bridge=Мост Сан-Педро|Long Beach=Лонг-Бич|Malibu Creek=Малибу-Крик|Topanga=Топанга|Santa Monica Mountains=Горы Санта-Моника|Runyon Canyon=Раньон-каньон|Griffith Park=Гриффит-парк|The Observatory=Обсерватория|San Gabriel Mountains=Горы Сан-Габриел|Angeles Forest=Лес Анджелес|Mount San Antonio=Гора Сан-Антонио|Vasquez Rocks=Скалы Васкес|Poppy Fields=Маковые поля|City Panorama=Панорама города|City at Night=Ночной город|LA Sunset=Закат в ЛА|Echo Park=Эхо-парк|Los Angeles River=Река Лос-Анджелес|Pasadena Bridge=Мост в Пасадене|The Arboretum=Дендрарий|Venice Breakwater=Волнорез в Венис|Venice Beach Palms=Пальмы Венис-Бич|Over the Venice Canals=Над каналами Венис|Malibu Waves=Волны Малибу|Road along Malibu=Дорога вдоль Малибу|Backbone Trail=Тропа Бэкбон|Clouds over San Antonio=Облака над Сан-Антонио|Slopes of San Antonio=Склоны Сан-Антонио|Clouds over Angeles Forest=Облака над лесом Анджелес|Road to San Gabriel=Дорога в горы Сан-Габриел|Evening in San Gabriel=Вечер в горах Сан-Габриел|Freeway at Sunset=Шоссе на закате|Evening Freeways=Вечерние шоссе|Ferris Wheel=Колесо на пирсе|Santa Monica Sunset=Закат в Санта-Монике|Beach Path=Дорожка вдоль пляжа|Highland Avenue Palms=Пальмы Хайленд-авеню|Griffith Observatory=Обсерватория Гриффита|Griffith at Dusk=Гриффит в сумерках|Los Angeles at Night=Ночной Лос-Анджелес|Downtown and Mountains=Даунтаун и горы|Downtown from the Hills=Даунтаун с холмов|View from Mulholland=Вид с Малхолланд|Long Beach at Night=Лонг-Бич ночью|South Olive Street=Саут-Олив-стрит</string>
+    <string name="ai_kind_openai">OpenAI-совместимый</string>
+    <string name="proxy_error_address_short">не разобрать адрес</string>
+    <string name="proxy_error_protocol">протокол не поддерживается</string>
+    <string name="proxy_error_bad_address">неверный адрес</string>
+    <string name="proxy_error_no_host">нет адреса сервера</string>
+    <string name="proxy_error_port">неверный порт</string>
+    <string name="proxy_error_transport" formatted="true">транспорт «%1$s» не поддерживается</string>
+    <string name="proxy_error_security" formatted="true">защита «%1$s» не поддерживается</string>
+    <string name="proxy_error_reality">в ссылке REALITY нет публичного ключа (pbk)</string>
+    <string name="proxy_error_uuid">нет UUID</string>
+    <string name="proxy_error_password">нет пароля</string>
+    <string name="proxy_error_vmess">vmess: не читается (ожидается base64 с JSON)</string>
+    <string name="proxy_error_plugin" formatted="true">плагин Shadowsocks «%1$s» не поддерживается</string>
+    <string name="proxy_error_login" formatted="true">ss: не читается логин (%1$s…)</string>
+    <string name="proxy_error_base64">ss: не читается base64</string>
+    <string name="proxy_error_method">ss: нет метода шифрования или пароля</string>
+    <string name="proxy_error_core" formatted="true">ядро: %1$s</string>
+    <string name="proxy_error_core_missing">ядро Xray не загрузилось</string>
+    <string name="proxy_error_core_config">ядро не приняло конфиг</string>
+    <string name="proxy_error_core_stopped">ядро не запущено</string>
+    <string name="proxy_error_not_ready">клиент ещё не готов</string>
+    <string name="proxy_error_no_profile">нет такого профиля</string>
+    <string name="proxy_error_locked">страна под замком: нет профилей VPN</string>
+    <string name="proxy_error_no_route">нет маршрута</string>
+    <string name="proxy_no_tls">без TLS</string>
+    <plurals name="stations_count">
+        <item quantity="one">%d ст.</item>
+        <item quantity="few">%d ст.</item>
+        <item quantity="many">%d ст.</item>
+        <item quantity="other">%d ст.</item>
+    </plurals>
+    <string name="scan_recent">всё проверено недавно</string>
+    <string name="scan_paused">пауза, приложение свёрнуто</string>
+    <string name="scan_waits">нет сети, жду</string>
+    <string name="scan_broken_off">нет интернета, проверка прервана</string>
+    <string name="scan_ready">готово</string>
+</resources>

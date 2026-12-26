@@ -32,10 +32,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.smradio.R
-import app.smradio.data.COUNTRIES
 import app.smradio.data.flagOf
 
-private class RuleEntry(val id: String, val name: String, val flag: String)
 
 /**
  * "Правила для стран": a shield with a padlock per country. A lit shield means that every request for stations of that
@@ -49,9 +47,7 @@ fun CountryRulesScreen(
     onToggle: (String, Boolean) -> Unit,
     onBack: () -> Unit,
 ) {
-    val all = androidx.compose.runtime.remember {
-        listOf(RuleEntry("la", "Лос-Анджелес", "")) + COUNTRIES.map { RuleEntry(it.code.lowercase(), it.nameRu, flagOf(it.code)) }
-    }
+    val all = rememberAllCountries().entries
     // locked first, then the countries of the tabs, then the rest
     val sorted = all.sortedWith(compareBy({ if (it.id in locked) 0 else if (it.id in tabs) 1 else 2 }, { all.indexOf(it) }))
     HeadedScreen(stringResource(R.string.rules_title), onBack) {

@@ -1,5 +1,6 @@
 package app.smradio.playback
 
+import app.smradio.text.Language
 import android.content.Context
 import android.os.Bundle
 import androidx.media3.session.CommandButton
@@ -59,7 +60,8 @@ class SessionButtonsController(
                     else -> SessionButtons.Txt.READY
                 }
                 SessionButtons.layout(recButton, txt)
-            }.distinctUntilChanged().collect { buttons ->
+            // the names of the buttons change with the language
+            }.combine(Language.now) { buttons, language -> buttons to language }.distinctUntilChanged().collect { (buttons, _) ->
                 try {
                     session()?.setCustomLayout(buttons.map(::commandButton))
                 } catch (e: Exception) {

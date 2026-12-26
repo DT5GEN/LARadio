@@ -1,5 +1,6 @@
 package app.smradio.ui
 
+import app.smradio.text.Language
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -181,7 +182,7 @@ class WeatherViewModel(
         private const val SEARCH_DELAY_MS = 500L
 
         fun factory(container: AppContainer, context: Context): ViewModelProvider.Factory = viewModelFactory {
-            initializer { WeatherViewModel(OpenMeteoSource(container.network.http), SharedWeatherPrefs(context)) }
+            initializer { WeatherViewModel(OpenMeteoSource(container.network.http) { Language.of(context).tag }, SharedWeatherPrefs(context)) }
         }
     }
 }

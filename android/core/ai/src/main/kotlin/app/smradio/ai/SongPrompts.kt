@@ -16,7 +16,7 @@ object SongPrompts {
 
     private val LANGUAGES = mapOf(
         "ru" to "Russian", "en" to "English", "uk" to "Ukrainian", "es" to "Spanish", "de" to "German", "fr" to "French",
-        "it" to "Italian", "pt" to "Portuguese", "pl" to "Polish", "tr" to "Turkish", "zh" to "Chinese", "ja" to "Japanese", "ko" to "Korean",
+        "it" to "Italian", "pt" to "Portuguese", "pl" to "Polish", "tr" to "Turkish", "zh" to "Chinese", "ja" to "Japanese", "ko" to "Korean", "kk" to "Kazakh",
     )
 
     fun languageName(code: String) = LANGUAGES[code] ?: "Russian"

@@ -1,5 +1,8 @@
 package app.smradio
 
+import android.content.res.Configuration
+import app.smradio.text.LanguageChoice
+import app.smradio.text.Language
 import android.app.Application
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -34,13 +37,23 @@ class App : Application() {
     /** is a screen of the app on now */
     val seen: Boolean get() = built.isInitialized() && container.visibility.visible.value
 
+    /** the language of the interface; readable on a locked phone too */
+    val language by lazy { LanguageChoice(this) }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        language.changed()
+    }
+
     override fun onCreate() {
         super.onCreate()
         reportCrashes()
+        language.start(unlocked)
+        Language.heard(this)
         if (unlocked) start() else {
             DebugLog.i("App", "телефон ещё не разблокирован: работает только будильник")
             registerReceiver(object : BroadcastReceiver() {
-                override fun onReceive(context: Context, intent: Intent) { unregisterReceiver(this); start() }
+                override fun onReceive(context: Context, intent: Intent) { unregisterReceiver(this); language.start(true); start() }
             }, IntentFilter(Intent.ACTION_USER_UNLOCKED))
         }
         alarms.restore("запуск приложения")

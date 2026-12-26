@@ -1,5 +1,6 @@
 package app.smradio.ui
 
+import app.smradio.text.Language
 import androidx.core.content.edit
 import android.content.Context
 import androidx.lifecycle.ViewModel
@@ -177,10 +178,11 @@ class TranslationViewModel(
     }
 }
 
-/** The target language in the app's private preferences; Russian until chosen (also read by the notification's TXT). */
-internal class PrefsLanguage(context: Context) : TranslationViewModel.LanguagePref {
+/** The target language in the app's private preferences; that of the interface until another is chosen (also read by the notification's TXT). */
+internal class PrefsLanguage(private val context: Context) : TranslationViewModel.LanguagePref {
     private val prefs = context.applicationContext.getSharedPreferences("translation", Context.MODE_PRIVATE)
-    override fun get(): String = prefs.getString("language", null) ?: "ru"
+    /** The phone cannot translate into Kazakh, only an AI service can: until Kazakh is chosen for it, into Russian. */
+    override fun get(): String = prefs.getString("language", null) ?: Language.of(context).takeIf { it != Language.KK }?.tag ?: Language.RU.tag
     override fun set(code: String) { prefs.edit { putString("language", code) } }
     override fun engine(): String = prefs.getString("engine", null) ?: TranslationViewModel.ENGINE_DEVICE
     override fun setEngine(engine: String) { prefs.edit { putString("engine", engine) } }

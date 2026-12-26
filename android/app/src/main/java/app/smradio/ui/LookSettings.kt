@@ -1,5 +1,6 @@
 package app.smradio.ui
 
+import app.smradio.text.Language
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -22,6 +23,9 @@ import app.smradio.R
 
 /** The colour of the interface and the style of the digits. */
 internal data class InterfaceLook(
+    /** null: as the phone speaks */
+    val language: Language? = null,
+    val onLanguage: (Language?) -> Unit = {},
     val segments: SegmentStyle = SegmentStyle.OFF,
     val onSegments: (SegmentStyle) -> Unit = {},
     val palette: UiPalette = UiPalette.GREEN,
@@ -32,10 +36,22 @@ internal data class InterfaceLook(
     val onHearts: (HeartLook) -> Unit = {},
 )
 
-/** The first sections of the settings: the colour of the interface; the dial of the genres; the hearts; the digits, with a sample. */
+/** The first sections of the settings: the language; the colour of the interface; the dial of the genres; the hearts; the digits, with a sample. */
 @Composable
 internal fun LookSettings(look: InterfaceLook) = Column(Modifier.fillMaxWidth()) {
-    Text(stringResource(R.string.palette_section), color = Muted, fontFamily = FontFamily.Monospace, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 8.dp))
+    // in two languages: found also by who has opened the app in a strange one
+    Text(stringResource(R.string.language_section), color = Muted, fontFamily = FontFamily.Monospace, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 8.dp))
+    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        val names = languageNames()
+        FilterChip(stringResource(R.string.language_phone), look.language == null, Lit) { look.onLanguage(null) }
+        for (l in Language.entries) FilterChip(names.getValue(l.tag).second, look.language == l, Lit) { look.onLanguage(l) }
+    }
+    Text(
+        stringResource(R.string.language_hint),
+        color = Muted.copy(alpha = 0.8f), fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(top = 8.dp),
+    )
+
+    Text(stringResource(R.string.palette_section), color = Muted, fontFamily = FontFamily.Monospace, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 22.dp, bottom = 8.dp))
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         val names = listOf(
             UiPalette.GREEN to R.string.segments_green, UiPalette.AMBER to R.string.segments_amber,

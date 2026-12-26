@@ -1,5 +1,6 @@
 package app.smradio.data
 
+import app.smradio.text.Language
 import android.content.Context
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
@@ -35,18 +36,20 @@ class Prefs(private val context: Context) : CountrySelection, ListenerPrefs {
         }
     }
 
+    /** the tabs until others are chosen; what the first start has set does not change with the language */
+    private val firstRegions get() = Language.first(context).firstCountries
     private val selectedKey = stringPreferencesKey("selected_regions")
     /** Up to 3 regions shown as tabs, in the order the user picked them. "la" = curated Los Angeles. */
     override val selectedRegions: Flow<List<String>> = context.settingsStore.data.map(::tabsOf)
     private fun tabsOf(prefs: androidx.datastore.preferences.core.Preferences): List<String> =
-        prefs[selectedKey]?.split(",")?.map { it.trim() }?.filter { it.isNotEmpty() }?.take(3) ?: DEFAULT_REGIONS
+        prefs[selectedKey]?.split(",")?.map { it.trim() }?.filter { it.isNotEmpty() }?.take(3) ?: firstRegions
     override suspend fun saveSelectedRegions(ids: List<String>) {
         context.settingsStore.edit { it[selectedKey] = ids.take(3).joinToString(",") }
     }
 
     private val regionKey = stringPreferencesKey("region")
     /** The open tab; the first one until another is opened by hand. */
-    override val region: Flow<String> = context.settingsStore.data.map { it[regionKey] ?: tabsOf(it).firstOrNull() ?: DEFAULT_REGIONS.first() }
+    override val region: Flow<String> = context.settingsStore.data.map { it[regionKey] ?: tabsOf(it).firstOrNull() ?: firstRegions.first() }
     override suspend fun saveRegion(id: String) {
         context.settingsStore.edit { it[regionKey] = id }
     }

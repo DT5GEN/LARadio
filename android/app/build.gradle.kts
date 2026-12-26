@@ -44,7 +44,7 @@ android {
         targetSdk = 35
         // CI passes the version from the release tag (v0.3.0 → 0.3.0)
         versionCode = buildNumber
-        versionName = "${(project.findProperty("versionName") as String?) ?: "0.5.0"}-$buildNumber"
+        versionName = "${(project.findProperty("versionName") as String?) ?: "0.6.0"}-$buildNumber"
         buildConfigField("String", "COMMIT", "\"$commit\"")
         // the Xray core is ~33 MB per processor: only phones (no x86 emulators)
         if (!twoFiles) ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
@@ -110,6 +110,8 @@ android {
         // strict once the baseline exists: a new finding fails the build. The findings that were there before (D-120)
         // are listed in lint-baseline.xml (made by ./gradlew :app:updateLintBaseline) and fixed one by one.
         val lintBaseline = file("lint-baseline.xml")
+        // every text is in every language, and no language has a text of its own
+        error += setOf("MissingTranslation", "ExtraTranslation")
         abortOnError = lintBaseline.exists()
         baseline = lintBaseline
         htmlReport = true

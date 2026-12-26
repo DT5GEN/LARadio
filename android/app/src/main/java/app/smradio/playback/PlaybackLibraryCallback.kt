@@ -1,5 +1,7 @@
 package app.smradio.playback
 
+import app.smradio.text.SearchWords
+import app.smradio.text.genreName
 import android.content.Context
 import android.os.Bundle
 import android.os.Handler
@@ -100,7 +102,7 @@ class PlaybackLibraryCallback(private val host: Host) : MediaLibrarySession.Call
             val favorites = host.container.prefs.favorites.first()
             val recs = host.container.recording.store.items.value.filter { !it.broken }
                 .map { LibraryTree.Rec(it.id, it.title, it.artist ?: it.stationName, it.timeMs) }
-            val nodes = LibraryTree.page(LibraryTree.children(parentId, repo.current, favorites, recs), page, pageSize)
+            val nodes = LibraryTree.page(LibraryTree.children(parentId, repo.current, favorites, recs) { host.context.genreName(it) }, page, pageSize)
             val fav = host.context.getString(R.string.auto_favorites)
             val saved = host.context.getString(R.string.auto_recordings)
             result.set(LibraryResult.ofItemList(ImmutableList.copyOf(nodes.map { it.toMediaItem(fav, saved) }), params))
@@ -152,7 +154,7 @@ class PlaybackLibraryCallback(private val host: Host) : MediaLibrarySession.Call
     /** Controllers send items with only a mediaId (a voice request: only words); [PlayRequest] picks the source. */
     private fun resolve(mediaItems: List<MediaItem>): MutableList<MediaItem> {
         val asks = mediaItems.map { PlayRequest.Ask(it.mediaId, it.requestMetadata.searchQuery?.toString()) }
-        val r = PlayRequest.resolve(asks, repo.full.stations, host.container.recording.store.items.value, host.quality())
+        val r = PlayRequest.resolve(asks, repo.full.stations, host.container.recording.store.items.value, host.quality(), if (asks.any { it.query != null }) SearchWords.of(host.context) else StationSearch.Words())
         for ((query, id) in r.voice) DebugLog.i("Library", "голосовой запрос «$query» → ${id?.let { host.nameOf(it) } ?: "ничего"}")
         if (r.dropped > 0) DebugLog.w("Library", "при подготовке списка отброшено ${r.dropped} из ${mediaItems.size} станций (нет в каталоге или без потока)")
         val palette = host.palette()
