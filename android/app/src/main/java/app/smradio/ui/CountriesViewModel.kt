@@ -89,13 +89,55 @@ class CountriesViewModel(
         }
     }
 
+    /**
+     * The star of a country: a favourite goes, another joins, in the place of [instead] when there are three already. What
+     * is open stays open.
+     */
+    fun star(id: String, instead: String?) {
+        val cur = selected
+        val next = if (id in cur) (CountryTabs.toggle(cur, id) as? CountryTabs.Toggle.Changed)?.next else CountryTabs.add(cur, id, instead)
+        if (next == null) return
+        selected = next
+        DebugLog.i("UI", "страны: ${cur.joinToString()} → ${next.joinToString()} (звёздочка)")
+        viewModelScope.launch {
+            selection.saveSelectedRegions(next)
+            if (id in next) syncIfEmpty(id)
+        }
+    }
+
+    /** Updates the stations of [ids], one country after another, and tells in [userMsg] how it goes and what came of it. */
+    fun refresh(ids: List<String>) {
+        val real = ids.distinct() - "la"
+        if (_userBusy.value) return
+        if (real.isEmpty()) { _userMsg.value = UiText.res(R.string.countries_la_update) to false; return }
+        viewModelScope.launch {
+            _userBusy.value = true
+            try {
+                var failed = false
+                val said = real.map { id ->
+                    val name = AllCountries.entries.find { it.id == id }?.name ?: id
+                    _userMsg.value = UiText.res(R.string.countries_updating_one, name) to false
+                    doSync(id)
+                    // the daily update may be at this country already
+                    val end = _syncState.first { it[id]?.busy != true }[id]
+                    val error = end?.error
+                    if (error != null) { failed = true; UiText.res(R.string.countries_said, name, error) }
+                    else UiText.res(R.string.countries_said, name, UiText.res(R.string.countries_count, stations.syncInfo.value[id]?.second ?: 0))
+                }
+                _userMsg.value = UiText.Join(said, " · ") to failed
+            } finally {
+                _userBusy.value = false
+            }
+        }
+    }
+
     /** Manual form: checks that the stream really plays, then saves the station. */
     fun addManualStation(code: String, name: String, address: String, genre: String, freq: String) {
         busy(UiText.res(R.string.countries_checking), "станция не добавлена", R.string.countries_not_added) {
             if (name.isBlank()) throw UserError(UiText.res(R.string.countries_error_no_name), "нет названия")
             val n = stations.addManual(code, name.trim(), address, genre, freq)
             if (n == 0) UiText.res(R.string.countries_station_exists) to true
-            else UiText.Join(listOfNotNull(UiText.res(R.string.countries_station_added, name.trim()), ensureSelected(code))) to false
+            else UiText.Join(listOfNotNull(UiText.res(R.string.countries_station_added, name.trim()), whereToFind(code))) to false
         }
     }
 
@@ -105,7 +147,7 @@ class CountriesViewModel(
             val text = readFile(uri) ?: throw UserError(UiText.res(R.string.countries_file_unreadable), "файл не открывается")
             val n = stations.importText(code, text)
             val head = if (n == 0) UiText.res(R.string.countries_import_all_known) else UiText.res(R.string.countries_imported, n)
-            UiText.Join(listOfNotNull(head, ensureSelected(code))) to false
+            UiText.Join(listOfNotNull(head, whereToFind(code))) to false
         }
     }
 
@@ -149,17 +191,8 @@ class CountriesViewModel(
         }
     }
 
-    /** A country that received new stations becomes a tab if there is room (max 3). */
-    private suspend fun ensureSelected(code: String): UiText? {
-        val id = code.lowercase()
-        if (id in selected) return null
-        if (selected.size >= 3) return UiText.res(R.string.countries_tab_full)
-        val next = selected + id
-        selected = next
-        selection.saveSelectedRegions(next)
-        selection.saveRegion(id)
-        return UiText.res(R.string.countries_tab_added)
-    }
+    /** New stations of a country that is not among the favourites: the app does not change those itself. */
+    private fun whereToFind(code: String): UiText? = UiText.res(R.string.countries_not_mine).takeIf { code.lowercase() !in selected }
 
     companion object {
         fun factory(container: AppContainer, app: Application): ViewModelProvider.Factory = viewModelFactory {

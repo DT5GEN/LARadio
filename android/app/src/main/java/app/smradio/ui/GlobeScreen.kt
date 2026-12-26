@@ -1,5 +1,6 @@
 package app.smradio.ui
 
+import android.net.Uri
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -23,21 +24,27 @@ import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredHeight
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -46,6 +53,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -58,9 +66,11 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -72,7 +82,10 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.smradio.R
+import app.smradio.data.Region
 import app.smradio.debug.DebugLog
+import app.smradio.text.UiText
+import app.smradio.text.asString
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -80,9 +93,13 @@ import kotlinx.coroutines.launch
 /**
  * Any country of the world: the drum turns the globe to the country at its arrow, the globe turned by a finger leads
  * the drum to the country in its middle, the search leaves in the drum what is found. [current]: the open country.
+ * Above them stand the favourites, [mine]: a press leads to one. The star of the country at the arrow adds it to them
+ * or takes it away ([onStar]: the country and whose place it takes); [work] is what is done with the stations.
  */
 @Composable
-internal fun GlobeScreen(current: String, landscape: Boolean, onBack: () -> Unit, onPick: (String) -> Unit) {
+internal fun GlobeScreen(
+    current: String, landscape: Boolean, mine: List<Region>, work: CountryWork, onStar: (id: String, instead: String?) -> Unit, onBack: () -> Unit, onPick: (String) -> Unit,
+) {
     val typed = rememberTurnSavedObject("globe.search", TextFieldState.Saver) { TextFieldState() }
     var chosen by rememberTurnSaved("globe.country") { current.takeIf { it in COUNTRY_PLACES } ?: "la" }
     val query = typed.text.toString()
@@ -93,7 +110,24 @@ internal fun GlobeScreen(current: String, landscape: Boolean, onBack: () -> Unit
     val scope = rememberCoroutineScope()
     val lead = remember(found) { GlobeLead(turn, drum, found.map { COUNTRY_PLACES.getValue(it.id) }, scope) { chosen = found[it].id } }
     val keyboard = LocalSoftwareKeyboardController.current
-    val pick = { id: String -> keyboard?.hide(); DebugLog.i("UI", "глобус: выбрана страна $id"); onPick(id) }
+    // where a star was refused, why
+    var refused by remember { mutableStateOf<UiText?>(null) }
+    var replace by rememberTurnSaved("globe.replace") { false }
+    var menu by rememberTurnSaved("globe.tools") { false }
+    LaunchedEffect(chosen) { refused = null }
+    val leave = { work.onClear(); keyboard?.hide(); Unit }
+    val pick = { id: String -> leave(); DebugLog.i("UI", "глобус: выбрана страна $id"); onPick(id) }
+    val ids = mine.map { it.id }
+    val star = { id: String ->
+        when {
+            id in ids && ids.size == 1 -> refused = CountryTabs.LAST_ONE_HINT
+            id !in ids && ids.size >= CountryTabs.MAX -> replace = true
+            else -> onStar(id, null)
+        }
+    }
+    val tools = rememberStationTools(ids, work.busy, work.onAdd, work.onImport, start = chosen)
+    if (replace) ReplaceDialog(mine, AllCountries.byName.first { it.id == chosen }.name, onDismiss = { replace = false }) { replace = false; onStar(chosen, it) }
+    if (menu) ToolsDialog(ids + (chosen.takeIf { it !in ids && found.isNotEmpty() }?.let(::listOf) ?: emptyList()), work, tools) { menu = false }
     RoomForKeyboard()
 
     val globe: @Composable (Modifier) -> Unit = { m ->
@@ -103,11 +137,27 @@ internal fun GlobeScreen(current: String, landscape: Boolean, onBack: () -> Unit
             m.testTag("globe").clearAndSetSemantics {},
         )
     }
-    val search: @Composable () -> Unit = { CountrySearch(typed) { keyboard?.hide() } }
-    val list: @Composable (Modifier) -> Unit = { m -> CountryDrum(found, at, drum, lead, m) { pick(found[it].id) } }
+    val favourites: @Composable () -> Unit = {
+        RegionTabs(mine, chosen, { id ->
+            DebugLog.i("UI", "глобус: к избранной $id")
+            val n = found.indexOfFirst { it.id == id }
+            // not among the found: the search has done its work
+            if (n >= 0) lead.to(n) else { chosen = id; typed.clearText(); COUNTRY_PLACES[id]?.let(turn::aim) }
+        }, Modifier.testTag("mine"))
+    }
+    val search: @Composable () -> Unit = {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Said(refused?.let { it to true } ?: work.said(chosen))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box(Modifier.weight(1f)) { CountrySearch(typed) { keyboard?.hide() } }
+                ToolsButton { keyboard?.hide(); menu = true }
+            }
+        }
+    }
+    val list: @Composable (Modifier) -> Unit = { m -> CountryDrum(found, at, drum, lead, ids, m, star) { pick(found[it].id) } }
     val buttons: @Composable () -> Unit = {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            GlobeButton(stringResource(R.string.back_caps), lit = false, enabled = true, Modifier, onBack)
+            GlobeButton(stringResource(R.string.back_caps), lit = false, enabled = true, Modifier) { leave(); onBack() }
             GlobeButton(stringResource(R.string.globe_choose), lit = true, enabled = found.isNotEmpty(), Modifier.weight(1f)) { pick(found[at].id) }
         }
     }
@@ -121,11 +171,14 @@ internal fun GlobeScreen(current: String, landscape: Boolean, onBack: () -> Unit
             (if (landscape) screen.windowInsetsPadding(insets) else screen.topInsetUnderClock().windowInsetsPadding(insets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)))
                 .padding(horizontal = 14.dp, vertical = 8.dp),
         ) {
-            val fit = GlobeFit.of(maxHeight.value, typing, landscape)
+            // the favourites hide from the keyboard and on a very low screen
+            val fav = !typing && maxHeight >= MINE_NEEDS
+            val fit = GlobeFit.of(maxHeight.value - if (fav) MINE.value else 0f, typing, landscape)
             val rows = Modifier.heightIn(max = (GlobeFit.ROW * fit.rows).dp)
             val gap = Arrangement.spacedBy(10.dp)
-            if (landscape) OnItsSide(fit, search, buttons, { list(rows) }, globe = { globe(Modifier.fillMaxSize()) })
+            if (landscape) OnItsSide(fit, { Column(verticalArrangement = gap) { if (fav) favourites(); search() } }, buttons, { list(rows) }, globe = { globe(Modifier.fillMaxSize()) })
             else Column(Modifier.fillMaxSize(), gap) {
+                if (fav) favourites()
                 if (fit.globe) globe(Modifier.weight(1f).fillMaxWidth()) else Spacer(Modifier.weight(0.001f))
                 search()
                 list(if (fit.globe) rows else rows.weight(1f, fill = false))
@@ -195,6 +248,15 @@ private class GlobeLead(
         places.getOrNull(n)?.let { onChosen(n); turn.aim(it) }
     }
 
+    /** To a country from far away: the rows that pass by are not looked at. */
+    fun to(n: Int) {
+        held = false
+        goal = n
+        onChosen(n)
+        turn.aim(places[n])
+        go(n)
+    }
+
     /** A press on a row beside brings it to the arrow; the globe follows the rows that pass. */
     fun bring(n: Int) { scope.launch { drum.animateScrollToItem(n) } }
 
@@ -212,7 +274,7 @@ private class GlobeLead(
 
 /** The countries on the drum of the schedule, the chosen one at the arrow. */
 @Composable
-private fun CountryDrum(found: List<AllCountries.Entry>, at: Int, drum: LazyListState, lead: GlobeLead, modifier: Modifier, onPick: (Int) -> Unit) {
+private fun CountryDrum(found: List<AllCountries.Entry>, at: Int, drum: LazyListState, lead: GlobeLead, mine: List<String>, modifier: Modifier, onStar: (String) -> Unit, onPick: (Int) -> Unit) {
     val shape = RoundedCornerShape(16.dp)
     val row = GlobeFit.ROW.dp
     val round = Brush.verticalGradient(0f to Color.Black, 0.3f to lerp(Bg, Lit, 0.07f), 0.5f to lerp(Bg, Lit, 0.16f), 0.7f to lerp(Bg, Lit, 0.07f), 1f to Color.Black)
@@ -230,7 +292,7 @@ private fun CountryDrum(found: List<AllCountries.Entry>, at: Int, drum: LazyList
         ) { n, chosen ->
             val e = found[n]
             Row(
-                Modifier.fillMaxSize().padding(start = 46.dp, end = 12.dp),
+                Modifier.fillMaxSize().padding(start = 46.dp, end = STAR),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 val size = LocalTextStyle.current.copy(fontSize = 19.sp)
@@ -244,8 +306,103 @@ private fun CountryDrum(found: List<AllCountries.Entry>, at: Int, drum: LazyList
                 )
             }
         }
+        CountryStar(found[at].id in mine, Modifier.align(Alignment.CenterEnd).size(STAR, row)) { onStar(found[at].id) }
     }
 }
+
+/** The star of the country at the arrow. */
+@Composable
+private fun CountryStar(on: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val say = stringResource(if (on) R.string.countries_star_remove else R.string.countries_star_add)
+    Box(modifier.clickable(role = Role.Button, onClick = onClick).semantics { contentDescription = say }, contentAlignment = Alignment.Center) {
+        Text(if (on) "★" else "☆", color = Sand, fontSize = 24.sp, modifier = Modifier.clearAndSetSemantics {})
+    }
+}
+
+/** What is known of the stations of the countries and what can be done with them. */
+internal class CountryWork(
+    /** when the stations of a country came and how many */
+    val info: Map<String, Pair<Long, Int>>,
+    val state: Map<String, CountrySyncState>,
+    /** how the work asked for goes or what came of it; true: an error */
+    val msg: Pair<UiText, Boolean>?,
+    val busy: Boolean,
+    val onUpdate: (List<String>) -> Unit,
+    val onAdd: (code: String, name: String, url: String, genre: String, freq: String) -> Unit,
+    val onImport: (code: String, uri: Uri) -> Unit,
+    val onClear: () -> Unit,
+) {
+    /** what the screen says now that [chosen] is at the arrow */
+    fun said(chosen: String): Pair<UiText, Boolean>? = msg ?: state[chosen]?.let { s ->
+        if (s.busy) UiText.res(R.string.countries_updating) to false else s.error?.let { it to true }
+    }
+}
+
+@Composable
+private fun Said(what: Pair<UiText, Boolean>?) {
+    val (text, error) = what ?: return
+    Text(
+        text.asString(), color = if (error) ErrorRed else Lit, fontFamily = FontFamily.Monospace, fontSize = 12.sp, lineHeight = 16.sp, maxLines = 3, overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.padding(horizontal = 4.dp).semantics { liveRegion = LiveRegionMode.Polite },
+    )
+}
+
+/** Three dots beside the search. */
+@Composable
+private fun ToolsButton(onClick: () -> Unit) {
+    val say = stringResource(R.string.countries_tools)
+    val shape = RoundedCornerShape(12.dp)
+    Box(
+        Modifier.size(50.dp).clip(shape).border(BorderStroke(1.dp, Line), shape).clickable(role = Role.Button, onClick = onClick).semantics { contentDescription = say }.drawBehind {
+            val dot = 4.dp.toPx()
+            for (i in -1..1) drawRect(Sand, Offset(center.x - dot / 2 + i * dot * 1.75f, center.y - dot / 2), Size(dot, dot))
+        },
+    )
+}
+
+/** What is done with the stations; under "update" how many [ids] have and since when. */
+@Composable
+private fun ToolsDialog(ids: List<String>, work: CountryWork, tools: StationTools, onClose: () -> Unit) {
+    val style = LocalTextStyle.current.copy(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+    fun act(what: () -> Unit) { onClose(); if (!work.busy) { work.onClear(); what() } }
+    RetroDialog(
+        onDismissRequest = onClose,
+        title = { Text(stringResource(R.string.countries_tools_title), color = TextMain, fontSize = 18.sp) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                val color = if (work.busy) Muted else Sand
+                MenuAction(stringResource(R.string.countries_tools_update), color, style) { act { work.onUpdate(ids) } }
+                for (id in ids) {
+                    val i = work.info[id]
+                    val s = work.state[id]
+                    val known = when {
+                        id == "la" -> stringResource(R.string.countries_la_sub)
+                        s?.busy == true -> stringResource(R.string.countries_updating)
+                        s?.error != null -> s.error.asString()
+                        i != null -> stringResource(R.string.countries_info, i.second, ago(i.first))
+                        else -> stringResource(R.string.countries_not_loaded)
+                    }
+                    Text(
+                        stringResource(R.string.countries_said, AllCountries.byName.find { it.id == id }?.name ?: id, known), color = if (s?.error != null) ErrorRed else Muted, fontSize = 12.sp, lineHeight = 17.sp,
+                        modifier = Modifier.padding(horizontal = 12.dp),
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
+                MenuAction(stringResource(R.string.countries_tools_add), color, style) { act(tools.add) }
+                MenuAction(stringResource(R.string.countries_tools_import), color, style) { act(tools.import) }
+            }
+        },
+        confirmButton = {},
+        dismissButton = { DialogCancel(onClose) },
+    )
+}
+
+/** room at the right end of a row for the star */
+private val STAR = 56.dp
+/** the row of the favourites with the gap under it */
+private val MINE = 54.dp
+/** a lower screen shows them no more: the globe, the drum and the buttons need it */
+private val MINE_NEEDS = 300.dp
 
 /** The two lines of the window of the drum and the arrow at its left. */
 private fun DrawScope.arrow() {

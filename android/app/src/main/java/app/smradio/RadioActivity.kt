@@ -95,6 +95,7 @@ class RadioActivity : ComponentActivity() {
                 var segments by remember { mutableStateOf(displayPrefs.segments) }
                 var boost by remember { mutableStateOf(displayPrefs.boostOnCharge) }
                 var clockBoard by remember { mutableStateOf(displayPrefs.clockBoard) }
+                var oldCountries by remember { mutableStateOf(displayPrefs.oldCountries) }
                 val palette = app.smradio.ui.ThemePalette.current
                 // another app's sound: pause or duck the radio; the service reads the same choice
                 val otherAudioChoice = remember { app.smradio.playback.SharedOtherAudio(this) }
@@ -138,6 +139,11 @@ class RadioActivity : ComponentActivity() {
                                         clockBoard = it
                                         displayPrefs.clockBoard = it
                                         DebugLog.i("Settings", "табло по нажатию на часы: $it")
+                                    },
+                                    oldCountries = app.smradio.ui.HiddenSwitch(oldCountries) {
+                                        oldCountries = it
+                                        displayPrefs.oldCountries = it
+                                        DebugLog.i("Settings", "старый выбор стран: $it")
                                     },
                                     header = header,
                                     onHeaderSkin = headerSkinViewModel::setSkin,

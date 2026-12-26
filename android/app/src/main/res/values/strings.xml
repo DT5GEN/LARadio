@@ -36,6 +36,8 @@
     <string name="board_section_hint">Сеть, навигация и заряд в окошке. Выключено — часы открывают будильник.</string>
     <string name="glass_full_section">СТЕКЛО НА ВЕСЬ ЭКРАН</string>
     <string name="glass_full_hint">Иней, туман и капли по всему экрану; нажатие на погоду в углу — протереть или подышать. Работает, когда в «Настройках» включено «Стекло по погоде». Выключено — лёгкое стекло по краям.</string>
+    <string name="old_countries_section">СТАРЫЙ ВЫБОР СТРАН</string>
+    <string name="old_countries_hint">«ВЫБРАТЬ СТРАНЫ» и «Настройки» открывают прежний список с галочками вместо глобуса.</string>
     <string name="board_open">Сеть, навигация и заряд</string>
     <string name="board_wifi_on">Wi-Fi включён</string>
     <string name="board_wifi_off_mobile">Wi-Fi выключен, мобильная сеть</string>
@@ -395,9 +397,19 @@
     <string name="countries_station_added" formatted="true">Станция «%1$s» добавлена.</string>
     <string name="countries_file_unreadable">не удалось открыть файл</string>
     <string name="countries_import_all_known">Все станции из файла уже были добавлены.</string>
+    <string name="countries_not_mine">Этой страны нет в избранных: откройте её на глобусе.</string>
+    <string name="countries_la_update">Подборка Лос-Анджелеса обновляется сама.</string>
+    <string name="countries_updating_one" formatted="true">Обновляю: %1$s…</string>
+    <string name="countries_said" formatted="true">%1$s: %2$s</string>
+    <string name="countries_count" formatted="true">%1$s ст.</string>
+    <string name="countries_tools">Станции: обновить, добавить свою, импорт</string>
+    <string name="countries_tools_title">Станции</string>
+    <string name="countries_tools_update">ОБНОВИТЬ СТАНЦИИ</string>
+    <string name="countries_tools_add">СВОЯ СТАНЦИЯ</string>
+    <string name="countries_tools_import">ИМПОРТ ФАЙЛА</string>
+    <string name="countries_star_add">Добавить в избранные страны</string>
+    <string name="countries_star_remove">Убрать из избранных стран</string>
     <string name="countries_imported" formatted="true">Импортировано станций: %1$d. Рабочий ли поток, проверяется при запуске.</string>
-    <string name="countries_tab_full">Страна не выбрана: уберите одну из трёх, чтобы увидеть её вкладку.</string>
-    <string name="countries_tab_added">Страна добавлена во вкладки.</string>
     <string name="station_check_scheme">Адрес должен начинаться с http:// или https://</string>
     <string name="station_check_http" formatted="true">станция ответила HTTP %1$d</string>
     <string name="station_check_no_stream">в плейлисте нет адреса потока</string>

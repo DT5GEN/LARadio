@@ -68,6 +68,8 @@ internal class RootState(
     val openOfficial: (String?) -> Unit,
     val deleteRecording: (Recording) -> Unit,
     val openCar: () -> Unit,
+    /** where the countries are chosen */
+    val openCountries: () -> Unit,
     /** is the text opened to be read of the song that sounds now */
     val readerSounds: (Song?) -> Boolean,
 ) {
@@ -83,6 +85,7 @@ internal data class HiddenLooks(
     val boost: Boolean,
     val onBoost: (Boolean) -> Unit,
     val board: HiddenSwitch,
+    val oldCountries: HiddenSwitch,
 )
 
 /** What the radio does when another app plays sound. */
@@ -154,6 +157,25 @@ private fun CountriesSection(s: RootState) {
         onImport = vm::importStationsFile,
         onClearMsg = vm::clearUserMsg,
     )
+}
+
+/** The globe, where the countries are chosen. The chosen one is opened: from the settings at home, else where it was asked for. */
+@Composable
+internal fun GlobeSection(s: RootState) {
+    val vm = s.m.countries
+    val info by vm.syncInfo.collectAsState()
+    val state by vm.syncState.collectAsState()
+    val msg by vm.userMsg.collectAsState()
+    val busy by vm.userBusy.collectAsState()
+    GlobeScreen(
+        s.region.regionId, s.landscape, s.region.tabs,
+        CountryWork(info, state, msg, busy, vm::refresh, vm::addManualStation, vm::importStationsFile, vm::clearUserMsg),
+        onStar = vm::star, onBack = s.back,
+    ) { id ->
+        if (Destination.Settings in s.nav.entries) s.m.nav.home() else s.back()
+        // a guest that has got its star here is one of the favourites now
+        if (id != s.region.regionId || s.nav.guest != null) s.onCountry(id)
+    }
 }
 
 @Composable
@@ -341,6 +363,7 @@ private fun ProxySection(s: RootState, looks: HiddenLooks) {
         boost = looks.boost,
         onBoost = looks.onBoost,
         board = looks.board,
+        oldCountries = looks.oldCountries,
         glassFull = HiddenSwitch(s.weather.glassFull, s.m.weather::setGlassFull),
         onBack = s.back,
     )
@@ -377,7 +400,7 @@ private fun SettingsSection(s: RootState, look: InterfaceLook, header: HeaderLoo
         alarm = s.m.alarm.shownTime(),
         onAlarm = { s.open(Destination.Alarm) },
         onShareLog = diag::shareLog,
-        onCountries = { s.open(Destination.Countries) },
+        onCountries = s.openCountries,
         onAdmin = { s.open(Destination.Proxy) },
         onBack = s.back,
         aiCount = aiConfig.profiles.size,
@@ -455,7 +478,7 @@ private fun StationsSection(s: RootState, header: HeaderLook) {
             onSettings = { s.open(Destination.Settings) },
             onCar = s.openCar,
             onRecs = { s.open(Destination.Recordings) },
-            onCountries = { s.open(Destination.Countries) },
+            onCountries = s.openCountries,
             onPlay = { station, list -> vm.play(station, list) },
             onFavorite = vm::toggleFavorite,
             onOfficial = s.openOfficial,

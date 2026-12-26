@@ -346,7 +346,7 @@ private fun CountryMenu(rows: List<CountryRow>, genre: String?, onDismiss: () ->
 }
 
 @Composable
-private fun MenuAction(text: String, color: Color, style: TextStyle, onClick: () -> Unit) = Box(
+internal fun MenuAction(text: String, color: Color, style: TextStyle, onClick: () -> Unit) = Box(
     Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable(onClick = onClick).heightIn(min = 48.dp).padding(horizontal = 12.dp), contentAlignment = Alignment.CenterStart,
 ) { Text(text, color = color, style = style, maxLines = 1) }
 
@@ -360,7 +360,7 @@ private class Under(private val gap: Int) : PopupPositionProvider {
 
 /** The three are full: which of them gives its place is said by the listener, never by the app. */
 @Composable
-private fun ReplaceDialog(tabs: List<Region>, guest: String, onDismiss: () -> Unit, onPick: (String) -> Unit) = RetroDialog(
+internal fun ReplaceDialog(tabs: List<Region>, guest: String, onDismiss: () -> Unit, onPick: (String) -> Unit) = RetroDialog(
     onDismissRequest = onDismiss,
     title = { Text(stringResource(R.string.path_replace_title), color = TextMain, fontSize = 16.sp) },
     text = {
@@ -377,7 +377,7 @@ private fun ReplaceDialog(tabs: List<Region>, guest: String, onDismiss: () -> Un
 )
 
 @Composable
-private fun DialogCancel(onClick: () -> Unit) =
+internal fun DialogCancel(onClick: () -> Unit) =
     Text(stringResource(R.string.cancel), color = Sand, fontWeight = FontWeight.Bold, modifier = Modifier.clickable(onClick = onClick).padding(12.dp))
 
 private fun TextStyle.title(size: Int) = copy(fontSize = size.sp, lineHeight = (size + 4).sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.sp)

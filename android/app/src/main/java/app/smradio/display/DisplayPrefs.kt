@@ -45,7 +45,13 @@ class DisplayPrefs(context: Context) : HeaderSkinStore {
         get() = prefs.getBoolean(CLOCK_BOARD, false)
         set(v) = prefs.edit { putBoolean(CLOCK_BOARD, v) }
 
+    /** the countries are chosen in the old list instead of on the globe (hidden menu) */
+    var oldCountries: Boolean
+        get() = prefs.getBoolean(OLD_COUNTRIES, false)
+        set(v) = prefs.edit { putBoolean(OLD_COUNTRIES, v) }
+
     private companion object {
+        const val OLD_COUNTRIES = "old_countries"
         const val CLOCK_BOARD = "clock_board"
         const val PALETTE = "palette"
         const val SEGMENTS = "segments"

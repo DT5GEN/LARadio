@@ -72,6 +72,8 @@ internal fun AppRoot(
     onPalette: (UiPalette) -> Unit = {},
     /** the press on the clock opens the board of the phone (hidden menu) */
     board: HiddenSwitch = HiddenSwitch(),
+    /** the countries are chosen in the old list instead of on the globe (hidden menu) */
+    oldCountries: HiddenSwitch = HiddenSwitch(),
     /** what the radio does when another app plays sound */
     otherAudio: OtherAudio.Mode = OtherAudio.Mode.PAUSE,
     onOtherAudio: (OtherAudio.Mode) -> Unit = {},
@@ -179,10 +181,6 @@ internal fun AppRoot(
         ForecastScreen(weather, onBack = back)
         return
     }
-    if (nav.top == Destination.Globe) {
-        GlobeScreen(region.regionId, landscape, onBack = back) { id -> back(); if (id != region.regionId) onCountry(id) }
-        return
-    }
     if (nav.top == Destination.CarRecordings) {
         RecordingsScreen(
             recs = recordings, genres = catalog.genres, play = recPlay, landscape = landscape,
@@ -223,13 +221,17 @@ internal fun AppRoot(
         m = m, nav = nav, landscape = landscape, catalog = catalog, region = region, onRegion = onRegion, onCountry = onCountry,
         selectedIds = selectedIds, favorites = favorites, ui = ui, recordings = recordings, recPlay = recPlay,
         recShuffle = recShuffle, weather = weather, openOfficial = openOfficial, deleteRecording = deleteRecording,
-        openCar = openCar, readerSounds = readerSounds,
+        openCar = openCar, openCountries = { open(if (oldCountries.on) Destination.Countries else Destination.Globe) }, readerSounds = readerSounds,
     )
+    if (nav.top == Destination.Globe) {
+        GlobeSection(state)
+        return
+    }
     if (nav.top == Destination.Alarm) {
         CompositionLocalProvider(LocalScreenPath provides addressOf(nav.top, state)) { AlarmSection(state) }
         return
     }
-    val looks = HiddenLooks(boost, onBoost, board)
+    val looks = HiddenLooks(boost, onBoost, board, oldCountries)
     val look = InterfaceLook(segments, onSegments, palette, onPalette)
     val sound = OtherAudioChoice(otherAudio, onOtherAudio, afterMusic, onAfterMusic)
     val iconChoice = AppIconChoice(icon, onIcon)
