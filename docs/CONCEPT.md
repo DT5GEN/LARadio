@@ -225,8 +225,13 @@ CI или на компьютере пользователя.
 `applicationId` `app.smradio`, `minSdk` 26, `targetSdk` 35. Одна Activity (`RadioActivity`) с Compose. Входы с рабочего стола —
 псевдонимы в манифесте, по одному на иконку, включён ровно один (`LauncherIcon`, D-195): `.MainActivity` («Закат») и
 `.NightIcon` («Ночь»). Имя `.MainActivity` менять нельзя: его помнят ярлыки всех, у кого приложение стоит.
-Интерфейс на русском, все строки — в `res/values/strings.xml` (D-079…D-083), второй язык — вторая папка
-`values-xx` (открытый вопрос Q6). Строки журнала остаются в коде: это диагностика.
+**Языки (D-223).** Шесть: русский, English, Español, Português, Українська, Қазақша. `res/values` — английские тексты, русские в
+`values-ru`, остальные в `values-es/pt/uk/kk`; имена жанров, стран и мест, ошибки — в `strings_names.xml`. Выбор — `LanguageChoice`: на Android
+13 и новее его хранит система (`LocaleManager`, `localeConfig`), старее — приложение само меняет свои ресурсы. Какой язык сейчас, говорят сами
+тексты (`R.string.language_code` → `Language.of`): по нему даты, алфавит стран и поиск, а не по `Locale.getDefault()`. Экран при смене не
+пересоздаётся (`configChanges="locale|layoutDirection"`), кнопки шторки и Android Auto слушают `Language.now`. Новая строка — сразу на всех
+языках: `MissingTranslation` ломает lint, русский в коде вне журнала ловит `NoRussianInCodeTest`, обрезанную надпись — `LanguageScreensTest`.
+Строки журнала остаются в коде: это диагностика.
 
 ### 5.2 Модули и пакеты
 
