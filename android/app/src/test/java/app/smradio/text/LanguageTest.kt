@@ -82,6 +82,7 @@ class LanguageTest {
         choice.start(unlocked = true)
         choice.choose(Language.EN)
         assertEquals("Settings", app.getString(R.string.settings_title))
+        assertEquals("the notification and the car follow", Language.EN, Language.now.value)
         assertEquals("Settings", LanguageChoice.wrap(app).getString(R.string.settings_title))
         choice.choose(Language.RU)
         assertEquals("Настройки", app.getString(R.string.settings_title))

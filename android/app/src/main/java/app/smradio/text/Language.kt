@@ -64,6 +64,8 @@ class LanguageChoice(private val app: Application) {
     fun choose(language: Language?) {
         prefs.edit { putString(CHOSEN, language?.tag.orEmpty()); putLong(INSTALL, installed()) }
         apply(language)
+        // newer phones tell it themselves, a moment later
+        if (Build.VERSION.SDK_INT < 33) Language.heard(app)
     }
 
     /**
