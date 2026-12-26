@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Texts of the hidden screens (Settings → seven taps on the version line). Not used by public screens. -->
+<resources>
+    <!-- Country rules (hidden) -->
+    <string name="rules_title">Елдер ережелері</string>
+    <string name="rules_intro">Құлпы бар жанған қалқан: бұл елдің барлық станциясы ТЕК VPN профильдері арқылы ашылады. «Бағыттауда» қандай режим болса да, қолданба тікелей қосылып көрмейді. Профильдер болмаса немесе жауап бермесе, станция ойнамайды.</string>
+    <string name="rules_no_profiles">VPN профильдері әлі жоқ: құлыпталған елдердің станциялары ойнамайды. Профиль қосыңыз: Баптаулар → нұсқа жолын жеті рет түрту.</string>
+
+    <!-- Routing (hidden) -->
+    <string name="proxy_clipboard_empty">✗ Алмасу буфері бос. V2RayTun-да (немесе басқа клиентте) сілтемелерді көшіріп, осында оралыңыз.</string>
+    <string name="proxy_link_missing">✗ Сілтемені қойыңыз.</string>
+    <string name="proxy_title">Бағыттау</string>
+    <string name="proxy_intro">Провайдер немесе ел бұғаттайтын станцияларға арналған. Қолданба станцияны тікелей ашады, болмаса, тізімдегі профильдерді кезекпен қолданып көріп, қай жол жарағанын есте сақтайды. Кірістірілген Xray ядросы vless://, vmess://, trojan:// және ss:// сілтемелерін түсінеді: бөлек VPN клиенті керек емес.</string>
+    <string name="proxy_section_mode">РЕЖИМ</string>
+    <string name="proxy_mode_off">ӨШІРУ</string>
+    <string name="proxy_mode_auto">АВТО</string>
+    <string name="proxy_mode_always">ӘРҚАШАН</string>
+    <string name="proxy_mode_off_hint">Прокси қолданылмайды.</string>
+    <string name="proxy_mode_auto_hint">Алдымен тікелей (4 с), сосын профильдер арқылы.</string>
+    <string name="proxy_mode_always_hint">Бәрі профильдер арқылы жүреді; тікелей қосылу қолданылмайды.</string>
+    <string name="proxy_mode_empty_hint">\nТізім бос: төменде профильдер қосыңыз, әйтпесе режим әсер етпейді.</string>
+    <string name="proxy_section_profiles">ПРОФИЛЬДЕР</string>
+    <string name="proxy_test_all">БӘРІН ТЕКСЕРУ</string>
+    <string name="proxy_none">Әлі жоқ.</string>
+    <string name="proxy_test">ТЕКСЕРУ</string>
+    <string name="proxy_remove">ЖОЮ</string>
+    <string name="proxy_add">ҚОСУ</string>
+    <string name="proxy_paste">БУФЕРДЕН ҚОЮ</string>
+    <string name="proxy_paste_hint">Барлық сілтемені бірден қоюға болады: әр жолға біреуден немесе бүтін жазылым. Әрқайсысы бөлек профиль болады.</string>
+    <string name="proxy_section_manual">НЕМЕСЕ ҚОЛМЕН</string>
+    <string name="proxy_name">Атауы (міндетті емес)</string>
+    <string name="proxy_url">Сілтеме немесе мекенжай: vless://…, socks5://127.0.0.1:10808</string>
+    <string name="proxy_formats_hint">Басқа пішімдер: socks5://логин:пароль@сервер:1080, http://логин:пароль@сервер:8080. Жүйелік VPN қосулы болса, бүкіл трафик бәрібір сол арқылы өтеді: «тікелей» шын болуы үшін клиент баптауларында бұл қолданбаны VPN-нен шығарыңыз.</string>
+    <string name="proxy_section_rules">ЕЛДЕР ЕРЕЖЕЛЕРІ</string>
+    <string name="proxy_rules_open">Елдер ережелері ›</string>
+    <string name="proxy_rules_hint">Қалқаны бар елдер тікелей әрекетсіз, тек профильдер арқылы ашылады.</string>
+    <string name="proxy_remove_title">Профильді жою керек пе?</string>
+    <string name="proxy_remove_text" formatted="true">%1$s\n%2$s\n\nҚайтару үшін сілтемені қайта қою керек болады.</string>
+
+    <!-- Routing reports -->
+    <string name="proxy_import_none">✗ Мәтінде сілтемелер жоқ (vless://, vmess://, trojan://, ss://, socks5://, http://).</string>
+    <string name="proxy_import_added" formatted="true">✓ Қосылды: %1$d</string>
+    <string name="proxy_import_nothing">✗ Ештеңе қосылмады</string>
+    <string name="proxy_import_duplicates" formatted="true">бұрыннан бар: %1$d</string>
+    <string name="proxy_import_failed" formatted="true">түсініксіз: %1$d</string>
+    <string name="proxy_import_unsupported" formatted="true">Ядро қолдамайды: %1$s</string>
+    <string name="proxy_testing">тексерудемін…</string>
+    <string name="proxy_test_ok" formatted="true">✓ жұмыс істейді, %1$d мс</string>
+    <string name="proxy_test_ok_exit" formatted="true">✓ жұмыс істейді, %1$d мс · шығу: %2$s</string>
+    <string name="proxy_test_bad_answer" formatted="true">✗ жауап 2xx емес, %1$d мс</string>
+    <!-- the way of the requests to the AI services (hidden) -->
+    <string name="ai_section_route">СҰРАУЛАР ЖОЛЫ</string>
+    <string name="ai_route_all_auto">АВТО</string>
+    <string name="ai_route_all_vpn">ТЕК VPN</string>
+    <string name="ai_route_all_direct">ТІКЕЛЕЙ</string>
+    <string name="ai_route_auto">ЖОЛ: АВТО</string>
+    <string name="ai_route_vpn">ЖОЛ: ТЕК VPN</string>
+    <string name="ai_route_direct">ЖОЛ: ТІКЕЛЕЙ</string>
+    <string name="ai_route_hint">«Авто»: тікелей, ал сервис елге рұқсат бермесе (403) немесе ашылмаса, VPN профильдері арқылы кезекпен. «Тек VPN»: тікелей әрекетсіз, бірден профильдер арқылы. VPN профильдері станцияларға арналғандармен бірдей. Жеке сервистің жолы оның карточкасындағы «ЖОЛ» түймесімен ауысады. Модель тым жүктелген болса (429), келесісі қолданылады: модель өрісіне үтір арқылы бірнешеуін жазуға болады.</string>
+    <!-- weather test (hidden) -->
+    <string name="weather_test_section">АУА РАЙЫ СЫНАҒЫ</string>
+    <string name="screen_section">ЗАРЯДТАУДАҒЫ ЭКРАН (ТӘЖІРИБЕ)</string>
+    <string name="screen_boost_off">ҚАЛЫПТЫ</string>
+    <string name="screen_boost_on">КҮНДІЗ ЖАРЫҚ</string>
+    <string name="screen_hint">Радио ойнап тұрғанда, зарядтау кезінде экран өшпейді, ал көлденең күйде — соңғы түртуден кейін 20 минут. «КҮНДІЗ ЖАРЫҚ»: зарядтау кезінде 7-ден 22-ге дейін экран жарығырақ (80 %), түнде жүйе жарықтығы қалады.</string>
+    <string name="weather_test_open">Ауа райы әйнегінің сынағы →</string>
+    <string name="weather_test_title">Ауа райы сынағы</string>
+    <string name="weather_test_intro">Шынайы ауа райының орнына қолмен қойылғаны: әйнек бірден қырау, тұман, жаңбыр немесе қар көрсетеді. Шынайы ауа райына оралу үшін өшіріңіз.</string>
+    <string name="weather_test_on">ҚОСУ</string>
+    <string name="weather_test_off">ӨШІРУ</string>
+    <string name="weather_test_temp">ТЕМПЕРАТУРА</string>
+    <string name="weather_test_humidity">ЫЛҒАЛДЫЛЫҚ</string>
+    <string name="weather_test_fog">ТҰМАН</string>
+    <string name="weather_test_fall">ЖАУЫН-ШАШЫН</string>
+    <string name="weather_fall_none">ЖОҚ</string>
+    <string name="weather_fall_drizzle">СІРКІРЕК</string>
+    <string name="weather_fall_rain">ЖАҢБЫР</string>
+    <string name="weather_fall_storm">НӨСЕР</string>
+    <string name="weather_fall_snow">ҚАР</string>
+    <string name="weather_fall_sleet">ҚАР-ЖАҢБЫР</string>
+    <string name="weather_test_style">ҚЫРАУ ӨРНЕГІ</string>
+    <string name="weather_style_auto">АВТО</string>
+    <string name="weather_style_fern">ҚАУЫРСЫН</string>
+    <string name="weather_style_stars">ЖҰЛДЫЗДАР</string>
+    <string name="weather_style_matte">КҮҢГІРТ</string>
+    <string name="weather_test_glass">Әйнек: қырау %1$d %%, бу %2$d %%</string>
+</resources>

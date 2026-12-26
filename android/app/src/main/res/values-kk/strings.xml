@@ -1,0 +1,630 @@
+<resources>
+    <string name="app_name">Santa Monica Radio</string>
+
+    <!-- player, main screen, landscape panel -->
+    <string name="tagline">LOS ANGELES / LIVE</string>
+    <string name="cover_recording">ЖАЗБА</string>
+    <string name="tagline_short">LOS ANGELES</string>
+    <string name="favorites">ТАҢДАУЛЫ</string>
+    <string name="genres">ЖАНРЛАР</string>
+    <string name="pick_station">Станцияны таңдаңыз</string>
+    <string name="unavailable">Станция қолжетімсіз</string>
+    <string name="official_player">Ресми плеер</string>
+    <string name="back">‹ Артқа</string>
+    <!-- The address line and the signs at the clock -->
+    <string name="path_home">Басты экранға</string>
+    <string name="path_country_say" formatted="true">Ел: %1$s, өзгерту</string>
+    <string name="path_country_guest_say" formatted="true">Ел: %1$s, қонақта, өзгерту</string>
+    <string name="path_list">Елдер тізімі</string>
+    <string name="dial_say" formatted="true">Жанр: %1$s, %2$d / %3$d</string>
+    <string name="dial_next">келесі</string>
+    <string name="dial_before">алдыңғы</string>
+    <string name="path_guest">қонақта</string>
+    <string name="path_add">ҮШ ЕЛІМЕ ҚОСУ</string>
+    <string name="path_other">БАСҚА ЕЛ…</string>
+    <string name="globe_choose">ЕЛДІ ТАҢДАУ</string>
+    <string name="path_search">Елді іздеу</string>
+    <string name="path_not_found">Тізімде мұндай ел жоқ.</string>
+    <string name="path_replace_title">Қай елді ауыстыру керек?</string>
+    <string name="path_replace_text" formatted="true">Басты экранға үш ел сыяды. %1$s сіз таңдаған елдің орнына тұрады.</string>
+    <string name="sign_wifi">Wi-Fi</string>
+    <string name="sign_mobile">Мобильді желі</string>
+    <string name="sign_battery">Батарея</string>
+    <string name="sign_battery_charging">Батарея зарядталуда</string>
+    <string name="alarm_open">Оятқышты ашу</string>
+    <string name="board_section">САҒАТТЫ ТҮРТКЕНДЕГІ ТЕЛЕФОН ПАНЕЛІ</string>
+    <string name="board_section_hint">Желі, геолокация және батарея шағын терезеде. Өшірулі: сағат оятқышты ашады.</string>
+    <string name="glass_full_section">БҮКІЛ ЭКРАНДАҒЫ ӘЙНЕК</string>
+    <string name="glass_full_hint">Қырау, бу және тамшылар бүкіл экранда; әйнекті сүрту немесе оған дем шығару үшін бұрыштағы ауа райын түртіңіз. «Баптауларда» «Ауа райы әйнегі» қосулы болса жұмыс істейді. Өшірулі: шеттеріндегі жеңіл әйнек.</string>
+    <string name="old_countries_section">ЕЛДЕРДІҢ ЕСКІ ТІЗІМІ</string>
+    <string name="old_countries_hint">«ЕЛДЕРДІ ТАҢДАУ» және «Баптаулар» глобустың орнына белгі қойылатын ескі тізімді ашады.</string>
+    <string name="board_open">Желі, геолокация және батарея</string>
+    <string name="board_wifi_on">Wi-Fi қосулы</string>
+    <string name="board_wifi_off_mobile">Wi-Fi өшірулі, мобильді желі</string>
+    <string name="board_wifi_idle_mobile">Wi-Fi қосылмаған, мобильді желі</string>
+    <string name="board_no_net">Желі жоқ</string>
+    <string name="board_gps_on">Геолокация қосулы</string>
+    <string name="board_gps_off">Геолокация өшірулі</string>
+    <string name="board_wifi_window">Wi-Fi ПАНЕЛІ ›</string>
+    <string name="board_settings">БАПТАУЛАР ›</string>
+    <string name="board_battery" formatted="true">%1$d %%</string>
+    <string name="board_battery_charging" formatted="true">%1$d %%, зарядталуда</string>
+    <string name="board_note">Қосып-өшіретін телефонның өзі: Android қолданбаларға бұған рұқсат бермейді. Кейін радиоға қайта оралуға болады.</string>
+    <string name="alarm_title">Оятқыш</string>
+    <string name="alarm_caps">ОЯТҚЫШ</string>
+    <string name="alarm_is_off">өшірулі</string>
+    <string name="alarm_hint">Алдымен әуен, сосын радио. Байланыс жоқ болса: өз жазбаларыңыз.</string>
+    <string-array name="alarm_days"><item>Дс</item><item>Сс</item><item>Ср</item><item>Бс</item><item>Жм</item><item>Сн</item><item>Жс</item></string-array>
+    <string name="alarm_hours">Сағат</string>
+    <string name="alarm_minutes">Минут</string>
+    <string name="alarm_station">Станция</string>
+    <string name="alarm_first">Алдымен</string>
+    <string name="alarm_tune_own">әуен, 15 с</string>
+    <string name="alarm_tune_phone">телефон дыбысы, 15 с</string>
+    <string name="alarm_instead">Радио үнсіз болса</string>
+    <string name="alarm_instead_recordings">менің жазбаларым</string>
+    <string name="alarm_instead_tune">әуен</string>
+    <string name="alarm_volume">Дыбыс</string>
+    <string name="alarm_volume_gently">30 с ішінде күшейеді</string>
+    <string name="alarm_volume_at_once">бірден толық</string>
+    <string name="alarm_on">ҚОСУ</string>
+    <string name="alarm_off">ӨШІРУ</string>
+    <string name="alarm_quiet" formatted="true">Оятқыш дыбысы %1$d / %2$d, таңертең естімей қалуыңыз мүмкін</string>
+    <string name="alarm_louder">ҚАТТЫРАҚ</string>
+    <string name="alarm_test">ТЕКСЕРУ</string>
+    <string name="alarm_rings" formatted="true">%1$s кейін шырылдайды</string>
+    <string name="alarm_would_ring" formatted="true">қосылса, %1$s кейін шырылдайды</string>
+    <string name="alarm_in_dh" formatted="true">%1$d күн %2$d сағ</string>
+    <string name="alarm_in_hm" formatted="true">%1$d сағ %2$d мин</string>
+    <string name="alarm_in_m" formatted="true">%1$d мин</string>
+    <string name="alarm_again" formatted="true">%1$s дейін кейінге қалды</string>
+    <string name="alarm_again_cancel">болдырмау</string>
+    <string name="alarm_allow">РҰҚСАТ ЕТУ</string>
+    <string name="alarm_need_notifications">Хабарландыруларға тыйым салынған: оятқышты естисіз, бірақ оны тек қолданбада өшіре аласыз.</string>
+    <string name="alarm_need_full_screen">Телефон оятқышты құлыпталған экранда көрсетуге рұқсат бермейді.</string>
+    <string name="alarm_need_exact">Дәл оятқыштарға тыйым салынған: бірнеше минут кешігуі мүмкін.</string>
+    <string name="alarm_snooze">ТАҒЫ 10 МИНУТ</string>
+    <string name="alarm_listen">ӘРІ ҚАРАЙ ТЫҢДАУ</string>
+    <string name="alarm_connecting">радио қосылуда…</string>
+    <string name="alarm_from_recordings">Менің жазбаларым</string>
+    <string name="alarm_ringing" formatted="true">Оятқыш %1$s</string>
+    <string name="alarm_channel">Оятқыш</string>
+    <string name="alarm_missed_channel">Өткізіп алған оятқыш</string>
+    <string name="alarm_missed" formatted="true">%1$s оятқышы өткізіп алынды</string>
+    <string name="alarm_missed_why">Телефон сол уақытта өшірулі болған.</string>
+    <string name="back_caps">‹ АРТҚА</string>
+    <string name="connecting">Қосылуда…</string>
+    <string name="live">Эфирде</string>
+    <string name="on_air">ON AIR</string>
+    <string name="from_buffer">БУФЕРДЕН</string>
+    <string name="paused">ПАУЗА</string>
+    <string name="hold_for_live">эфирге оралу үшін ▶ басып тұрыңыз</string>
+    <string name="paused_missed">буфер толды: эфирдің %1$d мин сақталмады · эфир үшін ▶ басып тұрыңыз</string>
+    <string name="no_stream">тікелей ағын жоқ</string>
+    <string name="settings">БАПТАУЛАР</string>
+    <string name="recordings">ЖАЗБАЛАР</string>
+    <string name="car">КӨЛІК</string>
+    <!-- what the screen reader says on the round buttons of the player -->
+    <string name="icon_play">Ойнату</string>
+    <string name="icon_pause">Пауза</string>
+    <string name="icon_previous">Алдыңғы</string>
+    <string name="icon_next">Келесі</string>
+    <string name="los_angeles">Лос-Анджелес</string>
+    <string name="reconnecting">Қайта қосылуда…</string>
+    <string name="offline">Желі жоқ, күтудемін…</string>
+    <string name="empty_country">Бұл елдің станциялары әлі жоқ. «ЖАҢАРТУ» түймесін басыңыз (интернет керек).</string>
+    <string name="empty_country_loading">Бұл елдің станциялары жүктелуде… Әдетте бірнеше секунд.</string>
+    <string name="empty_country_failed">Станциялар жүктелмеді. Интернетті тексеріп, «ЖАҢАРТУ» түймесін басыңыз.</string>
+    <string name="rec_source_name">● ЖАЗБА</string>
+    <string name="rec_info">ЖАЗБА</string>
+    <string name="crash_title">Өткен жолы қолданба қатемен жабылды</string>
+    <string name="crash_text">Есепті әзірлеушіге жіберіңіз (Telegram, пошта): онда себебі мен соңғы оқиғалар бар.</string>
+    <string name="send_report">ЕСЕПТІ ЖІБЕРУ</string>
+    <string name="close">ЖАБУ</string>
+    <string name="rec_button">● REC</string>
+    <string name="rec_stop">■ СТОП</string>
+    <string name="rec_now">● ҚАЗІР</string>
+    <string name="rec_waiting_short">◌ КҮТУ</string>
+    <string name="back_to_radio">✕ РАДИО</string>
+    <string name="info_buffer_label">БУФЕР</string>
+    <string name="info_buffer_value" formatted="true">%1$d с</string>
+    <string name="info_sleep_label">ҰЙҚЫ</string>
+    <string name="info_sleep_value" formatted="true">%1$d:%2$02d</string>
+    <string name="info_recording" formatted="true">● REC %1$s</string>
+    <string name="info_waiting_song" formatted="true">◌ ЖАҢА ӘНДІ КҮТУДЕМІН %1$s</string>
+    <string name="info_now_playing" formatted="true">\u0020· қазір: %1$s</string>
+    <string name="info_background" formatted="true">⇣ ФОНДА ЖАЗЫП БІТІРУДЕМІН: %1$s</string>
+
+    <!-- Settings screen -->
+    <string name="settings_quality_auto">Авто</string>
+    <string name="settings_quality_high">Жоғары</string>
+    <string name="settings_quality_medium">Орташа</string>
+    <string name="settings_quality_low">Үнемдеу</string>
+    <string name="settings_quality_auto_hint">Wi-Fi арқылы ең жақсы ағын. Мобильді желіде және жиі үзілгенде өзі жеңілірек ағынға ауысады (станцияда болса).</string>
+    <string name="settings_quality_high_hint">Әрқашан станцияның ең жақсы ағыны.</string>
+    <string name="settings_quality_medium_hint">Алтын орта: шамамен 64–96 кбит/с ағындар.</string>
+    <string name="settings_quality_low_hint">Ең аз трафик (48 кбит/с дейін). Нашар байланысқа арналған.</string>
+    <string name="settings_buffer_fast">Жылдам</string>
+    <string name="settings_buffer_normal">Қалыпты</string>
+    <string name="settings_buffer_road">Жол</string>
+    <string name="settings_buffer_fast_hint">Дыбыс ~1 с кейін. Шағын қор, жақсы байланысқа арналған.</string>
+    <string name="settings_buffer_normal_hint">Дыбыс ~3 с кейін, қайта қосылудың 6 әрекеті.</string>
+    <string name="settings_buffer_road_hint">Дыбыс ~6 с кейін, 10 минутқа дейінгі қор, қайта қосылудың 12 әрекеті. Жол мен нашар байланысқа арналған.</string>
+    <string name="settings_sleep_15">15</string>
+    <string name="settings_sleep_30">30</string>
+    <string name="settings_sleep_60">60</string>
+    <string name="settings_sleep_90">90</string>
+    <string name="settings_title">Баптаулар</string>
+    <string name="settings_group_look">СЫРТҚЫ ТҮРІ</string>
+    <string name="palette_section">ИНТЕРФЕЙС ТҮСІ</string>
+    <string name="palette_hint">Бүкіл қолданбаның негізгі түсі: мәтін, панельдер, эквалайзер бағандары, түймелер. Екпіндер (бағандардың ұшы, янтарь жазулар, жазу) экран бір түсті болып кетпеуі үшін басқа түсте қалады. Цифрлардың түсі төменде бөлек таңдалады.</string>
+    <string name="dial_section">ЖАНРЛАР ШКАЛАСЫ</string>
+    <string name="dial_amber">ЯНТАРЬ</string>
+    <string name="dial_green">ЖАСЫЛ</string>
+    <string name="dial_sample">Джаз|Рок|Соул|Поп</string>
+    <string name="hearts_section">ЖҮРЕКШЕЛЕР</string>
+    <string name="hearts_red">ҚЫЗЫЛ</string>
+    <string name="hearts_theme">ИНТЕРФЕЙС ТҮСІНДЕ</string>
+    <string name="segments_section">ЦИФРЛАР СТИЛІ</string>
+    <string name="segments_off">ӨШІРУ</string>
+    <string name="segments_green">ЖАСЫЛ</string>
+    <string name="segments_amber">ЯНТАРЬ</string>
+    <string name="segments_blue">КӨК</string>
+    <string name="segments_red">ҚЫЗЫЛ</string>
+    <string name="segments_hint">Станция жиіліктері, сағат, буфер және ұйқы таймері астынан жарықтандырылған сегменттік цифрлармен.</string>
+    <string name="settings_group_sound">РАДИО ЖӘНЕ ДЫБЫС</string>
+    <string name="settings_group_stations">ЕЛДЕР МЕН СТАНЦИЯЛАР</string>
+    <string name="settings_group_rest">БАСҚА</string>
+    <string name="settings_section_countries">ЕЛДЕР</string>
+    <string name="settings_countries_open">Елдерді таңдау және станцияларды жаңарту ›</string>
+    <string name="settings_section_quality">АҒЫН САПАСЫ</string>
+    <string name="settings_section_buffer">БУФЕР ЖӘНЕ БАЙЛАНЫС</string>
+    <string name="settings_buffer_note">Радио тікелей эфирде жүреді, сондықтан қор ойнау жылдамдығынан тез өсе алмайды. Үзілістерден негізгі қорғаныс — автоматты қайта қосылу: желі жоғалса, плеер оны күтіп, өзі жалғастырады.</string>
+    <string name="other_audio_section">БАСҚА ҚОЛДАНБА ОЙНАҒАНДА</string>
+    <string name="other_audio_pause">ПАУЗА</string>
+    <string name="other_audio_duck">20 % ДЕЙІН</string>
+    <string name="other_audio_duck_quiet">10 % ДЕЙІН</string>
+    <string name="other_audio_off">ТИІСПЕУ</string>
+    <string name="other_audio_after_music">МУЗЫКА МЕН YOUTUBE-ТАН КЕЙІН</string>
+    <string name="other_audio_go_on">ЖАЛҒАСТЫРУ</string>
+    <string name="other_audio_press">БАСУДЫ КҮТУ</string>
+    <string name="other_audio_hint">Мысалы, YouTube немесе Telegram-дағы бейне. Бөгде дыбыс 10 минут ішінде аяқталса, паузадан кейін радио өзі жалғасады: Telegram-дағы бейнеден кейін бірден, YouTube пен музыкадан кейін 5 секунд тыныштықтан соң. Қоңыраулар мен дауыстық хабарламалар радионы әрқашан паузаға қояды.</string>
+    <string name="settings_section_rec">ЖАЗУ (REC)</string>
+    <string name="settings_rec_track">Бір трек</string>
+    <string name="settings_rec_whole">Толық ән</string>
+    <string name="settings_rec_air">Эфир</string>
+    <string name="settings_rec_track_hint">Бір ән жазылады: заставка, жарнама немесе басқа трек басталғанда жазу өзі тоқтайды. Ән сіз станцияны ашқанға дейін басталған болса, басы болмайды.</string>
+    <string name="settings_rec_whole_hint">Тек толық әндер. Басын естімей қалған әннің ортасында REC бассаңыз, түйме күту күйіне өтеді («КҮТУ») және келесі әнді бірінші секундынан соңына дейін жазады. Ән қосылғаннан кейін басталған болса, ол бірден толық жазылады: басы соңғы 15 минуттың буферінен алынады. Күту кезінде қайта бассаңыз, жазу бірден басталады (сол сәттен), жанындағы крестик күтуді тоқтатады. Әннің басталғанын діріл мен «● REC» қызыл жолы білдіреді.</string>
+    <string name="settings_rec_air_hint">Эфир сол қалпында жазылады: әндер, заставкалар және жарнамамен, осы сәттен бастап. СТОП түймесімен тоқтатылады (ең көбі 3 сағат). Жазбалар тізімінде «Эфир» болып сақталады.</string>
+    <string name="settings_section_lyrics">КӨЛДЕНЕҢ КҮЙДЕГІ ӘН МӘТІНІ</string>
+    <string name="settings_lyrics_usual">Қалыпты</string>
+    <string name="settings_lyrics_big">Үлкен</string>
+    <string name="settings_lyrics_hint">Телефон көлденең жатқанда мәтін бетіндегі әріптердің өлшемі. Тік күйде өзгермейді.</string>
+    <string name="settings_countries_button">БАСТЫ ЭКРАНДАҒЫ ТҮЙМЕ</string>
+    <string name="settings_countries_button_show">КӨРСЕТУ</string>
+    <string name="settings_countries_button_hide">ЖАСЫРУ</string>
+    <string name="home_countries">ЕЛДЕРДІ ТАҢДАУ</string>
+    <string name="home_countries_say">Елдерді таңдау</string>
+    <string name="settings_crt_band">ЖЫЛЖЫМАЛЫ ЖОЛАҚ</string>
+    <string name="settings_crt_jumps">КАДР СЕКІРУІ</string>
+    <string name="settings_section_crt">ЭСТ СТИЛІ</string>
+    <string name="settings_off">Өшіру</string>
+    <string name="settings_crt_light">Жеңіл</string>
+    <string name="settings_crt_full">Толық</string>
+    <string name="settings_crt_hardcore">Хардкор</string>
+    <string name="settings_crt_off_hint">Әсерсіз таза экран.</string>
+    <string name="settings_crt_light_hint">Жайма жолдары, мәтін жарқылы, бұрыштардың қараюы. Батареяны дерлік жұмсамайды.</string>
+    <string name="settings_crt_full_hint">Дөңес экран, кино шуы, жеңіл толқындар және әр 15–20 секунд сайын теледидар кедергілері. Android 13+ керек, батареяны айтарлықтай көбірек жұмсайды.</string>
+    <string name="settings_crt_hardcore_hint">Ескі монитор: тек жасыл және янтарь түс, ірі түйір, айқын жолдар, кадрдың сирек тік секіруі және жиі кедергілер. Android 13+ керек, батареяны жұмсайды.</string>
+    <string name="settings_section_header">ҮСТІҢГІ БӨЛІК</string>
+    <string name="settings_section_icon">БЕЛГІШЕ</string>
+    <string name="settings_icon_sunset">КҮН БАТУЫ</string>
+    <string name="settings_icon_night">ТҮН</string>
+    <string name="settings_icon_hint">Телефонның басты экранындағы қолданба суреті. Қолданбадан шыққанда ауысады. Кейбір телефондарда жарлық орнын ауыстыруы немесе жоғалуы мүмкін: онда оны қолданбалар тізімінен қайта қосыңыз.</string>
+    <string name="header_skin_polaroid">Полароид</string>
+    <string name="header_skin_collage">Коллаж</string>
+    <string name="header_skin_off_hint">Фотосыз қарапайым үстіңгі бөлік.</string>
+    <string name="header_skin_hint">Лос-Анджелес орындарының еркін лицензиялы фотолары; сағат сайын жаңасы.</string>
+    <string name="header_skin_loading">Фотолар жүктелуде…</string>
+    <string name="header_skin_no_photos">Фотолар әлі жүктелмеді: желі керек. Интернет пайда болғанда үстіңгі бөлік оларды көрсетеді.</string>
+    <string name="header_skin_authors">Фото мен бейне авторлары (%1$d) ▸</string>
+    <string name="header_skin_authors_hide">Фото мен бейне авторлары (%1$d) ▾</string>
+    <string name="header_skin_authors_note">Wikimedia Commons фотолары мен бейнелері. Толық лицензиясы бар бетті ашу үшін жолды түртіңіз.</string>
+    <string name="settings_crt_car_note">Әсерлер «Көлік» режимінде де жұмыс істейді.</string>
+    <string name="settings_section_scan">СТАНЦИЯЛАРДЫ ТЕКСЕРУ</string>
+    <string name="settings_on">Қосу</string>
+    <string name="settings_scan_hint">Қолданба жұмыс істеп тұрғанда, әр 5 секунд сайын бір станцияға қосылып көреді (ойнатпай, станцияға бірнеше КБ) және қазір қайсысы қолжетімсіз екенін біледі. Алдымен басты экрандағы елдер, сосын қалған жүктелгендері.</string>
+    <string name="settings_hide_dead">Қолжетімсізін жасыру</string>
+    <string name="settings_show_all">Барлығын көрсету</string>
+    <string name="settings_scan_dead_rule">Қатарынан екі сәтсіз тексеруден кейін станция қолжетімсіз деп саналады. Интернетсіз желілер нәтижеге әсер етпейді.</string>
+    <string name="settings_scan_running" formatted="true">Тексеру: %1$s/%2$s · қолжетімсіз %3$s</string>
+    <string name="settings_scan_done" formatted="true">Аяқталды: қолжетімсіз %1$s</string>
+    <string name="settings_scan_never">Әлі іске қосылмаған</string>
+    <string name="settings_scan_stop">■ ТЕКСЕРУДІ ТОҚТАТУ</string>
+    <string name="settings_scan_now">↻ ҚАЗІР БӘРІН ТЕКСЕРУ</string>
+    <string name="settings_section_debug">ЖӨНДЕУ РЕЖИМІ</string>
+    <string name="settings_debug_hint">Төменде деңгей көрсеткішінің орнына оқиғалар журналы көрінеді: командалар, басулар, ағындарға қосылу, плеер күйі, желі, қателер. Жасыл — қалыпты, янтарь — ескертулер мен қателер. Журнал әрқашан жазылады, ауыстырғыш оны тек көрсетеді.</string>
+    <string name="settings_log_open">Журналды ашу ›</string>
+    <string name="settings_log_share">Соңғы уақыттағы журналды жылдам жіберу…</string>
+    <string name="settings_log_3">3 мин</string>
+    <string name="settings_log_5">5 мин</string>
+    <string name="settings_log_15">15 мин</string>
+    <string name="settings_section_sleep">ҰЙҚЫ ТАЙМЕРІ, МИН</string>
+    <string name="settings_sleep_fade">Соңғы 15 секундта дыбыс біртіндеп басылады.</string>
+    <string name="settings_sleep_left" formatted="true">%1$d:%2$02d кейін өшеді</string>
+
+    <!-- Countries screen -->
+    <string name="countries_ago_now">жаңа ғана</string>
+    <string name="countries_ago_min" formatted="true">%1$s мин бұрын</string>
+    <string name="countries_ago_hours" formatted="true">%1$s сағ бұрын</string>
+    <string name="countries_ago_days" formatted="true">%1$s күн бұрын</string>
+    <string name="countries_import_pick">Қай елге импорттау керек?</string>
+    <string name="countries_chosen" formatted="true">ТАҢДАЛДЫ %1$s/3</string>
+    <string name="countries_la_sub">өз жинағымыз, каталогпен бірге жаңарады</string>
+    <string name="countries_updating">жаңартылуда…</string>
+    <string name="countries_not_loaded">әлі жүктелмеген</string>
+    <string name="countries_update">ЖАҢАРТУ</string>
+    <string name="countries_all">БАРЛЫҚ ЕЛ</string>
+    <string name="countries_title">Елдер</string>
+    <string name="countries_update_all">↻ БӘРІН ЖАҢАРТУ</string>
+    <string name="countries_intro">3 елге дейін таңдаңыз: олар басты экрандағы қойындыларға айналады.</string>
+    <string name="countries_intro_more">Станциялар Radio Browser базасынан алынады және күніне бір рет жаңарады; «ЖАҢАРТУ» істемейтін сілтемелерді істейтініне ауыстырады.</string>
+    <string name="countries_add_station">＋ СТАНЦИЯ</string>
+    <string name="countries_import_file">⇩ ФАЙЛ ИМПОРТЫ</string>
+    <string name="cancel">БОЛДЫРМАУ</string>
+    <string name="done">ДАЙЫН</string>
+    <string name="station_country_pick">Станцияның елі</string>
+    <string name="station_new_title">Жаңа станция</string>
+    <string name="station_country" formatted="true">"Ел: %1$s %2$s  ▾"</string>
+    <string name="station_name">Атауы</string>
+    <string name="station_url">Ағын сілтемесі (http…)</string>
+    <string name="station_freq">Жиілік (міндетті емес, мыс. 101.2 FM)</string>
+    <string name="station_genre">Жанр</string>
+    <string name="station_save_note">Сақтағанда қолданба ағынның ашылатынын және дыбысы бар екенін тексереді.</string>
+    <string name="save">САҚТАУ</string>
+
+    <!-- Recordings, schedule, log, equalizer, car mode, sharing -->
+    <string name="schedule_repeat_once">Бір рет</string>
+    <string name="schedule_repeat_daily">Күн сайын</string>
+    <string name="schedule_repeat_weekdays">Жұмыс күні</string>
+    <string name="schedule_repeat_weekly">Апта сайын</string>
+    <string name="eq_preset_flat">Тегіс</string>
+    <string name="eq_preset_less_bass">Басы азырақ</string>
+    <string name="eq_preset_more_bass">Басы көбірек</string>
+    <string name="eq_preset_car">Көлік</string>
+    <string name="eq_preset_voice">Дауыс</string>
+    <string name="eq_preset_treble">Жоғары</string>
+    <string name="share_unsupported">Бұл файлдарды Android-тың осы нұсқасында жіберу мүмкін емес</string>
+    <string name="share_chooser">Жіберу</string>
+    <string name="share_preparing">Жазбаларды жіберуге дайындаудамын…</string>
+    <string name="share_too_many" formatted="true">Бір жолы ең көбі %1$d жазба жіберуге болады</string>
+    <string name="share_failed">Жіберу терезесі ашылмады</string>
+    <string name="recs_selected" formatted="true">Таңдалды: %1$s</string>
+    <string name="recs_select_all">БӘРІ</string>
+    <string name="recs_share">⇪ ЖІБЕРУ</string>
+    <string name="recs_search">Жазбалардан іздеу</string>
+    <string name="recs_search_hint">Орындаушы немесе атауы</string>
+    <string name="recs_search_clear">Іздеуді тазалау</string>
+    <string name="recs_search_nothing" formatted="true">«%1$s» бойынша ештеңе жоқ.\nСөздің бір бөлігін жазып көріңіз: орындаушы немесе атауы.</string>
+    <string name="recs_title">Жазбалар</string>
+    <string name="recs_schedule">⏰ КЕСТЕ</string>
+    <string name="recs_empty">Әзірге бос.\nӘн кезінде ● REC басыңыз, ол осында сақталады.</string>
+    <string name="recs_all_genres">БАРЛЫҚ ЖАНР</string>
+    <string name="recs_all_stations">БАРЛЫҚ СТАНЦИЯ</string>
+    <string name="recs_delete_title">Жазбаны жою керек пе?</string>
+    <string name="delete">ЖОЮ</string>
+    <string name="recs_tag_air">ЭФИР</string>
+    <string name="recs_tag_broken">⚠ оқылмайды</string>
+    <string name="recs_tag_gappy">⚠ үзілістер бар</string>
+    <string name="cancel_back">‹ БОЛДЫРМАУ</string>
+    <string name="schedule_pick_title">Станция</string>
+    <string name="schedule_form_title">Жаңа жазба</string>
+    <string name="schedule_edit_title">Жазбаны өзгерту</string>
+    <string name="schedule_running">● ЖАЗЫЛУДА</string>
+    <string name="schedule_running_sub" formatted="true">%1$s дейін · %2$d МБ</string>
+    <string name="schedule_stop">■ СТОП</string>
+    <string name="schedule_in_hm" formatted="true">%1$d сағ %2$d мин кейін</string>
+    <string name="schedule_in_m" formatted="true">%1$d мин кейін</string>
+    <string name="rec_scheduled_running" formatted="true">● ЭФИР ЖАЗЫЛУДА: %1$s, %2$s дейін</string>
+    <string name="schedule_title">Кесте</string>
+    <string name="schedule_label_station">СТАНЦИЯ</string>
+    <string name="schedule_pick">Таңдау…</string>
+    <string name="schedule_label_start">БАСТАЛУЫ</string>
+    <string name="schedule_label_duration">ҰЗАҚТЫҒЫ, МИН</string>
+    <string name="schedule_label_repeat">ҚАЙТАЛАУ</string>
+    <string name="schedule_size_note" formatted="true">≈ %1$s МБ. Экран өшіп тұрса да, өзі жазады.</string>
+    <string name="schedule_past">Бұл уақыт өтіп кетті.</string>
+    <string name="schedule_new">＋ ЖАҢА ЖАЗБА</string>
+    <string name="schedule_empty">Мұнда кесте бойынша эфир жазбалары болады: станцияны, уақытты және ұзақтығын өзіңіз таңдайсыз. Дайын жазба жазбалар тізімінде пайда болады.</string>
+    <string name="minutes" formatted="true">%1$s мин</string>
+    <string name="on_caps">ҚОСУ</string>
+    <string name="off_caps">ӨШІРУ</string>
+    <string name="log_title">Журнал</string>
+    <string name="log_intro" formatted="true">Жасыл: бәрі дұрыс, янтарь: ескертулер мен қателер (іске қосылғаннан бері: %1$s). Жөндеу режимі өшірулі болса да, журнал әрқашан жазылады.</string>
+    <string name="log_share">ЖУРНАЛДЫ ЖІБЕРУ (Telegram, пошта…)</string>
+    <string name="log_3">3 МИН</string>
+    <string name="log_5">5 МИН</string>
+    <string name="log_15">15 МИН</string>
+    <string name="log_all">БӘРІ</string>
+    <string name="log_only_problems">ТЕК МӘСЕЛЕЛЕР</string>
+    <string name="log_scan_running" formatted="true">Станцияларды тексеру: %1$s/%2$s, қолжетімсіз %3$s</string>
+    <string name="log_scan_done" formatted="true">Станцияларды тексеру аяқталды: қолжетімсіз %1$s (%2$s)</string>
+    <string name="log_scan_never">Станцияларды тексеру әлі іске қосылмаған</string>
+    <string name="eq_on">● ҚОСУЛЫ</string>
+    <string name="eq_off">○ ӨШІРУЛІ</string>
+    <string name="eq_title">ЭКВАЛАЙЗЕР</string>
+    <string name="eq_subtitle">160 Гц-тен 6,5 кГц-ке дейін 5 жолақ · ±12 дБ · екі рет түрту = 0</string>
+    <string name="eq_presets">ПРЕСЕТТЕР</string>
+    <string name="eq_band_bass">БАС</string>
+    <string name="eq_band_low">ТӨМЕН</string>
+    <string name="eq_band_middle">ОРТА</string>
+    <string name="eq_band_voice">ДАУЫС</string>
+    <string name="eq_band_treble">БИІК</string>
+    <string name="eq_compare">САЛЫСТЫРУ</string>
+    <string name="eq_compare_hint">Басып тұрыңыз: эквалайзерсіз дыбыс. Жіберіңіз: қайтадан онымен.</string>
+    <string name="car_rec_armed">◌ КҮТУ</string>
+    <string name="car_recording" formatted="true">● REC %1$s</string>
+    <string name="car_waiting_song">◌ Келесі әннің басталуын күтудемін…</string>
+    <string name="car_failed">Станция қолжетімсіз</string>
+    <string name="car_offline">Желі жоқ, күтудемін…</string>
+    <string name="car_reconnecting">Қайта қосылуда…</string>
+    <string name="car_connecting">Қосылуда…</string>
+    <string name="car_from_buffer" formatted="true">Буферден %1$s</string>
+    <string name="car_paused_behind" formatted="true">Пауза %1$s · эфир үшін ▶ басып тұрыңыз</string>
+    <string name="car_paused_missed" formatted="true">Пауза %1$s · эфирдің %2$d мин сақталмады · эфир үшін ▶ басып тұрыңыз</string>
+    <string name="car_on_air">Эфирде</string>
+    <string name="car_paused">Пауза</string>
+    <string name="car_genres">‹ ЖАНРЛАР</string>
+    <string name="car_exit">‹ ШЫҒУ</string>
+    <string name="car_recs">ЖАЗБАЛАР</string>
+    <string name="car_no_lyrics">Бұл әннің мәтіні жоқ</string>
+    <string name="car_pick_station">Станцияны таңдаңыз</string>
+    <string name="car_favorites">ТАҢДАУЛЫ</string>
+    <string name="car_genres_section">ЖАНРЛАР</string>
+    <string name="log_clear">ТАЗАЛАУ</string>
+    <string name="schedule_all_countries">БАРЛЫҚ ЕЛ</string>
+    <string name="schedule_search">Іздеу: атауы, жиілігі, қаласы</string>
+    <string name="schedule_nothing_found">Ештеңе табылмады.</string>
+    <string name="schedule_favorites">ТАҢДАУЛЫ</string>
+    <string name="schedule_other">БАСҚА</string>
+    <string name="schedule_found" formatted="true">ТАБЫЛДЫ: %1$d</string>
+
+    <!-- Messages from logic: countries, station check, recorder, scheduled recording -->
+    <string name="error_generic">қате</string>
+    <string name="countries_too_many" formatted="true">Қойындыларда тек %1$d ел бола алады. «%2$s» қосу үшін біреуін алып тастаңыз.</string>
+    <string name="countries_last_one">Кемінде бір ел қалуы керек.</string>
+    <string name="countries_checking">Станцияны тексерудемін…</string>
+    <string name="countries_not_added" formatted="true">Қосылмады: %1$s</string>
+    <string name="countries_reading_file">Файлды оқудамын…</string>
+    <string name="countries_import_failed" formatted="true">Импорттау мүмкін болмады: %1$s</string>
+    <string name="countries_error_no_name">атауын жазыңыз</string>
+    <string name="countries_station_exists">Мұндай станция бар.</string>
+    <string name="countries_station_added" formatted="true">«%1$s» станциясы қосылды.</string>
+    <string name="countries_file_unreadable">файлды ашу мүмкін болмады</string>
+    <string name="countries_import_all_known">Файлдағы барлық станция бұрын қосылған.</string>
+    <string name="countries_not_mine">Бұл ел таңдаулылар арасында жоқ: оны глобуста ашыңыз.</string>
+    <string name="countries_la_update">Лос-Анджелес тізімі өзі жаңарады.</string>
+    <string name="countries_updating_one" formatted="true">Жаңартылуда: %1$s…</string>
+    <string name="countries_said" formatted="true">%1$s: %2$s</string>
+    <string name="countries_tools">Станциялар: жаңарту, өзіңіздікін қосу, импорт</string>
+    <string name="countries_tools_title">Станциялар</string>
+    <string name="countries_tools_update">ЖАҢАРТУ</string>
+    <string name="countries_tools_add">ӨЗ СТАНЦИЯМ</string>
+    <string name="countries_tools_import">ФАЙЛ ИМПОРТЫ</string>
+    <string name="countries_star_add">Таңдаулы елдерге қосу</string>
+    <string name="countries_star_remove">Таңдаулы елдерден алып тастау</string>
+    <string name="countries_imported" formatted="true">Импортталған станциялар: %1$d. Ағынның жұмысы ойнатқанда тексеріледі.</string>
+    <string name="station_check_scheme">Мекенжай http:// немесе https:// деп басталуы керек</string>
+    <string name="station_check_http" formatted="true">станция HTTP %1$d деп жауап берді</string>
+    <string name="station_check_no_stream">плейлистте ағын мекенжайы жоқ</string>
+    <string name="station_check_not_audio" formatted="true">бұл дыбыс ағыны емес (%1$s)</string>
+    <string name="station_check_empty">бос жауап</string>
+    <string name="station_check_silent">ағында дыбыс жоқ</string>
+    <string name="station_check_failed">бұл мекенжайдан ағын алу мүмкін болмады</string>
+    <string name="sync_no_stations">Базада бұл елге лайықты станциялар жоқ</string>
+    <string name="sync_unreachable" formatted="true">Станциялар базасымен байланыс жоқ: %1$s</string>
+    <string name="import_no_stations">файлда лайықты станциялар табылмады</string>
+    <string name="rec_arm_cancelled">Енді әнді күтпеймін</string>
+    <string name="rec_format_unsupported">Ағынның бұл пішімін жазу мүмкін емес</string>
+    <string name="rec_started" formatted="true">● ЖАЗУ БАСТАЛДЫ: %1$s</string>
+    <string name="rec_arm_timeout">15 минутта жаңа ән басталмады, енді күтпеймін</string>
+    <string name="rec_station_format_unsupported">Бұл станция ағынының пішімін жазу мүмкін емес</string>
+    <string name="rec_not_ready">Күте тұрыңыз: ағын әлі қосылуда</string>
+    <string name="rec_arm_after_jingle">Заставка немесе жарнама жүріп жатыр: келесі әнді күтудемін (бірден жазу үшін REC қайта басыңыз)</string>
+    <string name="rec_arm_song_started">Бұл ән қосылғанға дейін басталған: толық жазу үшін келесісін күтудемін (бірден жазу үшін REC қайта басыңыз)</string>
+    <string name="rec_confirm_jingle">Жарнамаға немесе заставкаға ұқсайды. Ән естіп тұрсаңыз, REC қайта басыңыз, ол сол қалпында жазылады</string>
+    <string name="rec_title_air" formatted="true">Эфир %1$s</string>
+    <string name="rec_air_running">Эфир жазылуда: сақтау үшін СТОП басыңыз</string>
+    <string name="rec_file_failed">Файл жасау мүмкін болмады</string>
+    <string name="rec_title_from" formatted="true">%1$s жазбасы</string>
+    <string name="rec_forced">Сіз шешкендей жазудамын: келесі ән басталғанда тоқтайды (немесе СТОП басыңыз)</string>
+    <string name="rec_background_busy">Бір ән фонда жазылып бітуде: бұл ән осы жерге дейін сақталды</string>
+    <string name="rec_take_kept_old">Бұл ән жазбаларыңызда бар, ұзағырақ немесе сапасы жақсырақ: жаңасы жойылды</string>
+    <string name="rec_take_replaced">Бұл әннің бұрынғы жазбасы ауыстырылды: жаңасы ұзағырақ немесе жақсырақ</string>
+    <string name="rec_unreadable">Файл сақталды, бірақ жүйе оны оқи алмайды: журналды жіберіңіз</string>
+    <string name="rec_too_short">Тым қысқа, сақталмады</string>
+    <string name="rec_save_failed">Сақтау мүмкін болмады</string>
+    <string name="rec_saved_partial" formatted="true">Сақталды (басынан емес): %1$s</string>
+    <string name="rec_saved" formatted="true">Сақталды: %1$s</string>
+    <string name="rec_play_error" formatted="true">Файл ойнатылмайды (%1$s)</string>
+    <string name="quality_high_short">ЖОҒ</string>
+    <string name="quality_medium_short">ОРТ</string>
+    <string name="quality_low_short">ТӨМ</string>
+    <string name="sched_preparing">Эфирді жазуға дайындалудамын…</string>
+    <string name="sched_file_title" formatted="true">Эфир %1$s %2$s</string>
+    <string name="sched_title" formatted="true">Эфир %1$s</string>
+    <string name="sched_done" formatted="true">Эфир жазылды: %1$s</string>
+    <string name="sched_done_details" formatted="true">%1$d МБ · %2$d мин</string>
+    <string name="sched_failed">Эфир жазылмады</string>
+    <string name="sched_running" formatted="true">Эфир жазылуда: %1$s</string>
+    <string name="notification_scheduled_recording">● REC · %1$s, %2$s дейін</string>
+    <string name="sched_channel">Кесте бойынша жазу</string>
+    <string name="sched_stop">Жазуды тоқтату</string>
+    <string name="auto_favorites">★ Таңдаулы</string>
+    <string name="auto_recordings">● Жазбалар</string>
+    <string name="bg_rec_channel">Әнді фонда жазып бітіру</string>
+    <string name="bg_rec_title">● Әнді жазып бітірудемін</string>
+    <string name="bg_rec_stop">Тоқтатып, сақтау</string>
+    <string name="log_share_chooser">Журналды жіберу</string>
+    <string name="crash_share_chooser">Қате туралы есепті жіберу</string>
+    <string name="hold_go_live">Эфирге оралу</string>
+    <string name="hold_live_step">ЭФИР · ӨШІРУ үшін басып тұра беріңіз</string>
+    <string name="hold_off_step">РАДИО ӨШІРУ</string>
+    <string name="rec_stop_background">■ ФОН</string>
+
+    <!-- Lyrics -->
+    <string name="lyrics_button">♪ МӘТІН</string>
+    <string name="lyrics_tab">♪ МӘТІН  ˄</string>
+    <string name="lyrics_close">˅</string>
+    <string name="lyrics_title">Ән мәтіні</string>
+    <string name="lyrics_no_song">Қазір ән емес немесе станция атауын жібермейді. Ән басталғанда мәтін пайда болады.</string>
+    <string name="lyrics_loading">Мәтінді іздеудемін…</string>
+    <string name="lyrics_error" formatted="true">Мәтін жүктелмеді: %1$s</string>
+    <string name="lyrics_retry">↻ ТАҒЫ</string>
+    <string name="lyrics_not_found">LRCLIB базасында бұл әннің мәтіні жоқ.</string>
+    <string name="lyrics_instrumental">Аспаптық шығарма, сөзсіз.</string>
+    <string name="lyrics_plain_only">Уақыты жоқ мәтін: жолдар белгіленбейді.</string>
+    <string name="lyrics_no_position">Ән сіз станцияны қосқанға дейін басталған, сондықтан қай жері екені белгісіз. Қазір естіп тұрған жолды түртіңіз, белгілеу содан әрі жүреді.</string>
+    <string name="lyrics_minus_big">−5</string>
+    <string name="lyrics_minus_small">−0,5</string>
+    <string name="lyrics_plus_small">+0,5</string>
+    <string name="lyrics_plus_big">+5</string>
+    <string name="lyrics_shift_label">ЫСЫРУ</string>
+    <string name="lyrics_shift" formatted="true">%1$s с</string>
+    <string name="lyrics_times_off">Уақыт жазбамен сәйкес келмейді. Қазір естіп тұрған жолды түртіңіз: ысыру осы жазба үшін есте сақталады.</string>
+    <string name="lyrics_tap_hint">Қазір естіп тұрған жолды түртіңіз, мәтін әнге ілеседі.</string>
+    <string name="lyrics_source">Мәтін: LRCLIB (lrclib.net) · тек телефонда сақталады</string>
+
+    <!-- Saved lyrics -->
+    <string name="recs_lyrics">♪ МӘТІНДЕР</string>
+    <string name="recs_shuffle">МИКС</string>
+    <string name="saved_lyrics_title">Ән мәтіндері</string>
+    <string name="saved_lyrics_tab_saved" formatted="true">САҚТАЛҒАН · %1$d</string>
+    <string name="saved_lyrics_tab_search">БАЗАДАН ІЗДЕУ</string>
+    <string name="saved_lyrics_own" formatted="true">★ МЕНІКІ · %1$d</string>
+    <string name="saved_lyrics_recorded" formatted="true">ЖАЗЫЛҒАН · %1$d</string>
+    <string name="saved_lyrics_all">БӘРІ</string>
+    <string name="saved_lyrics_of_recording">жазбадан</string>
+    <string name="saved_lyrics_query">Орындаушы, атауы немесе сөздері</string>
+    <string name="saved_lyrics_empty">Мұнда мәтін бетінде немесе іздеуде ☆ жұлдызшамен белгілеген мәтіндер және жазылған әндердің мәтіндері болады: олар өзі сақталады.</string>
+    <string name="saved_lyrics_nothing">Ештеңе табылмады.</string>
+    <string name="saved_lyrics_search_hint">Кемінде екі әріп жазыңыз: орындаушы, атауы немесе әннен бір жол.</string>
+    <string name="saved_lyrics_search_error" formatted="true">Іздеу сәтсіз: %1$s</string>
+    <string name="saved_lyrics_synced">уақытымен</string>
+    <string name="saved_lyrics_plain">тек мәтін</string>
+    <string name="lyrics_translate">Aa АУДАРМА</string>
+    <string name="lyrics_translate_hint">Аударманы көру үшін абзацты түртіңіз, қайта түртсеңіз — түпнұсқа. Тілге бірінші аударма модельді жүктейді (~30 МБ).</string>
+    <string name="lyrics_translate_error">Аудару мүмкін болмады: %1$s</string>
+    <string name="translate_unsupported">Бұл тілге қолдау жоқ</string>
+    <string name="lyrics_listen">▶ ТЫҢДАУ</string>
+    <string name="lyrics_copy_short">⧉ КӨШІРУ</string>
+    <!-- the same without the sign, for a narrow row -->
+    <string name="lyrics_copy_word">КӨШІРУ</string>
+    <string name="lyrics_translate_word">АУДАРМА</string>
+    <string name="lyrics_listen_word">ТЫҢДАУ</string>
+    <string name="lyrics_copy_sign">⧉</string>
+    <string name="lyrics_translate_sign">Aa</string>
+    <string name="lyrics_listen_sign">▶</string>
+    <string name="lyrics_all_short">⇄ БӘРІ</string>
+    <string name="lyrics_engine_ai_short">✦ ЖИ</string>
+    <string name="lyrics_translate_hint_ai">Мағынасы бойынша аудару үшін абзацты түртіңіз, қайта түртсеңіз — түпнұсқа. «БӘРІ» мәтінді бір сұраумен аударады.</string>
+    <string name="lyrics_listen_hint">Абзацты өз жазбаңыздан тыңдау үшін түртіңіз (%1$s). Белгілеу озып немесе қалып қойса, қазір естіп тұрған жолды басып тұрыңыз немесе түймелерді қолданыңыз: ысыру осы жазба үшін есте сақталады.</string>
+    <string name="lyrics_copied">Мәтін көшірілді</string>
+    <!-- the meaning of the song (AI) -->
+    <string name="ai_gist">ӘН МАҒЫНАСЫ</string>
+    <string name="ai_deep">ТОЛЫҚ ТАЛДАУ</string>
+    <string name="ai_again">↻ ҚАЙТАДАН</string>
+    <string name="ai_thinking">Ән туралы жазудамын… Әдетте 5–20 секунд.</string>
+    <string name="ai_thinking_deep">Ән туралы сұхбаттар, мақалалар мен талқылауларды іздеп, талдау жазудамын… Іздеумен бір минутқа дейін созылуы мүмкін.</string>
+    <string name="ai_sources">ДЕРЕККӨЗДЕР</string>
+    <string name="ai_answered_by">Жауап берген: %1$s · %2$s</string>
+    <string name="ai_gist_caution">Модельдің білгенінен, интернеттен іздеусіз: күндер мен деректер дәл болмауы мүмкін.</string>
+    <string name="ai_none">Қосылған сервистер жоқ.</string>
+    <string name="ai_all_failed">Ешбір сервис жауап бермеді:</string>
+    <string name="ai_no_address">Сервис мекенжайы жоқ</string>
+    <string name="ai_no_key">Кілт жоқ</string>
+    <string name="ai_no_model_name">Модель жоқ</string>
+    <string name="ai_bad_key">Кілт қабылданбады (%1$d): %2$s</string>
+    <string name="ai_refused">Сервис бұл желіге немесе елге рұқсат бермейді (%1$d): %2$s</string>
+    <string name="ai_no_vpn">Бұл сервис үшін таңдалған жол жоқ</string>
+    <string name="ai_no_credits">Сервис шотында қаражат жоқ (%1$d): %2$s</string>
+    <string name="ai_no_model">Мұндай модель жоқ (%1$d): %2$s</string>
+    <string name="ai_limit">Сұраулар тым көп, сервис шегі (%1$d): %2$s</string>
+    <string name="ai_http">Сервис қатесі %1$d: %2$s</string>
+    <string name="ai_empty">Сервис бос жауап қайтарды</string>
+    <!-- weather -->
+    <string name="settings_section_weather">АУА РАЙЫ</string>
+    <string name="weather_on">КӨРСЕТУ</string>
+    <string name="weather_off">ӨШІРУ</string>
+    <string name="weather_hint">Ауа райы төменгі оң жақ бұрышта, «⏭» астында: сурет пен температура. 1,5 с басып тұрсаңыз — апталық болжам. Деректер: Open-Meteo, кілтсіз және геолокацияға рұқсатсыз.</string>
+    <string name="weather_city">Қала: %1$s</string>
+    <string name="weather_now">Қазір: %1$s, ылғалдылық %2$d %%</string>
+    <string name="weather_search">Басқа қала (іздеу)</string>
+    <string name="weather_interval_label">ЖАҢАРТУ АРАЛЫҒЫ</string>
+    <string name="weather_interval">%1$d мин</string>
+    <string name="weather_glass">АУА РАЙЫ ӘЙНЕГІ</string>
+    <string name="weather_glass_on">ҚОСУ</string>
+    <string name="weather_glass_off">ӨШІРУ</string>
+    <string name="weather_glass_hint">Экранның шеттерінде жеңіл қырау немесе бу, бірнеше қар ұшқыны мен тамшы, далада қандай болса, сондай. Ортасы әрқашан таза.</string>
+    <string name="weather_wipe_hint">Қырауды қыру үшін саусағыңызды жүргізіңіз. Еріту үшін бір жерде ұстап тұрыңыз (қатты аязда ұзағырақ). «ДЕМ»: телефонның төменгі жағына шығарған дем әйнекті буландырады.</string>
+    <string name="weather_wipe_done">ДАЙЫН</string>
+    <string name="weather_breath_hint">Әйнекке дем шығарыңыз: «ДЕМ» түймесін басып, телефонның микрофон тұрған төменгі жағына үрлеңіз. 6 секунд тыңдайды, ештеңе жазылмайды.</string>
+    <string name="weather_breath">ДЕМ</string>
+    <string name="weather_breath_listening">ТЫҢДАУДАМЫН…</string>
+    <string name="weather_hold_hint">Апталық болжам үшін басып тұрыңыз</string>
+    <string name="weather_forecast_title">Болжам</string>
+    <string name="weather_night">ТҮН</string>
+    <string name="weather_morning">ТАҢ</string>
+    <string name="weather_day">КҮН</string>
+    <string name="weather_evening">КЕШ</string>
+    <string name="weather_source">Ауа райы: Open-Meteo (open-meteo.com)</string>
+    <!-- buttons beside play/pause in the notification and on the lock screen (D-141) -->
+    <string name="session_rec">Әнді жазу</string>
+    <string name="session_rec_now">Осы жерден жазу</string>
+    <string name="session_rec_stop">Жазуды тоқтату</string>
+    <string name="session_rec_cancel">Келесі әнді күтпеу</string>
+    <string name="session_txt">Мәтіні мен мағынасын сақтау</string>
+    <string name="session_txt_busy">Мәтінді іздеудемін</string>
+    <string name="session_txt_saved">Мәтін сақталды</string>
+    <string name="session_txt_missing">Базада мәтін жоқ, қайта іздеу үшін түртіңіз</string>
+
+    <!-- AI services: the keys of the user -->
+    <string name="ai_section">ЖИ СЕРВИСТЕРІ</string>
+    <string name="ai_open">ЖИ сервистері →</string>
+    <string name="ai_open_hint">«Ән мағынасы», «Толық талдау» және «✦ ЖИ» аудармасы үшін өз кілтіңіз.</string>
+    <string name="ai_title">ЖИ сервистері</string>
+    <string name="ai_intro">«Ән мағынасы» — қысқаша мазмұны, «Толық талдау» — тарихы мен сілтемелері, «✦ ЖИ» — мағынасы бойынша аударма. Сервистердің бірінен алынған өз кілтіңіз керек; кейбірі тегін. Бірнешеуі болса, кезекпен сұралады: біріншісі жауап бермесе, келесісінен сұраймыз. OpenRouter, Z.ai және Claude талдау үшін интернеттен іздей алады, бұл ақылы (бір сұрауға шамамен $0.01).</string>
+    <string name="ai_section_list">КЕЗЕК</string>
+    <string name="ai_none_yet">Сервистер әлі жоқ.</string>
+    <string name="ai_models">мағынасы: %1$s · талдау: %2$s</string>
+    <string name="ai_remove_title">Сервисті жою керек пе?</string>
+    <string name="ai_remove_text">%1$s (%2$s). Кілт тек осы телефонда сақталады: жойғаннан кейін оны қайта қою керек болады.</string>
+    <string name="ai_section_add">ҚОСУ</string>
+    <string name="ai_hint_openrouter">1. Кілттер бетін ашып, кіріңіз (Google аккаунты жарайды).\n2. «Create key» басып, кілтті көшіріңіз: ол бір рет қана көрсетіледі.\n3. Осында оралып, кілтті қойыңыз да, «СЕРВИС ҚОСУ» басыңыз.\n«openrouter/free» моделі тегін: күніне 50 сұрауға дейін.</string>
+    <string name="ai_hint_zai">1. Кілттер бетін ашып, кіріңіз.\n2. Кілт (API Key) жасап, оны көшіріңіз.\n3. Осында оралып, кілтті қойыңыз да, «СЕРВИС ҚОСУ» басыңыз.\nGLM Flash модельдері тегін; интернеттен іздеу ақылы.</string>
+    <string name="ai_hint_claude">1. Кілттер бетін ашып, кіріңіз.\n2. «Create key» басып, кілтті көшіріңіз.\n3. Осында оралып, кілтті қойыңыз да, «СЕРВИС ҚОСУ» басыңыз.\nСервис пайдалануына қарай ақылы; интернеттен іздеу — 1000 сұрауға $10.</string>
+    <string name="ai_hint_openai">OpenAI API бар кез келген сервер (/v1/chat/completions): мекенжайын, кілтін және моделін жазыңыз. Мұндай серверлермен интернеттен іздеу қолданылмайды.</string>
+    <string name="ai_key">Кілт</string>
+    <string name="ai_paste_key">⧉ КІЛТТІ БУФЕРДЕН ҚОЮ</string>
+    <string name="ai_name">Атауы (міндетті емес)</string>
+    <string name="ai_model">«Ән мағынасы» моделі</string>
+    <string name="ai_deep_model">«Толық талдау» моделі</string>
+    <string name="ai_same_model">сол модель</string>
+    <string name="ai_address">API мекенжайы</string>
+    <string name="ai_add">＋ СЕРВИС ҚОСУ</string>
+    <string name="ai_privacy">Кілттер тек телефонда сақталады және Google сақтық көшірмесіне түспейді. Сервиске жіберілетін сұрауда ән атауы, орындаушы және мәтін бар.</string>
+    <string name="ai_testing">… сұраудамын</string>
+    <string name="ai_section_open">ДАЙЫН ЖАУАП</string>
+    <string name="ai_open_tap">ТҮРТКЕНДЕ</string>
+    <string name="ai_open_auto">ӨЗІ АШЫЛСЫН</string>
+    <string name="ai_open_mode_hint">Сіз оқып немесе тыңдап отырғанда, сұрау фонда орындалады: түймедегі кристалл айналады. «Түрткенде»: дайын жауап кристалды жағады, түрту оны ашады. «Өзі ашылсын»: осы әннің бетінде болсаңыз, жауап дайын бола салысымен ашылады.</string>
+    <string name="ai_test_ok">✓ %1$s с ішінде жауап берді · %2$s</string>
+    <string name="ai_hint_gemini">1. Google AI Studio кілттер бетін ашып, Google аккаунтыңызға кіріңіз.\n2. «Create API key» басып, кілтті көшіріңіз.\n3. Осында оралып, кілтті қойыңыз да, «СЕРВИС ҚОСУ» басыңыз.\nКілт тегін, күндік шегі бар; тегін жоспарда Google сұрауларды өз сервистерін жақсартуға қолдануы мүмкін. Gemini барлық елде қолжетімді емес (Ресей мен Украинада жоқ): онда OpenRouter немесе Z.ai таңдаңыз.</string>
+    <string name="ai_key_page">КІЛТТЕР БЕТІН АШУ ›</string>
+    <string name="ai_added">✓ Сервис қосылды. Кілттің жұмыс істейтінін білу үшін жоғарыдағы тізімнен «ТЕКСЕРУ» басыңыз.</string>
+    <string name="ai_key_window_title">Кілт керек</string>
+    <string name="ai_key_window_text">Бұл үшін ЖИ сервисінің өз кілтіңіз керек (мысалы, OpenRouter: кілті тегін). Ол тек осы телефонда сақталады.</string>
+    <string name="ai_key_window_plans">Өз кілтіңізсіз дайын нұсқа жоспарда бар.</string>
+    <string name="ai_key_window_add">КІЛТ ҚОСУ</string>
+    <string name="ai_key_window_later">КЕЙІН</string>
+</resources>

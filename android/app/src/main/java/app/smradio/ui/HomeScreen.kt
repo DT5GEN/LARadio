@@ -320,7 +320,7 @@ fun RegionTabs(regions: List<Region>, selectedId: String, onSelect: (String) -> 
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (la) CaliforniaFlag()
                     Text(
-                        if (la) T.LOS_ANGELES else "${r.flag} ${regionName(r)}",
+                        if (la) T.LOS_ANGELES else "${r.flag} ${regionName(r).substringBefore(" (")}",
                         color = if (on) Bg else TextMain, fontWeight = FontWeight.Bold, fontSize = textSize, maxLines = 1, overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(start = if (la) 6.dp else 4.dp, end = 4.dp),
                     )

@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Texts of the hidden screens (Settings → seven taps on the version line). Not used by public screens. -->
+<resources>
+    <!-- Country rules (hidden) -->
+    <string name="rules_title">Regras dos países</string>
+    <string name="rules_intro">Escudo aceso com cadeado: todas as estações deste país abrem SÓ pelos perfis VPN. A app nem tenta diretamente, seja qual for o modo em “Caminhos”. Se não há perfis ou não respondem, a estação não toca.</string>
+    <string name="rules_no_profiles">Ainda não há perfis VPN: as estações dos países com cadeado não vão tocar. Junte perfis: Ajustes → sete toques na linha da versão.</string>
+
+    <!-- Routing (hidden) -->
+    <string name="proxy_clipboard_empty">✗ Não há nada copiado. Copie os links no V2RayTun (ou noutro cliente) e volte aqui.</string>
+    <string name="proxy_link_missing">✗ Cole um link.</string>
+    <string name="proxy_title">Caminhos</string>
+    <string name="proxy_intro">Para estações bloqueadas pelo fornecedor ou pelo país. A app abre a estação diretamente e, se não conseguir, tenta os perfis da lista por ordem e lembra-se do caminho que funcionou. O núcleo Xray incluído entende links vless://, vmess://, trojan:// e ss://: não é preciso outro cliente VPN.</string>
+    <string name="proxy_section_mode">MODO</string>
+    <string name="proxy_mode_off">NÃO</string>
+    <string name="proxy_mode_auto">AUTO</string>
+    <string name="proxy_mode_always">SEMPRE</string>
+    <string name="proxy_mode_off_hint">Os proxies não são usados.</string>
+    <string name="proxy_mode_auto_hint">Primeiro direto (4 s), depois pelos perfis.</string>
+    <string name="proxy_mode_always_hint">Tudo vai pelos perfis; não se tenta a conexão direta.</string>
+    <string name="proxy_mode_empty_hint">\nA lista está vazia: junte perfis em baixo, senão o modo não tem efeito.</string>
+    <string name="proxy_section_profiles">PERFIS</string>
+    <string name="proxy_test_all">TESTAR TODOS</string>
+    <string name="proxy_none">Ainda não há.</string>
+    <string name="proxy_test">TESTAR</string>
+    <string name="proxy_remove">APAGAR</string>
+    <string name="proxy_add">JUNTAR</string>
+    <string name="proxy_paste">COLAR</string>
+    <string name="proxy_paste_hint">Pode colar todos os links de uma vez: um por linha ou uma assinatura inteira. Cada um será um perfil à parte.</string>
+    <string name="proxy_section_manual">OU À MÃO</string>
+    <string name="proxy_name">Nome (opcional)</string>
+    <string name="proxy_url">Link ou endereço: vless://…, socks5://127.0.0.1:10808</string>
+    <string name="proxy_formats_hint">Outros formatos: socks5://nome:senha@servidor:1080, http://nome:senha@servidor:8080. Se houver uma VPN do sistema ligada, todo o tráfego passa por ela: para “direto” ser verdade, exclua esta app da VPN nos ajustes do cliente.</string>
+    <string name="proxy_section_rules">REGRAS DOS PAÍSES</string>
+    <string name="proxy_rules_open">Regras dos países ›</string>
+    <string name="proxy_rules_hint">Os países com escudo abrem só pelos perfis, sem tentar diretamente.</string>
+    <string name="proxy_remove_title">Apagar o perfil?</string>
+    <string name="proxy_remove_text" formatted="true">%1$s\n%2$s\n\nPara o recuperar será preciso colar o link de novo.</string>
+
+    <!-- Routing reports -->
+    <string name="proxy_import_none">✗ Não há links no texto (vless://, vmess://, trojan://, ss://, socks5://, http://).</string>
+    <string name="proxy_import_added" formatted="true">✓ Adicionados: %1$d</string>
+    <string name="proxy_import_nothing">✗ Nada foi adicionado</string>
+    <string name="proxy_import_duplicates" formatted="true">já existiam: %1$d</string>
+    <string name="proxy_import_failed" formatted="true">não entendidos: %1$d</string>
+    <string name="proxy_import_unsupported" formatted="true">Não suportados pelo núcleo: %1$s</string>
+    <string name="proxy_testing">a testar…</string>
+    <string name="proxy_test_ok" formatted="true">✓ funciona, %1$d ms</string>
+    <string name="proxy_test_ok_exit" formatted="true">✓ funciona, %1$d ms · saída: %2$s</string>
+    <string name="proxy_test_bad_answer" formatted="true">✗ a resposta não é 2xx, %1$d ms</string>
+    <!-- the way of the requests to the AI services (hidden) -->
+    <string name="ai_section_route">CAMINHO DOS PEDIDOS</string>
+    <string name="ai_route_all_auto">AUTO</string>
+    <string name="ai_route_all_vpn">SÓ VPN</string>
+    <string name="ai_route_all_direct">DIRETO</string>
+    <string name="ai_route_auto">CAMINHO: AUTO</string>
+    <string name="ai_route_vpn">CAMINHO: SÓ VPN</string>
+    <string name="ai_route_direct">CAMINHO: DIRETO</string>
+    <string name="ai_route_hint">“Auto”: direto e, se o serviço recusar o país (403) ou não abrir, pelos perfis VPN por ordem. “Só VPN”: logo pelos perfis, sem tentar direto. Os perfis VPN são os mesmos das estações. O caminho de um serviço muda-se com “CAMINHO” no seu cartão. Se um modelo está cheio (429), tenta-se o seguinte: no campo do modelo pode escrever vários, separados por vírgulas.</string>
+    <!-- weather test (hidden) -->
+    <string name="weather_test_section">TESTE DO TEMPO</string>
+    <string name="screen_section">VISOR A CARREGAR (EXPERIÊNCIA)</string>
+    <string name="screen_boost_off">COMO SEMPRE</string>
+    <string name="screen_boost_on">MAIS BRILHO</string>
+    <string name="screen_hint">Enquanto a rádio toca, o visor não se apaga a carregar, e na horizontal, durante 20 minutos depois do último toque. “MAIS BRILHO”: a carregar, das 7 às 22 o visor fica mais claro (80 %); à noite fica o brilho do sistema.</string>
+    <string name="weather_test_open">Teste do vidro do tempo →</string>
+    <string name="weather_test_title">Teste do tempo</string>
+    <string name="weather_test_intro">Tempo posto à mão em vez do real: o vidro mostra logo geada, névoa, chuva ou neve. Desligue para voltar ao tempo real.</string>
+    <string name="weather_test_on">SIM</string>
+    <string name="weather_test_off">NÃO</string>
+    <string name="weather_test_temp">TEMPERATURA</string>
+    <string name="weather_test_humidity">HUMIDADE</string>
+    <string name="weather_test_fog">NÉVOA</string>
+    <string name="weather_test_fall">CHUVA OU NEVE</string>
+    <string name="weather_fall_none">NADA</string>
+    <string name="weather_fall_drizzle">CHUVISCO</string>
+    <string name="weather_fall_rain">CHUVA</string>
+    <string name="weather_fall_storm">CHUVA FORTE</string>
+    <string name="weather_fall_snow">NEVE</string>
+    <string name="weather_fall_sleet">CHUVA E NEVE</string>
+    <string name="weather_test_style">DESENHO DA GEADA</string>
+    <string name="weather_style_auto">AUTO</string>
+    <string name="weather_style_fern">PENAS</string>
+    <string name="weather_style_stars">ESTRELAS</string>
+    <string name="weather_style_matte">MATE</string>
+    <string name="weather_test_glass">Vidro: geada %1$d %%, névoa %2$d %%</string>
+</resources>

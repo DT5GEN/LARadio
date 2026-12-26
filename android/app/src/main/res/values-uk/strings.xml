@@ -1,0 +1,630 @@
+<resources>
+    <string name="app_name">Santa Monica Radio</string>
+
+    <!-- player, main screen, landscape panel -->
+    <string name="tagline">LOS ANGELES / LIVE</string>
+    <string name="cover_recording">ЗАПИС</string>
+    <string name="tagline_short">LOS ANGELES</string>
+    <string name="favorites">ВИБРАНЕ</string>
+    <string name="genres">ЖАНРИ</string>
+    <string name="pick_station">Виберіть станцію</string>
+    <string name="unavailable">Станція недоступна</string>
+    <string name="official_player">Офіційний плеєр</string>
+    <string name="back">‹ Назад</string>
+    <!-- The address line and the signs at the clock -->
+    <string name="path_home">На головний екран</string>
+    <string name="path_country_say" formatted="true">Країна: %1$s, змінити</string>
+    <string name="path_country_guest_say" formatted="true">Країна: %1$s, у гостях, змінити</string>
+    <string name="path_list">Список країн</string>
+    <string name="dial_say" formatted="true">Жанр: %1$s, %2$d з %3$d</string>
+    <string name="dial_next">наступний</string>
+    <string name="dial_before">попередній</string>
+    <string name="path_guest">у гостях</string>
+    <string name="path_add">ДОДАТИ ДО МОЇХ ТРЬОХ</string>
+    <string name="path_other">ІНША КРАЇНА…</string>
+    <string name="globe_choose">ВИБРАТИ КРАЇНУ</string>
+    <string name="path_search">Знайти країну</string>
+    <string name="path_not_found">Такої країни немає в списку.</string>
+    <string name="path_replace_title">Яку країну замінити?</string>
+    <string name="path_replace_text" formatted="true">На головному екрані вміщаються три країни. %1$s стане на місце тієї, яку ви виберете.</string>
+    <string name="sign_wifi">Wi-Fi</string>
+    <string name="sign_mobile">Мобільна мережа</string>
+    <string name="sign_battery">Батарея</string>
+    <string name="sign_battery_charging">Батарея заряджається</string>
+    <string name="alarm_open">Відкрити будильник</string>
+    <string name="board_section">ПАНЕЛЬ ТЕЛЕФОНУ ЗА ДОТИКОМ ДО ГОДИННИКА</string>
+    <string name="board_section_hint">Мережа, геолокація і батарея в маленькому вікні. Вимкнено: годинник відкриває будильник.</string>
+    <string name="glass_full_section">СКЛО НА ВЕСЬ ЕКРАН</string>
+    <string name="glass_full_hint">Іній, імла й краплі на весь екран; торкніться погоди в кутку, щоб протерти скло або подихати на нього. Працює, коли в «Налаштуваннях» увімкнено «Скло погоди». Вимкнено: легке скло по краях.</string>
+    <string name="old_countries_section">СТАРИЙ ВИБІР КРАЇН</string>
+    <string name="old_countries_hint">«ВИБРАТИ КРАЇНИ» і «Налаштування» відкривають старий список із прапорцями замість глобуса.</string>
+    <string name="board_open">Мережа, геолокація і батарея</string>
+    <string name="board_wifi_on">Wi-Fi увімкнено</string>
+    <string name="board_wifi_off_mobile">Wi-Fi вимкнено, мобільна мережа</string>
+    <string name="board_wifi_idle_mobile">Wi-Fi не підключено, мобільна мережа</string>
+    <string name="board_no_net">Немає мережі</string>
+    <string name="board_gps_on">Геолокацію увімкнено</string>
+    <string name="board_gps_off">Геолокацію вимкнено</string>
+    <string name="board_wifi_window">ПАНЕЛЬ Wi-Fi ›</string>
+    <string name="board_settings">НАЛАШТУВАННЯ ›</string>
+    <string name="board_battery" formatted="true">%1$d %%</string>
+    <string name="board_battery_charging" formatted="true">%1$d %%, заряджається</string>
+    <string name="board_note">Перемикає сам телефон: Android не дозволяє це застосункам. Потім можна повернутися до радіо.</string>
+    <string name="alarm_title">Будильник</string>
+    <string name="alarm_caps">БУДИЛЬНИК</string>
+    <string name="alarm_is_off">вимкнено</string>
+    <string name="alarm_hint">Спочатку мелодія, потім радіо. Немає зв’язку: ваші записи.</string>
+    <string-array name="alarm_days"><item>Пн</item><item>Вт</item><item>Ср</item><item>Чт</item><item>Пт</item><item>Сб</item><item>Нд</item></string-array>
+    <string name="alarm_hours">Години</string>
+    <string name="alarm_minutes">Хвилини</string>
+    <string name="alarm_station">Станція</string>
+    <string name="alarm_first">Спочатку</string>
+    <string name="alarm_tune_own">мелодія, 15 с</string>
+    <string name="alarm_tune_phone">звук телефону, 15 с</string>
+    <string name="alarm_instead">Якщо радіо мовчить</string>
+    <string name="alarm_instead_recordings">мої записи</string>
+    <string name="alarm_instead_tune">мелодія</string>
+    <string name="alarm_volume">Гучність</string>
+    <string name="alarm_volume_gently">наростає за 30 с</string>
+    <string name="alarm_volume_at_once">одразу повна</string>
+    <string name="alarm_on">УВІМКНУТИ</string>
+    <string name="alarm_off">ВИМКНУТИ</string>
+    <string name="alarm_quiet" formatted="true">Гучність будильника %1$d з %2$d, вранці можна не почути</string>
+    <string name="alarm_louder">ГУЧНІШЕ</string>
+    <string name="alarm_test">ПЕРЕВІРИТИ</string>
+    <string name="alarm_rings" formatted="true">задзвонить через %1$s</string>
+    <string name="alarm_would_ring" formatted="true">якщо ввімкнути, задзвонить через %1$s</string>
+    <string name="alarm_in_dh" formatted="true">%1$d дн %2$d год</string>
+    <string name="alarm_in_hm" formatted="true">%1$d год %2$d хв</string>
+    <string name="alarm_in_m" formatted="true">%1$d хв</string>
+    <string name="alarm_again" formatted="true">Відкладено до %1$s</string>
+    <string name="alarm_again_cancel">скасувати</string>
+    <string name="alarm_allow">ДОЗВОЛИТИ</string>
+    <string name="alarm_need_notifications">Сповіщення заборонені: будильник ви почуєте, але вимкнути його можна буде лише в застосунку.</string>
+    <string name="alarm_need_full_screen">Телефон не дозволяє показувати будильник поверх блокування.</string>
+    <string name="alarm_need_exact">Точні будильники заборонені: може задзвонити на кілька хвилин пізніше.</string>
+    <string name="alarm_snooze">ЩЕ 10 ХВИЛИН</string>
+    <string name="alarm_listen">СЛУХАТИ ДАЛІ</string>
+    <string name="alarm_connecting">радіо підключається…</string>
+    <string name="alarm_from_recordings">Мої записи</string>
+    <string name="alarm_ringing" formatted="true">Будильник %1$s</string>
+    <string name="alarm_channel">Будильник</string>
+    <string name="alarm_missed_channel">Пропущений будильник</string>
+    <string name="alarm_missed" formatted="true">Будильник %1$s пропущено</string>
+    <string name="alarm_missed_why">Телефон у цей час був вимкнений.</string>
+    <string name="back_caps">‹ НАЗАД</string>
+    <string name="connecting">Підключення…</string>
+    <string name="live">В ефірі</string>
+    <string name="on_air">ON AIR</string>
+    <string name="from_buffer">З БУФЕРА</string>
+    <string name="paused">ПАУЗА</string>
+    <string name="hold_for_live">утримуйте ▶, щоб повернутися в ефір</string>
+    <string name="paused_missed">буфер повний: %1$d хв ефіру не збережено · утримуйте ▶ для ефіру</string>
+    <string name="no_stream">немає прямого потоку</string>
+    <string name="settings">НАЛАШТУВ.</string>
+    <string name="recordings">ЗАПИСИ</string>
+    <string name="car">МАШИНА</string>
+    <!-- what the screen reader says on the round buttons of the player -->
+    <string name="icon_play">Грати</string>
+    <string name="icon_pause">Пауза</string>
+    <string name="icon_previous">Попередня</string>
+    <string name="icon_next">Наступна</string>
+    <string name="los_angeles">Лос-Анджелес</string>
+    <string name="reconnecting">Перепідключення…</string>
+    <string name="offline">Немає мережі, чекаю…</string>
+    <string name="empty_country">Станцій цієї країни ще немає. Натисніть «ОНОВИТИ» (потрібен інтернет).</string>
+    <string name="empty_country_loading">Завантажую станції цієї країни… Зазвичай кілька секунд.</string>
+    <string name="empty_country_failed">Станції не завантажилися. Перевірте інтернет і натисніть «ОНОВИТИ».</string>
+    <string name="rec_source_name">● ЗАПИС</string>
+    <string name="rec_info">ЗАПИС</string>
+    <string name="crash_title">Минулого разу застосунок аварійно завершився</string>
+    <string name="crash_text">Надішліть звіт розробнику (Telegram, пошта): у ньому причина та останні події.</string>
+    <string name="send_report">НАДІСЛАТИ ЗВІТ</string>
+    <string name="close">ЗАКРИТИ</string>
+    <string name="rec_button">● REC</string>
+    <string name="rec_stop">■ СТОП</string>
+    <string name="rec_now">● ЗАРАЗ</string>
+    <string name="rec_waiting_short">◌ ЧЕКАЮ</string>
+    <string name="back_to_radio">✕ РАДІО</string>
+    <string name="info_buffer_label">БУФЕР</string>
+    <string name="info_buffer_value" formatted="true">%1$d с</string>
+    <string name="info_sleep_label">СОН</string>
+    <string name="info_sleep_value" formatted="true">%1$d:%2$02d</string>
+    <string name="info_recording" formatted="true">● REC %1$s</string>
+    <string name="info_waiting_song" formatted="true">◌ ЧЕКАЮ НОВУ ПІСНЮ %1$s</string>
+    <string name="info_now_playing" formatted="true">\u0020· зараз: %1$s</string>
+    <string name="info_background" formatted="true">⇣ ДОПИСУЮ У ФОНІ: %1$s</string>
+
+    <!-- Settings screen -->
+    <string name="settings_quality_auto">Авто</string>
+    <string name="settings_quality_high">Висока</string>
+    <string name="settings_quality_medium">Середня</string>
+    <string name="settings_quality_low">Економія</string>
+    <string name="settings_quality_auto_hint">На Wi-Fi найкращий потік. На мобільній мережі та після частих зупинок сам переходить на легший (якщо він є у станції).</string>
+    <string name="settings_quality_high_hint">Завжди найкращий потік станції.</string>
+    <string name="settings_quality_medium_hint">Золота середина: потоки приблизно 64–96 кбіт/с.</string>
+    <string name="settings_quality_low_hint">Найменша витрата (до 48 кбіт/с). Для слабкого зв’язку.</string>
+    <string name="settings_buffer_fast">Швидкий</string>
+    <string name="settings_buffer_normal">Звичайний</string>
+    <string name="settings_buffer_road">Дорога</string>
+    <string name="settings_buffer_fast_hint">Звук за ~1 с. Невеликий запас, для доброго зв’язку.</string>
+    <string name="settings_buffer_normal_hint">Звук за ~3 с, 6 спроб перепідключення.</string>
+    <string name="settings_buffer_road_hint">Звук за ~6 с, запас до 10 хвилин, 12 спроб перепідключення. Для дороги та слабкого зв’язку.</string>
+    <string name="settings_sleep_15">15</string>
+    <string name="settings_sleep_30">30</string>
+    <string name="settings_sleep_60">60</string>
+    <string name="settings_sleep_90">90</string>
+    <string name="settings_title">Налаштування</string>
+    <string name="settings_group_look">ЗОВНІШНІЙ ВИГЛЯД</string>
+    <string name="palette_section">КОЛІР ІНТЕРФЕЙСУ</string>
+    <string name="palette_hint">Головний колір усього застосунку: текст, панелі, стовпчики еквалайзера, кнопки. Акценти (верхівки стовпчиків, бурштинові написи, запис) лишаються іншого кольору, щоб екран не зливався. Колір цифр вибирається окремо, нижче.</string>
+    <string name="dial_section">ШКАЛА ЖАНРІВ</string>
+    <string name="dial_amber">БУРШТИНОВА</string>
+    <string name="dial_green">ЗЕЛЕНА</string>
+    <string name="dial_sample">Джаз|Рок|Соул|Поп</string>
+    <string name="hearts_section">СЕРДЕЧКА</string>
+    <string name="hearts_red">ЧЕРВОНІ</string>
+    <string name="hearts_theme">У КОЛІР ІНТЕРФЕЙСУ</string>
+    <string name="segments_section">СТИЛЬ ЦИФР</string>
+    <string name="segments_off">ВИМК</string>
+    <string name="segments_green">ЗЕЛЕНІ</string>
+    <string name="segments_amber">БУРШТИНОВІ</string>
+    <string name="segments_blue">СИНІ</string>
+    <string name="segments_red">ЧЕРВОНІ</string>
+    <string name="segments_hint">Частоти станцій, годинник, буфер і таймер сну сегментними цифрами з підсвіткою знизу.</string>
+    <string name="settings_group_sound">РАДІО І ЗВУК</string>
+    <string name="settings_group_stations">КРАЇНИ І СТАНЦІЇ</string>
+    <string name="settings_group_rest">ІНШЕ</string>
+    <string name="settings_section_countries">КРАЇНИ</string>
+    <string name="settings_countries_open">Вибрати країни й оновити станції ›</string>
+    <string name="settings_section_quality">ЯКІСТЬ ПОТОКУ</string>
+    <string name="settings_section_buffer">БУФЕР І ЗВ’ЯЗОК</string>
+    <string name="settings_buffer_note">Радіо йде наживо, тож запас не може рости швидше, ніж звучить. Головний захист від обривів — автоматичне перепідключення: коли мережа зникає, плеєр чекає на неї і продовжує сам.</string>
+    <string name="other_audio_section">КОЛИ ГРАЄ ІНШИЙ ЗАСТОСУНОК</string>
+    <string name="other_audio_pause">ПАУЗА</string>
+    <string name="other_audio_duck">ТИХІШЕ 20 %</string>
+    <string name="other_audio_duck_quiet">ТИХІШЕ 10 %</string>
+    <string name="other_audio_off">НЕ ЧІПАТИ</string>
+    <string name="other_audio_after_music">ПІСЛЯ МУЗИКИ ТА YOUTUBE</string>
+    <string name="other_audio_go_on">ПРОДОВЖУВАТИ</string>
+    <string name="other_audio_press">ЧЕКАТИ ДОТИКУ</string>
+    <string name="other_audio_hint">Наприклад, відео в YouTube або Telegram. Після паузи радіо продовжить саме, якщо чужий звук закінчиться за 10 хвилин: одразу після відео в Telegram, через 5 секунд тиші після YouTube і музики. Дзвінки та голосові повідомлення завжди ставлять радіо на паузу.</string>
+    <string name="settings_section_rec">ЗАПИС (REC)</string>
+    <string name="settings_rec_track">Один трек</string>
+    <string name="settings_rec_whole">Уся пісня</string>
+    <string name="settings_rec_air">Ефір</string>
+    <string name="settings_rec_track_hint">Записується одна пісня: запис зупиниться сам, коли почнеться заставка, реклама або інший трек. Якщо пісня почалася до того, як ви відкрили станцію, початку не буде.</string>
+    <string name="settings_rec_whole_hint">Лише цілі пісні. Якщо натиснути REC посеред пісні, початок якої не застали, кнопка стане на чергування («ЧЕКАЮ») і запише наступну пісню з першої секунди до кінця. Якщо пісня почалася після підключення, вона запишеться цілою одразу: початок береться з буфера останніх 15 хвилин. Повторне натискання під час очікування починає запис одразу (з цього моменту), хрестик поруч скасовує очікування. Початок пісні підтверджують вібрація та червоний рядок «● REC».</string>
+    <string name="settings_rec_air_hint">Записується ефір як є, з піснями, заставками й рекламою, з цього моменту. Зупиняється кнопкою СТОП (щонайбільше 3 години). Зберігається як «Ефір» у списку записів.</string>
+    <string name="settings_section_lyrics">ТЕКСТ ПІСНІ ЛЕЖАЧИ</string>
+    <string name="settings_lyrics_usual">Звичайний</string>
+    <string name="settings_lyrics_big">Великий</string>
+    <string name="settings_lyrics_hint">Розмір літер на сторінці тексту, коли телефон лежить на боці. У вертикальному положенні не змінюється.</string>
+    <string name="settings_countries_button">КНОПКА НА ГОЛОВНОМУ ЕКРАНІ</string>
+    <string name="settings_countries_button_show">ПОКАЗУВАТИ</string>
+    <string name="settings_countries_button_hide">СХОВАТИ</string>
+    <string name="home_countries">ВИБРАТИ КРАЇНИ</string>
+    <string name="home_countries_say">Вибрати країни</string>
+    <string name="settings_crt_band">РУХОМА СМУГА</string>
+    <string name="settings_crt_jumps">СТРИБКИ КАДРУ</string>
+    <string name="settings_section_crt">СТИЛЬ ЕПТ</string>
+    <string name="settings_off">Вимк</string>
+    <string name="settings_crt_light">Легкий</string>
+    <string name="settings_crt_full">Повний</string>
+    <string name="settings_crt_hardcore">Хардкор</string>
+    <string name="settings_crt_off_hint">Чистий екран без ефектів.</string>
+    <string name="settings_crt_light_hint">Рядки розгортки, світіння тексту, затемнення по кутах. Майже не витрачає батарею.</string>
+    <string name="settings_crt_full_hint">Вигнутий екран, кіношум, легкі хвилі та телевізійні перешкоди кожні 15–20 секунд. Потрібен Android 13+, помітно витрачає батарею.</string>
+    <string name="settings_crt_hardcore_hint">Старий монітор: лише зелений і бурштиновий, грубе зерно, сильні рядки, рідкі вертикальні стрибки кадру й часті перешкоди. Потрібен Android 13+, витрачає батарею.</string>
+    <string name="settings_section_header">ШАПКА</string>
+    <string name="settings_section_icon">ЗНАЧОК</string>
+    <string name="settings_icon_sunset">ЗАХІД</string>
+    <string name="settings_icon_night">НІЧ</string>
+    <string name="settings_icon_hint">Малюнок застосунку на головному екрані телефону. Змінюється, коли ви виходите із застосунку. На деяких телефонах ярлик може переїхати або зникнути: тоді додайте його знову зі списку застосунків.</string>
+    <string name="header_skin_polaroid">Полароїди</string>
+    <string name="header_skin_collage">Колаж</string>
+    <string name="header_skin_off_hint">Проста шапка без фото.</string>
+    <string name="header_skin_hint">Фото місць Лос-Анджелеса з вільною ліцензією; щогодини нові.</string>
+    <string name="header_skin_loading">Завантажую фото…</string>
+    <string name="header_skin_no_photos">Фото ще не завантажилися: потрібна мережа. Шапка покаже їх, щойно з’явиться інтернет.</string>
+    <string name="header_skin_authors">Автори фото і відео (%1$d) ▸</string>
+    <string name="header_skin_authors_hide">Автори фото і відео (%1$d) ▾</string>
+    <string name="header_skin_authors_note">Фото і відео з Вікісховища. Торкніться рядка, щоб відкрити сторінку з повною ліцензією.</string>
+    <string name="settings_crt_car_note">Ефекти працюють і в режимі «Машина».</string>
+    <string name="settings_section_scan">ПЕРЕВІРКА СТАНЦІЙ</string>
+    <string name="settings_on">Увімк</string>
+    <string name="settings_scan_hint">Поки застосунок працює, раз на 5 секунд пробує підключитися до однієї станції (без відтворення, кілька КБ на станцію) і дізнається, які зараз недоступні. Спершу країни з головного екрана, потім решта завантажених.</string>
+    <string name="settings_hide_dead">Ховати недоступні</string>
+    <string name="settings_show_all">Показувати всі</string>
+    <string name="settings_scan_dead_rule">Станція вважається недоступною після двох невдалих перевірок поспіль. Мережі без інтернету на результат не впливають.</string>
+    <string name="settings_scan_running" formatted="true">Перевіряю: %1$s/%2$s · недоступно %3$s</string>
+    <string name="settings_scan_done" formatted="true">Закінчено: недоступно %1$s</string>
+    <string name="settings_scan_never">Ще не запускалася</string>
+    <string name="settings_scan_stop">■ ЗУПИНИТИ ПЕРЕВІРКУ</string>
+    <string name="settings_scan_now">↻ ПЕРЕВІРИТИ ВСЕ ЗАРАЗ</string>
+    <string name="settings_section_debug">РЕЖИМ НАЛАГОДЖЕННЯ</string>
+    <string name="settings_debug_hint">Замість індикатора рівня внизу видно журнал подій: команди, натискання, підключення до потоків, стан плеєра, мережа, помилки. Зелене — норма, бурштинове — попередження та помилки. Журнал пишеться завжди, перемикач лише показує його.</string>
+    <string name="settings_log_open">Відкрити журнал ›</string>
+    <string name="settings_log_share">Швидко надіслати журнал за останні…</string>
+    <string name="settings_log_3">3 хв</string>
+    <string name="settings_log_5">5 хв</string>
+    <string name="settings_log_15">15 хв</string>
+    <string name="settings_section_sleep">ТАЙМЕР СНУ, ХВ</string>
+    <string name="settings_sleep_fade">Останні 15 секунд звук плавно стихає.</string>
+    <string name="settings_sleep_left" formatted="true">Вимкнеться через %1$d:%2$02d</string>
+
+    <!-- Countries screen -->
+    <string name="countries_ago_now">щойно</string>
+    <string name="countries_ago_min" formatted="true">%1$s хв тому</string>
+    <string name="countries_ago_hours" formatted="true">%1$s год тому</string>
+    <string name="countries_ago_days" formatted="true">%1$s дн тому</string>
+    <string name="countries_import_pick">У яку країну імпортувати?</string>
+    <string name="countries_chosen" formatted="true">ВИБРАНО %1$s/3</string>
+    <string name="countries_la_sub">власна добірка, оновлюється разом із каталогом</string>
+    <string name="countries_updating">оновлюю…</string>
+    <string name="countries_not_loaded">ще не завантажено</string>
+    <string name="countries_update">ОНОВИТИ</string>
+    <string name="countries_all">УСІ КРАЇНИ</string>
+    <string name="countries_title">Країни</string>
+    <string name="countries_update_all">↻ ОНОВИТИ ВСЕ</string>
+    <string name="countries_intro">Виберіть до 3 країн: вони стануть вкладками на головному екрані.</string>
+    <string name="countries_intro_more">Станції беруться з бази Radio Browser і оновлюються раз на добу; «ОНОВИТИ» замінить мертві посилання на робочі.</string>
+    <string name="countries_add_station">＋ СТАНЦІЯ</string>
+    <string name="countries_import_file">⇩ ІМПОРТ ФАЙЛУ</string>
+    <string name="cancel">СКАСУВАТИ</string>
+    <string name="done">ГОТОВО</string>
+    <string name="station_country_pick">Країна станції</string>
+    <string name="station_new_title">Нова станція</string>
+    <string name="station_country" formatted="true">"Країна: %1$s %2$s  ▾"</string>
+    <string name="station_name">Назва</string>
+    <string name="station_url">Посилання на потік (http…)</string>
+    <string name="station_freq">Частота (необов’язково, напр. 101.2 FM)</string>
+    <string name="station_genre">Жанр</string>
+    <string name="station_save_note">Під час збереження застосунок перевірить, що потік відкривається і має звук.</string>
+    <string name="save">ЗБЕРЕГТИ</string>
+
+    <!-- Recordings, schedule, log, equalizer, car mode, sharing -->
+    <string name="schedule_repeat_once">Один раз</string>
+    <string name="schedule_repeat_daily">Щодня</string>
+    <string name="schedule_repeat_weekdays">Будні</string>
+    <string name="schedule_repeat_weekly">Щотижня</string>
+    <string name="eq_preset_flat">Рівно</string>
+    <string name="eq_preset_less_bass">Менше басів</string>
+    <string name="eq_preset_more_bass">Більше басів</string>
+    <string name="eq_preset_car">Машина</string>
+    <string name="eq_preset_voice">Голос</string>
+    <string name="eq_preset_treble">Високі</string>
+    <string name="share_unsupported">Ці файли не можна надіслати на цій версії Android</string>
+    <string name="share_chooser">Надіслати</string>
+    <string name="share_preparing">Готую записи до надсилання…</string>
+    <string name="share_too_many" formatted="true">За раз можна надіслати не більше %1$d записів</string>
+    <string name="share_failed">Не вдалося відкрити надсилання</string>
+    <string name="recs_selected" formatted="true">Вибрано: %1$s</string>
+    <string name="recs_select_all">УСІ</string>
+    <string name="recs_share">⇪ НАДІСЛАТИ</string>
+    <string name="recs_search">Пошук у записах</string>
+    <string name="recs_search_hint">Виконавець або назва</string>
+    <string name="recs_search_clear">Очистити пошук</string>
+    <string name="recs_search_nothing" formatted="true">За запитом «%1$s» нічого немає.\nСпробуйте частину слова: виконавця або назву.</string>
+    <string name="recs_title">Записи</string>
+    <string name="recs_schedule">⏰ РОЗКЛАД</string>
+    <string name="recs_empty">Поки що порожньо.\nНатисніть ● REC під час пісні, і вона збережеться тут.</string>
+    <string name="recs_all_genres">УСІ ЖАНРИ</string>
+    <string name="recs_all_stations">УСІ СТАНЦІЇ</string>
+    <string name="recs_delete_title">Видалити запис?</string>
+    <string name="delete">ВИДАЛИТИ</string>
+    <string name="recs_tag_air">ЕФІР</string>
+    <string name="recs_tag_broken">⚠ не читається</string>
+    <string name="recs_tag_gappy">⚠ є пропуски</string>
+    <string name="cancel_back">‹ СКАСУВАТИ</string>
+    <string name="schedule_pick_title">Станція</string>
+    <string name="schedule_form_title">Новий запис</string>
+    <string name="schedule_edit_title">Змінити запис</string>
+    <string name="schedule_running">● ІДЕ ЗАПИС</string>
+    <string name="schedule_running_sub" formatted="true">до %1$s · %2$d МБ</string>
+    <string name="schedule_stop">■ СТОП</string>
+    <string name="schedule_in_hm" formatted="true">через %1$d год %2$d хв</string>
+    <string name="schedule_in_m" formatted="true">через %1$d хв</string>
+    <string name="rec_scheduled_running" formatted="true">● ІДЕ ЗАПИС ЕФІРУ: %1$s до %2$s</string>
+    <string name="schedule_title">Розклад</string>
+    <string name="schedule_label_station">СТАНЦІЯ</string>
+    <string name="schedule_pick">Вибрати…</string>
+    <string name="schedule_label_start">ПОЧАТОК</string>
+    <string name="schedule_label_duration">ТРИВАЛІСТЬ, ХВ</string>
+    <string name="schedule_label_repeat">ПОВТОР</string>
+    <string name="schedule_size_note" formatted="true">≈ %1$s МБ. Запише сам, навіть із вимкненим екраном.</string>
+    <string name="schedule_past">Цей час уже минув.</string>
+    <string name="schedule_new">＋ НОВИЙ ЗАПИС</string>
+    <string name="schedule_empty">Тут будуть записи ефіру за розкладом: ви вибираєте станцію, час і тривалість. Готовий запис з’явиться у списку записів.</string>
+    <string name="minutes" formatted="true">%1$s хв</string>
+    <string name="on_caps">УВІМК</string>
+    <string name="off_caps">ВИМК</string>
+    <string name="log_title">Журнал</string>
+    <string name="log_intro" formatted="true">Зелене: усе гаразд, бурштинове: попередження та помилки (від запуску: %1$s). Журнал пишеться завжди, навіть коли режим налагодження вимкнено.</string>
+    <string name="log_share">НАДІСЛАТИ ЖУРНАЛ (Telegram, пошта…)</string>
+    <string name="log_3">3 ХВ</string>
+    <string name="log_5">5 ХВ</string>
+    <string name="log_15">15 ХВ</string>
+    <string name="log_all">УСЕ</string>
+    <string name="log_only_problems">ЛИШЕ ПРОБЛЕМИ</string>
+    <string name="log_scan_running" formatted="true">Перевірка станцій: %1$s/%2$s, недоступно %3$s</string>
+    <string name="log_scan_done" formatted="true">Перевірку станцій закінчено: недоступно %1$s (%2$s)</string>
+    <string name="log_scan_never">Перевірка станцій ще не запускалася</string>
+    <string name="eq_on">● УВІМК</string>
+    <string name="eq_off">○ ВИМК</string>
+    <string name="eq_title">ЕКВАЛАЙЗЕР</string>
+    <string name="eq_subtitle">5 смуг від 160 Гц до 6,5 кГц · ±12 дБ · подвійний дотик = 0</string>
+    <string name="eq_presets">ПРЕСЕТИ</string>
+    <string name="eq_band_bass">БАС</string>
+    <string name="eq_band_low">НИЗ</string>
+    <string name="eq_band_middle">СЕРЕДИНА</string>
+    <string name="eq_band_voice">ГОЛОС</string>
+    <string name="eq_band_treble">ВЕРХ</string>
+    <string name="eq_compare">ПОРІВНЯТИ</string>
+    <string name="eq_compare_hint">Утримуйте: звук без еквалайзера. Відпустіть: знову з ним.</string>
+    <string name="car_rec_armed">◌ ЧЕКАЮ</string>
+    <string name="car_recording" formatted="true">● REC %1$s</string>
+    <string name="car_waiting_song">◌ Чекаю на початок наступної пісні…</string>
+    <string name="car_failed">Станція недоступна</string>
+    <string name="car_offline">Немає мережі, чекаю…</string>
+    <string name="car_reconnecting">Перепідключення…</string>
+    <string name="car_connecting">Підключення…</string>
+    <string name="car_from_buffer" formatted="true">З буфера %1$s</string>
+    <string name="car_paused_behind" formatted="true">Пауза %1$s · утримуйте ▶ для ефіру</string>
+    <string name="car_paused_missed" formatted="true">Пауза %1$s · %2$d хв ефіру не збережено · утримуйте ▶ для ефіру</string>
+    <string name="car_on_air">В ефірі</string>
+    <string name="car_paused">Пауза</string>
+    <string name="car_genres">‹ ЖАНРИ</string>
+    <string name="car_exit">‹ ВИЙТИ</string>
+    <string name="car_recs">ЗАПИСИ</string>
+    <string name="car_no_lyrics">Тексту цієї пісні немає</string>
+    <string name="car_pick_station">Виберіть станцію</string>
+    <string name="car_favorites">ВИБРАНЕ</string>
+    <string name="car_genres_section">ЖАНРИ</string>
+    <string name="log_clear">ОЧИСТИТИ</string>
+    <string name="schedule_all_countries">УСІ КРАЇНИ</string>
+    <string name="schedule_search">Пошук: назва, частота, місто</string>
+    <string name="schedule_nothing_found">Нічого не знайдено.</string>
+    <string name="schedule_favorites">ВИБРАНЕ</string>
+    <string name="schedule_other">ІНШЕ</string>
+    <string name="schedule_found" formatted="true">ЗНАЙДЕНО: %1$d</string>
+
+    <!-- Messages from logic: countries, station check, recorder, scheduled recording -->
+    <string name="error_generic">помилка</string>
+    <string name="countries_too_many" formatted="true">У вкладках може бути лише %1$d країни. Приберіть одну, щоб додати «%2$s».</string>
+    <string name="countries_last_one">Має лишитися хоча б одна країна.</string>
+    <string name="countries_checking">Перевіряю станцію…</string>
+    <string name="countries_not_added" formatted="true">Не додано: %1$s</string>
+    <string name="countries_reading_file">Читаю файл…</string>
+    <string name="countries_import_failed" formatted="true">Не вдалося імпортувати: %1$s</string>
+    <string name="countries_error_no_name">введіть назву</string>
+    <string name="countries_station_exists">Така станція вже є.</string>
+    <string name="countries_station_added" formatted="true">Станцію «%1$s» додано.</string>
+    <string name="countries_file_unreadable">не вдалося відкрити файл</string>
+    <string name="countries_import_all_known">Усі станції з файлу вже були додані.</string>
+    <string name="countries_not_mine">Цієї країни немає серед вибраних: відкрийте її на глобусі.</string>
+    <string name="countries_la_update">Список Лос-Анджелеса оновлюється сам.</string>
+    <string name="countries_updating_one" formatted="true">Оновлюю: %1$s…</string>
+    <string name="countries_said" formatted="true">%1$s: %2$s</string>
+    <string name="countries_tools">Станції: оновити, додати свою, імпорт</string>
+    <string name="countries_tools_title">Станції</string>
+    <string name="countries_tools_update">ОНОВИТИ СТАНЦІЇ</string>
+    <string name="countries_tools_add">СВОЯ СТАНЦІЯ</string>
+    <string name="countries_tools_import">ІМПОРТ ФАЙЛУ</string>
+    <string name="countries_star_add">Додати до вибраних країн</string>
+    <string name="countries_star_remove">Прибрати з вибраних країн</string>
+    <string name="countries_imported" formatted="true">Імпортовано станцій: %1$d. Чи працює потік, перевіряється під час відтворення.</string>
+    <string name="station_check_scheme">Адреса має починатися з http:// або https://</string>
+    <string name="station_check_http" formatted="true">станція відповіла HTTP %1$d</string>
+    <string name="station_check_no_stream">у плейлисті немає адреси потоку</string>
+    <string name="station_check_not_audio" formatted="true">це не звуковий потік (%1$s)</string>
+    <string name="station_check_empty">порожня відповідь</string>
+    <string name="station_check_silent">потік не дає звуку</string>
+    <string name="station_check_failed">не вдалося отримати потік за цією адресою</string>
+    <string name="sync_no_stations">У базі немає відповідних станцій для цієї країни</string>
+    <string name="sync_unreachable" formatted="true">Немає зв’язку з базою станцій: %1$s</string>
+    <string name="import_no_stations">у файлі немає відповідних станцій</string>
+    <string name="rec_arm_cancelled">Більше не чекаю на пісню</string>
+    <string name="rec_format_unsupported">Такий формат потоку не можна записати</string>
+    <string name="rec_started" formatted="true">● ЗАПИС ПОЧАВСЯ: %1$s</string>
+    <string name="rec_arm_timeout">За 15 хвилин нова пісня не почалася, більше не чекаю</string>
+    <string name="rec_station_format_unsupported">Формат потоку цієї станції не можна записати</string>
+    <string name="rec_not_ready">Зачекайте: потік ще підключається</string>
+    <string name="rec_arm_after_jingle">Іде заставка або реклама: чекаю на наступну пісню (ще раз REC — записати одразу)</string>
+    <string name="rec_arm_song_started">Ця пісня почалася до підключення: чекаю на наступну, щоб записати її цілою (ще раз REC — записати одразу)</string>
+    <string name="rec_confirm_jingle">Схоже на рекламу або заставку. Якщо чуєте пісню, натисніть REC ще раз, і вона запишеться як є</string>
+    <string name="rec_title_air" formatted="true">Ефір %1$s</string>
+    <string name="rec_air_running">Іде запис ефіру: натисніть СТОП, щоб зберегти</string>
+    <string name="rec_file_failed">Не вдалося створити файл</string>
+    <string name="rec_title_from" formatted="true">Запис від %1$s</string>
+    <string name="rec_forced">Записую, як ви вирішили: зупиниться, коли почнеться наступна пісня (або натисніть СТОП)</string>
+    <string name="rec_background_busy">Одна пісня вже дописується у фоні: цю збережено до цього місця</string>
+    <string name="rec_take_kept_old">Ця пісня вже є у ваших записах, довша або кращої якості: нову видалено</string>
+    <string name="rec_take_replaced">Попередній запис цієї пісні замінено: новий довший або кращий</string>
+    <string name="rec_unreadable">Файл збережено, але система не може його прочитати: надішліть, будь ласка, журнал</string>
+    <string name="rec_too_short">Надто коротко, не збережено</string>
+    <string name="rec_save_failed">Не вдалося зберегти</string>
+    <string name="rec_saved_partial" formatted="true">Збережено (не з початку): %1$s</string>
+    <string name="rec_saved" formatted="true">Збережено: %1$s</string>
+    <string name="rec_play_error" formatted="true">Файл не відтворюється (%1$s)</string>
+    <string name="quality_high_short">ВИС</string>
+    <string name="quality_medium_short">СЕР</string>
+    <string name="quality_low_short">НИЗ</string>
+    <string name="sched_preparing">Готую запис ефіру…</string>
+    <string name="sched_file_title" formatted="true">Ефір %1$s %2$s</string>
+    <string name="sched_title" formatted="true">Ефір %1$s</string>
+    <string name="sched_done" formatted="true">Ефір записано: %1$s</string>
+    <string name="sched_done_details" formatted="true">%1$d МБ · %2$d хв</string>
+    <string name="sched_failed">Ефір не записався</string>
+    <string name="sched_running" formatted="true">Запис ефіру: %1$s</string>
+    <string name="notification_scheduled_recording">● REC · %1$s до %2$s</string>
+    <string name="sched_channel">Запис за розкладом</string>
+    <string name="sched_stop">Зупинити запис</string>
+    <string name="auto_favorites">★ Вибране</string>
+    <string name="auto_recordings">● Записи</string>
+    <string name="bg_rec_channel">Дописування пісні у фоні</string>
+    <string name="bg_rec_title">● Дописую пісню</string>
+    <string name="bg_rec_stop">Зупинити й зберегти</string>
+    <string name="log_share_chooser">Надіслати журнал</string>
+    <string name="crash_share_chooser">Надіслати звіт про збій</string>
+    <string name="hold_go_live">Назад в ефір</string>
+    <string name="hold_live_step">ЕФІР · тримайте далі, щоб ВИМКНУТИ</string>
+    <string name="hold_off_step">РАДІО ВИМК</string>
+    <string name="rec_stop_background">■ ФОН</string>
+
+    <!-- Lyrics -->
+    <string name="lyrics_button">♪ ТЕКСТ</string>
+    <string name="lyrics_tab">♪ ТЕКСТ  ˄</string>
+    <string name="lyrics_close">˅</string>
+    <string name="lyrics_title">Текст пісні</string>
+    <string name="lyrics_no_song">Зараз не пісня або станція не передає назву. Текст з’явиться, коли почнеться пісня.</string>
+    <string name="lyrics_loading">Шукаю текст…</string>
+    <string name="lyrics_error" formatted="true">Не вдалося завантажити текст: %1$s</string>
+    <string name="lyrics_retry">↻ ЩЕ РАЗ</string>
+    <string name="lyrics_not_found">У базі LRCLIB немає тексту цієї пісні.</string>
+    <string name="lyrics_instrumental">Інструментальна композиція, без слів.</string>
+    <string name="lyrics_plain_only">Текст без часу: рядки не підсвічуються.</string>
+    <string name="lyrics_no_position">Пісня почалася до того, як ви ввімкнули станцію, тому місце в ній невідоме. Торкніться рядка, який чуєте зараз, і підсвітка піде від нього.</string>
+    <string name="lyrics_minus_big">−5</string>
+    <string name="lyrics_minus_small">−0,5</string>
+    <string name="lyrics_plus_small">+0,5</string>
+    <string name="lyrics_plus_big">+5</string>
+    <string name="lyrics_shift_label">ЗСУВ</string>
+    <string name="lyrics_shift" formatted="true">%1$s с</string>
+    <string name="lyrics_times_off">Час не збігається із записом. Торкніться рядка, який чуєте зараз: зсув запам’ятається для цього запису.</string>
+    <string name="lyrics_tap_hint">Торкніться рядка, який чуєте зараз, і текст піде за піснею.</string>
+    <string name="lyrics_source">Текст: LRCLIB (lrclib.net) · зберігається лише на телефоні</string>
+
+    <!-- Saved lyrics -->
+    <string name="recs_lyrics">♪ ТЕКСТИ</string>
+    <string name="recs_shuffle">МІКС</string>
+    <string name="saved_lyrics_title">Тексти пісень</string>
+    <string name="saved_lyrics_tab_saved" formatted="true">ЗБЕРЕЖЕНІ · %1$d</string>
+    <string name="saved_lyrics_tab_search">ПОШУК У БАЗІ</string>
+    <string name="saved_lyrics_own" formatted="true">★ МОЇ · %1$d</string>
+    <string name="saved_lyrics_recorded" formatted="true">ЗАПИСАНІ · %1$d</string>
+    <string name="saved_lyrics_all">УСІ</string>
+    <string name="saved_lyrics_of_recording">із запису</string>
+    <string name="saved_lyrics_query">Виконавець, назва або слова</string>
+    <string name="saved_lyrics_empty">Тут будуть тексти, які ви позначите зірочкою ☆ на сторінці тексту або в пошуку, і тексти записаних пісень: вони зберігаються самі.</string>
+    <string name="saved_lyrics_nothing">Нічого не знайдено.</string>
+    <string name="saved_lyrics_search_hint">Введіть хоча б дві літери: виконавця, назву або рядок із пісні.</string>
+    <string name="saved_lyrics_search_error" formatted="true">Пошук не вдався: %1$s</string>
+    <string name="saved_lyrics_synced">з часом</string>
+    <string name="saved_lyrics_plain">лише текст</string>
+    <string name="lyrics_translate">Aa ПЕРЕКЛАД</string>
+    <string name="lyrics_translate_hint">Торкніться абзацу, щоб побачити переклад, ще раз — оригінал. Перший переклад певною мовою завантажує модель (~30 МБ).</string>
+    <string name="lyrics_translate_error">Переклад не вдався: %1$s</string>
+    <string name="translate_unsupported">Ця мова не підтримується</string>
+    <string name="lyrics_listen">▶ СЛУХАТИ</string>
+    <string name="lyrics_copy_short">⧉ КОПІЯ</string>
+    <!-- the same without the sign, for a narrow row -->
+    <string name="lyrics_copy_word">КОПІЯ</string>
+    <string name="lyrics_translate_word">ПЕРЕКЛАД</string>
+    <string name="lyrics_listen_word">СЛУХАТИ</string>
+    <string name="lyrics_copy_sign">⧉</string>
+    <string name="lyrics_translate_sign">Aa</string>
+    <string name="lyrics_listen_sign">▶</string>
+    <string name="lyrics_all_short">⇄ УСЕ</string>
+    <string name="lyrics_engine_ai_short">✦ ШІ</string>
+    <string name="lyrics_translate_hint_ai">Торкніться абзацу для перекладу за змістом, ще раз — оригінал. «УСЕ» перекладає текст одним запитом.</string>
+    <string name="lyrics_listen_hint">Торкніться абзацу, щоб почути його з вашого запису (%1$s). Якщо підсвітка поспішає або відстає, утримуйте рядок, який чуєте зараз, або скористайтеся кнопками: зсув запам’ятається для цього запису.</string>
+    <string name="lyrics_copied">Текст скопійовано</string>
+    <!-- the meaning of the song (AI) -->
+    <string name="ai_gist">ЗМІСТ ПІСНІ</string>
+    <string name="ai_deep">ДОКЛАДНИЙ РОЗБІР</string>
+    <string name="ai_again">↻ ЩЕ РАЗ</string>
+    <string name="ai_thinking">Пишу про пісню… Зазвичай 5–20 секунд.</string>
+    <string name="ai_thinking_deep">Шукаю інтерв’ю, статті й обговорення пісні та пишу розбір… З пошуком це може тривати до хвилини.</string>
+    <string name="ai_sources">ДЖЕРЕЛА</string>
+    <string name="ai_answered_by">Відповів: %1$s · %2$s</string>
+    <string name="ai_gist_caution">Зі знань моделі, без пошуку в інтернеті: дати й факти можуть бути неточними.</string>
+    <string name="ai_none">Немає підключених сервісів.</string>
+    <string name="ai_all_failed">Жоден сервіс не відповів:</string>
+    <string name="ai_no_address">Немає адреси сервісу</string>
+    <string name="ai_no_key">Немає ключа</string>
+    <string name="ai_no_model_name">Немає моделі</string>
+    <string name="ai_bad_key">Ключ не прийнято (%1$d): %2$s</string>
+    <string name="ai_refused">Сервіс не пускає з цієї мережі або країни (%1$d): %2$s</string>
+    <string name="ai_no_vpn">Вибраного шляху для цього сервісу немає</string>
+    <string name="ai_no_credits">На рахунку сервісу немає коштів (%1$d): %2$s</string>
+    <string name="ai_no_model">Такої моделі немає (%1$d): %2$s</string>
+    <string name="ai_limit">Забагато запитів, ліміт сервісу (%1$d): %2$s</string>
+    <string name="ai_http">Помилка сервісу %1$d: %2$s</string>
+    <string name="ai_empty">Сервіс повернув порожню відповідь</string>
+    <!-- weather -->
+    <string name="settings_section_weather">ПОГОДА</string>
+    <string name="weather_on">ПОКАЗУВАТИ</string>
+    <string name="weather_off">ВИМК</string>
+    <string name="weather_hint">Погода в правому нижньому кутку, під «⏭»: малюнок і температура. Утримуйте 1,5 с — прогноз на тиждень. Дані: Open-Meteo, без ключа і без доступу до геолокації.</string>
+    <string name="weather_city">Місто: %1$s</string>
+    <string name="weather_now">Зараз: %1$s, вологість %2$d %%</string>
+    <string name="weather_search">Інше місто (пошук)</string>
+    <string name="weather_interval_label">ОНОВЛЮВАТИ КОЖНІ</string>
+    <string name="weather_interval">%1$d хв</string>
+    <string name="weather_glass">СКЛО ПОГОДИ</string>
+    <string name="weather_glass_on">УВІМК</string>
+    <string name="weather_glass_off">ВИМК</string>
+    <string name="weather_glass_hint">Легкий іній або імла по краях екрана, кілька сніжинок і крапель, як надворі. Середина завжди чиста.</string>
+    <string name="weather_wipe_hint">Проведіть пальцем, щоб зішкребти іній. Затримайте на місці, щоб розтопити (у сильний мороз довше). «ПОДИХАТИ»: подих на низ телефону затуманить скло.</string>
+    <string name="weather_wipe_done">ГОТОВО</string>
+    <string name="weather_breath_hint">Подихайте на скло: натисніть «ПОДИХАТИ» і видихніть на низ телефону, де мікрофон. Слухає 6 секунд, нічого не записується.</string>
+    <string name="weather_breath">ПОДИХАТИ</string>
+    <string name="weather_breath_listening">СЛУХАЮ…</string>
+    <string name="weather_hold_hint">Утримуйте — прогноз на тиждень</string>
+    <string name="weather_forecast_title">Прогноз</string>
+    <string name="weather_night">НІЧ</string>
+    <string name="weather_morning">РАНОК</string>
+    <string name="weather_day">ДЕНЬ</string>
+    <string name="weather_evening">ВЕЧІР</string>
+    <string name="weather_source">Погода: Open-Meteo (open-meteo.com)</string>
+    <!-- buttons beside play/pause in the notification and on the lock screen (D-141) -->
+    <string name="session_rec">Записати пісню</string>
+    <string name="session_rec_now">Записати звідси</string>
+    <string name="session_rec_stop">Зупинити запис</string>
+    <string name="session_rec_cancel">Не чекати на наступну пісню</string>
+    <string name="session_txt">Зберегти текст і зміст</string>
+    <string name="session_txt_busy">Шукаю текст</string>
+    <string name="session_txt_saved">Текст збережено</string>
+    <string name="session_txt_missing">Тексту в базі немає, торкніться, щоб пошукати ще</string>
+
+    <!-- AI services: the keys of the user -->
+    <string name="ai_section">ШІ-СЕРВІСИ</string>
+    <string name="ai_open">ШІ-сервіси →</string>
+    <string name="ai_open_hint">Свій ключ для «Змісту пісні», «Докладного розбору» і перекладу «✦ ШІ».</string>
+    <string name="ai_title">ШІ-сервіси</string>
+    <string name="ai_intro">«Зміст пісні» — короткий переказ, «Докладний розбір» — історія та відсилання, «✦ ШІ» — переклад за змістом. Потрібен свій ключ одного із сервісів; деякі безкоштовні. Якщо їх кілька, вони пробуються по черзі: перший не відповів — питаємо наступний. OpenRouter, Z.ai і Claude вміють шукати в інтернеті для розбору, це платно (близько $0.01 за запит).</string>
+    <string name="ai_section_list">ПОРЯДОК</string>
+    <string name="ai_none_yet">Сервісів ще немає.</string>
+    <string name="ai_models">зміст: %1$s · розбір: %2$s</string>
+    <string name="ai_remove_title">Видалити сервіс?</string>
+    <string name="ai_remove_text">%1$s (%2$s). Ключ зберігається лише на цьому телефоні: після видалення його доведеться вставляти знову.</string>
+    <string name="ai_section_add">ДОДАТИ</string>
+    <string name="ai_hint_openrouter">1. Відкрийте сторінку з ключами й увійдіть (підійде обліковий запис Google).\n2. Натисніть «Create key» і скопіюйте ключ: його показують один раз.\n3. Поверніться сюди, вставте ключ і натисніть «ДОДАТИ СЕРВІС».\nМодель «openrouter/free» безкоштовна: до 50 запитів на день.</string>
+    <string name="ai_hint_zai">1. Відкрийте сторінку з ключами й увійдіть.\n2. Створіть ключ (API Key) і скопіюйте його.\n3. Поверніться сюди, вставте ключ і натисніть «ДОДАТИ СЕРВІС».\nМоделі GLM Flash безкоштовні; пошук в інтернеті платний.</string>
+    <string name="ai_hint_claude">1. Відкрийте сторінку з ключами й увійдіть.\n2. Натисніть «Create key» і скопіюйте ключ.\n3. Поверніться сюди, вставте ключ і натисніть «ДОДАТИ СЕРВІС».\nСервіс платний за використанням; пошук в інтернеті — $10 за 1000 запитів.</string>
+    <string name="ai_hint_openai">Будь-який сервер з OpenAI API (/v1/chat/completions): введіть адресу, ключ і модель. Пошук в інтернеті з такими серверами не використовується.</string>
+    <string name="ai_key">Ключ</string>
+    <string name="ai_paste_key">⧉ ВСТАВИТИ КЛЮЧ З БУФЕРА</string>
+    <string name="ai_name">Назва (необов’язково)</string>
+    <string name="ai_model">Модель для «Змісту пісні»</string>
+    <string name="ai_deep_model">Модель для «Докладного розбору»</string>
+    <string name="ai_same_model">та сама</string>
+    <string name="ai_address">Адреса API</string>
+    <string name="ai_add">＋ ДОДАТИ СЕРВІС</string>
+    <string name="ai_privacy">Ключі зберігаються лише на телефоні й не потрапляють у резервну копію Google. У запиті до сервісу є назва пісні, виконавець і текст.</string>
+    <string name="ai_testing">… питаю</string>
+    <string name="ai_section_open">ГОТОВА ВІДПОВІДЬ</string>
+    <string name="ai_open_tap">ЗА ДОТИКОМ</string>
+    <string name="ai_open_auto">ВІДКРИВАТИ САМУ</string>
+    <string name="ai_open_mode_hint">Запит виконується у фоні, поки ви читаєте або слухаєте: кристал на кнопці обертається. «За дотиком»: готова відповідь запалює кристал, дотик відкриває її. «Відкривати саму»: відповідь відкриється, щойно буде готова, якщо ви на сторінці цієї пісні.</string>
+    <string name="ai_test_ok">✓ відповів за %1$s с · %2$s</string>
+    <string name="ai_hint_gemini">1. Відкрийте сторінку ключів Google AI Studio й увійдіть в обліковий запис Google.\n2. Натисніть «Create API key» і скопіюйте ключ.\n3. Поверніться сюди, вставте ключ і натисніть «ДОДАТИ СЕРВІС».\nКлюч безкоштовний, з денним лімітом; на безкоштовному плані Google може використовувати запити для поліпшення своїх сервісів. Gemini доступний не в усіх країнах (немає в Росії та Україні): тоді виберіть OpenRouter або Z.ai.</string>
+    <string name="ai_key_page">ВІДКРИТИ СТОРІНКУ КЛЮЧІВ ›</string>
+    <string name="ai_added">✓ Сервіс додано. Натисніть «ПЕРЕВІРИТИ» у списку вище, щоб переконатися, що ключ працює.</string>
+    <string name="ai_key_window_title">Потрібен ключ</string>
+    <string name="ai_key_window_text">Для цього потрібен свій ключ ШІ-сервісу (наприклад, OpenRouter: ключ безкоштовний). Він зберігається лише на цьому телефоні.</string>
+    <string name="ai_key_window_plans">Готовий варіант без власного ключа — у планах.</string>
+    <string name="ai_key_window_add">ДОДАТИ КЛЮЧ</string>
+    <string name="ai_key_window_later">ПІЗНІШЕ</string>
+</resources>
