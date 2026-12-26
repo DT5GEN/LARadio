@@ -56,6 +56,9 @@ object DebugLog {
             }
         } catch (_: Throwable) {
         }
+        // what was said before the phone was unlocked had nowhere to be written
+        val early = synchronized(lock) { buf.filter { it.tag != "prev" } }
+        if (early.isNotEmpty()) writer.execute { runCatching { File(d, "current.log").appendText(early.joinToString("") { it.line() + "\n" }) } }
         i("App", "=== запуск приложения · $APP_VERSION · ${Build.MANUFACTURER} ${Build.MODEL} · Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}) ===")
     }
 

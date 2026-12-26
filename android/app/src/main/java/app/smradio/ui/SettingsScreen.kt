@@ -117,6 +117,9 @@ fun SettingsScreen(
     onCrtJumps: (Boolean) -> Unit = {},
     /** "choose countries" on the home screen */
     onCountriesButton: (Boolean) -> Unit = {},
+    /** the time of the alarm; null: it is off */
+    alarm: String? = null,
+    onAlarm: () -> Unit = {},
 ) {
     // the top line is pinned: it stays in place while the settings scroll; same action as the system back gesture
     HeadedScreen(stringResource(R.string.settings_title), onBack = { DebugLog.i("UI", "назад: стрелка (настройки)"); onBack() }) {
@@ -133,6 +136,14 @@ fun SettingsScreen(
         Spacer(Modifier.height(14.dp))
         Section(stringResource(R.string.settings_countries_button))
         Chips(listOf(stringResource(R.string.settings_countries_button_show) to true, stringResource(R.string.settings_countries_button_hide) to false), settings.countriesButton, onCountriesButton)
+        Spacer(Modifier.height(22.dp))
+
+        Section(stringResource(R.string.alarm_caps))
+        Text(
+            (alarm ?: stringResource(R.string.alarm_is_off)) + " ›", color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 14.sp,
+            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Panel2).clickable(onClick = onAlarm).padding(14.dp).testTag("settings-alarm"),
+        )
+        Hint(stringResource(R.string.alarm_hint))
         Spacer(Modifier.height(22.dp))
 
         Section(stringResource(R.string.ai_section))

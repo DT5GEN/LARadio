@@ -11,6 +11,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
@@ -57,6 +58,7 @@ fun AppRoot(
     navVm: NavViewModel,
     /** the station check and the log */
     diagVm: DiagnosticsViewModel,
+    alarmVm: AlarmViewModel,
     /** is the app on screen (lookups ahead stop in the background, [BackgroundPolicy]) */
     isVisible: () -> Boolean = { true },
     /** the segment display style (hidden menu, experimental) */
@@ -83,8 +85,8 @@ fun AppRoot(
     onHeaderRotate: () -> Unit = {},
     onHeaderPhoto: (LoadedPhoto) -> Unit = {},
 ) {
-    val m = remember(vm, settingsVm, routingVm, recordingsVm, countriesVm, lyricsVm, savedLyricsVm, translationVm, listenVm, notesVm, aiVm, weatherVm, navVm, diagVm) {
-        AppModels(vm, settingsVm, routingVm, recordingsVm, countriesVm, lyricsVm, savedLyricsVm, translationVm, listenVm, notesVm, aiVm, weatherVm, navVm, diagVm)
+    val m = remember(vm, settingsVm, routingVm, recordingsVm, countriesVm, lyricsVm, savedLyricsVm, translationVm, listenVm, notesVm, aiVm, weatherVm, navVm, diagVm, alarmVm) {
+        AppModels(vm, settingsVm, routingVm, recordingsVm, countriesVm, lyricsVm, savedLyricsVm, translationVm, listenVm, notesVm, aiVm, weatherVm, navVm, diagVm, alarmVm)
     }
     val catalog by vm.catalog.collectAsState()
     val favorites by vm.favorites.collectAsState(initial = emptySet())
@@ -221,6 +223,10 @@ fun AppRoot(
         recShuffle = recShuffle, weather = weather, openOfficial = openOfficial, deleteRecording = deleteRecording,
         openCar = openCar, readerSounds = readerSounds,
     )
+    if (nav.top == Destination.Alarm) {
+        CompositionLocalProvider(LocalScreenPath provides addressOf(nav.top, state)) { AlarmSection(state) }
+        return
+    }
     val looks = HiddenLooks(segments, onSegments, boost, onBoost, palette, onPalette)
     val sound = OtherAudioChoice(otherAudio, onOtherAudio, afterMusic, onAfterMusic)
     val iconChoice = AppIconChoice(icon, onIcon)

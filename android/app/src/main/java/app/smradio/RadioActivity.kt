@@ -22,10 +22,14 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import app.smradio.alarm.AlarmActivity
+import app.smradio.alarm.AlarmRing
 import app.smradio.debug.DebugLog
 import app.smradio.playback.dsp.SpectrumBus
 import app.smradio.ui.AiServicesViewModel
+import app.smradio.ui.AlarmViewModel
 import app.smradio.ui.AppRoot
+import app.smradio.ui.shownTime
 import app.smradio.ui.CountriesViewModel
 import app.smradio.ui.WeatherGlass
 import app.smradio.ui.behindGlass
@@ -57,6 +61,7 @@ class RadioActivity : ComponentActivity() {
     private val songNotesViewModel: SongNotesViewModel by viewModels { SongNotesViewModel.factory((application as App).container) }
     private val aiServicesViewModel: AiServicesViewModel by viewModels { AiServicesViewModel.factory((application as App).container) }
     private val weatherViewModel: WeatherViewModel by viewModels { WeatherViewModel.factory((application as App).container, application) }
+    private val alarmViewModel: AlarmViewModel by viewModels { AlarmViewModel.factory(application as App) }
     private val navViewModel: app.smradio.ui.nav.NavViewModel by viewModels()
     private val headerSkinViewModel: app.smradio.ui.HeaderSkinViewModel by viewModels { app.smradio.ui.HeaderSkinViewModel.factory((application as App).container) }
 
@@ -106,7 +111,7 @@ class RadioActivity : ComponentActivity() {
                             Box(Modifier.fillMaxSize().outOfFocus(backdrop.covered || header.viewing != null)) {
                                 val nav by navViewModel.stack.collectAsState()
                                 val turned = app.smradio.ui.isLandscape()
-                                app.smradio.ui.WithClock(app.smradio.ui.clockShown(turned), brand = app.smradio.ui.brandShown(turned, nav), onBrand = navViewModel::home, pressed = !nav.carScreen) { AppRoot(viewModel, settingsViewModel, routingViewModel, recordingsViewModel, countriesViewModel, lyricsViewModel, savedLyricsViewModel, translationViewModel, listenViewModel, songNotesViewModel, aiServicesViewModel, weatherViewModel, navViewModel, diagnosticsViewModel,
+                                app.smradio.ui.WithClock(app.smradio.ui.clockShown(turned), brand = app.smradio.ui.brandShown(turned, nav), onBrand = navViewModel::home, pressed = !nav.carScreen, alarm = app.smradio.ui.BoardAlarm(alarmViewModel.shownTime()) { DebugLog.i("UI", "табло: будильник"); navViewModel.open(app.smradio.ui.nav.Destination.Alarm) }) { AppRoot(viewModel, settingsViewModel, routingViewModel, recordingsViewModel, countriesViewModel, lyricsViewModel, savedLyricsViewModel, translationViewModel, listenViewModel, songNotesViewModel, aiServicesViewModel, weatherViewModel, navViewModel, diagnosticsViewModel, alarmViewModel,
                                     isVisible = { (application as App).container.visibility.visible.value },
                                     segments = segments,
                                     onSegments = {
@@ -201,6 +206,8 @@ class RadioActivity : ComponentActivity() {
         super.onStart()
         SpectrumBus.appForeground = true
         (application as App).container.visibility.set(true)
+        // it rings, and with the notifications forbidden nothing else leads to its buttons
+        if (AlarmRing.now.value != null) startActivity(android.content.Intent(this, AlarmActivity::class.java))
     }
 
     override fun onStop() {

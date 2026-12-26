@@ -1,5 +1,10 @@
 package app.smradio.playback
 
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.distinctUntilChanged
+import app.smradio.alarm.AlarmRing
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
@@ -325,6 +330,12 @@ class PlaybackService : MediaLibraryService() {
         scope.launch { container.sleep.endAtMs.collectLatest { end -> if (end != null) runSleepTimer(end) } }
         handler.post(statsTick)
         otherAudio.start()
+        // the alarm rings with players of its own; it is not to be followed by the radio that played before it
+        scope.launch {
+            AlarmRing.now.map { it != null }.distinctUntilChanged().drop(1).filter { it }.collect {
+                if (player.playWhenReady) { DebugLog.i("Service", "звонит будильник — пауза"); otherAudio.pausedByListener(); player.pause() }
+            }
+        }
         // Android 12+ refuses to bring a service back to the foreground from the background: pause instead of crashing
         setListener(object : androidx.media3.session.MediaSessionService.Listener {
             override fun onForegroundServiceStartNotAllowedException() {

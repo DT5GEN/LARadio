@@ -42,6 +42,46 @@
     <string name="board_battery" formatted="true">%1$d %%</string>
     <string name="board_battery_charging" formatted="true">%1$d %%, заряжается</string>
     <string name="board_note">Переключает сам телефон: Android не даёт этого приложениям. Потом вернётесь в радио.</string>
+    <string name="alarm_title">Будильник</string>
+    <string name="alarm_caps">БУДИЛЬНИК</string>
+    <string name="alarm_is_off">выкл</string>
+    <string name="alarm_hint">Сначала мелодия, потом радио. Нет связи — свои записи.</string>
+    <string-array name="alarm_days"><item>Пн</item><item>Вт</item><item>Ср</item><item>Чт</item><item>Пт</item><item>Сб</item><item>Вс</item></string-array>
+    <string name="alarm_hours">Часы</string>
+    <string name="alarm_minutes">Минуты</string>
+    <string name="alarm_station">Станция</string>
+    <string name="alarm_first">Сначала</string>
+    <string name="alarm_tune_own">мелодия 15 с</string>
+    <string name="alarm_tune_phone">звук телефона 15 с</string>
+    <string name="alarm_instead">Если радио молчит</string>
+    <string name="alarm_instead_recordings">мои записи</string>
+    <string name="alarm_instead_tune">мелодия</string>
+    <string name="alarm_volume">Громкость</string>
+    <string name="alarm_volume_gently">плавно за 30 с</string>
+    <string name="alarm_volume_at_once">сразу</string>
+    <string name="alarm_on">ВКЛЮЧИТЬ</string>
+    <string name="alarm_off">ВЫКЛЮЧИТЬ</string>
+    <string name="alarm_test">ПРОВЕРИТЬ</string>
+    <string name="alarm_rings" formatted="true">прозвенит через %1$s</string>
+    <string name="alarm_would_ring" formatted="true">если включить, прозвенит через %1$s</string>
+    <string name="alarm_in_dh" formatted="true">%1$d дн %2$d ч</string>
+    <string name="alarm_in_hm" formatted="true">%1$d ч %2$d мин</string>
+    <string name="alarm_in_m" formatted="true">%1$d мин</string>
+    <string name="alarm_again" formatted="true">Отложен до %1$s</string>
+    <string name="alarm_again_cancel">отменить</string>
+    <string name="alarm_allow">РАЗРЕШИТЬ</string>
+    <string name="alarm_need_notifications">Уведомления запрещены: звонок будет слышно, но выключить его можно только в приложении.</string>
+    <string name="alarm_need_full_screen">Телефон не разрешает показать звонок поверх экрана блокировки.</string>
+    <string name="alarm_need_exact">Точные будильники запрещены: звонок может опоздать на несколько минут.</string>
+    <string name="alarm_snooze">ЕЩЁ 10 МИНУТ</string>
+    <string name="alarm_listen">СЛУШАТЬ ДАЛЬШЕ</string>
+    <string name="alarm_connecting">радио подключается…</string>
+    <string name="alarm_from_recordings">Мои записи</string>
+    <string name="alarm_ringing" formatted="true">Будильник %1$s</string>
+    <string name="alarm_channel">Будильник</string>
+    <string name="alarm_missed_channel">Пропущенный будильник</string>
+    <string name="alarm_missed" formatted="true">Будильник %1$s пропущен</string>
+    <string name="alarm_missed_why">В это время телефон был выключен.</string>
     <string name="back_caps">‹ НАЗАД</string>
     <string name="connecting">Подключение…</string>
     <string name="live">В эфире</string>

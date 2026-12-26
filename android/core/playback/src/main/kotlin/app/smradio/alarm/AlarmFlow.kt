@@ -23,7 +23,7 @@ class AlarmFlow(
     data class Heard(val radio: Boolean = false, val track: Track = Track.LOADING, val inCall: Boolean = false)
 
     /** The loudness of each source from 0 to 1; null: it must not be there at all. */
-    data class Scene(val phase: Phase, val tune: Float?, val radio: Float?, val recording: String?, val recordingLoud: Float = 0f)
+    data class Scene(val phase: Phase, val tune: Float?, val radio: Float?, val recording: String?, val recordingLoud: Float = 0f, /** grows with every recording to be opened, also when it is the same one again */ val turn: Int = 0)
 
     var phase = if (radio) Phase.WAITING else Phase.TUNE
         private set
@@ -34,6 +34,7 @@ class AlarmFlow(
     private var trackLoud = 0f
     private var radioHeard = start
     private var at = 0
+    private var turn = 0
     private var trackSince = start
     private var trackHeard = start
     private var failures = 0
@@ -63,6 +64,7 @@ class AlarmFlow(
             radio = if (phase == Phase.WAITING || phase == Phase.RADIO) radioLoud * all else null,
             recording = if (phase == Phase.RECORDINGS) order[at] else null,
             recordingLoud = trackLoud * all,
+            turn = turn,
         )
     }
 
@@ -84,6 +86,7 @@ class AlarmFlow(
 
     private fun step(now: Long) {
         at = (at + 1) % order.size
+        turn++
         trackSince = now
     }
 
@@ -100,8 +103,8 @@ class AlarmFlow(
         const val TUNE_MS = 15_000L
         const val RADIO_WAIT_MS = 45_000L
         const val RADIO_SILENT_MS = 20_000L
-        /** a pause between songs; when it is longer the tune is back while the source is waited for */
-        const val PAUSE_MS = 5_000L
+        /** a hitch; when it is longer the tune is back while the source is waited for */
+        const val PAUSE_MS = 1_000L
         const val TRACK_WAIT_MS = 8_000L
         const val GROW_MS = 30_000L
         const val FADE_MS = 2_000f

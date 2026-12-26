@@ -10,6 +10,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import app.smradio.R
+import app.smradio.alarm.AlarmService
+import app.smradio.alarm.AlarmTrouble
 import app.smradio.data.Catalog
 import app.smradio.debug.DebugLog
 import app.smradio.lyrics.RecordingMatch
@@ -41,6 +43,7 @@ internal class AppModels(
     val weather: WeatherViewModel,
     val nav: NavViewModel,
     val diag: DiagnosticsViewModel,
+    val alarm: AlarmViewModel,
 )
 
 /** What the section screens share: the back stack, the orientation, the chosen country, the station, the recordings. */
@@ -149,6 +152,22 @@ private fun CountriesSection(s: RootState) {
         onAddStation = vm::addManualStation,
         onImport = vm::importStationsFile,
         onClearMsg = vm::clearUserMsg,
+    )
+}
+
+@Composable
+internal fun AlarmSection(s: RootState) {
+    val vm = s.m.alarm
+    val alarm by vm.alarm.collectAsState()
+    val again by vm.again.collectAsState()
+    val context = LocalContext.current
+    AlarmScreen(
+        alarm, again,
+        AlarmActions(vm::change, vm::setStation, vm::setEnabled, { vm.keep(); AlarmService.ring(context, vm.alarm.value.id, test = true) }, vm::cancelAgain, s.back),
+        stations = { search, onPick ->
+            StationChoice(s.catalog, s.region.tabs, s.catalog.stations.find { it.id == (alarm.stationId ?: s.ui.stationId) }?.region, s.favorites, search, onPick)
+        },
+        troubles = { AlarmTrouble.find(context) },
     )
 }
 
@@ -354,6 +373,8 @@ private fun SettingsSection(s: RootState, header: HeaderLook, sound: OtherAudioC
         onStopScan = diag::stopScan,
         onDebug = vm::setDebug,
         onOpenLog = { s.open(Destination.Log) },
+        alarm = s.m.alarm.shownTime(),
+        onAlarm = { s.open(Destination.Alarm) },
         onShareLog = diag::shareLog,
         onCountries = { s.open(Destination.Countries) },
         onAdmin = { s.open(Destination.Proxy) },
@@ -375,7 +396,7 @@ private fun SettingsSection(s: RootState, header: HeaderLook, sound: OtherAudioC
 
 /** The address of a section: the country over its stations, the screens it belongs to over the others. The home screen and the text page have none. */
 @Composable
-private fun addressOf(under: Destination?, s: RootState): ScreenPath? {
+internal fun addressOf(under: Destination?, s: RootState): ScreenPath? {
     val nav = s.m.nav
     val home = { DebugLog.i("UI", "адрес: на главный экран"); nav.home() }
     return when (under) {

@@ -146,6 +146,10 @@ private fun Brand(look: Int, shown: Boolean) {
     )
 }
 
+/** The name alone, on a screen without the clock. */
+@Composable
+internal fun BrandLine() = Brand(0, true)
+
 /** How high a capital letter of the monospace font is, in its size. */
 private val CAPITAL: Float by lazy {
     val box = Rect()
@@ -183,12 +187,12 @@ internal fun brandShown(landscape: Boolean, nav: BackStack) = !landscape && nav.
  * of the radio is at the left, the press on it is [onBrand]. Not [pressed] in the car.
  */
 @Composable
-internal fun WithClock(shown: Boolean, brand: Boolean = false, onBrand: () -> Unit = {}, pressed: Boolean = true, content: @Composable () -> Unit) {
+internal fun WithClock(shown: Boolean, brand: Boolean = false, onBrand: () -> Unit = {}, pressed: Boolean = true, alarm: BoardAlarm? = null, content: @Composable () -> Unit) {
     val place = remember { ClockPlace() }
     var board by rememberTurnSaved("board") { false }
     place.openBoard = { board = true; DebugLog.i("UI", "табло: открыто нажатием на часы") }
     place.brand = brand
-    if (board) StatusBoard(phoneState(), onClose = { board = false })
+    if (board) StatusBoard(phoneState(), alarm?.let { a -> BoardAlarm(a.time) { board = false; a.onOpen() } }, onClose = { board = false })
     val cuts = cameraRects().map { HeaderFit.Cut(it.left, it.top, it.right, it.bottom) }
     val slots = listOf(
         content, { if (shown) Clocks(place) }, { if (shown && pressed) ClockPress { place.openBoard() } },

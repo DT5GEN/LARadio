@@ -30,6 +30,7 @@ sealed interface Destination {
     data object WeatherTest : Destination
     /** any country of the world by the globe and the drum, from the list in the address line */
     data object Globe : Destination
+    data object Alarm : Destination
 }
 
 /**
@@ -121,7 +122,7 @@ data class BackStack(val entries: List<Destination> = emptyList()) {
         private const val GENRE = "genre:"
         private const val GUEST = "guest:"
         private val PARENTS: Map<Destination, Set<Destination>> = mapOf(
-            Destination.Countries to setOf(Destination.Settings), Destination.Log to setOf(Destination.Settings), Destination.Proxy to setOf(Destination.Settings),
+            Destination.Countries to setOf(Destination.Settings), Destination.Alarm to setOf(Destination.Settings), Destination.Log to setOf(Destination.Settings), Destination.Proxy to setOf(Destination.Settings),
             Destination.AiServices to setOf(Destination.Settings, Destination.Proxy), Destination.CountryRules to setOf(Destination.Proxy),
             Destination.WeatherTest to setOf(Destination.Proxy), Destination.Schedule to setOf(Destination.Recordings), Destination.SavedLyrics to setOf(Destination.Recordings),
         )
@@ -129,7 +130,7 @@ data class BackStack(val entries: List<Destination> = emptyList()) {
             Destination.Eq, Destination.Settings, Destination.Recordings, Destination.Schedule, Destination.Countries,
             Destination.Log, Destination.Proxy, Destination.CountryRules, Destination.Car, Destination.CarRecordings,
             Destination.Lyrics, Destination.SavedLyrics, Destination.LyricsReader, Destination.AiServices, Destination.Forecast, Destination.WeatherTest,
-            Destination.Globe,
+            Destination.Globe, Destination.Alarm,
         ).associateBy { it.toString().lowercase() }
 
         private fun token(d: Destination): String = when (d) {

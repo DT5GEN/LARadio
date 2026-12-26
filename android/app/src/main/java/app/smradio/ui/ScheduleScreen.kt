@@ -6,6 +6,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
@@ -100,9 +101,7 @@ fun ScheduleScreen(
     var pickStart by rememberTurnSaved("schedule.picker") { false }
     var duration by rememberTurnSaved("schedule.duration") { 60 }
     var repeat by rememberTurnSaved("schedule.repeat") { Repeat.NONE }
-    var pickRegion by rememberTurnSaved<String?>("schedule.region") { null }
     val typed = rememberTurnSavedObject("schedule.search", TextFieldState.Saver) { TextFieldState() }
-    val query = typed.text.toString()
 
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().background(Bg)) {
@@ -121,52 +120,7 @@ fun ScheduleScreen(
 
             when (mode) {
                 "pick" -> {
-                    val region = pickRegion ?: StationPicker.startRegion(tabs.map { it.id }, playingRegion)
-                    val sections = remember(catalog, region, query, favorites) {
-                        StationPicker.sections(catalog.stations, catalog.genres, region, query, favorites)
-                    }
-                    val genreName = remember(catalog) { catalog.genres.associate { it.id to it.nameRu } }
-                    val flagOf = remember(catalog, tabs) { (catalog.regions + tabs).associate { it.id to it.flag } }
-                    Row(
-                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        for (t in tabs) FilterChip("${t.flag} ${t.nameRu.ifEmpty { t.name }}".trim(), region == t.id, Lit) { pickRegion = t.id }
-                        FilterChip(stringResource(R.string.schedule_all_countries), region == StationPicker.ALL, Sand) { pickRegion = StationPicker.ALL }
-                    }
-                    RetroField(typed, stringResource(R.string.schedule_search), Modifier.fillMaxWidth().padding(horizontal = 12.dp))
-                    LazyColumn(
-                        Modifier.weight(1f).fillMaxWidth(),
-                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        if (sections.isEmpty()) {
-                            item { Text(stringResource(R.string.schedule_nothing_found), color = Muted, fontSize = 14.sp, modifier = Modifier.padding(top = 12.dp)) }
-                        }
-                        for (sec in sections) {
-                            val key = "${sec.kind}-${sec.genreId}"
-                            item(key = "h-$key") {
-                                val title = when (sec.kind) {
-                                    StationPicker.Kind.FAVORITES -> stringResource(R.string.schedule_favorites)
-                                    StationPicker.Kind.GENRE -> genreName[sec.genreId].orEmpty().uppercase()
-                                    StationPicker.Kind.OTHER -> stringResource(R.string.schedule_other)
-                                    StationPicker.Kind.RESULTS -> stringResource(R.string.schedule_found, sec.stations.size)
-                                }
-                                Text(title, color = Muted, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
-                            }
-                            items(sec.stations, key = { "$key-${it.id}" }) { st ->
-                                Row(
-                                    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Panel2)
-                                        .clickable { stationId = st.id; mode = "form" }.padding(horizontal = 14.dp, vertical = 14.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    val flag = if (region == StationPicker.ALL) flagOf[st.region].orEmpty() else ""
-                                    Text("$flag ${st.name}".trim(), color = TextMain, fontWeight = FontWeight.Bold, fontSize = 15.sp, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    Text(st.frequency, color = Muted, fontFamily = FontFamily.Monospace, fontSize = 12.sp)
-                                }
-                            }
-                        }
-                    }
+                    StationChoice(catalog, tabs, playingRegion, favorites, typed) { stationId = it.id; mode = "form" }
                 }
                 "form" -> {
                     val st = station
@@ -271,6 +225,59 @@ fun ScheduleScreen(
         }
         // the day and the time on counter drums in the app's style, under the CRT effect like the rest (D-152, D-153)
         if (pickStart) StartTimeOverlay(startMs, onDone = { startMs = it; pickStart = false }, onDismiss = { pickStart = false })
+    }
+}
+
+/** A station of the whole catalog: the countries, the search, the favorites and the genres; for the schedule and the alarm. */
+@Composable
+internal fun ColumnScope.StationChoice(catalog: Catalog, tabs: List<Region>, startRegion: String?, favorites: Set<String>, typed: TextFieldState, onPick: (Station) -> Unit) {
+    var pickRegion by rememberTurnSaved<String?>("schedule.region") { null }
+    val query = typed.text.toString()
+    val region = pickRegion ?: StationPicker.startRegion(tabs.map { it.id }, startRegion)
+    val sections = remember(catalog, region, query, favorites) {
+        StationPicker.sections(catalog.stations, catalog.genres, region, query, favorites)
+    }
+    val genreName = remember(catalog) { catalog.genres.associate { it.id to it.nameRu } }
+    val flagOf = remember(catalog, tabs) { (catalog.regions + tabs).associate { it.id to it.flag } }
+    Row(
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        for (t in tabs) FilterChip("${t.flag} ${t.nameRu.ifEmpty { t.name }}".trim(), region == t.id, Lit) { pickRegion = t.id }
+        FilterChip(stringResource(R.string.schedule_all_countries), region == StationPicker.ALL, Sand) { pickRegion = StationPicker.ALL }
+    }
+    RetroField(typed, stringResource(R.string.schedule_search), Modifier.fillMaxWidth().padding(horizontal = 12.dp))
+    LazyColumn(
+        Modifier.weight(1f).fillMaxWidth(),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        if (sections.isEmpty()) {
+            item { Text(stringResource(R.string.schedule_nothing_found), color = Muted, fontSize = 14.sp, modifier = Modifier.padding(top = 12.dp)) }
+        }
+        for (sec in sections) {
+            val key = "${sec.kind}-${sec.genreId}"
+            item(key = "h-$key") {
+                val title = when (sec.kind) {
+                    StationPicker.Kind.FAVORITES -> stringResource(R.string.schedule_favorites)
+                    StationPicker.Kind.GENRE -> genreName[sec.genreId].orEmpty().uppercase()
+                    StationPicker.Kind.OTHER -> stringResource(R.string.schedule_other)
+                    StationPicker.Kind.RESULTS -> stringResource(R.string.schedule_found, sec.stations.size)
+                }
+                Text(title, color = Muted, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
+            }
+            items(sec.stations, key = { "$key-${it.id}" }) { st ->
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Panel2)
+                        .clickable { onPick(st) }.padding(horizontal = 14.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    val flag = if (region == StationPicker.ALL) flagOf[st.region].orEmpty() else ""
+                    Text("$flag ${st.name}".trim(), color = TextMain, fontWeight = FontWeight.Bold, fontSize = 15.sp, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(st.frequency, color = Muted, fontFamily = FontFamily.Monospace, fontSize = 12.sp)
+                }
+            }
+        }
     }
 }
 

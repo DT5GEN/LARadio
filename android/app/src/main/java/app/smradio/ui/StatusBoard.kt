@@ -35,7 +35,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -78,9 +81,12 @@ private fun Context.openPage(pages: List<String>) {
     if (opened != null) DebugLog.i("UI", "табло: открыта страница $opened")
 }
 
+/** The line of the alarm on the board; [time]: null when it is off. */
+internal class BoardAlarm(val time: String?, val onOpen: () -> Unit)
+
 /** The window the press on the clock opens. Each line: what is on now, and a button named by the place it leads to. */
 @Composable
-internal fun StatusBoard(phone: PhoneState, onClose: () -> Unit) {
+internal fun StatusBoard(phone: PhoneState, alarm: BoardAlarm? = null, onClose: () -> Unit) {
     val context = LocalContext.current
     CoversScreen()
     Dialog(onClose, DialogProperties(usePlatformDefaultWidth = false)) {
@@ -101,11 +107,25 @@ internal fun StatusBoard(phone: PhoneState, onClose: () -> Unit) {
                 phone.battery?.let { charge ->
                     BoardLine(null, stringResource(if (phone.charging) R.string.board_battery_charging else R.string.board_battery, charge), null, battery = ClockAndBattery("", phone)) {}
                 }
-                Spacer(Modifier.padding(vertical = 8.dp).fillMaxWidth().height(1.dp).background(Line))
                 Text(stringResource(R.string.board_note), color = Muted, fontFamily = FontFamily.Monospace, fontSize = 11.sp, lineHeight = 15.sp)
+                if (alarm != null) {
+                    Spacer(Modifier.padding(top = 12.dp, bottom = 4.dp).fillMaxWidth().height(1.dp).background(Line))
+                    AlarmLine(alarm)
+                }
             }
         }
     }
+}
+
+@Composable
+private fun AlarmLine(alarm: BoardAlarm) = Row(
+    Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(10.dp)).clickable(role = Role.Button, onClick = alarm.onOpen).testTag("board-alarm"),
+    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween,
+) {
+    Text(stringResource(R.string.alarm_caps), color = TextMain, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+    if (alarm.time != null) Segments(alarm.time, 17.sp, Sand, SegmentStyle.light(big = false))
+    else Text(stringResource(R.string.alarm_is_off), color = Muted, fontFamily = FontFamily.Monospace, fontSize = 13.sp)
+    Text("›", color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 15.sp, modifier = Modifier.clearAndSetSemantics {})
 }
 
 /** A window of its own shows the bar of the system again on old phones, right over the clock. */
