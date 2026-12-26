@@ -45,6 +45,26 @@ class GlobeMathTest {
         assertTrue(drawn(lines("1200,0 1500,0"), 0f, 0f).isEmpty())
     }
 
+    @Test fun `a line becomes a ribbon with soft edges, all the ribbons are one piece`() {
+        val out = FloatArray(16)
+        // to the right, then down: four corners across at each end, from one side to the other
+        assertEquals(8 * 2, GlobeMath.ribbons(floatArrayOf(0f, 0f, 10f, 0f), 4, half = 1f, soft = 0.5f, out))
+        assertEquals(listOf(0f, -1.5f, 0f, -1f, 0f, 1f, 0f, 1.5f, 10f, -1.5f, 10f, -1f, 10f, 1f, 10f, 1.5f), out.toList())
+        GlobeMath.ribbons(floatArrayOf(0f, 0f, 0f, 10f), 4, half = 1f, soft = 0.5f, out)
+        assertEquals(listOf(1.5f, 0f, 1f, 0f, -1f, 0f, -1.5f, 0f), out.take(8).map { it + 0f })
+        // a line without length has no direction and must not spoil the picture
+        GlobeMath.ribbons(floatArrayOf(3f, 4f, 3f, 4f), 4, half = 1f, soft = 0.5f, out)
+        assertTrue(out.all { it.isFinite() })
+    }
+
+    @Test fun `three stripes of two triangles for every ribbon`() {
+        val i = GlobeMath.stripes(2).map { it.toInt() and 0xFFFF }
+        assertEquals(2 * 18, i.size)
+        assertEquals(listOf(0, 1, 4, 1, 5, 4), i.take(6))
+        assertEquals((0..7).toSet(), i.take(18).toSet())
+        assertEquals((8..15).toSet(), i.drop(18).toSet())
+    }
+
     @Test fun `the nearest to the middle`() {
         val places = listOf("la", "it", "jp", "nz").map { COUNTRY_PLACES.getValue(it) }
         assertEquals(1, GlobeMath.nearest(places, 20f, 45f))
