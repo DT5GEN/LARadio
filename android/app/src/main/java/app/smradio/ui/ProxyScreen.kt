@@ -67,6 +67,8 @@ internal fun ProxyScreen(
     onBoost: (Boolean) -> Unit = {},
     /** the press on the clock opens the board of the phone */
     board: HiddenSwitch = HiddenSwitch(),
+    /** the weather glass over the whole screen instead of the light one */
+    glassFull: HiddenSwitch = HiddenSwitch(),
     onBack: () -> Unit,
 ) {
     // a plain remember: an address may hold a password, it must not go into the saved state
@@ -225,6 +227,7 @@ internal fun ProxyScreen(
             color = Muted.copy(alpha = 0.8f), fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(top = 8.dp),
         )
         Hidden(R.string.board_section, R.string.board_section_hint, "board", board)
+        Hidden(R.string.glass_full_section, R.string.glass_full_hint, "glass-full", glassFull)
         Spacer(Modifier.height(24.dp))
         }
     }

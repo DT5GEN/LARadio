@@ -44,6 +44,8 @@ data class WeatherUi(
     val results: List<City> = emptyList(),
     val searching: Boolean = false,
     val glassOn: Boolean = false,
+    /** the glass over the whole screen instead of the light one */
+    val glassFull: Boolean = false,
     val frostStyle: app.smradio.weather.FrostStyle = app.smradio.weather.FrostStyle.AUTO,
     /** the "wipe the glass" mode: touches go to the glass, not to the app */
     val wiping: Boolean = false,
@@ -56,10 +58,10 @@ data class WeatherUi(
     /** what the glass layer draws: nothing when switched off (a test always shows) */
     val shownGlass: Glass get() = if (glassShown) glass else Glass.CLEAR
 
-    /** is there anything on the glass to wipe off */
-    val canWipe: Boolean get() = shownGlass.frost > 0.02f || shownGlass.fog > 0.02f || shownGlass.fall != app.smradio.weather.Fall.NONE
+    /** the "glass" mode (wipe it, breathe on it) can open, even on a clear glass; the light glass needs none */
+    val canWipe: Boolean get() = glassShown && glassFull
 
-    /** the glass layer is on: the "glass" mode (wipe it, breathe on it) can open, even on a clear glass */
+    /** the glass layer is on */
     val glassShown: Boolean get() = enabled && glassOn || test != null
 }
 
@@ -72,7 +74,7 @@ class WeatherViewModel(
     private val prefs: WeatherPrefs,
     private val io: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel() {
-    private val _state = MutableStateFlow(WeatherUi(prefs.enabled, prefs.city, prefs.intervalMin, test = prefs.test, glassOn = prefs.glass, frostStyle = prefs.frostStyle).withGlass())
+    private val _state = MutableStateFlow(WeatherUi(prefs.enabled, prefs.city, prefs.intervalMin, test = prefs.test, glassOn = prefs.glass, glassFull = prefs.glassFull, frostStyle = prefs.frostStyle).withGlass())
     val state: StateFlow<WeatherUi> = _state.asStateFlow()
 
     /** the water on the glass lives as long as this: longer than the screen, which a turn of the phone makes anew */
@@ -85,7 +87,7 @@ class WeatherViewModel(
 
     private fun WeatherUi.withGlass() = copy(glass = test?.let { Glass.of(it) } ?: weather?.now?.let { Glass.of(it) } ?: Glass.CLEAR).endWipeIfClear()
 
-    private fun WeatherUi.endWipeIfClear() = if (wiping && !glassShown) copy(wiping = false) else this
+    private fun WeatherUi.endWipeIfClear() = if (wiping && !canWipe) copy(wiping = false) else this
 
     /** [fetchNow] false: a new interval only changes the pace (tapping ±5 must not fire a request per tap) */
     private fun restart(fetchNow: Boolean = true) {
@@ -155,8 +157,14 @@ class WeatherViewModel(
         _state.update { it.copy(glassOn = on).endWipeIfClear() }
     }
 
+    fun setGlassFull(on: Boolean) {
+        prefs.glassFull = on
+        _state.update { it.copy(glassFull = on).endWipeIfClear() }
+        DebugLog.i("Weather", "стекло на весь экран: $on")
+    }
+
     /** A tap on the weather corner: open or close the "glass" mode — wipe the frost or fog, breathe on the glass. */
-    fun toggleWiping() = _state.update { if (it.wiping) it.copy(wiping = false) else it.copy(wiping = it.glassShown) }
+    fun toggleWiping() = _state.update { if (it.wiping) it.copy(wiping = false) else it.copy(wiping = it.canWipe) }
 
     fun stopWiping() = _state.update { it.copy(wiping = false) }
 

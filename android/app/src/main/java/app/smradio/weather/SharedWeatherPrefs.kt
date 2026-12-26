@@ -26,6 +26,10 @@ class SharedWeatherPrefs(context: Context) : WeatherPrefs {
         get() = p.getBoolean("glass", false)
         set(v) { p.edit { putBoolean("glass", v) } }
 
+    override var glassFull: Boolean
+        get() = p.getBoolean("glassFull", false)
+        set(v) { p.edit { putBoolean("glassFull", v) } }
+
     override var frostStyle: FrostStyle
         get() = runCatching { FrostStyle.valueOf(p.getString("frostStyle", null) ?: "AUTO") }.getOrDefault(FrostStyle.AUTO)
         set(v) { p.edit { putString("frostStyle", v.name) } }

@@ -341,6 +341,7 @@ private fun ProxySection(s: RootState, looks: HiddenLooks) {
         boost = looks.boost,
         onBoost = looks.onBoost,
         board = looks.board,
+        glassFull = HiddenSwitch(s.weather.glassFull, s.m.weather::setGlassFull),
         onBack = s.back,
     )
 }
