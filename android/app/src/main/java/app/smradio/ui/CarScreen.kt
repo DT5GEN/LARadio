@@ -152,14 +152,12 @@ fun CarScreen(
                 // the same 2 : 1 as above, so the weather stands right under ▶
                 Row(Modifier.weight(2f).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                     val lines = rememberMarqueeSequence(if (ui.stationId != null) 2 else 1)
-                    MarqueeText(
-                        ui.stationName ?: stringResource(R.string.car_pick_station), color = TextMain, fontSize = 16.sp, fontWeight = FontWeight.Bold,
-                        modifier = Modifier.weight(1f, fill = false), sequence = lines, slot = 0,
-                    )
-                    if (ui.stationId != null) {
-                        MarqueeText(
-                            "   $sub", color = if (ui.failed || rec.recording) ErrorRed else Lit, fontFamily = FontFamily.Monospace, fontSize = 13.sp,
-                            modifier = Modifier.weight(1f), sequence = lines, slot = 1,
+                    NameAndSong(
+                        Modifier.weight(1f),
+                        name = { MarqueeText(ui.stationName ?: stringResource(R.string.car_pick_station), color = TextMain, fontSize = 16.sp, fontWeight = FontWeight.Bold, sequence = lines, slot = 0) },
+                    ) {
+                        if (ui.stationId != null) MarqueeText(
+                            "   $sub", color = if (ui.failed || rec.recording) ErrorRed else Lit, fontFamily = FontFamily.Monospace, fontSize = 13.sp, sequence = lines, slot = 1,
                         )
                     }
                 }

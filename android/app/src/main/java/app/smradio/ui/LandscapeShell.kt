@@ -99,29 +99,35 @@ internal fun LandscapeShell(
         if (ui.stationId != null) {
             Row(Modifier.fillMaxWidth().background(Panel).padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
                 // the same 3 : 1 as above, so the weather stands right under ▶
-                Row(Modifier.weight(3f).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.weight(3f).padding(start = 12.dp, end = LIST_SIDE), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(8.dp).clip(CircleShape).background(lampColor(ui)))
                     Spacer(Modifier.width(8.dp))
                     val lines = rememberMarqueeSequence(2)
-                    MarqueeText(
-                        ui.stationName ?: "", color = TextMain, fontWeight = FontWeight.Bold, fontSize = 14.sp,
-                        modifier = Modifier.weight(1f, fill = false), sequence = lines, slot = 0,
-                    )
-                    LiveTag(ui)
-                    LyricsTag(lyricsReady, lyricsSynced, onLyrics, open = isOpen(Destination.Lyrics))
-                    Spacer(Modifier.width(10.dp))
-                    MarqueeText(
-                        held.text() ?: if (rec.recording) T.recording(clock(rec.seconds)) + (rec.title?.let { "  $it" } ?: "") else rec.message?.asString() ?: statusText(ui),
-                        color = if (held.step != PlayHeld.Step.NONE) Sand else if (ui.failed || rec.recording) ErrorRed else Lit, fontFamily = FontFamily.Monospace, fontSize = 12.sp, modifier = Modifier.weight(1f),
-                        sequence = lines, slot = 1,
-                    )
+                    NameAndSong(
+                        Modifier.weight(1f),
+                        name = { MarqueeText(ui.stationName ?: "", color = TextMain, fontWeight = FontWeight.Bold, fontSize = 14.sp, sequence = lines, slot = 0) },
+                        tags = {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                LiveTag(ui)
+                                LyricsTag(lyricsReady, lyricsSynced, onLyrics, open = isOpen(Destination.Lyrics))
+                                Spacer(Modifier.width(10.dp))
+                            }
+                        },
+                    ) {
+                        MarqueeText(
+                            held.text() ?: if (rec.recording) T.recording(clock(rec.seconds)) + (rec.title?.let { "  $it" } ?: "") else rec.message?.asString() ?: statusText(ui),
+                            color = if (held.step != PlayHeld.Step.NONE) Sand else if (ui.failed || rec.recording) ErrorRed else Lit, fontFamily = FontFamily.Monospace, fontSize = 12.sp,
+                            sequence = lines, slot = 1,
+                        )
+                    }
+                    // at the right edge, under the globe of "choose countries": it stays there whatever the song is
                     if (ui.failed) {
                         Text(T.OFFICIAL, color = Sand, fontWeight = FontWeight.Bold, fontSize = 12.sp, modifier = Modifier.clickable(onClick = onOfficial).padding(start = 8.dp))
                     } else {
                         Text(ui.info.asString(), color = Muted, fontFamily = FontFamily.Monospace, fontSize = 11.sp, maxLines = 1, modifier = Modifier.padding(start = 8.dp))
                     }
                 }
-                if (weather != null) Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { weather() }
+                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { weather?.invoke() }
             }
         }
     }
@@ -197,6 +203,8 @@ private fun ClockDigits(now: ClockAndBattery, high: Dp, wide: Dp) {
     }
 }
 
+/** the margin of the lists */
+private val LIST_SIDE = 16.dp
 /** the play button */
 private val CLOCK_HEIGHT = 52.dp
 private val CLOCK_INFO_HEIGHT = 24.dp
