@@ -22,6 +22,20 @@ class PrefsTest {
 
     @Test fun `the settings keep what was saved and start from the defaults`() = runBlocking {
         assertEquals(Settings(), prefs.settings.first().copy())
+        assertEquals("a new installation records whole songs", 2, prefs.settings.first().recMode)
+        // every setting is written at once, so a zero of an older version was not a choice
+        prefs.saveAsBefore070(recMode = 0)
+        assertEquals("one track of an older version", 2, prefs.settings.first().recMode)
+        prefs.saveAsBefore070(recMode = 1)
+        assertEquals("the air was a choice", 1, prefs.settings.first().recMode)
+        prefs.saveAsBefore070(recMode = 0)
+        prefs.saveSettings(prefs.settings.first().copy(crt = 1))
+        assertEquals("another setting was changed", 2, prefs.settings.first().recMode)
+        prefs.saveSettings(prefs.settings.first().copy(recMode = 0))
+        assertEquals("one track chosen after the update stays", 0, prefs.settings.first().recMode)
+        prefs.saveSettings(prefs.settings.first().copy(crt = 2))
+        assertEquals("and is not changed again", 0, prefs.settings.first().recMode)
+
         assertEquals("in Russian", listOf("ru", "es", "la"), prefs.selectedRegions.first())
         assertEquals("the first tab is open", "ru", prefs.region.first())
         assertEquals(EqState(), prefs.eq.first())

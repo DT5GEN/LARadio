@@ -58,6 +58,25 @@ class RecPressTest {
     @Test fun `recording the air ignores song detection`() =
         assertEquals(Decision.RECORD, decide(current = null, continuous = true, wholeOnly = true))
 
+    // ---- the station sends no names of songs: the start of the next one would never come (D-226)
+
+    private val ownName = Mark(music = false, fromStart = false)
+
+    @Test fun `a station that sent nothing has no song titles`() =
+        assertTrue(RecPress.noSongTitles(marks = 0, only = null, heldMs = 0))
+
+    @Test fun `the same name for minutes is not a song`() {
+        assertFalse("an ad break", RecPress.noSongTitles(1, ownName, heldMs = 2 * 60_000L))
+        assertTrue(RecPress.noSongTitles(1, ownName, heldMs = 3 * 60_000L))
+        assertFalse("a long song", RecPress.noSongTitles(1, songJoinedLate, heldMs = 7 * 60_000L))
+        assertTrue(RecPress.noSongTitles(1, songJoinedLate, heldMs = 8 * 60_000L))
+    }
+
+    @Test fun `a station whose titles have changed at least once sends them`() {
+        assertFalse(RecPress.noSongTitles(2, null, heldMs = 60 * 60_000L))
+        assertFalse("the older titles have left the buffer", RecPress.noSongTitles(1, jingle, heldMs = 60 * 60_000L))
+    }
+
     // ---- when a running recording ends
 
     private val nextSong = Mark(music = true, fromStart = true)

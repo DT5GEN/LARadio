@@ -3,8 +3,10 @@ package app.smradio.data
 import android.content.Context
 import androidx.core.content.edit
 import androidx.test.core.app.ApplicationProvider
+import app.smradio.display.DisplayPrefs
 import app.smradio.playback.OtherAudio
 import app.smradio.playback.SharedOtherAudio
+import app.smradio.skins.HeaderSkin
 import app.smradio.weather.SharedWeatherPrefs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -45,6 +47,14 @@ class SavedChoicesTest {
         for (m in OtherAudio.Mode.entries) {
             file("audio").edit { putString("other", m.name) }
             assertEquals(m, SharedOtherAudio(context).mode)
+        }
+    }
+
+    @Test fun `the header shows the collage until another look is chosen`() {
+        assertEquals(HeaderSkin.COLLAGE, DisplayPrefs(context).headerSkin)
+        for (skin in HeaderSkin.entries) {
+            file("display").edit { putString("header_skin", skin.name) }
+            assertEquals(skin, DisplayPrefs(context).headerSkin)
         }
     }
 

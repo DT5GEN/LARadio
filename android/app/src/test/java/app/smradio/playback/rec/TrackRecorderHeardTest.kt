@@ -1,7 +1,9 @@
 package app.smradio.playback.rec
 
 import androidx.test.core.app.ApplicationProvider
+import app.smradio.R
 import app.smradio.debug.DebugLog
+import app.smradio.text.UiText
 import java.io.ByteArrayOutputStream
 import okhttp3.OkHttpClient
 import org.junit.Assert.assertEquals
@@ -11,6 +13,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowSystemClock
+import java.time.Duration
 
 /**
  * D-162 from the player's side: the recorder learns which song is heard from the title the player reports
@@ -109,6 +113,38 @@ class TrackRecorderHeardTest {
         recorder.toggle(RecMeta("s", "Station", emptyList()))
         val line = waitFor { l -> l.startsWith("слушатель на") }
         assertTrue(line, line.contains("в песне «Artist - Song A»") && line.contains("по названию в плеере") && line.contains("кбит/с по кадрам"))
+    }
+
+    private fun waitForState(what: String, match: (RecState) -> Boolean): RecState {
+        repeat(200) {
+            recorder.state.value.let { if (match(it)) return it }
+            Thread.sleep(20)
+        }
+        throw AssertionError("$what: ${recorder.state.value}")
+    }
+
+    private val whole = RecMeta("s", "Station", emptyList(), wholeOnly = true)
+
+    // D-226: "whole song" is the default, and many stations never send a title
+    @Test fun `a whole song of a station without titles is recorded from this moment, and it is said`() {
+        val headers = mapOf("Content-Type" to listOf("audio/mpeg"), "icy-br" to listOf("128"))
+        val audio = ByteArray(FRAME.size * 400) { FRAME[it % FRAME.size] }
+        recorder.tap.onOpen(headers, "http://radio.test/plain").send(audio)
+        recorder.toggle(whole)
+        val s = waitForState("it records") { it.recording }
+        assertEquals(UiText.res(R.string.rec_no_titles), s.message)
+    }
+
+    @Test fun `waiting ends when the station turns out to send only its name`() {
+        val connection = open()
+        val bytes = stream("Station all day")
+        connection.send(bytes, 0, 200_000)
+        recorder.toggle(whole)
+        waitForState("it waits for the next song") { it.armed && !it.recording }
+        ShadowSystemClock.advanceBy(Duration.ofMinutes(8))
+        connection.send(bytes, 200_000, 220_000)
+        val s = waitForState("it records") { it.recording && !it.armed }
+        assertEquals(UiText.res(R.string.rec_no_titles), s.message)
     }
 
     private fun waitFor(match: (String) -> Boolean): String {
