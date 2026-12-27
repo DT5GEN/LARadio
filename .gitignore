@@ -19,3 +19,4 @@ captures/
 .cxx/
 catalog/auto.yaml
 ai-sync/
+__pycache__/

@@ -10,6 +10,8 @@
     "import": "tsx src/import.ts",
     "build": "tsx src/build.ts",
     "build:offline": "tsx src/build.ts --offline",
+    "update": "tsx src/update.ts",
+    "test": "tsx --test test/*.test.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

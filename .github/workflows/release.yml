@@ -58,7 +58,11 @@ jobs:
         if: github.ref_type == 'tag'
         shell: bash
         run: |
-          test -f "../docs/releases/$GITHUB_REF_NAME.md" || { echo "::error::write docs/releases/$GITHUB_REF_NAME.md before the tag"; exit 1; }
+          for f in md json; do
+            test -f "../docs/releases/$GITHUB_REF_NAME.$f" || { echo "::error::write docs/releases/$GITHUB_REF_NAME.$f before the tag"; exit 1; }
+          done
+          # the short "what is new" the app shows, in its six languages
+          (cd ../catalog && npm ci --no-audit --no-fund && npm run -s update -- --check "$GITHUB_REF_NAME") || { echo "::error::docs/releases/$GITHUB_REF_NAME.json is not right"; exit 1; }
 
       # Robolectric downloads its Android in the middle of the tests; here it comes from the cache or, the first time,
       # with three tries beforehand. Saved at once: a failed test must not cost the next run the download.
@@ -135,6 +139,12 @@ jobs:
           done
           [ "$(ls out/*.apk | wc -l)" = 2 ] || { echo "::error::two files are expected"; exit 1; }
 
+      # the common text, the part of this version and the links to the two files that are attached below
+      - name: Description of the release
+        if: github.ref_type == 'tag'
+        shell: bash
+        run: python3 ../.github/scripts/release-notes.py "$GITHUB_REF_NAME" out body.md
+
       - name: Mapping (to read obfuscated crash reports)
         uses: actions/upload-artifact@v4
         with:
@@ -147,7 +157,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           name: Santa Monica Radio ${{ github.ref_name }}
-          body_path: docs/releases/${{ github.ref_name }}.md
+          body_path: android/body.md
           # versions 0.x are betas
           prerelease: ${{ startsWith(github.ref_name, 'v0.') }}
           fail_on_unmatched_files: true
@@ -161,3 +171,18 @@ jobs:
         with:
           name: release-apk
           path: android/out/*
+
+  # update.json beside the catalog tells the installed apps about the release at once; if this fails, the daily build does it
+  tell:
+    name: Tell the installed apps
+    needs: release
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    continue-on-error: true
+    permissions:
+      actions: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run catalog.yml --repo "$GITHUB_REPOSITORY" --ref main
