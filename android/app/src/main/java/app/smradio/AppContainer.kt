@@ -62,7 +62,7 @@ class AppContainer(context: Context) {
         return buildString {
             appendLine("Приложение: $APP_VERSION · ${Build.MANUFACTURER} ${Build.MODEL} · Android ${Build.VERSION.RELEASE}")
             appendLine("Сеть: ${network.monitor.describe()}")
-            appendLine("Настройки: качество=${s.quality} буфер=${s.buffer} ЭЛТ=${s.crt} REC=${if (s.recMode == 1) "непрерывно" else "один трек"} проверка=${s.healthScan} скрывать=${s.hideDead}")
+            appendLine("Настройки: качество=${s.quality} буфер=${s.buffer} ЭЛТ=${s.crt} REC=${when (s.recMode) { 1 -> "эфир"; 2 -> "целая песня"; else -> "один трек" }} проверка=${s.healthScan} скрывать=${s.hideDead}")
             appendLine(network.proxy.summary())
             appendLine("Каталог: станций ${c.stations.size}, видимых ${network.catalog.current.stations.size}, скрыто как недоступные ${network.catalog.deadCount()}")
             appendLine("Страны (синхронизация): " + network.catalog.syncInfo.value.entries.joinToString { "${it.key}=${it.value.second}" })

@@ -435,6 +435,7 @@
     <string name="rec_confirm_jingle">Жарнамаға немесе заставкаға ұқсайды. Ән естіп тұрсаңыз, REC қайта басыңыз, ол сол қалпында жазылады</string>
     <string name="rec_title_air" formatted="true">Эфир %1$s</string>
     <string name="rec_air_running">Эфир жазылуда: сақтау үшін СТОП басыңыз</string>
+    <string name="rec_no_titles">● Станция ән атауларын жібермейді: осы жерден жазып жатырмын, СТОП сақтайды</string>
     <string name="rec_file_failed">Файл жасау мүмкін болмады</string>
     <string name="rec_title_from" formatted="true">%1$s жазбасы</string>
     <string name="rec_forced">Сіз шешкендей жазудамын: келесі ән басталғанда тоқтайды (немесе СТОП басыңыз)</string>

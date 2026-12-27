@@ -435,6 +435,7 @@
     <string name="rec_confirm_jingle">Parece um anúncio ou uma vinheta. Se ouve uma música, toque em REC outra vez e será gravada tal como está</string>
     <string name="rec_title_air" formatted="true">Emissão %1$s</string>
     <string name="rec_air_running">A emissão está a ser gravada: toque em PARAR para a guardar</string>
+    <string name="rec_no_titles">● Esta estação não envia títulos das músicas: gravo a partir de agora, PARAR para guardar</string>
     <string name="rec_file_failed">Não foi possível criar o arquivo</string>
     <string name="rec_title_from" formatted="true">Gravação das %1$s</string>
     <string name="rec_forced">Gravo como decidiu: para quando começar a próxima música (ou toque em PARAR)</string>

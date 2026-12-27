@@ -206,7 +206,7 @@ fun SettingsScreen(
         Spacer(Modifier.height(22.dp))
 
         Section(stringResource(R.string.settings_section_rec))
-        Chips(listOf(stringResource(R.string.settings_rec_track) to 0, stringResource(R.string.settings_rec_whole) to 2, stringResource(R.string.settings_rec_air) to 1), settings.recMode, onRecMode)
+        Chips(listOf(stringResource(R.string.settings_rec_whole) to 2, stringResource(R.string.settings_rec_track) to 0, stringResource(R.string.settings_rec_air) to 1), settings.recMode, onRecMode)
         Hint(
             if (settings.recMode == 0)
                 stringResource(R.string.settings_rec_track_hint)

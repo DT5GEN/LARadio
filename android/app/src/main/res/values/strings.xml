@@ -435,6 +435,7 @@
     <string name="rec_confirm_jingle">This looks like an ad or a jingle. If you hear a song, press REC again and it will be recorded as is</string>
     <string name="rec_title_air" formatted="true">Broadcast %1$s</string>
     <string name="rec_air_running">The broadcast is being recorded: press STOP to save it</string>
+    <string name="rec_no_titles">● This station sends no song titles: recording from this moment, press STOP to save</string>
     <string name="rec_file_failed">Could not create the file</string>
     <string name="rec_title_from" formatted="true">Recording from %1$s</string>
     <string name="rec_forced">Recording as you decided: it stops when the next song begins (or press STOP)</string>

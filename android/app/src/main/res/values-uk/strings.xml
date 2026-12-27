@@ -435,6 +435,7 @@
     <string name="rec_confirm_jingle">Схоже на рекламу або заставку. Якщо чуєте пісню, натисніть REC ще раз, і вона запишеться як є</string>
     <string name="rec_title_air" formatted="true">Ефір %1$s</string>
     <string name="rec_air_running">Іде запис ефіру: натисніть СТОП, щоб зберегти</string>
+    <string name="rec_no_titles">● Станція не надсилає назв пісень: записую з цього місця, СТОП збереже</string>
     <string name="rec_file_failed">Не вдалося створити файл</string>
     <string name="rec_title_from" formatted="true">Запис від %1$s</string>
     <string name="rec_forced">Записую, як ви вирішили: зупиниться, коли почнеться наступна пісня (або натисніть СТОП)</string>

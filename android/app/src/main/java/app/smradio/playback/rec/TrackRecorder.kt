@@ -109,6 +109,8 @@ class TrackRecorder(
     /** HLS: bumped when the station or its stream changes, so a segment still loading from before is ignored */
     private var hlsGeneration = 0
     private var sawTitle = false
+    /** when the last title came */
+    private var titleAt = 0L
     private var active: ActiveTake? = null
     private var message: UiText? = null
     private var armed: RecMeta? = null
@@ -390,6 +392,7 @@ class TrackRecorder(
         DebugLog.i("REC", "метка эфира: «$shown» · песня=$music · с начала=$sawTitle · ждём=${armed != null} · пишем=${active != null} · исходное: ${title.take(80)}")
         buf.mark(shown, fromStart = sawTitle, music = music)
         sawTitle = true
+        titleAt = SystemClock.elapsedRealtime()
         val m = buf.marks.last()
         active?.let { if (RecPress.stopsAt(it.kind, RecPress.Mark(m.music, m.fromStart))) finish() }
         if (armed != null && active == null && m.music && m.fromStart && shown.isNotEmpty()) startArmed(m)
@@ -432,6 +435,12 @@ class TrackRecorder(
                 finish()
             }
         }
+        if (armed != null && active == null && noSongTitles()) {
+            val meta = armed
+            armed = null
+            DebugLog.i("REC", "название не меняется уже ${(now - titleAt) / 60_000} мин: станция не присылает названий песен, пишу с этого места")
+            begin(meta)
+        }
         if (armed != null && now - armedAt > ARM_TIMEOUT_MS) { armed = null; say(UiText.res(R.string.rec_arm_timeout)) }
     }
 
@@ -465,6 +474,10 @@ class TrackRecorder(
         DebugLog.i("REC", "метки в буфере: " + buf.marks.joinToString { "${back(it.absPos)} «${it.title}»" }.ifEmpty { "нет" })
     }
 
+    private fun noSongTitles(): Boolean = (metaint == 0 && !hlsMode) || RecPress.noSongTitles(
+        buf.marks.size, buf.marks.singleOrNull()?.let { RecPress.Mark(it.music, it.fromStart) }, SystemClock.elapsedRealtime() - titleAt,
+    )
+
     private fun begin(meta: RecMeta?, confirmed: Boolean = false) {
         val station = meta?.stationName ?: icyName
         val cont = meta?.continuous == true
@@ -473,15 +486,16 @@ class TrackRecorder(
         val place = listeningPlace()
         if (!buf.isEmpty) logPlace(place)
         val playAbs = place.abs
-        var cur = if (cont) null else place.mark
-        var next = if (cont) null else place.next
+        val titles = !noSongTitles()
+        var cur = if (cont || !titles) null else place.mark
+        var next = if (cont || !titles) null else place.next
         val decision = RecPress.decide(
             RecPress.Input(
                 formatSupported = fmt != null,
                 hasAudio = !buf.isEmpty,
                 continuous = cont,
                 wholeOnly = meta?.wholeOnly == true,
-                titles = (metaint > 0 || hlsMode) && buf.marks.isNotEmpty(),
+                titles = titles,
                 current = cur?.let { RecPress.Mark(it.music, it.fromStart) },
                 confirmed = confirmed,
                 upcoming = next?.let { RecPress.Mark(it.music, it.fromStart) },
@@ -540,6 +554,7 @@ class TrackRecorder(
         // a song that is over already is saved at once: the bump of its end is enough
         if (endAbs != null) return finish()
         buzz()
+        if (!cont && !titles && meta?.wholeOnly == true) say(UiText.res(R.string.rec_no_titles))
         publish(force = true)
     }
 

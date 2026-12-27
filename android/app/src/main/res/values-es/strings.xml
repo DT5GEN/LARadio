@@ -435,6 +435,7 @@
     <string name="rec_confirm_jingle">Parece un anuncio o una cuña. Si oye una canción, pulse REC otra vez y se grabará tal cual</string>
     <string name="rec_title_air" formatted="true">Emisión %1$s</string>
     <string name="rec_air_running">Se graba la emisión: pulse PARAR para guardarla</string>
+    <string name="rec_no_titles">● Esta emisora no envía títulos de canciones: grabo desde ahora, PARAR para guardar</string>
     <string name="rec_file_failed">No se pudo crear el archivo</string>
     <string name="rec_title_from" formatted="true">Grabación de las %1$s</string>
     <string name="rec_forced">Grabo como usted decidió: parará cuando empiece la próxima canción (o pulse PARAR)</string>

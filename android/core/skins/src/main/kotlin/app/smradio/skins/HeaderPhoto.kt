@@ -10,7 +10,8 @@ enum class HeaderSkin {
     COLLAGE;
 
     companion object {
-        fun of(key: String?): HeaderSkin = entries.firstOrNull { it.name == key } ?: OFF
+        /** the collage until another look is chosen (D-226) */
+        fun of(key: String?): HeaderSkin = entries.firstOrNull { it.name == key } ?: COLLAGE
     }
 }
 

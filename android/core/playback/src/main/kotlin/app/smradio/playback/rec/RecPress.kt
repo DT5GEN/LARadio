@@ -96,6 +96,17 @@ object RecPress {
     fun stopsBackground(currentStation: String?, backgroundStation: String?, recordingHere: Boolean): Boolean =
         !recordingHere && currentStation != null && currentStation == backgroundStation
 
+    /**
+     * The station sends no names of songs, so the start of the next one would never come (D-226): nothing arrived, or
+     * the [only] title since the connection has been standing for [heldMs], longer than a song or an ad break lasts.
+     * [marks]: title marks in the buffer; one that came later than the connection proves that titles change.
+     */
+    fun noSongTitles(marks: Int, only: Mark?, heldMs: Long): Boolean =
+        marks == 0 || marks == 1 && only != null && !only.fromStart && heldMs >= if (only.music) SAME_SONG_MS else SAME_NAME_MS
+
+    private const val SAME_SONG_MS = 8 * 60_000L
+    private const val SAME_NAME_MS = 3 * 60_000L
+
     fun decide(i: Input): Decision {
         if (!i.formatSupported) return Decision.UNSUPPORTED
         if (!i.hasAudio) return Decision.NOT_READY
