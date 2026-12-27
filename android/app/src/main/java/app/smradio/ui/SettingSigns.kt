@@ -36,8 +36,8 @@ internal enum class SettingSign(rows: String) {
     HEART("..###...###.. .#####.#####. ############# ############# ############# .###########. ..#########.. ...#######... ....#####.... .....###..... ......#......"),
     /** a frequency in segments, with the gaps between them */
     DIGITS(
-        "...###...###.......###. ..#...#.....#.........# ..#...#.....#.........# ..#...#.....#.........# ..#...#.....#.........# .........###.......###. " +
-            "..#...#.#.............# ..#...#.#.............# ..#...#.#.............# ..#...#.#.............# ...###...###...#...###.",
+        "...###...###.......###. #.#...#.....#.........# #.#...#.....#.........# #.#...#.....#.........# #.#...#.....#.........# .........###.......###. " +
+            "#.#...#.#.............# #.#...#.#.............# #.#...#.#.............# #.#...#.#.............# ...###...###...#...###.",
     ),
     TV("...##.....##... ....##...##.... .....##.##..... ############### #.........#...# #.........#.#.# #.........#...# #.........#.#.# #.........#...# #.........#...# ############### ..##.......##.."),
     PHOTO("############### #.............# #..##.........# #..##....#....# #.......###...# #...#..#####..# #..#########..# #.###########.# #.............# ###############"),
@@ -80,7 +80,8 @@ internal fun SettingHeading(text: String, sign: SettingSign, modifier: Modifier 
         )
     }
     // under the letters of a name in two rows too
-    Spacer(Modifier.padding(top = 5.dp).fillMaxWidth().height(dots(1)).glowing { wide -> lineDots(wide, dot) })
+    val thick = (dot * 1.5f).roundToInt()
+    Spacer(Modifier.padding(top = 5.dp).fillMaxWidth().height(with(density) { thick.toDp() }).glowing { wide -> lineDots(wide, thick) })
 }
 
 /** The dots of [make] in the colour of the theme, with a weak light around them; made once for a size. */
@@ -103,6 +104,6 @@ private fun signDots(rows: List<String>, dot: Int): List<Rect> = rows.flatMapInd
 }
 
 private fun lineDots(wide: Int, dot: Int): List<Rect> {
-    val step = dot + (dot / 2f).roundToInt().coerceAtLeast(1)
+    val step = dot + (dot / 3f).roundToInt().coerceAtLeast(1)
     return (0 until wide step step).map { Rect(it.toFloat(), 0f, minOf(it + dot, wide).toFloat(), dot.toFloat()) }
 }
