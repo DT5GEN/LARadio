@@ -116,7 +116,7 @@ class RadioActivity : ComponentActivity() {
                 val updates = (application as App).container.updates
                 val updateStore = (application as App).container.updateStore
                 var fakeUpdate by remember { mutableStateOf(updateStore.fake) }
-                val updateTools = app.smradio.ui.Updates(updates, if (!BuildConfig.DEBUG) null else app.smradio.ui.HiddenSwitch(fakeUpdate) { fakeUpdate = it; updateStore.fake = it; if (it) updates.lookNow() })
+                val updateTools = app.smradio.ui.Updates(updates, if (!BuildConfig.DEBUG) null else app.smradio.ui.HiddenSwitch(fakeUpdate) { fakeUpdate = it; updateStore.fake = it; if (it) updates.lookNow() else updates.forget() })
                 CompositionLocalProvider(app.smradio.ui.LocalUpdates provides updateTools, LocalSegments provides segments, app.smradio.ui.LocalDialLight provides dial, app.smradio.ui.LocalHearts provides hearts, app.smradio.ui.LocalOnScreen provides (application as App).container.visibility.visible, app.smradio.ui.LocalBackdrop provides remember { app.smradio.ui.Backdrop() }) {
                     Box(Modifier.fillMaxSize()) {
                         val behind = remember { app.smradio.ui.BehindGlass() }

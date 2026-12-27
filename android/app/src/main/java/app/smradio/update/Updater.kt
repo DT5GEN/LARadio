@@ -106,7 +106,7 @@ class Updater(
     private val keepAlive: () -> Unit = {},
 ) {
     private val http = http.newBuilder().followSslRedirects(false).build()
-    private val _state = MutableStateFlow(UpdateState(info = store.known?.let(::newer), on = store.on, quiet = UpdateTime.quiet(clock(), store.later)))
+    private val _state = MutableStateFlow(UpdateState(info = if (enabled()) store.known?.let(::newer) else null, on = store.on, quiet = UpdateTime.quiet(clock(), store.later)))
     val state: StateFlow<UpdateState> = _state.asStateFlow()
     val version: String get() = phone.version
     private var work: Job? = null
@@ -170,6 +170,14 @@ class Updater(
                 else it.copy(info = info, answer = if (info == null && byHand) LookAnswer.NEWEST else null, open = it.open && info != null || byHand && info != null)
             }
         }
+    }
+
+    /** Debug tools: the made-up version is switched off. */
+    fun forget() {
+        cancel()
+        store.known = null
+        store.later = 0
+        _state.update { it.copy(info = null, open = false, quiet = false) }
     }
 
     // ---- the window
