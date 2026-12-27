@@ -1,5 +1,6 @@
 package app.smradio.ui
 
+import app.smradio.playback.OfflineOffer
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
@@ -36,7 +37,7 @@ class MiniPlayerTest {
             onToggle = { taps += "toggle" }, onGoLive = null, onPrev = { taps += "prev" }, onNext = { taps += "next" },
             onOfficial = { taps += "official" }, eqOn = false, onEq = { taps += "eq" }, rec = RecState(), onRec = { taps += "rec" },
             bufferedSec = MutableStateFlow(0), sleepEnd = MutableStateFlow(null), debug = false, onLog = {},
-            lyricsReady = lyricsReady, onLyrics = { taps += "lyrics" },
+            lyricsReady = lyricsReady, onLyrics = { taps += "lyrics" }, onOffer = { taps += "offer" },
         )
     }
 
@@ -101,5 +102,26 @@ class MiniPlayerTest {
         show(PlayerUi(stationId = "rec:r", stationName = "KAZKA — Нічна", fromRecording = true), RecPlayState(id = "r", durMs = 1_000), lyricsReady = true)
         tap("TXT")
         assertEquals(listOf("lyrics"), taps)
+    }
+
+    // ---- no network (D-229)
+
+    @Test fun `without the network the recordings are offered, with it the radio`() {
+        show(PlayerUi(stationId = "s", stationName = "POWER 106", offline = true, offer = OfflineOffer.Offer.RECORDINGS))
+        assertTrue(has("Нет сети"))
+        tap("ВКЛЮЧИТЬ ЗАПИСИ")
+        assertEquals(listOf("offer"), taps)
+    }
+
+    @Test fun `the radio is offered when the network is back`() {
+        show(PlayerUi(stationId = "s", stationName = "POWER 106", offer = OfflineOffer.Offer.RADIO))
+        assertTrue(has("Связь есть"))
+        tap("К РАДИО")
+        assertEquals(listOf("offer"), taps)
+    }
+
+    @Test fun `nothing is offered while all is well`() {
+        show(PlayerUi(stationId = "s", stationName = "POWER 106", offline = true))
+        assertFalse(has("ВКЛЮЧИТЬ ЗАПИСИ"))
     }
 }

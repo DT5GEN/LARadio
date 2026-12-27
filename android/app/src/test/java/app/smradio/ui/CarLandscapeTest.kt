@@ -146,4 +146,11 @@ class CarLandscapeTest {
         compose.setContent { Box(Modifier.requiredSize(4.dp, 4.dp)) { Car(playing) } }
         compose.waitForIdle()
     }
+
+    @Test fun `without the network the recordings are offered over the status line, the controls stay on the screen`() {
+        show(playing.copy(offline = true, offer = app.smradio.playback.OfflineOffer.Offer.RECORDINGS))
+        compose.onNodeWithText("ВКЛЮЧИТЬ ЗАПИСИ").assertIsDisplayed()
+        compose.onNode(labelled("⏸", substring = true)).assertIsDisplayed()
+        clock.assertIsDisplayed()
+    }
 }
