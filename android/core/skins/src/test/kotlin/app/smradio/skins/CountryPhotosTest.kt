@@ -6,11 +6,11 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CountryPhotosTest {
-    private val photos = CountryPhotos.decode("""{"de": [{"name": "Rhine", "categories": ["Loreley", "Rhine"]}], "xx": []}""")
+    private val photos = CountryPhotos.decode("""{"de": [{"name": "Rhine", "categories": ["Loreley", "Rhine"]}, {"name": "Bastei", "quality": "Bastei"}], "xx": []}""")
 
     @Test fun `the places of a country are read from the data`() {
-        assertEquals(listOf(PhotoPlace("Rhine", listOf("Loreley", "Rhine"), "de")), photos.of("de"))
-        assertEquals("de/Loreley", photos.of("de").single().key)
+        assertEquals(listOf(PhotoPlace("Rhine", listOf("Loreley", "Rhine"), "de"), PhotoPlace("Bastei", listOf("Bastei"), "de", quality = true)), photos.of("de"))
+        assertEquals("de/Loreley", photos.of("de").first().key)
         assertTrue(photos.has("de"))
     }
 

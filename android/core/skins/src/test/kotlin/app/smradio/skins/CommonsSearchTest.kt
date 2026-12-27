@@ -30,8 +30,8 @@ class CommonsSearchTest {
         assertTrue(url.contains("iiurlwidth=400"))
     }
 
-    @Test fun `of the other countries only quality images, from the category and those inside it`() {
-        val url = URLDecoder.decode(CommonsSearch.requestUrl(PhotoPlace("Rhine", listOf("Loreley"), "de"), 400), "UTF-8")
+    @Test fun `only quality images of a place, from its category and those inside it`() {
+        val url = URLDecoder.decode(CommonsSearch.requestUrl(PhotoPlace("Rhine", listOf("Loreley"), "de", quality = true), 400), "UTF-8")
         assertTrue(url.contains("""gsrsearch=deepcat:"Loreley" incategory:"Quality images" filemime:image/jpeg filew:>1599"""))
         assertFalse("deepcat:" in URLDecoder.decode(CommonsSearch.requestUrl(place, 400), "UTF-8"))
     }
@@ -39,6 +39,11 @@ class CommonsSearchTest {
     @Test fun `Monument Valley is a valley, a monument is still left out`() {
         assertEquals(1, parse(page("Monument Valley 01.jpg", categories = "Monument Valley")).size)
         assertEquals(0, parse(page("Valley.jpg", categories = "Monuments in Utah")).size)
+    }
+
+    @Test fun `a protected old building is a view, though Commons calls it a heritage monument`() {
+        assertEquals(1, parse(page("Castle.jpg", categories = "Cultural heritage monuments in Ukraine with known IDs|Castles")).size)
+        assertEquals(0, parse(page("Castle.jpg", categories = "Soviet monuments in Ukraine")).size)
     }
 
     @Test fun `the inside of a church and small beasts are no view`() {
