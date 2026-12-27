@@ -235,7 +235,7 @@ internal fun brandShown(landscape: Boolean, nav: BackStack) = !landscape && nav.
  * is measured first and says where it stands ([LocalClockPlace]); the top lines leave that place free. [brand]: the name
  * of the radio is at the left, the press on it is [onBrand]. Not [pressed] in the car. The press on the clock opens the
  * [alarm]; with [board] the board of the phone, where the alarm is a line. The sign of an update ([LocalUpdateSign]) stands
- * left of the clock: the name gives it room, the clock does not.
+ * left of the clock, the bell of a set alarm ([LocalBellSign]) between them: the name gives them room, the clock does not.
  */
 @Composable
 internal fun WithClock(shown: Boolean, brand: Boolean = false, onBrand: () -> Unit = {}, pressed: Boolean = true, alarm: BoardAlarm? = null, board: Boolean = false, inHeader: Boolean = false, content: @Composable () -> Unit) {
@@ -248,11 +248,13 @@ internal fun WithClock(shown: Boolean, brand: Boolean = false, onBrand: () -> Un
     if (board && open) StatusBoard(phoneState(), alarm?.let { a -> BoardAlarm(a.time) { open = false; a.onOpen() } }, onClose = { open = false })
     val cuts = cameraRects().map { HeaderFit.Cut(it.left, it.top, it.right, it.bottom) }
     val update = LocalUpdateSign.current
+    val bell = LocalBellSign.current
     val slots = listOf(
         content, { if (shown) Clocks(place) }, { if (shown && pressed) ClockPress(stringResource(place.presses)) { place.press() } },
         { if (shown && brand) TopName(BRAND, BRAND_SHORT, Modifier.clearAndSetSemantics { testTag = "brand" }) },
         { if (shown && brand && pressed) Spacer(Modifier.clickable(interactionSource = null, indication = null, onClick = onBrand).clearAndSetSemantics { testTag = "brand-press" }) },
         { if (shown && update != null) { UpdateGlyph(lineHigh(), update.moves, Modifier.testTag("update-sign")); UpdatePress(update) } },
+        { if (shown && bell != null) { BellGlyph(lineHigh(), Modifier.testTag("bell-sign")); BellPress(bell) } },
     )
     CompositionLocalProvider(LocalClockPlace provides place) {
         Layout(contents = slots) { measurables, limits ->
@@ -268,8 +270,13 @@ internal fun WithClock(shown: Boolean, brand: Boolean = false, onBrand: () -> Un
             if (spot != null) place.look = spot.look
             val updates = measurables[5]
             val disk = if (clock == null) null else updates.firstOrNull()?.measure(Constraints())
-            val diskLeft = disk?.let { SignSpot.left(spot!!.left, it.width, margin, SIGN_ASIDE.roundToPx(), cuts, top + clock!!.height) }
-            val room = clock?.let { NameRoom.of(margin, gap, diskLeft ?: spot.left, cuts, top + it.height) }
+            val ringer = if (clock == null) null else measurables[6].firstOrNull()?.measure(Constraints())
+            fun left(of: Int, wide: Int) = SignSpot.left(of, wide, margin, SIGN_ASIDE.roundToPx(), cuts, top + clock!!.height)
+            // the bell is next to the clock, but gives way to the disk when there is room for one of them
+            val bellLeft = ringer?.let { left(spot!!.left, it.width) }?.takeIf { disk == null || left(it, disk.width) != null }
+            val diskLeft = disk?.let { left(bellLeft ?: spot!!.left, it.width) }
+            val signs = diskLeft ?: bellLeft ?: spot?.left ?: 0
+            val room = clock?.let { NameRoom.of(margin, gap, signs, cuts, top + it.height) }
             place.name = room
             val name = room?.let { r -> names.firstOrNull()?.measure(Constraints(maxWidth = r.width)) }?.takeIf { it.width > 0 }
             val under = screen.map { it.measure(limits) }
@@ -284,14 +291,22 @@ internal fun WithClock(shown: Boolean, brand: Boolean = false, onBrand: () -> Un
                 }
                 if (clock != null && name != null) {
                     name.place(room.left, top + clock[FirstBaseline] - name[FirstBaseline])
-                    namePress.forEach { it.measure(Constraints.fixed(minOf(room.left + name.width + around, (diskLeft ?: spot.left) - around).coerceAtLeast(0), top + clock.height + around)).place(0, 0) }
+                    namePress.forEach { it.measure(Constraints.fixed(minOf(room.left + name.width + around, signs - around).coerceAtLeast(0), top + clock.height + around)).place(0, 0) }
                 }
                 if (clock != null && disk != null && diskLeft != null) {
                     disk.place(diskLeft, top + clock[FirstBaseline] - disk.height)
                     // as big as a finger, up to where the press on the clock begins
-                    val right = maxOf(diskLeft + disk.width, minOf(diskLeft + disk.width + around, spot.left - around))
+                    val next = bellLeft?.let { it - SIGN_ASIDE.roundToPx() / 2 } ?: (spot.left - around)
+                    val right = maxOf(diskLeft + disk.width, minOf(diskLeft + disk.width + around, next))
                     val finger = SIGN_PRESS.roundToPx()
                     updates[1].measure(Constraints.fixed(finger, finger)).place((right - finger).coerceAtLeast(0), 0)
+                }
+                if (clock != null && ringer != null && bellLeft != null) {
+                    ringer.place(bellLeft, top + clock[FirstBaseline] - ringer.height)
+                    // up to the disk, else as big as a finger; the clock at the other side leads to the alarm too
+                    val end = maxOf(bellLeft + ringer.width, spot.left - around)
+                    val begin = if (disk != null && diskLeft != null) bellLeft - SIGN_ASIDE.roundToPx() / 2 else (end - SIGN_PRESS.roundToPx()).coerceAtLeast(0)
+                    measurables[6][1].measure(Constraints.fixed(end - begin, SIGN_PRESS.roundToPx())).place(begin, 0)
                 }
             }
         }
