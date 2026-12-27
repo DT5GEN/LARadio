@@ -56,20 +56,19 @@ class SharedStationsTest {
         assertTrue(asked.isEmpty())
     }
 
-    @Test fun `it is in the list of its country`() {
-        list = "[${rb("0123abcd-1111", "Radio Eins")}]"
-        assertEquals("Radio Eins", find()?.name)
-        assertTrue(asked.none { "/search" in it })
+    @Test fun `a renamed one is found in the list of its country`() {
+        list = "[${rb("0123abcd-1111", "Radio Zwei")}]"
+        assertEquals("Radio Zwei", find()?.name)
     }
 
-    @Test fun `it is not in the list, it is found by its name and checked by its number`() {
-        list = "[${rb("99999999-1", "Other")}]"
+    @Test fun `it is found by its name and checked by its number, without the long list of the country`() {
         search = "[${rb("77777777-1", "Radio Eins")},${rb("0123abcd-2222", "Radio Eins Two")}]"
         val found = find()!!
         assertEquals("rb-de-0123abcd", found.id)
         assertEquals("https://s/0123abcd-2222.mp3", found.streams.single().url)
         val url = asked.single { "/search" in it }
         assertTrue(url, "name=Radio%20Eins%20%26%20Co&" in url && "countrycode=DE" in url)
+        assertEquals("one request, the servers are not asked for", 1, asked.size)
         assertNull("not in the app before a button", shared.known(link))
     }
 
