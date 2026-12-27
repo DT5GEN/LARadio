@@ -7,6 +7,7 @@ import app.smradio.ai.SongPrompts
 import app.smradio.lyrics.Lyrics
 import app.smradio.lyrics.Song
 import app.smradio.lyrics.TappedClock
+import app.smradio.playback.OpenedFiles
 import app.smradio.playback.rec.Recording
 import app.smradio.ui.nav.Destination
 import java.text.SimpleDateFormat
@@ -124,6 +125,7 @@ internal fun SongNotesViewModel.explain(kind: SongPrompts.Kind, song: Song?, lyr
 
 /** "POWER 106 · 01.12": which recording the paragraphs of the lyrics play from. */
 internal fun recordingLabel(r: Recording): String {
+    if (r.kind == OpenedFiles.KIND) return r.fileName
     val date = SimpleDateFormat("dd.MM", Locale.getDefault()).format(Date(r.timeMs))
     return listOf(r.stationName, date).filter { it.isNotBlank() }.joinToString(" · ")
 }

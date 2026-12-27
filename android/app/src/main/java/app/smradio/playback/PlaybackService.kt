@@ -110,8 +110,7 @@ class PlaybackService : MediaLibraryService() {
     /** The song of a recording's id, for the log. */
     private fun recordingName(id: String): String? = recordingOf(id)?.let { listOfNotNull(it.artist, it.title).joinToString(" — ") }
 
-    private fun recordingOf(id: String) = if (!MediaIds.isRecording(id)) null
-        else container.recording.store.items.value.find { MediaIds.recording(it.id) == id }
+    private fun recordingOf(id: String) = container.recording.find(id)
 
     /** play was requested before the latest change (Android reports a focus loss also to an already paused player) */
     private var lastPlayWhenReady = false
@@ -690,6 +689,8 @@ class PlaybackService : MediaLibraryService() {
 
     /** Saved so the station comes back after process death (app start, headset or car Play button). */
     private fun rememberStation(id: String, positionMs: Long = 0) {
+        // it may not be read any more by then
+        if (MediaIds.isOpened(id)) return
         val last = LastStation(id, List(player.mediaItemCount) { player.getMediaItemAt(it).mediaId }, positionMs)
         scope.launch {
             if (MediaIds.isRecording(id)) {

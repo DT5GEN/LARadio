@@ -162,6 +162,11 @@
     <string name="empty_country_loading">A carregar as estações deste país… Costuma demorar alguns segundos.</string>
     <string name="empty_country_failed">As estações não carregaram. Verifique a internet e toque em “ATUALIZAR”.</string>
     <string name="rec_source_name">● FITA</string>
+    <string name="file_source">● SEU ARQUIVO</string>
+    <string name="file_info">ARQUIVO</string>
+    <string name="file_lost">Não é mais possível ler este arquivo. Abra-o de novo no mesmo aplicativo.</string>
+    <string name="file_unread">Isto não é áudio, ou o telefone não conhece o formato.</string>
+    <string name="file_some" formatted="true">Arquivos que não abriram: %1$d. Os outros estão tocando.</string>
     <string name="rec_info">FITA</string>
     <string name="crash_title">Da última vez a app fechou com erro</string>
     <string name="crash_text">Envie o relatório ao autor (Telegram, e-mail): tem a causa e os últimos acontecimentos.</string>

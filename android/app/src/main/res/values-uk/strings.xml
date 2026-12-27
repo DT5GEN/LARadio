@@ -162,6 +162,11 @@
     <string name="empty_country_loading">Завантажую станції цієї країни… Зазвичай кілька секунд.</string>
     <string name="empty_country_failed">Станції не завантажилися. Перевірте інтернет і натисніть «ОНОВИТИ».</string>
     <string name="rec_source_name">● ЗАПИС</string>
+    <string name="file_source">● ВАШ ФАЙЛ</string>
+    <string name="file_info">ФАЙЛ</string>
+    <string name="file_lost">Доступу до файлу більше немає. Відкрийте його ще раз із тієї ж програми.</string>
+    <string name="file_unread">Це не звук, або телефон не знає такого формату.</string>
+    <string name="file_some" formatted="true">Не відкрилося файлів: %1$d. Решта грає.</string>
     <string name="rec_info">ЗАПИС</string>
     <string name="crash_title">Минулого разу застосунок аварійно завершився</string>
     <string name="crash_text">Надішліть звіт розробнику (Telegram, пошта): у ньому причина та останні події.</string>

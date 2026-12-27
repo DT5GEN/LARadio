@@ -3,9 +3,12 @@ package app.smradio.playback
 /** Media ids of the session: a station id, or "rec:<recording id>" for a saved recording. */
 object MediaIds {
     private const val REC = "rec:"
+    /** begins the id of a file another app has asked to play: it cannot be put back later */
+    const val OPENED = "open-"
     fun recording(id: String): String = REC + id
     fun isRecording(mediaId: String?): Boolean = mediaId?.startsWith(REC) == true
     fun recordingId(mediaId: String?): String? = mediaId?.takeIf { isRecording(it) }?.removePrefix(REC)
+    fun isOpened(mediaId: String?): Boolean = mediaId?.startsWith(REC + OPENED) == true
 }
 
 /**

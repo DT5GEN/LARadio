@@ -162,6 +162,11 @@
     <string name="empty_country_loading">Бұл елдің станциялары жүктелуде… Әдетте бірнеше секунд.</string>
     <string name="empty_country_failed">Станциялар жүктелмеді. Интернетті тексеріп, «ЖАҢАРТУ» түймесін басыңыз.</string>
     <string name="rec_source_name">● ЖАЗБА</string>
+    <string name="file_source">● СІЗДІҢ ФАЙЛ</string>
+    <string name="file_info">ФАЙЛ</string>
+    <string name="file_lost">Файлға енді қол жетпейді. Оны сол қолданбадан қайта ашыңыз.</string>
+    <string name="file_unread">Бұл дыбыс емес немесе телефон мұндай пішімді білмейді.</string>
+    <string name="file_some" formatted="true">Ашылмаған файлдар: %1$d. Қалғандары ойнап тұр.</string>
     <string name="rec_info">ЖАЗБА</string>
     <string name="crash_title">Өткен жолы қолданба қатемен жабылды</string>
     <string name="crash_text">Есепті әзірлеушіге жіберіңіз (Telegram, пошта): онда себебі мен соңғы оқиғалар бар.</string>

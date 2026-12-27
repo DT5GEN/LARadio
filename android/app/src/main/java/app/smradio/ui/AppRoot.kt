@@ -1,6 +1,7 @@
 package app.smradio.ui
 
 import androidx.compose.runtime.setValue
+import app.smradio.R
 import app.smradio.text.Language
 import android.content.Intent
 import android.content.res.Configuration
@@ -20,12 +21,14 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.net.toUri
 import app.smradio.BackgroundPolicy
 import app.smradio.debug.DebugLog
 import app.smradio.lyrics.Song
+import app.smradio.playback.OpenedFiles
 import app.smradio.playback.OtherAudio
 import app.smradio.skins.AppIcon
 import app.smradio.playback.rec.Recording
@@ -116,7 +119,8 @@ internal fun AppRoot(
     val lyricsState by lyricsVm.state.collectAsState()
     val weather by weatherVm.state.collectAsState()
     // while a saved song plays, the bottom controls and the lyrics belong to it, not to the radio
-    val playingRec = NowPlaying.recording(recPlay, recordings)
+    val opened by vm.opened.collectAsState()
+    val playingRec = NowPlaying.recording(recPlay, recordings) ?: NowPlaying.recording(recPlay, opened)
     val songNow: () -> Song? = { NowPlaying.song(playingRec, vm::radioSong) }
     // lyrics are looked up ahead for every new song, so "TXT" appears only when there is a text
     // (one small request per song, cached)
@@ -290,7 +294,8 @@ internal fun AppRoot(
         }
     }
 
-    val shownUi = NowPlaying.shown(ui, playingRec, recPlay, T.REC_SOURCE, T.REC_INFO, recPlay.error?.asString())
+    val ownFile = playingRec?.kind == OpenedFiles.KIND
+    val shownUi = NowPlaying.shown(ui, playingRec, recPlay, if (ownFile) stringResource(R.string.file_source) else T.REC_SOURCE, if (ownFile) stringResource(R.string.file_info) else T.REC_INFO, recPlay.error?.asString())
     val controls = PlayControls.of(vm, recMode = playingRec != null)
     val lyricsButton = LyricsButton(ready = lyricsReady, synced = lyricsSynced, open = {
         if (Destination.Lyrics !in nav.entries) lyricsVm.load(songNow())

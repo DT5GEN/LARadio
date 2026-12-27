@@ -162,6 +162,11 @@
     <string name="empty_country_loading">Loading the stations of this country… Usually a few seconds.</string>
     <string name="empty_country_failed">The stations did not load. Check the internet and tap “UPDATE”.</string>
     <string name="rec_source_name">● TAPE</string>
+    <string name="file_source">● YOUR FILE</string>
+    <string name="file_info">FILE</string>
+    <string name="file_lost">This file can no longer be read. Open it again from the same app.</string>
+    <string name="file_unread">This is not audio, or the phone does not know its format.</string>
+    <string name="file_some" formatted="true">Files that could not be opened: %1$d. The others are playing.</string>
     <string name="rec_info">TAPE</string>
     <string name="crash_title">The app crashed last time</string>
     <string name="crash_text">Send the report to the developer (Telegram, email): it has the cause and the latest events.</string>

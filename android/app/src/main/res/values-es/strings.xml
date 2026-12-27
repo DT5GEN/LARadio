@@ -162,6 +162,11 @@
     <string name="empty_country_loading">Cargando las emisoras de este país… Suele tardar unos segundos.</string>
     <string name="empty_country_failed">No se cargaron las emisoras. Compruebe internet y toque “ACTUALIZAR”.</string>
     <string name="rec_source_name">● CINTA</string>
+    <string name="file_source">● TU ARCHIVO</string>
+    <string name="file_info">ARCHIVO</string>
+    <string name="file_lost">Ya no se puede leer este archivo. Ábrelo otra vez desde la misma aplicación.</string>
+    <string name="file_unread">Esto no es audio, o el teléfono no conoce su formato.</string>
+    <string name="file_some" formatted="true">Archivos que no se abrieron: %1$d. Los demás suenan.</string>
     <string name="rec_info">CINTA</string>
     <string name="crash_title">La app se cerró por un fallo la última vez</string>
     <string name="crash_text">Envíe el informe al desarrollador (Telegram, correo): contiene la causa y los últimos sucesos.</string>

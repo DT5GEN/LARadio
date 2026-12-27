@@ -65,6 +65,7 @@ class RadioActivity : ComponentActivity() {
     private val alarmViewModel: AlarmViewModel by viewModels { AlarmViewModel.factory(application as App) }
     private val navViewModel: app.smradio.ui.nav.NavViewModel by viewModels()
     private val sharedStationViewModel: app.smradio.ui.SharedStationViewModel by viewModels { app.smradio.ui.SharedStationViewModel.factory((application as App).container) }
+    private val openedFilesViewModel: app.smradio.ui.OpenedFilesViewModel by viewModels { app.smradio.ui.OpenedFilesViewModel.factory((application as App).container) }
     private val headerSkinViewModel: app.smradio.ui.HeaderSkinViewModel by viewModels { app.smradio.ui.HeaderSkinViewModel.factory((application as App).container) }
 
     /** keeps the screen on while playing on the charger or in landscape, brighter on the charger (D-125) */
@@ -212,6 +213,7 @@ class RadioActivity : ComponentActivity() {
                             }
                         }
                         SharedStation()
+                        FilesProblem()
                         UpdateOffer()
                         // the weather glass lies over every screen, the settings and the weather test included
                         val weather by weatherViewModel.state.collectAsState()
@@ -223,6 +225,7 @@ class RadioActivity : ComponentActivity() {
         applySystemBars()
         handleVoiceSearch(intent)
         handleLink(intent, restored = savedInstanceState != null)
+        handleFiles(intent, restored = savedInstanceState != null)
         handleUpdate(intent, restored = savedInstanceState != null)
         screenKeeper.start()
     }
@@ -236,12 +239,26 @@ class RadioActivity : ComponentActivity() {
         super.onNewIntent(intent)
         handleVoiceSearch(intent)
         handleLink(intent, restored = false)
+        handleFiles(intent, restored = false)
         handleUpdate(intent, restored = false)
     }
 
     /** A link of a shared station (D-228). */
     private fun handleLink(intent: android.content.Intent?, restored: Boolean) {
         app.smradio.ui.SharedStationViewModel.addressOf(intent, restored)?.let(sharedStationViewModel::open)
+    }
+
+    /** "Open with" and "Share" of another app: its audio files (D-237). */
+    private fun handleFiles(intent: android.content.Intent?, restored: Boolean) {
+        app.smradio.playback.OpenedFiles.asked(intent, restored, packageName)?.let { openedFilesViewModel.open(it, viewModel::playOpened) }
+    }
+
+    /** Why a file does not play; it waits while the alarm rings. */
+    @androidx.compose.runtime.Composable
+    private fun FilesProblem() {
+        val problem by openedFilesViewModel.problem.collectAsState()
+        val ring by AlarmRing.now.collectAsState()
+        problem?.takeIf { ring == null }?.let { app.smradio.ui.OpenedFilesWindow(it, openedFilesViewModel::close) }
     }
 
     /** The notification of a download leads to the window of the update. */
