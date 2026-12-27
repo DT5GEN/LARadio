@@ -92,7 +92,7 @@ jobs:
           name="${GITHUB_REF_NAME#v}"
           args=(-PversionName="$name")
           [ "$GITHUB_REF_TYPE" = "tag" ] || args=()
-          ./gradlew --no-daemon --stacktrace testDebugUnitTest :core:weather:test :core:lyrics:test :core:ai:test :core:playback:test :core:io:test :core:skins:test \
+          ./gradlew --no-daemon --stacktrace testDebugUnitTest :core:weather:test :core:lyrics:test :core:ai:test :core:playback:test :core:io:test :core:skins:test :core:update:test \
             assembleRelease -PtwoFiles "${args[@]}" 2>&1 | tee build.log
           mkdir -p out
           # 0.3.0-531: the same name as in the settings of the app

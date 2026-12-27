@@ -27,6 +27,7 @@ dependencies {
     kover(project(":core:weather"))
     kover(project(":core:io"))
     kover(project(":core:skins"))
+    kover(project(":core:update"))
 }
 
 kover {
