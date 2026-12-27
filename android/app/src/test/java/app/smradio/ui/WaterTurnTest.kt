@@ -35,6 +35,9 @@ class WaterTurnTest {
     private val manager = ApplicationProvider.getApplicationContext<android.content.Context>().getSystemService(SensorManager::class.java)
     private val gravity: Sensor = ShadowSensor.newInstance(Sensor.TYPE_GRAVITY)
 
+    /** What has just been changed is told to the screen first: otherwise the time would go by without it. */
+    private fun pass(ms: Long) { compose.waitForIdle(); compose.mainClock.advanceTimeBy(ms); compose.waitForIdle() }
+
     @Test fun `the same water in all four turns, a new glass in a window of another size`() {
         val keeper = GlassKeeper { Random(1) }
         val live = keeper.liveOf(GlassTurn.of(0, 384f, 832f))
@@ -61,7 +64,7 @@ class WaterTurnTest {
         var shown by mutableStateOf(true)
         val fog = mutableFloatStateOf(0f)
         fun listeners() = shadowOf(manager).listeners.size
-        fun wait(ms: Long) { compose.mainClock.advanceTimeBy(ms); compose.waitForIdle() }
+        fun wait(ms: Long) = pass(ms)
         compose.mainClock.autoAdvance = false
         compose.setContent { CompositionLocalProvider(LocalOnScreen provides visible) { LiveGlassFrames(live, shown, 0f, fog) } }
         wait(300)
@@ -89,7 +92,7 @@ class WaterTurnTest {
         val live = GlassKeeper { Random(1) }.liveOf(GlassTurn.of(0, 360f, 640f))
         var shown by mutableStateOf(true)
         val fog = mutableFloatStateOf(0f)
-        fun wait(ms: Long) { compose.mainClock.advanceTimeBy(ms); compose.waitForIdle() }
+        fun wait(ms: Long) = pass(ms)
         compose.mainClock.autoAdvance = false
         compose.setContent { LiveGlassFrames(live, shown, 0f, fog) }
         for (again in 1..5) {
