@@ -55,6 +55,15 @@ class PhotoFolderTest {
         assertEquals(setOf("a.jpg", "c.jpg"), names())
     }
 
+    @Test fun `a liked photo is never deleted to make room`() {
+        val folder = PhotoFolder(dir, 25, kept = { setOf("a.jpg") }) { now }
+        for (name in listOf("a.jpg", "b.jpg", "c.jpg", "d.jpg")) {
+            folder.put(name, bytes(10))
+            now += 10_000
+        }
+        assertEquals(setOf("a.jpg", "d.jpg"), names())
+    }
+
     @Test fun `the photo just stored stays even when it alone is over the limit`() {
         val folder = folder(maxBytes = 5)
         folder.put("a.jpg", bytes(4))
