@@ -30,6 +30,12 @@ class CommonsSearchTest {
         assertTrue(url.contains("iiurlwidth=400"))
     }
 
+    @Test fun `of the other countries only quality images, from the category and those inside it`() {
+        val url = URLDecoder.decode(CommonsSearch.requestUrl(PhotoPlace("Rhine", listOf("Loreley"), "de"), 400), "UTF-8")
+        assertTrue(url.contains("""gsrsearch=deepcat:"Loreley" incategory:"Quality images" filemime:image/jpeg filew:>1599"""))
+        assertFalse("deepcat:" in URLDecoder.decode(CommonsSearch.requestUrl(place, 400), "UTF-8"))
+    }
+
     @Test fun `a photo carries the place, the author and the license`() {
         val p = parse(page("Pier at noon.jpg")).single()
         assertEquals("Pier at noon.jpg", p.title)
