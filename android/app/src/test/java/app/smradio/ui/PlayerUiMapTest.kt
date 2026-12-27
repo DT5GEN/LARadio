@@ -46,6 +46,12 @@ class PlayerUiMapTest {
         assertEquals(UiText.res(R.string.rec_play_error, "ERROR_CODE_IO_FILE_NOT_FOUND"), r.error)
     }
 
+    @Test fun `why a file of the listener's own does not play is said in words`() {
+        fun why(code: String) = PlayerUiMap.recPlay(SessionSnapshot(mediaId = "rec:open-1", error = code)).error
+        for (c in listOf("ERROR_CODE_IO_NO_PERMISSION", "ERROR_CODE_IO_FILE_NOT_FOUND", "ERROR_CODE_IO_UNSPECIFIED")) assertEquals(c, UiText.res(R.string.file_lost), why(c))
+        for (c in listOf("ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED", "ERROR_CODE_DECODING_FORMAT_UNSUPPORTED")) assertEquals(c, UiText.res(R.string.file_unread), why(c))
+    }
+
     @Test fun `buffering, reconnecting and offline count only while it should play`() {
         val paused = SessionSnapshot(mediaId = "a", buffering = true)
         assertFalse(ui(paused, SessionExtras(status = PlaybackService.STATUS_OFFLINE)).buffering)
