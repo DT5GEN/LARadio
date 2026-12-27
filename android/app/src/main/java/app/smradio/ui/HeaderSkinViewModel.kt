@@ -1,5 +1,7 @@
 package app.smradio.ui
 
+import kotlinx.coroutines.flow.drop
+import app.smradio.skins.LOS_ANGELES
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -45,6 +47,8 @@ data class HeaderSkinUi(
     val loading: Boolean = false,
     val viewing: PhotoView? = null,
     val liked: Set<String> = emptySet(),
+    /** the photos are of the country listened to, not of Los Angeles whatever sounds */
+    val follow: Boolean = true,
 )
 
 /**
@@ -55,12 +59,16 @@ class HeaderSkinViewModel(
     private val store: HeaderSkinStore,
     private val source: HeaderPhotoSource,
     private val videoSource: HeaderVideoSource,
+    /** the country the photos are wanted of (D-227) */
+    private val country: StateFlow<String> = MutableStateFlow(LOS_ANGELES),
+    follow: Boolean = true,
+    private val onFollow: (Boolean) -> Unit = {},
     private val io: CoroutineDispatcher = Dispatchers.IO,
     private val clock: () -> Long = System::currentTimeMillis,
     private val hour: () -> Int = { Calendar.getInstance().get(Calendar.HOUR_OF_DAY) },
     private val random: Random = Random(),
 ) : ViewModel() {
-    private val _state = MutableStateFlow(HeaderSkinUi(store.headerSkin, liked = store.likedPhotos))
+    private val _state = MutableStateFlow(HeaderSkinUi(store.headerSkin, liked = store.likedPhotos, follow = follow))
     val state: StateFlow<HeaderSkinUi> = _state.asStateFlow()
 
     /** every photo known */
@@ -71,6 +79,8 @@ class HeaderSkinViewModel(
     private var standIns = false
     private var loading: Job? = null
     private var triedAt: Long? = null
+    /** the country whose photos were asked for last */
+    private var triedCountry: String? = null
     private var refilledAt: Long? = null
     private var bigCopy: Job? = null
     private var video: Job? = null
@@ -79,6 +89,13 @@ class HeaderSkinViewModel(
 
     init {
         rotate()
+        viewModelScope.launch {
+            country.drop(1).collect {
+                // what loads now is of the country before
+                loading?.cancel()
+                rotate()
+            }
+        }
     }
 
     fun setSkin(skin: HeaderSkin) {
@@ -89,6 +106,12 @@ class HeaderSkinViewModel(
         loading?.cancel()
         triedAt = null
         rotate()
+    }
+
+    /** The photos of the country listened to, or of Los Angeles always; [country] answers with the one to show. */
+    fun setFollow(on: Boolean) {
+        _state.update { it.copy(follow = on) }
+        onFollow(on)
     }
 
     /**
@@ -105,16 +128,24 @@ class HeaderSkinViewModel(
         val here = loaded.filter(source::isHere)
         _state.update { it.copy(shown = here.take(count)) }
         if (loading?.isActive == true) return
-        val change = (isOver(store.photoTurn, count) || here.size < count || standIns) && passed(triedAt, RETRY_MS)
+        val wanted = country.value
+        val move = wanted != store.shownCountry
+        val stale = isOver(store.photoTurn, count) || here.size < count || standIns
+        val change = (stale || move) && (passed(triedAt, RETRY_MS) || triedCountry != wanted)
         val refill = passed(refilledAt, REFILL_MS)
         if (!change && !refill) return
         if (change && here.size < loaded.size) DebugLog.i("Skin", "фото удалены с телефона: ${loaded.size - here.size}, загружаю снова")
         loading = viewModelScope.launch {
             _state.update { it.copy(loading = true) }
-            if (change) show(count)
+            if (change) {
+                triedAt = clock()
+                triedCountry = wanted
+                // until the photos of another country are here, those shown before stay, and change every hour as ever
+                if (!(move && moveTo(wanted, count)) && stale) show(count)
+            }
             if (refill && pool.isNotEmpty()) {
                 refilledAt = clock()
-                io("список фото") { source.refill(store.likedPhotos) }?.let { pool = it }
+                io("список фото") { source.refill(store.likedPhotos, store.shownCountry) }?.let { pool = it }
                 showCredits()
             }
             _state.update { it.copy(loading = false) }
@@ -128,8 +159,7 @@ class HeaderSkinViewModel(
 
     /** Shows the photos of the current turn or, when it is over, of the next one; without the network the old ones stay. */
     private suspend fun show(count: Int) {
-        triedAt = clock()
-        if (pool.isEmpty()) pool = io("список фото") { source.known() }.orEmpty()
+        if (pool.isEmpty()) pool = io("список фото") { source.known(store.shownCountry) }.orEmpty()
         if (pool.isEmpty()) return
         val saved = store.photoTurn
         val turn = if (saved != null && !isOver(saved, count) && find(saved).size == saved.titles.size) saved
@@ -158,6 +188,29 @@ class HeaderSkinViewModel(
         }
         if (videos.isEmpty()) videos = io("список видео") { videoSource.saved() }.orEmpty()
         showCredits()
+    }
+
+    /** Shows the photos of [to] once all of them are on the phone; false: they are not, nothing has changed. */
+    private suspend fun moveTo(to: String, count: Int): Boolean {
+        val list = io("список фото «$to»") { source.known(to) }.orEmpty()
+        if (list.size < count) { DebugLog.i("Skin", "фото страны «$to»: в списке ${list.size}, остаются прежние"); return false }
+        val turn = PhotoTurns.next(list, count, null, clock(), PhotoTurns.isEvening(hour()), store.likedPhotos, random)
+        val byTitle = list.associateBy { it.title }
+        val photos = download(turn.titles.mapNotNull(byTitle::get))
+        if (photos.size < count) { DebugLog.i("Skin", "фото страны «$to»: загрузилось ${photos.size} из $count, остаются прежние"); return false }
+        val from = store.shownCountry
+        pool = list
+        loaded = photos
+        standIns = false
+        refilledAt = null
+        store.shownCountry = to
+        // the round of this country goes on where it was
+        val last = store.photoTurn
+        store.photoTurn = turn.copy(number = (last?.number ?: 0) + 1, seen = last?.seen.orEmpty() + turn.seen)
+        DebugLog.i("Skin", "фото страны $from → $to: ${photos.joinToString { it.photo.caption }}")
+        _state.update { it.copy(shown = photos) }
+        showCredits()
+        return true
     }
 
     /** Shows [wanted] as far as they are on the phone, and different other photos of the phone in the free places. */
@@ -243,7 +296,10 @@ class HeaderSkinViewModel(
         fun countFor(skin: HeaderSkin): Int = if (skin == HeaderSkin.COLLAGE) 4 else 3
 
         fun factory(container: app.smradio.AppContainer): ViewModelProvider.Factory = viewModelFactory {
-            initializer { HeaderSkinViewModel(container.displayPrefs, container.header.photos, container.header.videos) }
+            initializer {
+                val header = container.header
+                HeaderSkinViewModel(container.displayPrefs, header.photos, header.videos, header.country.current, header.country.follow, { header.country.follow = it })
+            }
         }
     }
 }

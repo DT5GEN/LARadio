@@ -224,7 +224,10 @@
     <string name="header_skin_polaroid">Полароїди</string>
     <string name="header_skin_collage">Колаж</string>
     <string name="header_skin_off_hint">Проста шапка без фото.</string>
-    <string name="header_skin_hint">Фото місць Лос-Анджелеса з вільною ліцензією; щогодини нові.</string>
+    <string name="header_skin_hint">Фото гарних місць з вільною ліцензією; щогодини нові.</string>
+    <string name="header_photos_section">ФОТО</string>
+    <string name="header_photos_follow">Країна, яку слухаю</string>
+    <string name="header_photos_follow_hint">Послухайте п’ять хвилин станцію однієї з трьох обраних країн — і фото стануть її.</string>
     <string name="header_skin_loading">Завантажую фото…</string>
     <string name="header_skin_no_photos">Фото ще не завантажилися: потрібна мережа. Шапка покаже їх, щойно з’явиться інтернет.</string>
     <string name="header_skin_authors">Автори фото і відео (%1$d) ▸</string>

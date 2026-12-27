@@ -100,6 +100,7 @@ internal data class HeaderLook(
     val onSkin: (HeaderSkin) -> Unit,
     val onRotate: () -> Unit,
     val onPhoto: (LoadedPhoto) -> Unit,
+    val onFollow: (Boolean) -> Unit,
 )
 
 /** The screen of a section; the station list (by country, or of one genre) is the default. */
@@ -412,7 +413,7 @@ private fun SettingsSection(s: RootState, look: InterfaceLook, header: HeaderLoo
         icon = icon.icon,
         onIcon = icon.onIcon,
         looks = { LookSettings(look) },
-        header = { HeaderSkinSettings(header.ui, header.onSkin) },
+        header = { HeaderSkinSettings(header.ui, header.onSkin, header.onFollow) },
         weather = {
             WeatherSettings(s.weather, weather::setEnabled, weather::search, weather::pickCity, weather::stepInterval, weather::setGlass)
         },

@@ -224,7 +224,10 @@
     <string name="header_skin_polaroid">Polaroids</string>
     <string name="header_skin_collage">Collage</string>
     <string name="header_skin_off_hint">Cabecera sencilla, sin fotos.</string>
-    <string name="header_skin_hint">Fotos con licencia libre de lugares de Los Ángeles; nuevas cada hora.</string>
+    <string name="header_skin_hint">Fotos con licencia libre de lugares bonitos; nuevas cada hora.</string>
+    <string name="header_photos_section">FOTOS</string>
+    <string name="header_photos_follow">El país que escucho</string>
+    <string name="header_photos_follow_hint">Escuche cinco minutos una emisora de uno de sus tres países y las fotos serán de ese país.</string>
     <string name="header_skin_loading">Cargando fotos…</string>
     <string name="header_skin_no_photos">Las fotos aún no se han cargado: hace falta red. La cabecera las mostrará cuando haya internet.</string>
     <string name="header_skin_authors">Autores de fotos y vídeos (%1$d) ▸</string>

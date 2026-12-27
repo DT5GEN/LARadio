@@ -117,6 +117,8 @@ class PlaybackService : MediaLibraryService() {
     private var lastPlayWhenReady = false
     private var lastStat = 0L
     private var lastPositionSave = 0L
+    /** the countries of the listener's tabs */
+    private var tabs: List<String> = emptyList()
 
     private val settings: Settings get() = container.settings.state.value
     private val repo get() = container.network.catalog
@@ -148,6 +150,7 @@ class PlaybackService : MediaLibraryService() {
     private val statsTick = object : Runnable {
         override fun run() {
             container.recording.recorder.aheadMs = player.totalBufferedDuration
+            container.header.country.tick(android.os.SystemClock.elapsedRealtime(), if (player.isPlaying) findStation(currentId)?.region else null, tabs)
             val nowMs = android.os.SystemClock.elapsedRealtime()
             val playingId = player.currentMediaItem?.mediaId
             if (PositionSave.due(nowMs, lastPositionSave, player.isPlaying, playingId) && playingId != null) {
@@ -331,6 +334,7 @@ class PlaybackService : MediaLibraryService() {
         netCallback = container.network.monitor.listen(handler) { onNetworkAvailable() }
         scope.launch { container.settings.state.collect { onSettingsChanged(it) } }
         scope.launch { container.sleep.endAtMs.collectLatest { end -> if (end != null) runSleepTimer(end) } }
+        scope.launch { container.prefs.selectedRegions.collect { tabs = it } }
         handler.post(statsTick)
         otherAudio.start()
         // the alarm rings with players of its own; it is not to be followed by the radio that played before it

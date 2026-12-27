@@ -30,10 +30,10 @@ class AppContainer(context: Context) {
     val network = NetworkParts(app)
     val songs = SongParts(app, network)
     val recording = RecordingParts(app, network.http, songs, appScope)
-    val header = HeaderParts(app, network)
 
     val prefs = Prefs(app)
     val displayPrefs = DisplayPrefs(app)
+    val header = HeaderParts(app, network, displayPrefs)
     /** Defaults until [appScope] has read the saved values (a few ms after start); observers react to the change. */
     val eq = EqController()
     val settings = SettingsController(Settings())

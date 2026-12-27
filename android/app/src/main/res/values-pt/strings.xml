@@ -224,7 +224,10 @@
     <string name="header_skin_polaroid">Polaroids</string>
     <string name="header_skin_collage">Colagem</string>
     <string name="header_skin_off_hint">Topo simples, sem fotos.</string>
-    <string name="header_skin_hint">Fotos de licença livre de lugares de Los Angeles; novas a cada hora.</string>
+    <string name="header_skin_hint">Fotos de licença livre de lugares bonitos; novas a cada hora.</string>
+    <string name="header_photos_section">FOTOS</string>
+    <string name="header_photos_follow">O país que ouço</string>
+    <string name="header_photos_follow_hint">Ouça cinco minutos uma estação de um dos seus três países e as fotos serão desse país.</string>
     <string name="header_skin_loading">A carregar fotos…</string>
     <string name="header_skin_no_photos">As fotos ainda não carregaram: é preciso rede. O topo mostra-as quando houver internet.</string>
     <string name="header_skin_authors">Autores das fotos e vídeos (%1$d) ▸</string>

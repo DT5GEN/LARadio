@@ -96,6 +96,7 @@ internal fun AppRoot(
     onHeaderSkin: (HeaderSkin) -> Unit = {},
     onHeaderRotate: () -> Unit = {},
     onHeaderPhoto: (LoadedPhoto) -> Unit = {},
+    onHeaderFollow: (Boolean) -> Unit = {},
 ) {
     val m = remember(vm, settingsVm, routingVm, recordingsVm, countriesVm, lyricsVm, savedLyricsVm, translationVm, listenVm, notesVm, aiVm, weatherVm, navVm, diagVm, alarmVm) {
         AppModels(vm, settingsVm, routingVm, recordingsVm, countriesVm, lyricsVm, savedLyricsVm, translationVm, listenVm, notesVm, aiVm, weatherVm, navVm, diagVm, alarmVm)
@@ -245,7 +246,7 @@ internal fun AppRoot(
     val look = InterfaceLook(language, onLanguage, segments, onSegments, palette, onPalette, dial, onDial, hearts, onHearts)
     val sound = OtherAudioChoice(otherAudio, onOtherAudio, afterMusic, onAfterMusic)
     val iconChoice = AppIconChoice(icon, onIcon)
-    val headerLook = HeaderLook(header, onHeaderSkin, onHeaderRotate, onHeaderPhoto)
+    val headerLook = HeaderLook(header, onHeaderSkin, onHeaderRotate, onHeaderPhoto, onHeaderFollow)
 
     // the search of the recordings: open only on their own screen, and its keyboard takes the place of the panel
     val recSearch by recordingsVm.search.collectAsState()

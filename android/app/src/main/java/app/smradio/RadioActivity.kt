@@ -177,6 +177,7 @@ class RadioActivity : ComponentActivity() {
                                     onHeaderSkin = headerSkinViewModel::setSkin,
                                     onHeaderRotate = headerSkinViewModel::rotate,
                                     onHeaderPhoto = headerSkinViewModel::open,
+                                    onHeaderFollow = headerSkinViewModel::setFollow,
                                     otherAudio = otherAudio,
                                     onOtherAudio = {
                                         otherAudio = it

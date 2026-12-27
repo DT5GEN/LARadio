@@ -224,7 +224,10 @@
     <string name="header_skin_polaroid">Полароид</string>
     <string name="header_skin_collage">Коллаж</string>
     <string name="header_skin_off_hint">Фотосыз қарапайым үстіңгі бөлік.</string>
-    <string name="header_skin_hint">Лос-Анджелес орындарының еркін лицензиялы фотолары; сағат сайын жаңасы.</string>
+    <string name="header_skin_hint">Әдемі орындардың еркін лицензиялы фотолары; сағат сайын жаңасы.</string>
+    <string name="header_photos_section">ФОТО</string>
+    <string name="header_photos_follow">Мен тыңдайтын ел</string>
+    <string name="header_photos_follow_hint">Таңдалған үш елдің бірінің станциясын бес минут тыңдаңыз — фотолар сол елдікі болады.</string>
     <string name="header_skin_loading">Фотолар жүктелуде…</string>
     <string name="header_skin_no_photos">Фотолар әлі жүктелмеді: желі керек. Интернет пайда болғанда үстіңгі бөлік оларды көрсетеді.</string>
     <string name="header_skin_authors">Фото мен бейне авторлары (%1$d) ▸</string>
