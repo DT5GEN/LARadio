@@ -20,11 +20,11 @@ object CommonsSearch {
     )
 
     /**
-     * A category of a famous place holds car parks and beetles in boxes too. Of the other countries only the photos that
-     * Commons named quality images are asked for (D-227), with the categories inside: there are few in one category.
+     * A category of a famous place holds car parks and beetles in boxes too, so quality images are asked for where there are
+     * enough of them (D-227), with the categories inside: there are few in one category.
      */
     private fun where(place: PhotoPlace): String =
-        if (place.country == LOS_ANGELES) "incategory:\"${place.categories.joinToString("|")}\""
+        if (!place.quality) "incategory:\"${place.categories.joinToString("|")}\""
         else "deepcat:\"${place.categories.first()}\" incategory:\"Quality images\""
 
     /** The photos fit for the header, at most [limit]; null when [json] is not an answer (an error, a sign-in page). */
@@ -62,7 +62,7 @@ object PhotoFilter {
         // trademarks, signs, papers, art
         "hollywood sign|signs?|signage|logos?|billboards?|advertis\\w*|neon|disney\\w*|mcdonald\\w*|starbucks|coca|rayban|sunglasses|" +
             "maps?|diagrams?|drawings?|paintings?|postcards?|engravings?|lithographs?|stereo\\w*|documents?|books?|newspapers?|" +
-            "plaques?|memorials?|(?<!wiki loves )monuments?(?! valley)|graffiti|murals?|statues?|sculptures?|watermarks?|m\\*a\\*s\\*h|mash|tv series",
+            "plaques?|memorials?|(?<!wiki loves )(?<!heritage )monuments?(?! valley)|graffiti|murals?|statues?|sculptures?|watermarks?|m\\*a\\*s\\*h|mash|tv series",
         // archives and services
         "historical|latimes|uclamss|black and white|monochrome|nrcs|air force|army|navy|military|marines|coast guard|milimedia|space shuttle",
         // misfortune and rubbish

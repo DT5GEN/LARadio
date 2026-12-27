@@ -9,8 +9,8 @@ import kotlinx.serialization.json.jsonPrimitive
 const val LOS_ANGELES = "la"
 
 /**
- * Places of the other countries (D-227), kept as data in the app: {"de": [{"name": "Neuschwanstein", "categories":
- * ["Neuschwanstein Castle"]}]}. Each was checked by looking at the photos it gives. A country that is not here keeps the
+ * Places of the other countries (D-227), kept as data in the app: {"de": [{"name": "Neuschwanstein", "quality":
+ * "Neuschwanstein Castle"}, {"name": "Rhine", "categories": ["Loreley"]}]} ([PhotoPlace.quality]). Each was checked by looking at the photos it gives. A country that is not here keeps the
  * photos shown before.
  */
 class CountryPhotos(private val places: Map<String, List<PhotoPlace>>) {
@@ -27,9 +27,9 @@ class CountryPhotos(private val places: Map<String, List<PhotoPlace>>) {
             Json.parseToJsonElement(text).jsonObject.mapValues { (country, list) ->
                 list.jsonArray.map { e ->
                     val o = e.jsonObject
-                    PhotoPlace(
-                        o.getValue("name").jsonPrimitive.content, o.getValue("categories").jsonArray.map { it.jsonPrimitive.content }, country,
-                    )
+                    val name = o.getValue("name").jsonPrimitive.content
+                    o["quality"]?.let { PhotoPlace(name, listOf(it.jsonPrimitive.content), country, quality = true) }
+                        ?: PhotoPlace(name, o.getValue("categories").jsonArray.map { it.jsonPrimitive.content }, country)
                 }
             }
         } catch (_: Exception) {
