@@ -139,11 +139,11 @@ private fun StationSign(region: String, name: String, genre: String?) {
 }
 
 @Composable
-private fun Said(text: String, warn: Boolean = false) =
+internal fun Said(text: String, warn: Boolean = false) =
     Text(text, color = if (warn) Sand else Muted, fontSize = 14.sp, lineHeight = 19.sp, textAlign = TextAlign.Center)
 
 @Composable
-private fun WindowButton(text: String, main: Boolean, onClick: () -> Unit) {
+internal fun WindowButton(text: String, main: Boolean, onClick: () -> Unit) {
     val shape = RoundedCornerShape(12.dp)
     Box(
         Modifier.fillMaxWidth().clip(shape).background(if (main) Lit else Panel2).border(BorderStroke(1.dp, if (main) Lit else Line), shape)
@@ -155,7 +155,7 @@ private fun WindowButton(text: String, main: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun WindowWord(text: String, onClick: () -> Unit) =
+internal fun WindowWord(text: String, onClick: () -> Unit) =
     Text(text, color = Sand, fontWeight = FontWeight.Bold, modifier = Modifier.clickable(onClick = onClick).padding(12.dp))
 
 /** "KCRW 89.9 · Los Angeles" and the link under it, to the app the listener chooses. */

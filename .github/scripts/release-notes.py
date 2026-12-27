@@ -36,7 +36,7 @@ def build(tag: str, common: str, own: str, files: list) -> str:
     for mark, suffix in (("APK", ""), ("APK_OLD", "-old-phones")):
         file = one(files, tag[1:], suffix)
         marks[mark] = f"{DOWNLOAD}/{tag}/{file.name}"
-        marks[f"{mark}_MB"] = str(round(file.stat().st_size / 1_000_000))
+        marks[f"{mark}_MB"] = str(round(file.stat().st_size / 1_048_576))
     text = re.sub(r"\{\{([A-Z_]+)}}", lambda m: marks.get(m[1], m[0]), common)
     left = re.findall(r"\{\{.*?}}", text)
     if left:

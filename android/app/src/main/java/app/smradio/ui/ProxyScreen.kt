@@ -71,6 +71,8 @@ internal fun ProxyScreen(
     oldCountries: HiddenSwitch = HiddenSwitch(),
     /** the weather glass over the whole screen instead of the light one */
     glassFull: HiddenSwitch = HiddenSwitch(),
+    /** a made-up update, to look at its sign and window; only in a debug build */
+    fakeUpdate: HiddenSwitch? = null,
     onBack: () -> Unit,
 ) {
     // a plain remember: an address may hold a password, it must not go into the saved state
@@ -231,6 +233,7 @@ internal fun ProxyScreen(
         Hidden(R.string.board_section, R.string.board_section_hint, "board", board)
         Hidden(R.string.glass_full_section, R.string.glass_full_hint, "glass-full", glassFull)
         Hidden(R.string.old_countries_section, R.string.old_countries_hint, "old-countries", oldCountries)
+        if (fakeUpdate != null) Hidden(R.string.fake_update_section, R.string.fake_update_hint, "fake-update", fakeUpdate)
         Spacer(Modifier.height(24.dp))
         }
     }

@@ -159,7 +159,10 @@ internal fun BigClock(
         Column(if (onPress == null) Modifier else Modifier.pressClock(onPress), horizontalAlignment = Alignment.CenterHorizontally) {
             ClockDigits(now, high, wide)
             Box(Modifier.padding(top = 4.dp).height(CLOCK_INFO_HEIGHT), contentAlignment = Alignment.Center) {
-                BatterySign(now, BATTERY_HIGH, 8.dp, 17.sp)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    UpdateInRow(BATTERY_HIGH, Modifier.padding(end = 10.dp))
+                    BatterySign(now, BATTERY_HIGH, 8.dp, 17.sp)
+                }
             }
         }
     }
@@ -204,7 +207,7 @@ internal enum class ClockRowFit {
     }
 }
 
-/** The time, the battery and the percent in one line, no wider than [wide]; the battery is lower than the digits, as under [BigClock]. */
+/** The sign of an update, the time, the battery and the percent in one line, no wider than [wide]; the battery is lower than the digits, as under [BigClock]. */
 @Composable
 internal fun ClockRow(now: ClockAndBattery, high: Dp, wide: Dp, modifier: Modifier = Modifier) {
     val d = LocalDensity.current
@@ -215,14 +218,17 @@ internal fun ClockRow(now: ClockAndBattery, high: Dp, wide: Dp, modifier: Modifi
     val percent = with(d) { (sign * PERCENT_TO_SIGN).toSp() }
     val measurer = rememberTextMeasurer()
     val font = LocalTextStyle.current.merge(TextStyle(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = percent))
+    var used = timeWide(high, wide)
     val fit = now.battery?.let { charge ->
         val glyph = Glyph.battery(3)
         // whole pixels for each dot, as in [Dots]
         val battery = with(d) { ((sign.toPx() / glyph.size).roundToInt().coerceAtLeast(1) * glyph[0].length).toDp() }
         val letters = with(d) { measurer.measure("$charge%", font, maxLines = 1, softWrap = false).size.width.toDp() }
-        ClockRowFit.of(wide, timeWide(high, wide), battery, letters, gap, near)
+        ClockRowFit.of(wide, used, battery, letters, gap, near).also { used += if (it == ClockRowFit.PERCENT) gap + battery + near + letters else if (it == ClockRowFit.BATTERY) gap + battery else 0.dp }
     } ?: ClockRowFit.TIME
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        // the clock and the battery are more important
+        if (used + gap + with(d) { updateSignWide(sign.roundToPx()).toDp() } <= wide) UpdateInRow(sign, Modifier.padding(end = gap))
         ClockDigits(now, high, wide)
         if (fit != ClockRowFit.TIME) BatterySign(now, sign, near, percent.takeIf { fit == ClockRowFit.PERCENT }, Modifier.padding(start = gap))
     }

@@ -272,6 +272,7 @@ class PlaybackService : MediaLibraryService() {
         }
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
+            container.sounds.value = isPlaying
             LiveStats.air.onSound(isPlaying, android.os.SystemClock.elapsedRealtime())
             DebugLog.i("Player", if (isPlaying) "звук идёт: ${nameOf(currentId)} · вывод: ${AudioOutput.describe(this@PlaybackService)}" else "звук остановлен (${stateName(player.playbackState)}, playWhenReady=${player.playWhenReady})")
             otherAudio.soundChanged()
@@ -550,6 +551,7 @@ class PlaybackService : MediaLibraryService() {
 
     override fun onDestroy() {
         DebugLog.w("Service", "сервис воспроизведения уничтожен")
+        container.sounds.value = false
         clearListener()
         handler.removeCallbacksAndMessages(null)
         otherAudio.stop()

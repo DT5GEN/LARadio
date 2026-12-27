@@ -365,6 +365,7 @@ private fun ProxySection(s: RootState, looks: HiddenLooks) {
         onBoost = looks.onBoost,
         board = looks.board,
         oldCountries = looks.oldCountries,
+        fakeUpdate = LocalUpdates.current?.fake,
         glassFull = HiddenSwitch(s.weather.glassFull, s.m.weather::setGlassFull),
         onBack = s.back,
     )
@@ -413,6 +414,7 @@ private fun SettingsSection(s: RootState, look: InterfaceLook, header: HeaderLoo
         icon = icon.icon,
         onIcon = icon.onIcon,
         looks = { LookSettings(look) },
+        updates = LocalUpdates.current?.let { u -> { val now by u.updater.state.collectAsState(); UpdateSettings(now.on, now.answer, u.updater::setOn, u.updater::lookNow) } },
         header = { HeaderSkinSettings(header.ui, header.onSkin, header.onFollow) },
         weather = {
             WeatherSettings(s.weather, weather::setEnabled, weather::search, weather::pickCity, weather::stepInterval, weather::setGlass)

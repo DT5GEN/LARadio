@@ -50,6 +50,52 @@
     <string name="board_battery" formatted="true">%1$d %%</string>
     <string name="board_battery_charging" formatted="true">%1$d %%, cargando</string>
     <string name="board_note">Los cambios los hace el propio teléfono: Android no lo permite a las apps. Después puede volver a la radio.</string>
+    <string name="update_say">Hay una actualización</string>
+    <string name="update_title" formatted="true">Ya está la versión %1$s</string>
+    <string name="update_sub" formatted="true">tienes la %1$s · %2$d MB</string>
+    <string name="update_metered" formatted="true">Red móvil o con límite: se descargarán %1$d MB.</string>
+    <string name="update_music">La música se detendrá durante la instalación.</string>
+    <string name="update_get">ACTUALIZAR</string>
+    <string name="update_go_on">CONTINUAR</string>
+    <string name="update_later">MÁS TARDE</string>
+    <string name="update_stay">Tus favoritos y grabaciones se conservan</string>
+    <string name="update_loading" formatted="true">Descargando: %1$d %%</string>
+    <string name="update_loading_hint">Puedes cerrar esta ventana: la descarga y la radio siguen.</string>
+    <string name="update_cancel">CANCELAR</string>
+    <string name="update_checking">Comprobando el archivo…</string>
+    <string name="update_permission">El teléfono pide permiso para que la app instale actualizaciones: actívalo en los ajustes y vuelve.</string>
+    <string name="update_settings">ABRIR AJUSTES</string>
+    <string name="update_ready">El archivo está descargado y comprobado. La app se cerrará un minuto.</string>
+    <string name="update_install">INSTALAR</string>
+    <string name="update_installing">Instalando… La app se cerrará; ábrela de nuevo desde la notificación.</string>
+    <string name="update_bad_net" formatted="true">Se cortó la conexión, descargado el %1$d %%. Seguirá desde ahí.</string>
+    <string name="update_bad_metered">Se perdió el Wi-Fi. ¿Seguir por la red móvil?</string>
+    <string name="update_bad_server">El archivo no está ahora en la página de versiones. Inténtalo más tarde.</string>
+    <string name="update_bad_space">Falta espacio en el teléfono. Libera un poco e inténtalo de nuevo.</string>
+    <string name="update_bad_file">El archivo llegó dañado y se ha borrado. Descárgalo otra vez.</string>
+    <string name="update_bad_other">No es el archivo prometido y se ha borrado. Tu versión sigue funcionando.</string>
+    <string name="update_bad_key">El archivo está firmado con otra clave y no encaja con tu versión. Nada ha cambiado: favoritos y grabaciones siguen ahí. No borres la app, escríbenos.</string>
+    <string name="update_wait_rec">Hay una grabación en curso y la app se cierra al instalar. Instala cuando termine.</string>
+    <string name="update_wait_show">Faltan menos de 10 minutos para una grabación programada. Instala después.</string>
+    <string name="update_wait_alarm">Faltan menos de 10 minutos para la alarma. Instala después.</string>
+    <string name="update_refused">No se instaló: dijiste que no. El archivo se guarda para más tarde.</string>
+    <string name="update_failed">El teléfono no pudo instalar la actualización. Tu versión sigue funcionando, inténtalo más tarde.</string>
+    <string name="update_section">BUSCAR ACTUALIZACIONES</string>
+    <string name="update_section_hint">Una vez al día la app mira si hay una versión nueva y muestra un disquete junto al reloj. No se descarga nada sin que lo pidas.</string>
+    <string name="update_look">BUSCAR UNA ACTUALIZACIÓN</string>
+    <string name="update_looking">Buscando…</string>
+    <string name="update_newest">Tienes la versión más reciente.</string>
+    <string name="update_no_net">Sin conexión. Vuelve a mirar cuando tengas red.</string>
+    <string name="update_no_answer">La página de versiones no responde. Inténtalo más tarde.</string>
+    <string name="update_off_debug">Desactivado en la versión de prueba.</string>
+    <string name="update_channel">Actualizaciones de la app</string>
+    <string name="update_note_ready">La actualización está descargada</string>
+    <string name="update_note_stopped">La actualización no se descargó</string>
+    <string name="update_note_press">Toca para abrir la app</string>
+    <string name="update_done" formatted="true">Actualizado a la %1$s</string>
+    <string name="update_done_open">Toca para abrir la radio</string>
+    <string name="fake_update_section">ACTUALIZACIÓN INVENTADA</string>
+    <string name="fake_update_hint">Muestra el icono y la ventana de actualización. No se puede instalar nada.</string>
     <string name="alarm_title">Alarma</string>
     <string name="alarm_caps">ALARMA</string>
     <string name="alarm_is_off">apagada</string>

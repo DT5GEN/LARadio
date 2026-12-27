@@ -11,9 +11,12 @@ import app.smradio.data.SettingsRepository
 import app.smradio.data.SleepTimer
 import app.smradio.display.DisplayPrefs
 import app.smradio.playback.dsp.EqController
+import app.smradio.update.SharedUpdateStore
+import app.smradio.update.updater
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
@@ -41,6 +44,11 @@ class AppContainer(context: Context) {
     val sleep = SleepTimer()
     /** is the app on screen: background work asks it ([BackgroundPolicy]) */
     val visibility = AppVisibility()
+    /** is something heard now; told by the player */
+    val sounds = MutableStateFlow(false)
+    val updateStore = SharedUpdateStore(app)
+    /** updates of the app itself */
+    val updates by lazy { updater(app as App, updateStore) }
     val health = HealthScanner(
         network.catalog, network.catalog.checker, { network.monitor.isOnline }, appScope, { network.proxy.isLocked(it) }, visibility.visible,
     )

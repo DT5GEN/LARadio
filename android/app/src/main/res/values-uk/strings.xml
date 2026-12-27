@@ -50,6 +50,52 @@
     <string name="board_battery" formatted="true">%1$d %%</string>
     <string name="board_battery_charging" formatted="true">%1$d %%, заряджається</string>
     <string name="board_note">Перемикає сам телефон: Android не дозволяє це застосункам. Потім можна повернутися до радіо.</string>
+    <string name="update_say">Доступне оновлення</string>
+    <string name="update_title" formatted="true">Вийшла версія %1$s</string>
+    <string name="update_sub" formatted="true">у вас %1$s · %2$d МБ</string>
+    <string name="update_metered" formatted="true">Мережа мобільна або з лімітом: завантажиться %1$d МБ.</string>
+    <string name="update_music">На час встановлення музика перерветься.</string>
+    <string name="update_get">ОНОВИТИ</string>
+    <string name="update_go_on">ПРОДОВЖИТИ</string>
+    <string name="update_later">ПІЗНІШЕ</string>
+    <string name="update_stay">Обране й записи залишаться</string>
+    <string name="update_loading" formatted="true">Завантажую: %1$d %%</string>
+    <string name="update_loading_hint">Вікно можна закрити: завантаження триватиме, радіо теж.</string>
+    <string name="update_cancel">СКАСУВАТИ</string>
+    <string name="update_checking">Перевіряю файл…</string>
+    <string name="update_permission">Телефон просить дозволити застосунку ставити оновлення: увімкніть це в налаштуваннях і поверніться.</string>
+    <string name="update_settings">ВІДКРИТИ НАЛАШТУВАННЯ</string>
+    <string name="update_ready">Файл завантажено й перевірено. Застосунок закриється на хвилину.</string>
+    <string name="update_install">ВСТАНОВИТИ</string>
+    <string name="update_installing">Встановлюю… Застосунок закриється, відкрити його знову можна зі сповіщення.</string>
+    <string name="update_bad_net" formatted="true">Зв’язок перервався, завантажено %1$d %%. Продовжиться з цього місця.</string>
+    <string name="update_bad_metered">Wi-Fi зник. Продовжити мобільною мережею?</string>
+    <string name="update_bad_server">Файлу зараз немає на сторінці випусків. Спробуйте пізніше.</string>
+    <string name="update_bad_space">На телефоні мало місця. Звільніть трохи й спробуйте знову.</string>
+    <string name="update_bad_file">Файл завантажився з помилкою, його видалено. Спробуйте ще раз.</string>
+    <string name="update_bad_other">Це не той файл, що був обіцяний, його видалено. Ваша версія працює далі.</string>
+    <string name="update_bad_key">Файл підписано іншим ключем, до вашої версії він не підходить. Нічого не змінилося: обране й записи на місці. Не видаляйте застосунок, напишіть нам.</string>
+    <string name="update_wait_rec">Триває запис, а під час встановлення застосунок закриється. Встановіть, коли запис закінчиться.</string>
+    <string name="update_wait_show">До запису за розкладом менше ніж 10 хвилин. Встановіть після нього.</string>
+    <string name="update_wait_alarm">До будильника менше ніж 10 хвилин. Встановіть після нього.</string>
+    <string name="update_refused">Не встановлено: ви відмовилися. Файл збережено, поставити можна пізніше.</string>
+    <string name="update_failed">Телефон не зміг встановити оновлення. Ваша версія працює далі, спробуйте пізніше.</string>
+    <string name="update_section">ПЕРЕВІРЯТИ ОНОВЛЕННЯ</string>
+    <string name="update_section_hint">Раз на добу застосунок дивиться, чи не вийшла нова версія, і показує дискету біля годинника. Без вашого натискання нічого не завантажується.</string>
+    <string name="update_look">ПЕРЕВІРИТИ ОНОВЛЕННЯ</string>
+    <string name="update_looking">Дивлюся…</string>
+    <string name="update_newest">У вас найновіша версія.</string>
+    <string name="update_no_net">Немає мережі. Перевірте, коли вона з’явиться.</string>
+    <string name="update_no_answer">Сторінка випусків не відповідає. Спробуйте пізніше.</string>
+    <string name="update_off_debug">У пробній збірці вимкнено.</string>
+    <string name="update_channel">Оновлення застосунку</string>
+    <string name="update_note_ready">Оновлення завантажено</string>
+    <string name="update_note_stopped">Оновлення не завантажилося</string>
+    <string name="update_note_press">Натисніть, щоб відкрити застосунок</string>
+    <string name="update_done" formatted="true">Оновлено до %1$s</string>
+    <string name="update_done_open">Натисніть, щоб відкрити радіо</string>
+    <string name="fake_update_section">ВИГАДАНЕ ОНОВЛЕННЯ</string>
+    <string name="fake_update_hint">Показує значок і вікно оновлення. Встановити нічого не можна.</string>
     <string name="alarm_title">Будильник</string>
     <string name="alarm_caps">БУДИЛЬНИК</string>
     <string name="alarm_is_off">вимкнено</string>

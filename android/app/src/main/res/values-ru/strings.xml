@@ -50,6 +50,52 @@
     <string name="board_battery" formatted="true">%1$d %%</string>
     <string name="board_battery_charging" formatted="true">%1$d %%, заряжается</string>
     <string name="board_note">Переключает сам телефон: Android не даёт этого приложениям. Потом вернётесь в радио.</string>
+    <string name="update_say">Доступно обновление</string>
+    <string name="update_title" formatted="true">Вышла версия %1$s</string>
+    <string name="update_sub" formatted="true">у вас %1$s · %2$d МБ</string>
+    <string name="update_metered" formatted="true">Сеть мобильная или с лимитом: скачается %1$d МБ.</string>
+    <string name="update_music">На время установки музыка прервётся.</string>
+    <string name="update_get">ОБНОВИТЬ</string>
+    <string name="update_go_on">ПРОДОЛЖИТЬ</string>
+    <string name="update_later">ПОЗЖЕ</string>
+    <string name="update_stay">Избранное и записи останутся</string>
+    <string name="update_loading" formatted="true">Скачиваю: %1$d %%</string>
+    <string name="update_loading_hint">Окно можно закрыть: скачивание продолжится, радио тоже.</string>
+    <string name="update_cancel">ОТМЕНИТЬ</string>
+    <string name="update_checking">Проверяю файл…</string>
+    <string name="update_permission">Телефон просит разрешить приложению ставить обновления: включите это в настройках и вернитесь назад.</string>
+    <string name="update_settings">ОТКРЫТЬ НАСТРОЙКИ</string>
+    <string name="update_ready">Файл скачан и проверен. Приложение закроется на минуту.</string>
+    <string name="update_install">УСТАНОВИТЬ</string>
+    <string name="update_installing">Устанавливаю… Приложение закроется, открыть его снова можно из уведомления.</string>
+    <string name="update_bad_net" formatted="true">Связь прервалась, скачано %1$d %%. Продолжится с этого места.</string>
+    <string name="update_bad_metered">Wi-Fi пропал. Продолжить по мобильной сети?</string>
+    <string name="update_bad_server">Файла сейчас нет на странице выпусков. Попробуйте позже.</string>
+    <string name="update_bad_space">На телефоне мало места. Освободите немного и попробуйте снова.</string>
+    <string name="update_bad_file">Файл скачался с ошибкой и удалён. Попробуйте скачать ещё раз.</string>
+    <string name="update_bad_other">Это не тот файл, что был обещан, он удалён. Ваша версия работает дальше.</string>
+    <string name="update_bad_key">Файл подписан другим ключом и не подходит к вашей версии. Ничего не изменилось: избранное и записи на месте. Не удаляйте приложение, напишите нам.</string>
+    <string name="update_wait_rec">Идёт запись, а при установке приложение закроется. Установите, когда запись закончится.</string>
+    <string name="update_wait_show">До записи по расписанию меньше 10 минут. Установите после неё.</string>
+    <string name="update_wait_alarm">До будильника меньше 10 минут. Установите после него.</string>
+    <string name="update_refused">Не установлено: вы отказались. Файл сохранён, поставить можно позже.</string>
+    <string name="update_failed">Телефон не смог установить обновление. Ваша версия работает дальше, попробуйте позже.</string>
+    <string name="update_section">ПРОВЕРЯТЬ ОБНОВЛЕНИЯ</string>
+    <string name="update_section_hint">Раз в сутки приложение смотрит, не вышла ли новая версия, и показывает дискету рядом с часами. Без вашего нажатия ничего не скачивается.</string>
+    <string name="update_look">ПРОВЕРИТЬ ОБНОВЛЕНИЕ</string>
+    <string name="update_looking">Смотрю…</string>
+    <string name="update_newest">У вас самая новая версия.</string>
+    <string name="update_no_net">Нет сети. Проверьте, когда она появится.</string>
+    <string name="update_no_answer">Страница выпусков не отвечает. Попробуйте позже.</string>
+    <string name="update_off_debug">В пробной сборке выключено.</string>
+    <string name="update_channel">Обновления приложения</string>
+    <string name="update_note_ready">Обновление скачано</string>
+    <string name="update_note_stopped">Обновление не скачалось</string>
+    <string name="update_note_press">Нажмите, чтобы открыть приложение</string>
+    <string name="update_done" formatted="true">Обновлено до %1$s</string>
+    <string name="update_done_open">Нажмите, чтобы открыть радио</string>
+    <string name="fake_update_section">ПОДСТАВНОЕ ОБНОВЛЕНИЕ</string>
+    <string name="fake_update_hint">Показывает значок и окно обновления. Установить ничего нельзя.</string>
     <string name="alarm_title">Будильник</string>
     <string name="alarm_caps">БУДИЛЬНИК</string>
     <string name="alarm_is_off">выкл</string>

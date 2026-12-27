@@ -50,6 +50,52 @@
     <string name="board_battery" formatted="true">%1$d %%</string>
     <string name="board_battery_charging" formatted="true">%1$d %%, зарядталуда</string>
     <string name="board_note">Қосып-өшіретін телефонның өзі: Android қолданбаларға бұған рұқсат бермейді. Кейін радиоға қайта оралуға болады.</string>
+    <string name="update_say">Жаңарту бар</string>
+    <string name="update_title" formatted="true">%1$s нұсқасы шықты</string>
+    <string name="update_sub" formatted="true">сізде %1$s · %2$d МБ</string>
+    <string name="update_metered" formatted="true">Желі мобильді не шектеулі: %1$d МБ жүктеледі.</string>
+    <string name="update_music">Орнату кезінде музыка тоқтайды.</string>
+    <string name="update_get">ЖАҢАРТУ</string>
+    <string name="update_go_on">ЖАЛҒАСТЫРУ</string>
+    <string name="update_later">КЕЙІН</string>
+    <string name="update_stay">Таңдаулылар мен жазбалар сақталады</string>
+    <string name="update_loading" formatted="true">Жүктелуде: %1$d %%</string>
+    <string name="update_loading_hint">Терезені жабуға болады: жүктеу де, радио да жалғасады.</string>
+    <string name="update_cancel">БОЛДЫРМАУ</string>
+    <string name="update_checking">Файл тексерілуде…</string>
+    <string name="update_permission">Телефон қолданбаға жаңарту орнатуға рұқсат сұрайды: оны баптауларда қосып, қайта келіңіз.</string>
+    <string name="update_settings">БАПТАУЛАРДЫ АШУ</string>
+    <string name="update_ready">Файл жүктеліп, тексерілді. Қолданба бір минутқа жабылады.</string>
+    <string name="update_install">ОРНАТУ</string>
+    <string name="update_installing">Орнатылуда… Қолданба жабылады, оны хабарландырудан қайта ашуға болады.</string>
+    <string name="update_bad_net" formatted="true">Байланыс үзілді, %1$d %% жүктелді. Осы жерден жалғасады.</string>
+    <string name="update_bad_metered">Wi-Fi жоғалды. Мобильді желімен жалғастыру керек пе?</string>
+    <string name="update_bad_server">Файл қазір шығарылымдар бетінде жоқ. Кейінірек көріңіз.</string>
+    <string name="update_bad_space">Телефонда орын аз. Біраз босатып, қайта көріңіз.</string>
+    <string name="update_bad_file">Файл қатемен жүктеліп, жойылды. Қайта жүктеп көріңіз.</string>
+    <string name="update_bad_other">Бұл уәде етілген файл емес, ол жойылды. Сіздің нұсқаңыз жұмыс істей береді.</string>
+    <string name="update_bad_key">Файлға басқа кілтпен қол қойылған, ол сіздің нұсқаңызға сәйкес емес. Ештеңе өзгерген жоқ: таңдаулылар мен жазбалар орнында. Қолданбаны жоймаңыз, бізге жазыңыз.</string>
+    <string name="update_wait_rec">Жазу жүріп жатыр, ал орнату кезінде қолданба жабылады. Жазу біткенде орнатыңыз.</string>
+    <string name="update_wait_show">Кесте бойынша жазуға 10 минуттан аз қалды. Содан кейін орнатыңыз.</string>
+    <string name="update_wait_alarm">Оятқышқа 10 минуттан аз қалды. Содан кейін орнатыңыз.</string>
+    <string name="update_refused">Орнатылмады: сіз бас тарттыңыз. Файл сақталды, кейін орнатуға болады.</string>
+    <string name="update_failed">Телефон жаңартуды орната алмады. Сіздің нұсқаңыз жұмыс істей береді, кейінірек көріңіз.</string>
+    <string name="update_section">ЖАҢАРТУЛАРДЫ ТЕКСЕРУ</string>
+    <string name="update_section_hint">Қолданба тәулігіне бір рет жаңа нұсқа шыққанын қарап, сағат жанында дискета көрсетеді. Сіз баспайынша ештеңе жүктелмейді.</string>
+    <string name="update_look">ЖАҢАРТУДЫ ТЕКСЕРУ</string>
+    <string name="update_looking">Қаралуда…</string>
+    <string name="update_newest">Сізде ең жаңа нұсқа.</string>
+    <string name="update_no_net">Желі жоқ. Ол пайда болғанда тексеріңіз.</string>
+    <string name="update_no_answer">Шығарылымдар беті жауап бермейді. Кейінірек көріңіз.</string>
+    <string name="update_off_debug">Сынақ нұсқасында өшірулі.</string>
+    <string name="update_channel">Қолданба жаңартулары</string>
+    <string name="update_note_ready">Жаңарту жүктелді</string>
+    <string name="update_note_stopped">Жаңарту жүктелмеді</string>
+    <string name="update_note_press">Қолданбаны ашу үшін басыңыз</string>
+    <string name="update_done" formatted="true">%1$s нұсқасына жаңартылды</string>
+    <string name="update_done_open">Радионы ашу үшін басыңыз</string>
+    <string name="fake_update_section">ОЙДАН ШЫҒАРЫЛҒАН ЖАҢАРТУ</string>
+    <string name="fake_update_hint">Жаңарту белгісі мен терезесін көрсетеді. Ештеңе орнатылмайды.</string>
     <string name="alarm_title">Оятқыш</string>
     <string name="alarm_caps">ОЯТҚЫШ</string>
     <string name="alarm_is_off">өшірулі</string>
