@@ -12,6 +12,7 @@ import android.os.UserManager
 import android.util.Log
 import app.smradio.alarm.AlarmStore
 import app.smradio.alarm.RingMark
+import app.smradio.copy.SettingsCopies
 import app.smradio.debug.CpuWatchdog
 import app.smradio.debug.CrashReports
 import app.smradio.debug.DebugLog
@@ -39,6 +40,9 @@ class App : Application() {
     /** is a screen of the app on now */
     val seen: Boolean get() = built.isInitialized() && container.visibility.visible.value
 
+    /** the copy of the settings in a file of the listener's */
+    val copies by lazy { SettingsCopies(this, { alarms }, { language }) }
+
     /** the language of the interface; readable on a locked phone too */
     val language by lazy { LanguageChoice(this) }
 
@@ -50,12 +54,14 @@ class App : Application() {
     override fun onCreate() {
         super.onCreate()
         reportCrashes()
+        // the settings of a copy take the place of these before anything has read them
+        if (unlocked) copies.applyPending()
         language.start(unlocked)
         Language.heard(this)
         if (unlocked) start() else {
             DebugLog.i("App", "телефон ещё не разблокирован: работает только будильник")
             registerReceiver(object : BroadcastReceiver() {
-                override fun onReceive(context: Context, intent: Intent) { unregisterReceiver(this); language.start(true); start() }
+                override fun onReceive(context: Context, intent: Intent) { unregisterReceiver(this); copies.applyPending(); language.start(true); start() }
             }, IntentFilter(Intent.ACTION_USER_UNLOCKED))
         }
         alarms.restore("запуск приложения")

@@ -66,6 +66,7 @@ class RadioActivity : ComponentActivity() {
     private val navViewModel: app.smradio.ui.nav.NavViewModel by viewModels()
     private val sharedStationViewModel: app.smradio.ui.SharedStationViewModel by viewModels { app.smradio.ui.SharedStationViewModel.factory((application as App).container) }
     private val openedFilesViewModel: app.smradio.ui.OpenedFilesViewModel by viewModels { app.smradio.ui.OpenedFilesViewModel.factory((application as App).container) }
+    private val settingsCopyViewModel: app.smradio.ui.SettingsCopyViewModel by viewModels { app.smradio.ui.SettingsCopyViewModel.factory(application as App) }
     private val headerSkinViewModel: app.smradio.ui.HeaderSkinViewModel by viewModels { app.smradio.ui.HeaderSkinViewModel.factory((application as App).container) }
 
     /** keeps the screen on while playing on the charger or in landscape, brighter on the charger (D-125) */
@@ -118,7 +119,9 @@ class RadioActivity : ComponentActivity() {
                 val updateStore = (application as App).container.updateStore
                 var fakeUpdate by remember { mutableStateOf(updateStore.fake) }
                 val updateTools = app.smradio.ui.Updates(updates, if (!BuildConfig.DEBUG) null else app.smradio.ui.HiddenSwitch(fakeUpdate) { fakeUpdate = it; updateStore.fake = it; if (it) updates.lookNow() else updates.forget() })
-                CompositionLocalProvider(app.smradio.ui.LocalUpdates provides updateTools, LocalSegments provides segments, app.smradio.ui.LocalDialLight provides dial, app.smradio.ui.LocalHearts provides hearts, app.smradio.ui.LocalOnScreen provides (application as App).container.visibility.visible, app.smradio.ui.LocalBackdrop provides remember { app.smradio.ui.Backdrop() }) {
+                val canUndoCopy by settingsCopyViewModel.canUndo.collectAsState()
+                val copyButtons = app.smradio.ui.rememberCopyButtons(settingsCopyViewModel, canUndoCopy, ::startAnew)
+                CompositionLocalProvider(app.smradio.ui.LocalCopyButtons provides copyButtons, app.smradio.ui.LocalUpdates provides updateTools, LocalSegments provides segments, app.smradio.ui.LocalDialLight provides dial, app.smradio.ui.LocalHearts provides hearts, app.smradio.ui.LocalOnScreen provides (application as App).container.visibility.visible, app.smradio.ui.LocalBackdrop provides remember { app.smradio.ui.Backdrop() }) {
                     Box(Modifier.fillMaxSize()) {
                         val behind = remember { app.smradio.ui.BehindGlass() }
                         val backdrop = app.smradio.ui.LocalBackdrop.current
@@ -214,6 +217,7 @@ class RadioActivity : ComponentActivity() {
                         }
                         SharedStation()
                         FilesProblem()
+                        SettingsCopy()
                         UpdateOffer()
                         // the weather glass lies over every screen, the settings and the weather test included
                         val weather by weatherViewModel.state.collectAsState()
@@ -251,6 +255,16 @@ class RadioActivity : ComponentActivity() {
     /** "Open with" and "Share" of another app: its audio files (D-237). */
     private fun handleFiles(intent: android.content.Intent?, restored: Boolean) {
         app.smradio.playback.OpenedFiles.asked(intent, restored, packageName)?.let { openedFilesViewModel.open(it, viewModel::playOpened) }
+    }
+
+    private fun startAnew() = app.smradio.ui.startAnew(this)
+
+    /** The window of the copy of the settings; it waits while the alarm rings. */
+    @androidx.compose.runtime.Composable
+    private fun SettingsCopy() {
+        val copy by settingsCopyViewModel.state.collectAsState()
+        val ring by AlarmRing.now.collectAsState()
+        copy?.takeIf { ring == null }?.let { app.smradio.ui.CopyWindow(it, { settingsCopyViewModel.restore(::startAnew) }, { settingsCopyViewModel.undo(::startAnew) }, settingsCopyViewModel::close) }
     }
 
     /** Why a file does not play; it waits while the alarm rings. */

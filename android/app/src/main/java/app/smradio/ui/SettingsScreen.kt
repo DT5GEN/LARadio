@@ -100,6 +100,8 @@ fun SettingsScreen(
     onBack: () -> Unit,
     /** the colour of the interface and the style of the digits ([LookSettings]) */
     looks: @Composable () -> Unit = {},
+    /** the copy of the settings in a file ([CopySettings]) */
+    copy: (@Composable () -> Unit)? = null,
     /** the updates of the app, at the line of the version */
     updates: (@Composable () -> Unit)? = null,
     /** the WEATHER section (its own view model) */
@@ -286,6 +288,7 @@ fun SettingsScreen(
         Chips(listOf(stringResource(R.string.settings_log_3) to 3, stringResource(R.string.settings_log_5) to 5, stringResource(R.string.settings_log_15) to 15), -1, onShareLog)
         Spacer(Modifier.height(34.dp))
 
+        copy?.let { it(); Spacer(Modifier.height(22.dp)) }
         updates?.invoke()
 
         // seven taps open the hidden administrator screen

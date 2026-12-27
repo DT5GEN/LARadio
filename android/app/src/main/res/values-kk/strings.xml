@@ -94,6 +94,32 @@
     <string name="update_note_press">Қолданбаны ашу үшін басыңыз</string>
     <string name="update_done" formatted="true">%1$s нұсқасына жаңартылды</string>
     <string name="update_done_open">Радионы ашу үшін басыңыз</string>
+    <string name="got_it">ТҮСІНІКТІ</string>
+    <string name="copy_section">БАПТАУЛАР КӨШІРМЕСІ</string>
+    <string name="copy_save">САҚТАУ</string>
+    <string name="copy_restore">ҚАЛПЫНА КЕЛТІРУ</string>
+    <string name="copy_undo">ҚАЛПЫНА КЕЛТІРУДІ БОЛДЫРМАУ</string>
+    <string name="copy_hint">Жаңа телефонға арналған бір файл: баптаулар мен көрініс, таңдаулылар, елдер, өз станцияларыңыз, эквалайзер, оятқыш, кесте, сақталған мәтіндер және белгіленген фотолар. Онда жазбалар да, ЖИ қызметтерінің кілттері де жоқ.</string>
+    <string name="copy_from" formatted="true">%1$s · %2$s нұсқасы</string>
+    <string name="copy_look">Баптаулар мен көрініс, елдер, эквалайзер</string>
+    <string name="copy_favorites" formatted="true">Таңдаулылар: %1$d</string>
+    <string name="copy_stations" formatted="true">Өз станцияларыңыз: %1$d</string>
+    <string name="copy_alarms" formatted="true">Қосулы оятқыштар: %1$d</string>
+    <string name="copy_plans" formatted="true">Кесте бойынша жазбалар: %1$d</string>
+    <string name="copy_texts" formatted="true">Сақталған мәтіндер: %1$d</string>
+    <string name="copy_photos" formatted="true">Белгіленген фотолар: %1$d</string>
+    <string name="copy_replaces">Бұл қазіргі баптауларды алмастырады, қолданба қайта іске қосылады. Мұны кейін болдырмауға болады.</string>
+    <string name="copy_saved">Көшірме сақталды.</string>
+    <string name="copy_not_saved">Болмады: телефон файлды жаза алмады. Ештеңе өзгерген жоқ. Басқа орынды таңдап көріңіз.</string>
+    <string name="copy_not_opened">Файл ашылмады. Ештеңе өзгерген жоқ.</string>
+    <string name="copy_recording">Жазу жүріп жатыр, ал қолданба қайта іске қосылуы керек. Мұны жазу біткен соң жасаңыз.</string>
+    <string name="copy_alien">Бұл осы қолданба баптауларының көшірмесі емес. Ештеңе өзгерген жоқ.</string>
+    <string name="copy_damaged">Файл бүлінген. Ештеңе өзгерген жоқ.</string>
+    <string name="copy_newer">Файл қолданбаның жаңарақ нұсқасынан. Алдымен қолданбаны жаңартыңыз. Ештеңе өзгерген жоқ.</string>
+    <string name="copy_too_big">Файл баптаулар көшірмесі үшін тым үлкен. Ештеңе өзгерген жоқ.</string>
+    <string name="copy_restored">Баптаулар қалпына келтірілді. Оятқыш пен кесте қойылды.</string>
+    <string name="copy_undone">Бұрынғы баптаулар қайтарылды.</string>
+    <string name="copy_failed">Баптауларды қалпына келтіру болмады. Бұрынғылары орнында.</string>
     <string name="fake_update_section">ОЙДАН ШЫҒАРЫЛҒАН ЖАҢАРТУ</string>
     <string name="fake_update_hint">Жаңарту белгісі мен терезесін көрсетеді. Ештеңе орнатылмайды.</string>
     <string name="alarm_title">Оятқыш</string>

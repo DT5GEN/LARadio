@@ -94,6 +94,32 @@
     <string name="update_note_press">Tap to open the app</string>
     <string name="update_done" formatted="true">Updated to %1$s</string>
     <string name="update_done_open">Tap to open the radio</string>
+    <string name="got_it">GOT IT</string>
+    <string name="copy_section">SETTINGS COPY</string>
+    <string name="copy_save">SAVE</string>
+    <string name="copy_restore">RESTORE</string>
+    <string name="copy_undo">UNDO THE RESTORE</string>
+    <string name="copy_hint">One file for a new phone: settings and look, favorites, countries, your own stations, equalizer, alarm, schedule, saved lyrics and liked photos. Recordings are not in it, and neither are the keys of AI services.</string>
+    <string name="copy_from" formatted="true">%1$s · version %2$s</string>
+    <string name="copy_look">Settings and look, countries, equalizer</string>
+    <string name="copy_favorites" formatted="true">Favorites: %1$d</string>
+    <string name="copy_stations" formatted="true">Your own stations: %1$d</string>
+    <string name="copy_alarms" formatted="true">Alarms that are on: %1$d</string>
+    <string name="copy_plans" formatted="true">Scheduled recordings: %1$d</string>
+    <string name="copy_texts" formatted="true">Saved lyrics: %1$d</string>
+    <string name="copy_photos" formatted="true">Liked photos: %1$d</string>
+    <string name="copy_replaces">This will take the place of your present settings, and the app will start anew. You will be able to undo it.</string>
+    <string name="copy_saved">The copy is saved.</string>
+    <string name="copy_not_saved">It did not work: the phone could not write the file. Nothing has changed. Try another place.</string>
+    <string name="copy_not_opened">The file could not be opened. Nothing has changed.</string>
+    <string name="copy_recording">A recording is going on, and the app has to start anew. Do it when the recording is over.</string>
+    <string name="copy_alien">This is not a copy of the settings of this app. Nothing has changed.</string>
+    <string name="copy_damaged">The file is damaged. Nothing has changed.</string>
+    <string name="copy_newer">The file is from a newer version of the app. Update the app first. Nothing has changed.</string>
+    <string name="copy_too_big">The file is too big for a copy of the settings. Nothing has changed.</string>
+    <string name="copy_restored">The settings are restored. The alarm and the schedule are set.</string>
+    <string name="copy_undone">Your previous settings are back.</string>
+    <string name="copy_failed">The settings could not be restored. The previous ones are in place.</string>
     <string name="fake_update_section">MADE-UP UPDATE</string>
     <string name="fake_update_hint">Shows the sign and the window of an update. Nothing can be installed.</string>
     <string name="alarm_title">Alarm</string>

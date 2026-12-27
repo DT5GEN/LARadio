@@ -94,6 +94,32 @@
     <string name="update_note_press">Нажмите, чтобы открыть приложение</string>
     <string name="update_done" formatted="true">Обновлено до %1$s</string>
     <string name="update_done_open">Нажмите, чтобы открыть радио</string>
+    <string name="got_it">ПОНЯТНО</string>
+    <string name="copy_section">КОПИЯ НАСТРОЕК</string>
+    <string name="copy_save">СОХРАНИТЬ</string>
+    <string name="copy_restore">ВОССТАНОВИТЬ</string>
+    <string name="copy_undo">ОТМЕНИТЬ ВОССТАНОВЛЕНИЕ</string>
+    <string name="copy_hint">Один файл для нового телефона: настройки и вид, избранное, страны, свои станции, эквалайзер, будильник, расписание, сохранённые тексты и отмеченные фото. Записей в нём нет, ключей ИИ-сервисов тоже.</string>
+    <string name="copy_from" formatted="true">%1$s · версия %2$s</string>
+    <string name="copy_look">Настройки и вид, страны, эквалайзер</string>
+    <string name="copy_favorites" formatted="true">Избранное: %1$d</string>
+    <string name="copy_stations" formatted="true">Свои станции: %1$d</string>
+    <string name="copy_alarms" formatted="true">Включённые будильники: %1$d</string>
+    <string name="copy_plans" formatted="true">Записи по расписанию: %1$d</string>
+    <string name="copy_texts" formatted="true">Сохранённые тексты: %1$d</string>
+    <string name="copy_photos" formatted="true">Отмеченные фото: %1$d</string>
+    <string name="copy_replaces">Это заменит нынешние настройки, приложение перезапустится. Замену можно будет отменить.</string>
+    <string name="copy_saved">Копия сохранена.</string>
+    <string name="copy_not_saved">Не вышло: телефон не смог записать файл. Ничего не изменилось. Попробуйте другое место.</string>
+    <string name="copy_not_opened">Файл не открылся. Ничего не изменилось.</string>
+    <string name="copy_recording">Идёт запись, а приложению нужно перезапуститься. Сделайте это, когда запись закончится.</string>
+    <string name="copy_alien">Это не копия настроек этого приложения. Ничего не изменилось.</string>
+    <string name="copy_damaged">Файл испорчен. Ничего не изменилось.</string>
+    <string name="copy_newer">Файл из более новой версии приложения. Сначала обновите приложение. Ничего не изменилось.</string>
+    <string name="copy_too_big">Файл слишком большой для копии настроек. Ничего не изменилось.</string>
+    <string name="copy_restored">Настройки восстановлены. Будильник и расписание поставлены.</string>
+    <string name="copy_undone">Прежние настройки вернулись.</string>
+    <string name="copy_failed">Восстановить настройки не вышло. Прежние на месте.</string>
     <string name="fake_update_section">ПОДСТАВНОЕ ОБНОВЛЕНИЕ</string>
     <string name="fake_update_hint">Показывает значок и окно обновления. Установить ничего нельзя.</string>
     <string name="alarm_title">Будильник</string>

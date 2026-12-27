@@ -36,4 +36,7 @@ class RecordingParts(context: Context, http: OkHttpClient, songs: SongParts, sco
     val schedule = ScheduleStore(context)
     /** scheduled recordings running now, for the screens (D-135) */
     val runningShows = RunningShows()
+
+    /** a song or a broadcast is being recorded, or is waited for: the app must not close now */
+    val busy: Boolean get() = recorder.state.value.let { it.recording || it.armed || it.background != null } || runningShows.running.value.isNotEmpty()
 }

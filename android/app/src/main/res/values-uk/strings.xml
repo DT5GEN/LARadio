@@ -94,6 +94,32 @@
     <string name="update_note_press">Натисніть, щоб відкрити застосунок</string>
     <string name="update_done" formatted="true">Оновлено до %1$s</string>
     <string name="update_done_open">Натисніть, щоб відкрити радіо</string>
+    <string name="got_it">ЗРОЗУМІЛО</string>
+    <string name="copy_section">КОПІЯ НАЛАШТУВАНЬ</string>
+    <string name="copy_save">ЗБЕРЕГТИ</string>
+    <string name="copy_restore">ВІДНОВИТИ</string>
+    <string name="copy_undo">СКАСУВАТИ ВІДНОВЛЕННЯ</string>
+    <string name="copy_hint">Один файл для нового телефону: налаштування й вигляд, обране, країни, власні станції, еквалайзер, будильник, розклад, збережені тексти й позначені фото. Записів у ньому немає, ключів ШІ-сервісів теж.</string>
+    <string name="copy_from" formatted="true">%1$s · версія %2$s</string>
+    <string name="copy_look">Налаштування й вигляд, країни, еквалайзер</string>
+    <string name="copy_favorites" formatted="true">Обране: %1$d</string>
+    <string name="copy_stations" formatted="true">Власні станції: %1$d</string>
+    <string name="copy_alarms" formatted="true">Увімкнені будильники: %1$d</string>
+    <string name="copy_plans" formatted="true">Записи за розкладом: %1$d</string>
+    <string name="copy_texts" formatted="true">Збережені тексти: %1$d</string>
+    <string name="copy_photos" formatted="true">Позначені фото: %1$d</string>
+    <string name="copy_replaces">Це замінить теперішні налаштування, програма перезапуститься. Заміну можна буде скасувати.</string>
+    <string name="copy_saved">Копію збережено.</string>
+    <string name="copy_not_saved">Не вийшло: телефон не зміг записати файл. Нічого не змінилося. Спробуйте інше місце.</string>
+    <string name="copy_not_opened">Файл не відкрився. Нічого не змінилося.</string>
+    <string name="copy_recording">Триває запис, а програмі потрібно перезапуститися. Зробіть це, коли запис закінчиться.</string>
+    <string name="copy_alien">Це не копія налаштувань цієї програми. Нічого не змінилося.</string>
+    <string name="copy_damaged">Файл пошкоджено. Нічого не змінилося.</string>
+    <string name="copy_newer">Файл із новішої версії програми. Спершу оновіть програму. Нічого не змінилося.</string>
+    <string name="copy_too_big">Файл завеликий для копії налаштувань. Нічого не змінилося.</string>
+    <string name="copy_restored">Налаштування відновлено. Будильник і розклад поставлено.</string>
+    <string name="copy_undone">Попередні налаштування повернулися.</string>
+    <string name="copy_failed">Відновити налаштування не вийшло. Попередні на місці.</string>
     <string name="fake_update_section">ВИГАДАНЕ ОНОВЛЕННЯ</string>
     <string name="fake_update_hint">Показує значок і вікно оновлення. Встановити нічого не можна.</string>
     <string name="alarm_title">Будильник</string>

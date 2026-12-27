@@ -3,6 +3,7 @@ package app.smradio.schedule
 import android.content.Context
 import android.util.Log
 import app.smradio.debug.DebugLog
+import app.smradio.io.writeTextAtomically
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.builtins.ListSerializer
@@ -67,6 +68,15 @@ class ScheduleStore(private val context: Context) : PlanStore {
         val plan = _items.value.find { it.id == id }?.copy(enabled = enabled) ?: return
         save(_items.value.map { if (it.id == id) plan else it })
         if (enabled) Scheduler.arm(context, plan) else Scheduler.cancel(context, id)
+    }
+
+    /** Another schedule instead of this one (the settings of a copy); [armAll] sets it. */
+    @Synchronized
+    fun replace(plans: List<RecPlan>) {
+        _items.value.forEach { Scheduler.cancel(context, it.id) }
+        file.writeTextAtomically(json.encodeToString(serializer, plans))
+        _items.value = plans
+        DebugLog.i("Schedule", "расписание из копии: ${plans.size}")
     }
 
     /** App start / device boot: restore alarms; forget one-time plans that are already over. */

@@ -3,16 +3,22 @@ package app.smradio.data
 import app.smradio.text.Language
 import android.content.Context
 import androidx.annotation.VisibleForTesting
+import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.floatPreferencesKey
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import app.smradio.copy.CopyKey
+import app.smradio.copy.SettingsCopy
 import app.smradio.playback.LastStation
 import app.smradio.playback.dsp.EQ_BANDS
 import app.smradio.playback.dsp.EqState
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 private val Context.settingsStore by preferencesDataStore(name = "settings")
@@ -147,7 +153,29 @@ class Prefs(private val context: Context) : CountrySelection, ListenerPrefs {
         context.settingsStore.edit { it[lastSourceKey] = SOURCE_RADIO }
     }
 
+    /** The values of [keys] as they are kept, for the copy of the settings. */
+    suspend fun kept(keys: List<CopyKey<*>>): Map<String, Any> {
+        val all = context.settingsStore.data.first().asMap().mapKeys { it.key.name }
+        return keys.mapNotNull { k -> all[k.name]?.let { k.id to it } }.toMap() + (TABS to selectedRegions.first().joinToString(","))
+    }
+
+    /** [keys] become what [copy] says; what it does not say goes back to what the app begins with. */
+    suspend fun put(keys: List<CopyKey<*>>, copy: SettingsCopy) {
+        context.settingsStore.edit { prefs ->
+            for (k in keys) when (k) {
+                is CopyKey.Text -> prefs.put(stringPreferencesKey(k.name), copy[k] as String?)
+                is CopyKey.Flag -> prefs.put(booleanPreferencesKey(k.name), copy[k] as Boolean?)
+                is CopyKey.Whole -> prefs.put(intPreferencesKey(k.name), copy[k] as Int?)
+                is CopyKey.Part -> prefs.put(floatPreferencesKey(k.name), copy[k] as Float?)
+                is CopyKey.Words -> @Suppress("UNCHECKED_CAST") prefs.put(stringSetPreferencesKey(k.name), copy[k] as Set<String>?)
+            }
+        }
+    }
+
+    private fun <T : Any> MutablePreferences.put(key: Preferences.Key<T>, value: T?) { if (value == null) remove(key) else set(key, value) }
+
     private companion object {
+        const val TABS = "settings.selected_regions"
         const val SOURCE_RECORDING = "rec"
         const val SOURCE_RADIO = "radio"
     }

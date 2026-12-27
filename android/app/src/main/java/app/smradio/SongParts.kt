@@ -39,7 +39,7 @@ class SongParts(context: Context, network: NetworkParts) {
     val lyricsSearch: LyricsSearch = lrclib
     val translator: Translator by lazy { MlKitTranslator() }
     /** starred lyrics: in files, not cache (the system may clear the cache) */
-    val savedLyrics: SavedLyricsLibrary = FileSavedLyricsLibrary(File(context.filesDir, "saved-lyrics.json"), { DebugLog.i("Lyrics", it) })
+    val savedLyrics: SavedLyricsLibrary = FileSavedLyricsLibrary(File(context.filesDir, SAVED_LYRICS), { DebugLog.i("Lyrics", it) })
     /** the text of the song that plays: the saved one first, then the database */
     val lyrics: LyricsRepository = SavedFirstLyrics(savedLyrics, lrclib)
 
@@ -80,5 +80,9 @@ class SongParts(context: Context, network: NetworkParts) {
         val song = TrackName.parse(title) ?: return
         val result = try { lyricsQuickSave.saveText(song) } catch (_: Throwable) { null }
         DebugLog.i("Lyrics", "текст песни, записанной снова: ${result ?: "ошибка"} · ${song.artist} — ${song.title}")
+    }
+
+    companion object {
+        const val SAVED_LYRICS = "saved-lyrics.json"
     }
 }

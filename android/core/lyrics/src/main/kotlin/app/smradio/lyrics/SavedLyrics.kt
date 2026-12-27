@@ -128,6 +128,9 @@ class FileSavedLyricsLibrary(
 
     @Synchronized override fun keepRecorded(texts: List<SavedLyrics>) = write(SavedLyrics.withRecorded(_items.value, texts))
 
+    /** The texts the listener has starred become [own]; those of the recordings on this phone stay. */
+    @Synchronized fun replaceOwn(own: List<SavedLyrics>) = write(SavedLyrics.withRecorded(own.map { it.copy(auto = false) }, _items.value.filter { it.auto }), byHand = true)
+
     @Synchronized override fun dropRecorded(keys: Set<String>) = write(_items.value.filter { !it.auto || it.key !in keys })
 
     private fun write(list: List<SavedLyrics>, byHand: Boolean = false) {
