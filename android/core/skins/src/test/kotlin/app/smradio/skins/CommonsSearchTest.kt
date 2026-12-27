@@ -46,8 +46,9 @@ class CommonsSearchTest {
         assertEquals(0, parse(page("Castle.jpg", categories = "Soviet monuments in Ukraine")).size)
     }
 
-    @Test fun `the inside of a church and small beasts are no view`() {
-        for (c in listOf("Altars in Alsace", "Organs in Bavaria", "Reliefs in Colmar", "Ducks in Cumbria", "Sheep in Normandy")) {
+    @Test fun `the inside of a church, small beasts, flags, sport and bunkers are no view`() {
+        for (c in listOf("Altars in Alsace", "Organs in Bavaria", "Reliefs in Colmar", "Ducks in Cumbria", "Sheep in Normandy", "Flags in Poland",
+            "Footballers of Salzburg", "Beer brands", "Satellite pictures of Asia", "Bunkers in Slovenia", "Wasps", "Frogs of Sweden")) {
             assertEquals(c, 0, parse(page("A.jpg", categories = c)).size)
         }
         assertEquals(1, parse(page("Organ Pipes National Park.jpg", categories = "Views of Namibia")).size)
