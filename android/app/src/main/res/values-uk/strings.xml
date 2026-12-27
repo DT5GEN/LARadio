@@ -167,10 +167,10 @@
     <string name="hearts_theme">У КОЛІР ІНТЕРФЕЙСУ</string>
     <string name="segments_section">СТИЛЬ ЦИФР</string>
     <string name="segments_off">ВИМК</string>
-    <string name="segments_green">ЗЕЛЕНІ</string>
-    <string name="segments_amber">БУРШТИНОВІ</string>
-    <string name="segments_blue">СИНІ</string>
-    <string name="segments_red">ЧЕРВОНІ</string>
+    <string name="segments_green">ЗЕЛЕНИЙ</string>
+    <string name="segments_amber">БУРШТИНОВИЙ</string>
+    <string name="segments_blue">СИНІЙ</string>
+    <string name="segments_red">ЧЕРВОНИЙ</string>
     <string name="segments_hint">Частоти станцій, годинник, буфер і таймер сну сегментними цифрами з підсвіткою знизу.</string>
     <string name="settings_group_sound">РАДІО І ЗВУК</string>
     <string name="settings_group_stations">КРАЇНИ І СТАНЦІЇ</string>
