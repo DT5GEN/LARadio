@@ -132,6 +132,29 @@ class UpdaterTest {
         assertNull("installed since", updater().state.value.info)
     }
 
+    @Test fun `after the update what is new is told once`() = runTest {
+        store.known = json(code = 829)
+        val u = updater()
+        assertEquals(829L, u.state.value.fresh?.versionCode)
+        assertNull("it is not offered", u.state.value.info)
+        // a look at the page, which has the same version, does not take it away
+        net.info = json(code = 829)
+        u.lookNow(); advanceUntilIdle()
+        assertEquals(829L, updater().state.value.fresh?.versionCode)
+        u.read()
+        assertNull(u.state.value.fresh)
+        assertNull(updater().state.value.fresh)
+    }
+
+    @Test fun `a newer one that is known is not lost by reading what is new`() = runTest {
+        store.known = json(code = 829)
+        val u = updater()
+        net.info = json()
+        u.lookNow(); advanceUntilIdle()
+        u.read()
+        assertEquals(900L, updater().state.value.info?.versionCode)
+    }
+
     @Test fun `once a day, and never when switched off`() = runTest {
         val u = updater()
         u.lookIfDue(); advanceUntilIdle()

@@ -34,8 +34,8 @@ class UpdateWindowTest {
     private val info = UpdateInfo.parse("""{"version":"0.8.0","versionCode":900,"files":{"usual":$file,"oldPhones":$file},"news":{"en":["New"],"ru":["Новое радио"]}}""")
     private var ui by mutableStateOf(UpdateState(info, open = true))
 
-    private fun show(metered: Boolean = false, plays: Boolean = false) = compose.setContent {
-        UpdateWindow(ui, UpdateFacts("0.7.0", 63964377, "ru", metered, plays), UpdateActions({ events += "go" }, { events += "later" }, { events += "cancel" }, { events += "allow" }, { events += "close" }))
+    private fun show(metered: Boolean = false, plays: Boolean = false, notes: Boolean = true) = compose.setContent {
+        UpdateWindow(ui, UpdateFacts("0.7.0", 63964377, "ru", metered, plays, notes), UpdateActions({ events += "go" }, { events += "later" }, { events += "cancel" }, { events += "allow" }, { events += "close" }, { events += "notes" }))
     }
     private fun seen(text: String) = compose.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty()
     private fun press(text: String) = compose.onNodeWithText(text).performScrollTo().performClick()
@@ -52,6 +52,29 @@ class UpdateWindowTest {
         show(metered = true, plays = true)
         assertTrue(seen("скачается 61 МБ"))
         assertTrue(seen("музыка прервётся"))
+    }
+
+    @Test fun `before the press it is told that the app closes and comes back`() {
+        show()
+        for (stage in listOf(UpdateStage.OFFER, UpdateStage.READY)) {
+            ui = ui.copy(stage = stage)
+            assertTrue("$stage", seen("закроется и вернётся через несколько секунд"))
+            assertFalse(seen("РАЗРЕШИТЬ УВЕДОМЛЕНИЯ"))
+        }
+    }
+
+    @Test fun `forbidden notifications are named, and do not stand in the way`() {
+        show(notes = false)
+        assertTrue(seen("Уведомления запрещены"))
+        press("РАЗРЕШИТЬ УВЕДОМЛЕНИЯ"); press("ОБНОВИТЬ")
+        assertEquals(listOf("notes", "go"), events)
+    }
+
+    @Test fun `after it - what is new, once`() {
+        compose.setContent { UpdatedWindow(info!!, "ru") { events += "read" } }
+        assertTrue(seen("Обновлено до 0.8.0") && seen("Новое радио"))
+        compose.onNodeWithText("ПОНЯТНО").performClick()
+        assertEquals(listOf("read"), events)
     }
 
     @Test fun `every step`() {
