@@ -10,7 +10,9 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -26,6 +28,8 @@ import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.onLongClick
@@ -34,7 +38,9 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.offset
 import androidx.compose.ui.unit.sp
 import app.smradio.R
 import app.smradio.data.DEFAULT_GENRES
@@ -47,20 +53,43 @@ import app.smradio.text.asString
 import app.smradio.text.countryName
 import app.smradio.text.genreName
 
-/** A station held long, by its id: its window opens. Null: nothing opens here (the car). */
+/** A station held long, by its id: its window opens. Null: nothing opens here. */
 internal val LocalStationHold = staticCompositionLocalOf<((String) -> Unit)?> { null }
 
-/** Holding the name of the playing station does what holding its row does. */
-internal fun Modifier.holdStation(id: String?): Modifier = composed {
+/** What is held in the player: the station that sounds, not a recording of the listener's own. */
+internal val PlayerUi.heldId: String? get() = stationId.takeIf { !fromRecording }
+
+/**
+ * Holding the block of the playing station does what holding its row does. [above], [below]: free room around it that is
+ * held too and moves nothing, so a thin line is still as high as a finger (D-232).
+ */
+internal fun Modifier.holdStation(id: String?, above: Dp = 0.dp, below: Dp = 0.dp): Modifier = composed {
     val hold = LocalStationHold.current
     if (hold == null || id == null) return@composed Modifier
     val now by rememberUpdatedState(hold)
     val haptic = LocalHapticFeedback.current
-    val label = stringResource(R.string.station_hold)
     Modifier
-        .semantics { onLongClick(label) { now(id); true } }
+        .layout { measurable, limits ->
+            val over = above.roundToPx()
+            val more = over + below.roundToPx()
+            val block = measurable.measure(limits.offset(vertical = more))
+            layout(block.width, block.height - more) { block.place(0, -over) }
+        }
         .pointerInput(id) { detectTapGestures(onLongPress = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); now(id) }) }
+        .padding(top = above, bottom = below)
 }
+
+/** The same for a screen reader, at the name itself: the block around it has no words of its own. */
+internal fun Modifier.holdName(id: String?): Modifier = composed {
+    val hold = LocalStationHold.current
+    if (hold == null || id == null) return@composed Modifier
+    val label = stringResource(R.string.station_hold)
+    Modifier.semantics(mergeDescendants = true) { onLongClick(label) { hold(id); true } }
+}
+
+/** The room under a line at the bottom of the screen, where the system draws its own bar. */
+@Composable
+internal fun roomBelow(): Dp = with(LocalDensity.current) { WindowInsets.navigationBars.getBottom(this).toDp() }
 
 /** What can be done with a station besides playing it: to share it and to make it a favourite. */
 @Composable

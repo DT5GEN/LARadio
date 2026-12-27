@@ -145,6 +145,7 @@ internal fun AppRoot(
             onFavorite = { vm.toggleFavorite(station.id) }, onClose = { heldStation = null },
         )
     }
+    val holdStation: (String) -> Unit = { id -> DebugLog.i("UI", "удержание станции $id"); heldStation = id }
     val settings by settingsVm.settings.collectAsState()
     val context = LocalContext.current
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
@@ -217,6 +218,8 @@ internal fun AppRoot(
     }
     val songPlaying: () -> Boolean = { NowPlaying.playing(playingRec, vm.recPlay.value, vm.ui.value) }
     if (frame == Frame.CAR) {
+        // a recording of the listener's own: the car shows the station behind it, and nothing opens
+        CompositionLocalProvider(LocalStationHold provides holdStation.takeIf { playingRec == null }) {
         CarScreen(
             lyrics = carLyrics(m, playingRec, songPosition, songPlaying),
             catalog = region.catalog, favorites = favorites, ui = ui,
@@ -230,6 +233,7 @@ internal fun AppRoot(
             // landscape: big, under ▶, as on the landscape home screen
             weather = weatherOf(if (landscape) WeatherSize.FAR else WeatherSize.CAR),
         )
+        }
         return
     }
 
@@ -292,7 +296,7 @@ internal fun AppRoot(
         if (Destination.Lyrics !in nav.entries) lyricsVm.load(songNow())
         navVm.toggle(Destination.Lyrics)
     })
-    CompositionLocalProvider(LocalStationHold provides { id -> DebugLog.i("UI", "удержание станции $id"); heldStation = id }) {
+    CompositionLocalProvider(LocalStationHold provides holdStation) {
     if (landscape) {
         LandscapeFrame(
             m = m, ui = shownUi, controls = controls, canBack = nav.canGoBack, lyrics = lyricsButton, onCar = openCar,

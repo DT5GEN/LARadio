@@ -104,7 +104,7 @@ internal fun LandscapeShell(
         }
         OfferLine(ui.offer, onOffer, Modifier.background(Panel).padding(horizontal = 12.dp, vertical = 4.dp))
         if (ui.stationId != null) {
-            Row(Modifier.fillMaxWidth().background(Panel).padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().holdStation(ui.heldId, below = roomBelow()).background(Panel).padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
                 // the same 3 : 1 as above, so the weather stands right under ▶
                 Row(Modifier.weight(3f).padding(start = 12.dp, end = LIST_SIDE), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(8.dp).clip(CircleShape).background(lampColor(ui)))
@@ -112,7 +112,7 @@ internal fun LandscapeShell(
                     val lines = rememberMarqueeSequence(2)
                     NameAndSong(
                         Modifier.weight(1f),
-                        name = { MarqueeText(ui.stationName ?: "", modifier = Modifier.holdStation(ui.stationId.takeIf { !ui.fromRecording }), color = TextMain, fontWeight = FontWeight.Bold, fontSize = 14.sp, sequence = lines, slot = 0) },
+                        name = { MarqueeText(ui.stationName ?: "", modifier = Modifier.holdName(ui.heldId), color = TextMain, fontWeight = FontWeight.Bold, fontSize = 14.sp, sequence = lines, slot = 0) },
                         tags = {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 LiveTag(ui)

@@ -153,13 +153,13 @@ fun CarScreen(
                 }
             }
             OfferLine(ui.offer, onOffer, Modifier.background(Panel).padding(horizontal = 14.dp, vertical = 6.dp), big = true)
-            Row(Modifier.fillMaxWidth().background(Panel).padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().holdStation(ui.heldId, below = roomBelow()).background(Panel).padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 // the same 2 : 1 as above, so the weather stands right under ▶
                 Row(Modifier.weight(2f).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                     val lines = rememberMarqueeSequence(if (ui.stationId != null) 2 else 1)
                     NameAndSong(
                         Modifier.weight(1f),
-                        name = { MarqueeText(ui.stationName ?: stringResource(R.string.car_pick_station), color = TextMain, fontSize = 16.sp, fontWeight = FontWeight.Bold, sequence = lines, slot = 0) },
+                        name = { MarqueeText(ui.stationName ?: stringResource(R.string.car_pick_station), modifier = Modifier.holdName(ui.heldId), color = TextMain, fontSize = 16.sp, fontWeight = FontWeight.Bold, sequence = lines, slot = 0) },
                     ) {
                         if (ui.stationId != null) MarqueeText(
                             "   $sub", color = if (ui.failed || rec.recording) ErrorRed else Lit, fontFamily = FontFamily.Monospace, fontSize = 13.sp, sequence = lines, slot = 1,
@@ -188,11 +188,12 @@ fun CarScreen(
             OfferLine(ui.offer, onOffer, Modifier.padding(bottom = 10.dp), big = true)
             if (ui.stationId != null) {
                 val lines = rememberMarqueeSequence(2)
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                // the room above and below is that of the panel
+                Row(Modifier.holdStation(ui.heldId, above = 8.dp, below = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         MarqueeText(
                             ui.stationName ?: "", color = TextMain, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold,
-                            modifier = Modifier.fillMaxWidth(), sequence = lines, slot = 0,
+                            modifier = Modifier.fillMaxWidth().holdName(ui.heldId), sequence = lines, slot = 0,
                         )
                         MarqueeText(
                             sub ?: "", color = if (ui.failed || rec.recording) ErrorRed else Lit, fontFamily = FontFamily.Monospace, fontSize = 15.sp,
