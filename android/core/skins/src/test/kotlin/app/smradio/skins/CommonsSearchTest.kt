@@ -41,6 +41,13 @@ class CommonsSearchTest {
         assertEquals(0, parse(page("Valley.jpg", categories = "Monuments in Utah")).size)
     }
 
+    @Test fun `the inside of a church and small beasts are no view`() {
+        for (c in listOf("Altars in Alsace", "Organs in Bavaria", "Reliefs in Colmar", "Ducks in Cumbria", "Sheep in Normandy")) {
+            assertEquals(c, 0, parse(page("A.jpg", categories = c)).size)
+        }
+        assertEquals(1, parse(page("Organ Pipes National Park.jpg", categories = "Views of Namibia")).size)
+    }
+
     @Test fun `a photo carries the place, the author and the license`() {
         val p = parse(page("Pier at noon.jpg")).single()
         assertEquals("Pier at noon.jpg", p.title)
