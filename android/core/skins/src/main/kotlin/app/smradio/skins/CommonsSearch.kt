@@ -70,6 +70,7 @@ object PhotoFilter {
             "pollution|toilets?|weapons?|guns?|construction|abandoned",
         // close-ups and insides
         "interiors?|inside|altars?|altarpieces?|(pipe )?organs?(?! pipes)|(bas-)?reliefs?|ducks?|sheep|" +
+            "frogs?|amphibians?|bees?|wasps?|flags?|football\\w*|soccer|satellites?|beers?|bunkers?|artillery|cannons?|submarines?|" +
             "rooms?|equipment|telescopes?|fresnel|visitor cent(er|re)s?|schools?|restaurants?|food|parking|" +
             "entrances?|trains?|locomotives?|buses|metro|helicopters?|automobiles?|cars?|trucks?|jeeps?|bicycles?|cruiser|" +
             "insects?|birds?|pelicans?|(sea)?gulls?|animals?|mammals?|reptiles?|lizards?|snakes?|fish|spiders?|dogs?|cats?|cougars?|puma|" +
