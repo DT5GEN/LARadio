@@ -87,6 +87,16 @@ class CommonsSearchTest {
         ).isEmpty(),
     )
 
+    @Test fun `birds and beasts are known by their Latin names too`() {
+        assertTrue(
+            parse(
+                page("a.jpg", categories = "Larus fuscus barabensis|Burabay Lake"), page("b.jpg", categories = "Burabay Lake|Laridae of Kazakhstan"),
+                page("c.jpg", categories = "Burabay National Park|Cervidae looking at viewer"),
+            ).isEmpty(),
+        )
+        assertEquals(1, parse(page("Lake.jpg", categories = "Burabay Lake|Pinaceae in Kazakhstan")).size)
+    }
+
     @Test fun `service categories of Commons do not count against a photo`() = assertEquals(
         1,
         parse(page("Pier.jpg", categories = "Photographs by Ann|Files with coordinates missing SDC location of creation|Self-published work|Images from Wiki Loves Monuments 2018|Taken with Canon")).size,

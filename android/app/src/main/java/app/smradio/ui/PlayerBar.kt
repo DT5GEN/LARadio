@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -131,13 +132,15 @@ internal fun MiniPlayer(
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
+            // not higher than ▶ beside it, so the row stays as it is
+            Row(Modifier.weight(1f).heightIn(min = 48.dp).holdStation(ui.heldId), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(10.dp).clip(CircleShape).background(lampColor(ui)))
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     MarqueeText(
                         ui.stationName ?: "", color = TextMain, fontWeight = FontWeight.Bold, fontSize = 16.sp,
-                        modifier = Modifier.weight(1f, fill = false).holdStation(ui.stationId.takeIf { !ui.fromRecording }), sequence = lines, slot = 0,
+                        modifier = Modifier.weight(1f, fill = false).holdName(ui.heldId), sequence = lines, slot = 0,
                     )
                     LiveTag(ui)
                 }
@@ -158,6 +161,7 @@ internal fun MiniPlayer(
                     fontSize = 12.sp, fontFamily = FontFamily.Monospace,
                     modifier = Modifier.fillMaxWidth(), sequence = lines, slot = 1,
                 )
+            }
             }
             PlayerButton(PlayerIcon.PREVIOUS, onPrev)
             PlayButton(ui, onToggle, onGoLive, onPowerOff, held)
