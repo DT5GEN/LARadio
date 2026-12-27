@@ -36,6 +36,11 @@ class CommonsSearchTest {
         assertFalse("deepcat:" in URLDecoder.decode(CommonsSearch.requestUrl(place, 400), "UTF-8"))
     }
 
+    @Test fun `Monument Valley is a valley, a monument is still left out`() {
+        assertEquals(1, parse(page("Monument Valley 01.jpg", categories = "Monument Valley")).size)
+        assertEquals(0, parse(page("Valley.jpg", categories = "Monuments in Utah")).size)
+    }
+
     @Test fun `a photo carries the place, the author and the license`() {
         val p = parse(page("Pier at noon.jpg")).single()
         assertEquals("Pier at noon.jpg", p.title)
