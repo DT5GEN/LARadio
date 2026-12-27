@@ -26,6 +26,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -78,6 +79,9 @@ internal data class PhoneState(
 /** null: asked from the phone. */
 internal val LocalPhoneState = compositionLocalOf<PhoneState?> { null }
 
+/** What time the clock shows, in ms: a picture of it differs from minute to minute, so a test chooses its own. */
+internal val LocalNow = staticCompositionLocalOf<() -> Long> { System::currentTimeMillis }
+
 /** The cells of the battery sign. */
 internal object BatteryCells {
     const val STEP_MS = 600L
@@ -105,13 +109,14 @@ internal class ClockAndBattery(val time: String, val phone: PhoneState, private 
 @Composable
 internal fun clockAndBattery(): ClockAndBattery {
     val phone = phoneState()
-    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    val time = LocalNow.current
+    var now by remember { mutableLongStateOf(time()) }
     val step = remember { mutableIntStateOf(0) }
     val onScreen = LocalOnScreen.current
     LaunchedEffect(Unit) {
         while (true) {
             onScreen.awaitOnScreen()
-            now = System.currentTimeMillis()
+            now = time()
             delay(15_000)
         }
     }
@@ -124,8 +129,8 @@ internal fun clockAndBattery(): ClockAndBattery {
             step.intValue++
         }
     }
-    val time = SimpleDateFormat("HH:mm", LocalLocale.current.platformLocale).format(Date(now))
-    return ClockAndBattery(time, phone) { if (moves) step.intValue else null }
+    val shown = SimpleDateFormat("HH:mm", LocalLocale.current.platformLocale).format(Date(now))
+    return ClockAndBattery(shown, phone) { if (moves) step.intValue else null }
 }
 
 /** Kept up to date by the events of the phone while the app is on screen. */

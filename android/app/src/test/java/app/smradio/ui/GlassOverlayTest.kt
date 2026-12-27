@@ -29,6 +29,7 @@ import app.smradio.weather.BreathListener
 import app.smradio.weather.FrostStyle
 import app.smradio.weather.Glass
 import app.smradio.weather.Mist
+import java.util.Random
 import kotlin.math.pow
 import kotlinx.coroutines.delay
 import org.junit.Assert.assertEquals
@@ -50,6 +51,8 @@ import org.robolectric.annotation.GraphicsMode
 class GlassOverlayTest {
     @get:Rule val compose = createAndroidComposeRule<androidx.activity.ComponentActivity>()
     private var clicks = 0
+    /** the drops of a mist come where chance puts them, and one in the middle is what [light] would measure */
+    private val keeper = GlassKeeper { Random(1) }
     private var breath: BreathListener? = null
 
     private fun show(glass: Glass, screen: Color = Color.Black, optics: MistOptics = MistOptics.MATRIX) {
@@ -60,7 +63,7 @@ class GlassOverlayTest {
                 Box(Modifier.fillMaxSize().behindGlass(behind).background(screen)) {
                     Box(Modifier.align(Alignment.Center).size(120.dp).testTag("button").clickable { clicks++ })
                 }
-                GlassOverlay(glass, FrostStyle.AUTO, wiping = breath != null, breathListener = breath, behind = behind)
+                GlassOverlay(glass, FrostStyle.AUTO, wiping = breath != null, breathListener = breath, behind = behind, keeper = keeper)
             }
         }
         // the pictures are worked out on another thread; the mist comes slowly
@@ -101,7 +104,7 @@ class GlassOverlayTest {
         compose.setContent {
             Box(Modifier.fillMaxSize().testTag("all")) {
                 Box(Modifier.fillMaxSize().behindGlass(behind).background(Color(0xFF004000)))
-                WeatherGlass(ui, onWipeDone = {}, breathListener = null, behind = behind)
+                WeatherGlass(ui, onWipeDone = {}, breathListener = null, behind = behind, keeper = keeper)
             }
         }
         fun wait() = repeat(12) { run(500); light() }
@@ -125,7 +128,7 @@ class GlassOverlayTest {
         compose.setContent {
             Box(Modifier.fillMaxSize().testTag("all")) {
                 Box(Modifier.fillMaxSize().behindGlass(behind).background(Color.Black).testTag("under").clickable { clicks++ })
-                WeatherGlass(ui, onWipeDone = {}, breathListener = null, behind = behind)
+                WeatherGlass(ui, onWipeDone = {}, breathListener = null, behind = behind, keeper = keeper)
             }
         }
         repeat(20) { run(500); Thread.sleep(20) }
@@ -171,7 +174,7 @@ class GlassOverlayTest {
                     // moved as a list moves its rows: the row itself is not drawn anew
                     Box(Modifier.graphicsLayer { translationY = if (top) -200f else 0f }.align(Alignment.Center).size(160.dp, 40.dp).background(Color(0xFF00FF00)))
                 }
-                GlassOverlay(Glass(0f, 0.8f), FrostStyle.AUTO, behind = behind)
+                GlassOverlay(Glass(0f, 0.8f), FrostStyle.AUTO, behind = behind, keeper = keeper)
             }
         }
         /** one frame; the green beside the button and where the button may go: only the mist shines there */

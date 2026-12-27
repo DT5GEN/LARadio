@@ -47,13 +47,14 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import java.util.Random
 import kotlin.math.abs
 
 /**
  * Keeps the water on the glass while the phone is turned: the screen is made anew then, the water stays where it was.
  * A window of another size (two windows, a folding phone) gets a new glass.
  */
-class GlassKeeper {
+class GlassKeeper(/** where the drops come and how big: a test wants the same ones every time */ private val random: () -> Random = ::Random) {
     private var live: LiveGlass? = null
     private var ice: GlassWipe? = null
     private var iceTurn: GlassTurn? = null
@@ -61,7 +62,7 @@ class GlassKeeper {
     internal fun liveOf(turn: GlassTurn): LiveGlass {
         val old = live
         if (old != null && same(old.turn, turn)) return old.also { it.turn = turn }
-        return LiveGlass(turn).also { live = it }
+        return LiveGlass(turn, random()).also { live = it }
     }
 
     /** the scraped ice, turned with the screen */
@@ -78,11 +79,11 @@ class GlassKeeper {
 }
 
 /** What lives on the weather glass while the app is used: marks of the finger ([GlassTouch]) and drops ([LiveDrops]). */
-internal class LiveGlass(turn: GlassTurn) {
+internal class LiveGlass(turn: GlassTurn, random: Random = Random()) {
     /** how the screen is turned over the glass now; the water knows nothing of it */
     var turn by mutableStateOf(turn)
     val touch = GlassTouch(turn.w, turn.h)
-    val drops = LiveDrops(turn.w, turn.h)
+    val drops = LiveDrops(turn.w, turn.h, random)
 
     /** wakes the loop of frames before its slow step: a finger, a phone tilted so that something runs */
     val wake = Channel<Unit>(Channel.CONFLATED)
@@ -186,40 +187,43 @@ internal fun LiveGlassFrames(live: LiveGlass, shown: Boolean, frost: Float, fog:
         var touches = live.touch.touches
         var runs = live.drops.runs
         var flakes = live.drops.melted
-        while (true) {
-            if (!onScreen.value) { sensor.stop(); onScreen.awaitOnScreen(); last = withFrameMillis { it } }
-            live.drops.fall = if (animated) fallNow else Fall.NONE
-            // no water, no sensor
-            if (animated && !live.drops.empty && sensor.works) sensor.start(live::tilted)
-            else { sensor.stop(); live.downTheScreen() }
-            live.frost = frostNow
-            live.fog = fog.value
-            if (live.finger || live.drops.moving) delay(FRAME_MS)
-            else withTimeoutOrNull(if (live.drops.busy) LiveDrops.BUSY_MS else LiveDrops.SLOW_MS) { live.wake.receive() }
-            val now = withFrameMillis { it }
-            val dt = now - last
-            last = now
-            val marks = live.touch.frame(dt, live.frost, live.fog) || live.marksChanged
-            if (marks) {
-                live.marksChanged = false
-                live.mask = live.touch.marks.takeIf { !it.isUntouched() }?.let(::maskOf)
-            }
-            live.drops.fog = if (animated) live.fog else 0f
-            val ran = live.drops.moving
-            val stepped = live.drops.step(dt)
-            val runs1 = ran || live.drops.moving
-            if (runs1) live.runTick++
-            live.wet = !live.drops.empty
-            // beads and drops taken on the way may show a moment later than the drop that runs
-            if (marks || stepped && (!live.drops.moving || now - stillAt >= STILL_MS)) { live.stillTick++; stillAt = now; live.forgetOldPaths() }
-            if (runs1 || marks || stepped) frames++
-            if (now - minute >= 60_000) {
-                if (live.touch.touches > touches || live.drops.runs > runs || live.drops.melted > flakes) {
-                    DebugLog.i("Glass", "за минуту: касаний ${live.touch.touches - touches}, скатилось капель ${live.drops.runs - runs}, растаяло снежинок ${live.drops.melted - flakes}, капель ${live.drops.drops.size}, кадров $frames")
+        // a step may come after the one above has stopped the sensor and before this loop is told to end: the last word is here
+        try {
+            while (true) {
+                if (!onScreen.value) { sensor.stop(); onScreen.awaitOnScreen(); last = withFrameMillis { it } }
+                live.drops.fall = if (animated) fallNow else Fall.NONE
+                // no water, no sensor
+                if (animated && !live.drops.empty && sensor.works) sensor.start(live::tilted)
+                else { sensor.stop(); live.downTheScreen() }
+                live.frost = frostNow
+                live.fog = fog.value
+                if (live.finger || live.drops.moving) delay(FRAME_MS)
+                else withTimeoutOrNull(if (live.drops.busy) LiveDrops.BUSY_MS else LiveDrops.SLOW_MS) { live.wake.receive() }
+                val now = withFrameMillis { it }
+                val dt = now - last
+                last = now
+                val marks = live.touch.frame(dt, live.frost, live.fog) || live.marksChanged
+                if (marks) {
+                    live.marksChanged = false
+                    live.mask = live.touch.marks.takeIf { !it.isUntouched() }?.let(::maskOf)
                 }
-                minute = now; frames = 0; touches = live.touch.touches; runs = live.drops.runs; flakes = live.drops.melted
+                live.drops.fog = if (animated) live.fog else 0f
+                val ran = live.drops.moving
+                val stepped = live.drops.step(dt)
+                val runs1 = ran || live.drops.moving
+                if (runs1) live.runTick++
+                live.wet = !live.drops.empty
+                // beads and drops taken on the way may show a moment later than the drop that runs
+                if (marks || stepped && (!live.drops.moving || now - stillAt >= STILL_MS)) { live.stillTick++; stillAt = now; live.forgetOldPaths() }
+                if (runs1 || marks || stepped) frames++
+                if (now - minute >= 60_000) {
+                    if (live.touch.touches > touches || live.drops.runs > runs || live.drops.melted > flakes) {
+                        DebugLog.i("Glass", "за минуту: касаний ${live.touch.touches - touches}, скатилось капель ${live.drops.runs - runs}, растаяло снежинок ${live.drops.melted - flakes}, капель ${live.drops.drops.size}, кадров $frames")
+                    }
+                    minute = now; frames = 0; touches = live.touch.touches; runs = live.drops.runs; flakes = live.drops.melted
+                }
             }
-        }
+        } finally { sensor.stop() }
     }
 }
 
