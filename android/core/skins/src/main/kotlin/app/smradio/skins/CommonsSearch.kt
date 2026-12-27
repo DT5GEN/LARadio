@@ -69,7 +69,8 @@ object PhotoFilter {
         "police|homeless\\w*|crimes?|fires?|wildfires?|burn\\w*|damage\\w*|accidents?|crash\\w*|wrecks?|demoli\\w*|ruins|trash|litter|" +
             "pollution|toilets?|weapons?|guns?|construction|abandoned",
         // close-ups and insides
-        "interiors?|inside|rooms?|equipment|telescopes?|fresnel|visitor cent(er|re)s?|schools?|restaurants?|food|parking|" +
+        "interiors?|inside|altars?|altarpieces?|(pipe )?organs?(?! pipes)|(bas-)?reliefs?|ducks?|sheep|" +
+            "rooms?|equipment|telescopes?|fresnel|visitor cent(er|re)s?|schools?|restaurants?|food|parking|" +
             "entrances?|trains?|locomotives?|buses|metro|helicopters?|automobiles?|cars?|trucks?|jeeps?|bicycles?|cruiser|" +
             "insects?|birds?|pelicans?|(sea)?gulls?|animals?|mammals?|reptiles?|lizards?|snakes?|fish|spiders?|dogs?|cats?|cougars?|puma|" +
             "fungi|herbarium|seaweed|geocaching|sand castles?",
