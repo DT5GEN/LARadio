@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Names kept by their ids (genres, countries, places) and what the code used to say itself. Lists: name=name, one after another by "|". -->
+<resources>
+    <string name="language_code">pt</string>
+    <string name="language_phone">Como o telefone</string>
+    <string name="language_hint">A língua de toda a app, das notificações e do Android Auto.</string>
+    <string name="genre_hiphop">Hip-hop</string>
+    <string name="genre_classic_hiphop">Old school</string>
+    <string name="genre_rnb">R&amp;B / Soul</string>
+    <string name="genre_top40">Pop / Êxitos</string>
+    <string name="genre_latin">Latina</string>
+    <string name="genre_alternative">Alternativa</string>
+    <string name="genre_rock">Rock</string>
+    <string name="genre_classic_hits">Êxitos 70–90</string>
+    <string name="genre_jazz">Jazz</string>
+    <string name="genre_classical">Clássica</string>
+    <string name="genre_eclectic">Independente</string>
+    <string name="genre_country">Country</string>
+    <string name="genre_electronic">Eletro</string>
+    <string name="genre_adult">Música leve</string>
+    <string name="genre_news">Notícias</string>
+    <string name="genre_folk">Folk e tradição</string>
+    <string name="genre_schlager">Schlager</string>
+    <string name="los_angeles_list">Los Angeles (seleção)</string>
+    <string name="country_names">US=EUA (tudo)|CZ=Chéquia</string>
+    <string name="first_city">Lisboa|Portugal|38.72|-9.14</string>
+    <string name="voice_words">toca|toque|tocar|põe|ponha|ouvir|reproduzir|a|o|rádio|estação|emissora|música|por|favor</string>
+    <string name="photo_captions"></string>
+    <string name="ai_kind_openai">Compatível com OpenAI</string>
+    <string name="proxy_error_address_short">não foi possível ler o endereço</string>
+    <string name="proxy_error_protocol">protocolo não suportado</string>
+    <string name="proxy_error_bad_address">endereço errado</string>
+    <string name="proxy_error_no_host">falta o endereço do servidor</string>
+    <string name="proxy_error_port">porta errada</string>
+    <string name="proxy_error_transport" formatted="true">transporte “%1$s” não suportado</string>
+    <string name="proxy_error_security" formatted="true">proteção “%1$s” não suportada</string>
+    <string name="proxy_error_reality">o link REALITY não tem chave pública (pbk)</string>
+    <string name="proxy_error_uuid">falta o UUID</string>
+    <string name="proxy_error_password">falta a senha</string>
+    <string name="proxy_error_vmess">vmess: ilegível (esperava-se base64 com JSON)</string>
+    <string name="proxy_error_plugin" formatted="true">plugin Shadowsocks “%1$s” não suportado</string>
+    <string name="proxy_error_login" formatted="true">ss: nome ilegível (%1$s…)</string>
+    <string name="proxy_error_base64">ss: base64 ilegível</string>
+    <string name="proxy_error_method">ss: falta a cifra ou a senha</string>
+    <string name="proxy_error_core" formatted="true">núcleo: %1$s</string>
+    <string name="proxy_error_core_missing">o núcleo Xray não carregou</string>
+    <string name="proxy_error_core_config">o núcleo não aceitou a configuração</string>
+    <string name="proxy_error_core_stopped">o núcleo não está a funcionar</string>
+    <string name="proxy_error_not_ready">o cliente ainda não está pronto</string>
+    <string name="proxy_error_no_profile">não existe esse perfil</string>
+    <string name="proxy_error_locked">o país tem cadeado: não há perfis VPN</string>
+    <string name="proxy_error_no_route">não há caminho</string>
+    <string name="proxy_no_tls">sem TLS</string>
+    <plurals name="stations_count">
+        <item quantity="one">%d estação</item>
+        <item quantity="many">%d estações</item>
+        <item quantity="other">%d estações</item>
+    </plurals>
+    <string name="scan_recent">tudo testado há pouco</string>
+    <string name="scan_paused">em pausa, a app não está à vista</string>
+    <string name="scan_waits">sem rede, à espera</string>
+    <string name="scan_broken_off">sem internet, o teste parou</string>
+    <string name="scan_ready">pronto</string>
+</resources>

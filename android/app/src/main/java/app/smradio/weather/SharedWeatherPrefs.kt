@@ -1,10 +1,13 @@
 package app.smradio.weather
 
+import app.smradio.text.speaking
+import app.smradio.text.Language
+import app.smradio.R
 import androidx.core.content.edit
 import android.content.Context
 
 /** [WeatherPrefs] in the app's SharedPreferences ("weather"). */
-class SharedWeatherPrefs(context: Context) : WeatherPrefs {
+class SharedWeatherPrefs(private val context: Context) : WeatherPrefs {
     private val p = context.applicationContext.getSharedPreferences("weather", Context.MODE_PRIVATE)
 
     override var enabled: Boolean
@@ -12,11 +15,14 @@ class SharedWeatherPrefs(context: Context) : WeatherPrefs {
         set(v) { p.edit { putBoolean("enabled", v) } }
 
     override var city: City
-        get() = if (!p.contains("lat")) WeatherPrefs.DEFAULT_CITY else City(
+        get() = if (!p.contains("lat")) firstCity() else City(
             p.getString("name", null).orEmpty(), p.getString("country", null).orEmpty(),
             p.getFloat("lat", 0f).toDouble(), p.getFloat("lon", 0f).toDouble(),
         )
         set(c) { p.edit { putString("name", c.name).putString("country", c.country).putFloat("lat", c.lat.toFloat()).putFloat("lon", c.lon.toFloat()) } }
+
+    /** until another is chosen: a city of the language of the first start */
+    private fun firstCity(): City = context.speaking(Language.first(context)).getString(R.string.first_city).split('|').let { (name, country, lat, lon) -> City(name, country, lat.toDouble(), lon.toDouble()) }
 
     override var intervalMin: Int
         get() = p.getInt("interval", WeatherInterval.DEFAULT_MIN)

@@ -1,5 +1,7 @@
 package app.smradio.ui
 
+import app.smradio.text.regionName
+import app.smradio.text.genreName
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
@@ -116,6 +118,7 @@ internal object PathFit {
 @Composable
 internal fun AddressLine(path: ScreenPath, title: String, color: Color, modifier: Modifier = Modifier, within: Crumb.Screen? = null, end: (@Composable () -> Unit)? = null) {
     val crumbs = path.crumbs + listOfNotNull(within)
+    val atEnd = endWithClock(end)
     val measurer = rememberTextMeasurer()
     val font = LocalTextStyle.current
     val small = font.merge(CRUMB)
@@ -132,8 +135,8 @@ internal fun AddressLine(path: ScreenPath, title: String, color: Color, modifier
             mark + 2 * CRUMB_PAD.roundToPx() + (if (c.region.id == "la") LA_FLAG.roundToPx() else wide(c.region.flag, small)) + FLAG_GAP.roundToPx() + wide(countryName(c, short), small)
         val home = subcompose("home") { HomePart(path.onHome) }.map { it.measure(free) }
         val startW = SIDE.roundToPx() + home.maxOf { it.width }
-        val right = if (end == null) emptyList() else {
-            subcompose("end") { Box(Modifier.heightIn(min = LINE).padding(start = MARK_PAD, end = SIDE_END), contentAlignment = Alignment.Center) { end() } }.map { it.measure(free) }
+        val right = if (atEnd == null) emptyList() else {
+            subcompose("end") { Box(Modifier.heightIn(min = LINE).padding(start = MARK_PAD, end = SIDE_END), contentAlignment = Alignment.Center) { atEnd() } }.map { it.measure(free) }
         }
         val last = crumbs.lastOrNull()
         val fit = PathFit.fit(
@@ -212,7 +215,7 @@ private fun mark(open: Boolean) = if (open) "▴" else "▾"
 
 /** as on the tabs of the home screen */
 @Composable
-private fun nameOf(r: Region): String = if (r.id == "la") T.LOS_ANGELES else r.nameRu.ifEmpty { r.name }
+private fun nameOf(r: Region): String = regionName(r)
 
 @Composable
 private fun Flag(region: Region, style: TextStyle) {
@@ -241,7 +244,7 @@ internal fun rememberCountryPath(catalog: Catalog, view: RegionView, genre: Stri
     val current = view.current ?: return ScreenPath(onHome, emptyList())
     val guest = view.guest
     if (replace && guest != null) ReplaceDialog(view.tabs, nameOf(guest), onDismiss = { replace = false }) { replace = false; onAdd(guest.id, it) }
-    val genreName = catalog.genres.find { it.id == genre }?.nameRu?.lowercase()
+    val genreName = catalog.genres.find { it.id == genre }?.let { genreName(it) }?.lowercase()
     val open = { list = true; DebugLog.i("UI", "адрес: список стран") }
     return ScreenPath(
         onHome,

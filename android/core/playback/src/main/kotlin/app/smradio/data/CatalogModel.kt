@@ -24,7 +24,7 @@ data class Region(
 data class Genre(
     val id: String,
     val name: String,
-    val nameRu: String,
+    val nameRu: String = "",
     val order: Int = 0,
     val color: String = "#67ff91",
 )

@@ -30,7 +30,7 @@ class RegionViewTest {
     @Test fun `a picked country missing from the catalog still gets a tab`() {
         val view = RegionView.of(catalog, listOf("la", "se"), "se")
         assertEquals(listOf("la", "se"), view.tabs.map { it.id })
-        assertEquals("Швеция", view.tabs[1].nameRu)
+        assertEquals("Sweden", view.tabs[1].name)
         assertEquals("se", view.regionId)
         assertEquals(emptyList<Station>(), view.stations)
     }

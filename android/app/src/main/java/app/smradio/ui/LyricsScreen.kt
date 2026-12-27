@@ -548,7 +548,7 @@ fun LyricsScreen(
 }
 
 /** A tap that misses a button must not reach the line of the text under it: it would change the timing. */
-private fun Modifier.keepTaps() = pointerInput(Unit) { detectTapGestures { } }
+internal fun Modifier.keepTaps() = pointerInput(Unit) { detectTapGestures { } }
 
 private const val BIG_ZOOM = 1.18f
 private const val TICK_MS = 200L

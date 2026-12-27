@@ -54,7 +54,7 @@ object AiKinds {
         ),
         Kind(ZAI, "Z.ai", "https://api.z.ai/api/paas/v4", "glm-4.7-flash", "glm-4.7-flash", keyPage = "https://z.ai/manage-apikey/apikey-list", spare = listOf("glm-4.5-flash")),
         Kind(CLAUDE, "Claude", "https://api.anthropic.com/v1", "claude-haiku-5-5", "claude-sonnet-5-5", keyPage = "https://platform.claude.com/settings/keys"),
-        Kind(OPENAI, "OpenAI-совместимый", "", "", ""),
+        Kind(OPENAI, "OpenAI-compatible", "", "", ""),
     )
 
     fun of(id: String): Kind = ALL.firstOrNull { it.id == id } ?: ALL.last()

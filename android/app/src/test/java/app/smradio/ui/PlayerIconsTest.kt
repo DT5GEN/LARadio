@@ -38,7 +38,7 @@ import org.robolectric.annotation.GraphicsMode
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], application = android.app.Application::class, qualifiers = "w411dp-h891dp-xhdpi")
+@Config(sdk = [34], application = android.app.Application::class, qualifiers = "ru-w411dp-h891dp-xhdpi")
 class PlayerIconsTest {
     @get:Rule val compose = createComposeRule()
 
@@ -91,11 +91,11 @@ class PlayerIconsTest {
     @Test fun `the recordings - paused`() { show { Recordings(false) }; drawn(false) }
 
     @Test
-    @Config(qualifiers = "w891dp-h411dp-land-xhdpi")
+    @Config(qualifiers = "ru-w891dp-h411dp-land-xhdpi")
     fun `the side column`() { show { Side(true) }; drawn(true) }
 
     @Test
-    @Config(qualifiers = "w891dp-h411dp-land-xhdpi")
+    @Config(qualifiers = "ru-w891dp-h411dp-land-xhdpi")
     fun `the car on the side`() { show { Car(false, landscape = true) }; drawn(false) }
 
     /** how much of [c] is neither [a], nor [b], nor a mix of them at an edge */

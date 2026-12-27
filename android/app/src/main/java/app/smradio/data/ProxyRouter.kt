@@ -1,5 +1,7 @@
 package app.smradio.data
 
+import app.smradio.xray.LinkError.Why
+import app.smradio.xray.LinkError
 import android.content.Context
 import app.smradio.R
 import app.smradio.debug.DebugLog
@@ -150,24 +152,7 @@ class ProxyRouter(context: Context) : RoutingControl {
         save(_config.value.copy(mode = m.coerceIn(0, 2)))
     }
 
-    /** Returns an error text or null. */
-    fun add(name: String, url: String): String? {
-        if (XrayLinks.isLink(url)) {
-            val l = try { XrayLinks.parse(url) } catch (e: Throwable) { return e.message ?: "Не разобрать ссылку" }
-            if (_config.value.profiles.any { it.url == url.trim() }) return "Такая ссылка уже добавлена"
-            val n = name.trim().ifEmpty { l.name }
-            DebugLog.i("Route", "добавлен профиль ядра «$n» (${l.label} ${l.target})")
-            save(_config.value.copy(profiles = _config.value.profiles + ProxyProfile(n, url.trim())))
-            return null
-        }
-        val p = parse(url.trim()) ?: return "Не разобрать адрес. Пример: socks5://127.0.0.1:10808"
-        val n = name.trim().ifEmpty { "${p.host}:${p.port}" }
-        DebugLog.i("Route", "добавлен прокси «$n» (${p.type} ${p.host}:${p.port})")
-        save(_config.value.copy(profiles = _config.value.profiles + ProxyProfile(n, url.trim())))
-        return null
-    }
-
-    class ImportReport(val found: Int, val added: Int, val duplicates: Int, val failed: List<String>, val unsupported: List<String>) {
+    class ImportReport(val found: Int, val added: Int, val duplicates: Int, val failed: List<UiText>, val unsupported: List<String>) {
         /** The report shown on the routing screen; the failed links are listed under it (at most 5). */
         fun text(): UiText {
             if (found == 0 && unsupported.isEmpty()) return UiText.res(R.string.proxy_import_none)
@@ -179,7 +164,7 @@ class ProxyRouter(context: Context) : RoutingControl {
             val lines = listOfNotNull(
                 UiText.Join(head, " · "),
                 if (unsupported.isNotEmpty()) UiText.res(R.string.proxy_import_unsupported, unsupported.joinToString(", ")) else null,
-            ) + failed.take(5).map { UiText.Raw("• $it") }
+            ) + failed.take(5).map { UiText.Join(listOf(UiText.Raw("•"), it)) }
             return UiText.Join(lines, "\n")
         }
     }
@@ -190,25 +175,26 @@ class ProxyRouter(context: Context) : RoutingControl {
         val profiles = _config.value.profiles.toMutableList()
         var added = 0
         var dup = 0
-        val failed = ArrayList<String>()
+        val failed = ArrayList<UiText>()
         for (l in x.links.distinct()) {
             if (profiles.any { it.url == l }) { dup++; continue }
             try {
                 val n = if (XrayLinks.isLink(l)) {
                     XrayLinks.parse(l).let { if (x.links.size == 1 && name.isNotBlank()) name.trim() else it.name }
                 } else {
-                    val p = parse(l) ?: throw IllegalArgumentException("не разобрать адрес")
+                    val p = parse(l) ?: throw UserError(UiText.res(R.string.proxy_error_address_short), "не разобрать адрес")
                     if (x.links.size == 1 && name.isNotBlank()) name.trim() else "${p.host}:${p.port}"
                 }
                 profiles += ProxyProfile(n, l)
                 added++
             } catch (e: Throwable) {
-                failed += "${l.substringBefore("://")}://…${l.takeLast(12)}: ${e.message}"
+                val link = "${l.substringBefore("://")}://…${l.takeLast(12)}:"
+                DebugLog.w("Route", "импорт: $link ${e.message}")
+                failed += UiText.Join(listOf(UiText.Raw(link), e.said()))
             }
         }
         if (added > 0) save(_config.value.copy(profiles = profiles))
         DebugLog.i("Route", "импорт: найдено ${x.links.size}, добавлено $added, дубликатов $dup, ошибок ${failed.size}, не поддерживается ${x.unsupported}")
-        failed.forEach { DebugLog.w("Route", "импорт: $it") }
         return ImportReport(x.links.size, added, dup, failed, x.unsupported)
     }
 
@@ -307,7 +293,7 @@ class ProxyRouter(context: Context) : RoutingControl {
 
     private fun directClient(): OkHttpClient {
         clients[DIRECT]?.let { return it.second }
-        val b = base ?: throw IOException("клиент ещё не готов")
+        val b = base ?: throw UserError(UiText.res(R.string.proxy_error_not_ready), "клиент ещё не готов")
         val builder = b.newBuilder()
         builder.interceptors().clear()
         builder.proxy(Proxy.NO_PROXY)
@@ -325,16 +311,16 @@ class ProxyRouter(context: Context) : RoutingControl {
 
     private fun clientFor(i: Int): OkHttpClient {
         if (i == DIRECT) return directClient()
-        val p = _config.value.profiles.getOrNull(i) ?: throw IOException("нет такого профиля")
+        val p = _config.value.profiles.getOrNull(i) ?: throw UserError(UiText.res(R.string.proxy_error_no_profile), "нет такого профиля")
         if (XrayLinks.isLink(p.url)) {
             core.ensure(_config.value.profiles.map { it.url.trim() }.filter { XrayLinks.isLink(it) }.distinct())
-            core.errorOf(p.url.trim())?.let { throw IOException("ядро: $it") }
-            if (core.portOf(p.url.trim()) == null) throw IOException("ядро не запущено")
+            core.errorOf(p.url.trim())?.let { throw UserError(UiText.res(R.string.proxy_error_core, it.said()), "ядро: ${it.log}") }
+            if (core.portOf(p.url.trim()) == null) throw UserError(UiText.res(R.string.proxy_error_core_stopped), "ядро не запущено")
         }
-        val x = parse(p.url) ?: throw IOException("не разобрать адрес прокси")
+        val x = parse(p.url) ?: throw UserError(UiText.res(R.string.proxy_error_address_short), "не разобрать адрес прокси")
         val key = p.url + "|" + x.port
         clients[i]?.let { if (it.first == key) return it.second }
-        val b = base ?: throw IOException("клиент ещё не готов")
+        val b = base ?: throw UserError(UiText.res(R.string.proxy_error_not_ready), "клиент ещё не готов")
         val builder = b.newBuilder()
         builder.interceptors().clear() // no recursion into the router
         builder.proxy(Proxy(x.type, InetSocketAddress.createUnresolved(x.host, x.port)))
@@ -380,7 +366,7 @@ class ProxyRouter(context: Context) : RoutingControl {
 
     /** For the admin screen: opens a test page through the profile; returns a one-line verdict. Blocking. */
     override fun test(i: Int): UiText {
-        val client = try { clientFor(i) } catch (e: Throwable) { return UiText.Raw("✗ ${e.message}") }
+        val client = try { clientFor(i) } catch (e: Throwable) { return UiText.Join(listOf(UiText.Raw("✗"), e.said())) }
         val t0 = System.currentTimeMillis()
         return try {
             val ok = client.newCall(Request.Builder().url("https://www.gstatic.com/generate_204").build()).execute().use { it.code in 200..299 }
@@ -393,7 +379,7 @@ class ProxyRouter(context: Context) : RoutingControl {
             } catch (_: Throwable) { null }
             if (where == null) UiText.res(R.string.proxy_test_ok, ms) else UiText.res(R.string.proxy_test_ok_exit, ms, where)
         } catch (e: Throwable) {
-            UiText.Raw("✗ ${e.javaClass.simpleName}: ${e.message?.take(120)}")
+            if (e is UserError) UiText.Join(listOf(UiText.Raw("✗"), e.text)) else UiText.Raw("✗ ${e.javaClass.simpleName}: ${e.message?.take(120)}")
         }
     }
 
@@ -418,7 +404,7 @@ class ProxyFallbackInterceptor(private val router: ProxyRouter) : Interceptor {
         val attempts = router.attempts(host, locked)
         if (attempts.isEmpty()) {
             DebugLog.w("Route", "$host: страна под замком, профилей VPN нет — напрямую не открываю")
-            throw IOException("страна под замком: нет профилей VPN")
+            throw UserError(UiText.res(R.string.proxy_error_locked), "страна под замком: нет профилей VPN")
         }
         var lastErr: IOException? = null
         for ((n, a) in attempts.withIndex()) {
@@ -448,10 +434,34 @@ class ProxyFallbackInterceptor(private val router: ProxyRouter) : Interceptor {
                 DebugLog.w("Route", "$host: ${if (a == ProxyRouter.DIRECT) "напрямую" else "через прокси $a"} не вышло (${e.javaClass.simpleName}: ${e.message?.take(80)})")
             }
         }
-        throw lastErr ?: IOException("нет маршрута")
+        throw lastErr ?: UserError(UiText.res(R.string.proxy_error_no_route), "нет маршрута")
     }
 
     private companion object {
         val BLOCKED = setOf(403, 451)
     }
+}
+
+/** What the routing screen says of a failure. */
+internal fun Throwable.said(): UiText = when (this) {
+    is LinkError -> when (why) {
+        Why.PROTOCOL -> UiText.res(R.string.proxy_error_protocol)
+        Why.BAD_ADDRESS -> UiText.res(R.string.proxy_error_bad_address)
+        Why.NO_HOST -> UiText.res(R.string.proxy_error_no_host)
+        Why.PORT -> UiText.res(R.string.proxy_error_port)
+        Why.TRANSPORT -> UiText.res(R.string.proxy_error_transport, about)
+        Why.SECURITY -> UiText.res(R.string.proxy_error_security, about)
+        Why.REALITY_KEY -> UiText.res(R.string.proxy_error_reality)
+        Why.UUID -> UiText.res(R.string.proxy_error_uuid)
+        Why.PASSWORD -> UiText.res(R.string.proxy_error_password)
+        Why.VMESS -> UiText.res(R.string.proxy_error_vmess)
+        Why.PLUGIN -> UiText.res(R.string.proxy_error_plugin, about)
+        Why.LOGIN -> UiText.res(R.string.proxy_error_login, about)
+        Why.BASE64 -> UiText.res(R.string.proxy_error_base64)
+        Why.METHOD -> UiText.res(R.string.proxy_error_method)
+        Why.CORE_MISSING -> UiText.res(R.string.proxy_error_core_missing)
+        Why.CORE_CONFIG -> UiText.res(R.string.proxy_error_core_config)
+        Why.CORE_SAID -> UiText.Raw(about)
+    }
+    else -> userText(UiText.Raw(javaClass.simpleName))
 }

@@ -1,5 +1,8 @@
 package app.smradio.ui
 
+import app.smradio.text.language
+import app.smradio.text.regionName
+import app.smradio.text.genreName
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -64,7 +67,8 @@ private fun defaultStart(): Long = Calendar.getInstance().apply {
     set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
 }.timeInMillis
 
-private fun fmt(ms: Long) = SimpleDateFormat("EEE d MMM, HH:mm", Locale("ru")).format(Date(ms))
+@Composable
+private fun fmt(ms: Long) = SimpleDateFormat("EEE d MMM, HH:mm", language().locale).format(Date(ms))
 
 /**
  * "Record the broadcast at a given time": pick a station, a start time, a length and (optionally) a repeat.
@@ -132,7 +136,7 @@ fun ScheduleScreen(
                         Label(stringResource(R.string.schedule_label_start))
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Box(Modifier.weight(1f)) {
-                                Field(SimpleDateFormat("EEE d MMM", Locale("ru")).format(Date(startMs))) { pickStart = true }
+                                Field(SimpleDateFormat("EEE d MMM", language().locale).format(Date(startMs))) { pickStart = true }
                             }
                             Box(Modifier.weight(1f)) {
                                 Field(SimpleDateFormat("HH:mm", Locale.US).format(Date(startMs))) { pickStart = true }
@@ -237,13 +241,13 @@ internal fun ColumnScope.StationChoice(catalog: Catalog, tabs: List<Region>, sta
     val sections = remember(catalog, region, query, favorites) {
         StationPicker.sections(catalog.stations, catalog.genres, region, query, favorites)
     }
-    val genreName = remember(catalog) { catalog.genres.associate { it.id to it.nameRu } }
+    val genreName = catalog.genres.associate { it.id to genreName(it) }
     val flagOf = remember(catalog, tabs) { (catalog.regions + tabs).associate { it.id to it.flag } }
     Row(
         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        for (t in tabs) FilterChip("${t.flag} ${t.nameRu.ifEmpty { t.name }}".trim(), region == t.id, Lit) { pickRegion = t.id }
+        for (t in tabs) FilterChip("${t.flag} ${regionName(t)}".trim(), region == t.id, Lit) { pickRegion = t.id }
         FilterChip(stringResource(R.string.schedule_all_countries), region == StationPicker.ALL, Sand) { pickRegion = StationPicker.ALL }
     }
     RetroField(typed, stringResource(R.string.schedule_search), Modifier.fillMaxWidth().padding(horizontal = 12.dp))

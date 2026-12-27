@@ -1,5 +1,6 @@
 package app.smradio.ui
 
+import app.smradio.text.photoCaption
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -79,7 +80,7 @@ private fun PhotoAuthors(state: HeaderSkinUi) {
         LazyColumn(Modifier.fillMaxWidth().heightIn(max = CREDITS_HEIGHT).testTag(PHOTO_CREDITS)) {
             items(state.credits, key = { it.title }) { photo ->
                 Text(
-                    PhotoCredits.line(photo), color = Muted, fontSize = 12.sp, lineHeight = 16.sp,
+                    PhotoCredits.line(photo, photoCaption(photo.caption)), color = Muted, fontSize = 12.sp, lineHeight = 16.sp,
                     modifier = Modifier.fillMaxWidth().clickable(enabled = photo.pageUrl.isNotEmpty()) { uri.openUri(photo.pageUrl) }.padding(vertical = 4.dp),
                 )
             }

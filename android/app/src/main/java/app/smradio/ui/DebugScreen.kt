@@ -1,5 +1,6 @@
 package app.smradio.ui
 
+import app.smradio.text.asString
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -107,8 +108,8 @@ fun DebugScreen(
             FilterChip(stringResource(R.string.log_clear), false, Sand) { DebugLog.clear() }
         }
         val scanText = when {
-            scan.running -> stringResource(R.string.log_scan_running, scan.done, scan.total, scan.dead) + (if (scan.current.isNotEmpty()) " · ${scan.current}" else "") + (if (scan.note.isNotEmpty()) " · ${scan.note}" else "")
-            scan.finishedAt > 0 -> stringResource(R.string.log_scan_done, scan.dead, scan.note)
+            scan.running -> stringResource(R.string.log_scan_running, scan.done, scan.total, scan.dead) + (if (scan.current.isNotEmpty()) " · ${scan.current}" else "") + scan.note?.let { " · " + it.asString() }.orEmpty()
+            scan.finishedAt > 0 -> stringResource(R.string.log_scan_done, scan.dead, scan.note?.asString().orEmpty())
             else -> stringResource(R.string.log_scan_never)
         }
         Text(scanText, color = Muted, fontFamily = FontFamily.Monospace, fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))

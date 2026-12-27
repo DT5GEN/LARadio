@@ -115,14 +115,14 @@ class CountriesViewModel(
             try {
                 var failed = false
                 val said = real.map { id ->
-                    val name = AllCountries.entries.find { it.id == id }?.name ?: id
+                    val name = UiText.Country(id)
                     _userMsg.value = UiText.res(R.string.countries_updating_one, name) to false
                     doSync(id)
                     // the daily update may be at this country already
                     val end = _syncState.first { it[id]?.busy != true }[id]
                     val error = end?.error
                     if (error != null) { failed = true; UiText.res(R.string.countries_said, name, error) }
-                    else UiText.res(R.string.countries_said, name, UiText.res(R.string.countries_count, stations.syncInfo.value[id]?.second ?: 0))
+                    else UiText.res(R.string.countries_said, name, UiText.Count(R.plurals.stations_count, stations.syncInfo.value[id]?.second ?: 0))
                 }
                 _userMsg.value = UiText.Join(said, " · ") to failed
             } finally {

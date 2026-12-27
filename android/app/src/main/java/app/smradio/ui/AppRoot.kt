@@ -1,5 +1,6 @@
 package app.smradio.ui
 
+import app.smradio.text.Language
 import android.content.Intent
 import android.content.res.Configuration
 import androidx.activity.compose.BackHandler
@@ -22,7 +23,6 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.net.toUri
 import app.smradio.BackgroundPolicy
-import app.smradio.data.DEFAULT_REGIONS
 import app.smradio.debug.DebugLog
 import app.smradio.lyrics.Song
 import app.smradio.playback.OtherAudio
@@ -68,6 +68,8 @@ internal fun AppRoot(
     boost: Boolean = false,
     onBoost: (Boolean) -> Unit = {},
     /** the colour of the whole interface */
+    language: Language? = null,
+    onLanguage: (Language?) -> Unit = {},
     palette: UiPalette = UiPalette.GREEN,
     onPalette: (UiPalette) -> Unit = {},
     /** the light of the genre dial in the green theme */
@@ -100,8 +102,9 @@ internal fun AppRoot(
     }
     val catalog by vm.catalog.collectAsState()
     val favorites by vm.favorites.collectAsState(initial = emptySet())
-    val savedRegion by vm.region.collectAsState(initial = DEFAULT_REGIONS.first())
-    val selectedIds by vm.selectedRegions.collectAsState(initial = DEFAULT_REGIONS)
+    val firstRegions = Language.first(LocalContext.current).firstCountries.let { remember { it } }
+    val savedRegion by vm.region.collectAsState(initial = firstRegions.first())
+    val selectedIds by vm.selectedRegions.collectAsState(initial = firstRegions)
     val ui by vm.ui.collectAsState()
     val rec by vm.rec.collectAsState()
     val nav by navVm.stack.collectAsState()
@@ -183,7 +186,8 @@ internal fun AppRoot(
 
     val deleteRecording: (Recording) -> Unit = { vm.leaveIfPlaying(it); recordingsVm.delete(it) }
 
-    if (nav.inCar && nav.top == Destination.Forecast) {
+    val frame = frameOf(nav)
+    if (frame == Frame.BARE && nav.top == Destination.Forecast) {
         ForecastScreen(weather, onBack = back)
         return
     }
@@ -201,7 +205,7 @@ internal fun AppRoot(
         NowPlaying.position(playingRec, vm.recPlay.value, vm::radioSong, placed = playingRec != null && playingRec.id in m.listen.offsets.value)
     }
     val songPlaying: () -> Boolean = { NowPlaying.playing(playingRec, vm.recPlay.value, vm.ui.value) }
-    if (nav.inCar) {
+    if (frame == Frame.CAR) {
         CarScreen(
             lyrics = carLyrics(m, playingRec, songPosition, songPlaying),
             catalog = region.catalog, favorites = favorites, ui = ui,
@@ -238,7 +242,7 @@ internal fun AppRoot(
         return
     }
     val looks = HiddenLooks(boost, onBoost, board, oldCountries)
-    val look = InterfaceLook(segments, onSegments, palette, onPalette, dial, onDial, hearts, onHearts)
+    val look = InterfaceLook(language, onLanguage, segments, onSegments, palette, onPalette, dial, onDial, hearts, onHearts)
     val sound = OtherAudioChoice(otherAudio, onOtherAudio, afterMusic, onAfterMusic)
     val iconChoice = AppIconChoice(icon, onIcon)
     val headerLook = HeaderLook(header, onHeaderSkin, onHeaderRotate, onHeaderPhoto)

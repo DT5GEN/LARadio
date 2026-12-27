@@ -27,7 +27,7 @@ import org.robolectric.annotation.GraphicsMode
 /** The text follows the song in one smooth movement upwards. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], application = android.app.Application::class, qualifiers = "w640dp-h400dp-land")
+@Config(sdk = [34], application = android.app.Application::class, qualifiers = "ru-w640dp-h400dp-land")
 class SyncedLinesTest {
     @get:Rule val compose = createComposeRule()
 

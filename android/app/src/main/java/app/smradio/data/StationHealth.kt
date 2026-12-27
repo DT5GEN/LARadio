@@ -1,5 +1,7 @@
 package app.smradio.data
 
+import app.smradio.text.UiText
+import app.smradio.R
 import android.content.Context
 import app.smradio.debug.DebugLog
 import app.smradio.io.writeTextAtomically
@@ -53,7 +55,7 @@ data class ScanState(
     val dead: Int = 0,
     val current: String = "",
     val finishedAt: Long = 0L,
-    val note: String = "",
+    val note: UiText? = null,
 )
 
 /**
@@ -105,7 +107,7 @@ class HealthScanner(
             .sortedWith(compareBy({ if (it.region in regions) 0 else 1 }, { repo.healthOf(it.id)?.checkedAt ?: 0L }))
         val first = queue.count { it.region in regions }
         if (queue.isEmpty()) {
-            _state.value = ScanState(false, 0, 0, repo.deadCount(), finishedAt = now, note = "всё проверено недавно")
+            _state.value = ScanState(false, 0, 0, repo.deadCount(), finishedAt = now, note = UiText.res(R.string.scan_recent))
             return
         }
         DebugLog.i("Health", "старт проверки: ${queue.size} станций из ${all.size}; сначала вкладки (${regions.joinToString()}): $first, потом остальные страны: ${queue.size - first}")
@@ -116,15 +118,15 @@ class HealthScanner(
             if (!scope.isActive) return
             if (!BackgroundPolicy.healthScan(visible.value)) {
                 DebugLog.i("Health", "пауза: приложение свёрнуто (проверено $done из ${queue.size})")
-                _state.value = _state.value.copy(note = "пауза, приложение свёрнуто")
+                _state.value = _state.value.copy(note = UiText.res(R.string.scan_paused))
                 visible.first { it }
                 DebugLog.i("Health", "продолжаю проверку")
             }
             while (!isOnline()) {
-                _state.value = _state.value.copy(note = "нет сети, жду")
+                _state.value = _state.value.copy(note = UiText.res(R.string.scan_waits))
                 delay(10_000)
             }
-            _state.value = _state.value.copy(current = st.name, note = "")
+            _state.value = _state.value.copy(current = st.name, note = null)
             val url = st.streams.firstOrNull()?.url ?: continue
             val t0 = System.currentTimeMillis()
             var verdict: Health? = null
@@ -144,7 +146,7 @@ class HealthScanner(
                     failStreak++
                     if (failStreak >= 5 && !internetReachable()) {
                         DebugLog.e("Health", "похоже, нет интернета — проверка прервана, результаты последних станций не учтены")
-                        _state.value = _state.value.copy(note = "нет интернета, проверка прервана")
+                        _state.value = _state.value.copy(note = UiText.res(R.string.scan_broken_off))
                         return
                     }
                     val prev = repo.healthOf(st.id)?.fails ?: 0
@@ -158,7 +160,7 @@ class HealthScanner(
             delay(INTERVAL_MS)
         }
         repo.flushHealth()
-        _state.value = ScanState(false, done, queue.size, repo.deadCount(), finishedAt = System.currentTimeMillis(), note = "готово")
+        _state.value = ScanState(false, done, queue.size, repo.deadCount(), finishedAt = System.currentTimeMillis(), note = UiText.res(R.string.scan_ready))
         DebugLog.i("Health", "проверка закончена: проверено $done, недоступно сейчас ${repo.deadCount()}")
     }
 

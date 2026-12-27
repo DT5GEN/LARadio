@@ -22,8 +22,7 @@ class PrefsTest {
 
     @Test fun `the settings keep what was saved and start from the defaults`() = runBlocking {
         assertEquals(Settings(), prefs.settings.first().copy())
-        assertEquals(listOf("ru", "es", "la"), DEFAULT_REGIONS)
-        assertEquals(DEFAULT_REGIONS, prefs.selectedRegions.first())
+        assertEquals("in Russian", listOf("ru", "es", "la"), prefs.selectedRegions.first())
         assertEquals("the first tab is open", "ru", prefs.region.first())
         assertEquals(EqState(), prefs.eq.first())
 

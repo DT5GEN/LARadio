@@ -43,7 +43,7 @@ import org.robolectric.annotation.GraphicsMode
 /** "Choose countries" stands in the line of the first heading and changes nothing else on the home screen. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], application = android.app.Application::class, qualifiers = "w360dp-h740dp-xhdpi")
+@Config(sdk = [34], application = android.app.Application::class, qualifiers = "ru-w360dp-h740dp-xhdpi")
 class HomeCountriesTest {
     @get:Rule val compose = createComposeRule()
 
@@ -141,6 +141,6 @@ class HomeCountriesTest {
     @Test fun `nothing else on the screen moves by a pixel`() = nothingElseChanges(landscape = false)
 
     @Test
-    @Config(qualifiers = "w832dp-h384dp-land-xhdpi")
+    @Config(qualifiers = "ru-w832dp-h384dp-land-xhdpi")
     fun `on the side nothing else moves either`() = nothingElseChanges(landscape = true)
 }

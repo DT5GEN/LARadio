@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Texts of the hidden screens (Settings → seven taps on the version line). Not used by public screens. -->
+<resources>
+    <!-- Country rules (hidden) -->
+    <string name="rules_title">Правила країн</string>
+    <string name="rules_intro">Засвічений щит із замком: усі станції цієї країни відкриваються ЛИШЕ через профілі VPN. Напряму застосунок навіть не пробує, хоч би який режим у «Маршрутизації». Якщо профілів немає або вони не відповідають, станція не грає.</string>
+    <string name="rules_no_profiles">Профілів VPN ще немає: станції країн під замком не гратимуть. Додайте профілі: Налаштування → сім дотиків до рядка версії.</string>
+
+    <!-- Routing (hidden) -->
+    <string name="proxy_clipboard_empty">✗ Буфер обміну порожній. Скопіюйте посилання у V2RayTun (або іншому клієнті) і поверніться сюди.</string>
+    <string name="proxy_link_missing">✗ Вставте посилання.</string>
+    <string name="proxy_title">Маршрутизація</string>
+    <string name="proxy_intro">Для станцій, які блокує провайдер або країна. Застосунок відкриває станцію напряму, а якщо не виходить — пробує профілі зі списку по черзі й запам’ятовує, який шлях спрацював. Вбудоване ядро Xray розуміє посилання vless://, vmess://, trojan:// і ss://: окремий VPN-клієнт не потрібен.</string>
+    <string name="proxy_section_mode">РЕЖИМ</string>
+    <string name="proxy_mode_off">ВИМК</string>
+    <string name="proxy_mode_auto">АВТО</string>
+    <string name="proxy_mode_always">ЗАВЖДИ</string>
+    <string name="proxy_mode_off_hint">Проксі не використовуються.</string>
+    <string name="proxy_mode_auto_hint">Спершу напряму (4 с), потім через профілі.</string>
+    <string name="proxy_mode_always_hint">Усе йде через профілі; пряме з’єднання не пробується.</string>
+    <string name="proxy_mode_empty_hint">\nСписок порожній: додайте профілі нижче, інакше режим не діє.</string>
+    <string name="proxy_section_profiles">ПРОФІЛІ</string>
+    <string name="proxy_test_all">ПЕРЕВІРИТИ ВСІ</string>
+    <string name="proxy_none">Ще немає.</string>
+    <string name="proxy_test">ПЕРЕВІРИТИ</string>
+    <string name="proxy_remove">ВИДАЛИТИ</string>
+    <string name="proxy_add">ДОДАТИ</string>
+    <string name="proxy_paste">ВСТАВИТИ З БУФЕРА</string>
+    <string name="proxy_paste_hint">Можна одразу всі посилання: по одному в рядку або цілу підписку. Кожне стане окремим профілем.</string>
+    <string name="proxy_section_manual">АБО ВРУЧНУ</string>
+    <string name="proxy_name">Назва (необов’язково)</string>
+    <string name="proxy_url">Посилання або адреса: vless://…, socks5://127.0.0.1:10808</string>
+    <string name="proxy_formats_hint">Інші формати: socks5://логін:пароль@сервер:1080, http://логін:пароль@сервер:8080. Якщо ввімкнено системний VPN, увесь трафік і так іде через нього: щоб «напряму» було правдою, виключіть цей застосунок із VPN у налаштуваннях клієнта.</string>
+    <string name="proxy_section_rules">ПРАВИЛА КРАЇН</string>
+    <string name="proxy_rules_open">Правила країн ›</string>
+    <string name="proxy_rules_hint">Країни зі щитом відкриваються лише через профілі, без спроби напряму.</string>
+    <string name="proxy_remove_title">Видалити профіль?</string>
+    <string name="proxy_remove_text" formatted="true">%1$s\n%2$s\n\nЩоб повернути, доведеться вставити посилання знову.</string>
+
+    <!-- Routing reports -->
+    <string name="proxy_import_none">✗ У тексті немає посилань (vless://, vmess://, trojan://, ss://, socks5://, http://).</string>
+    <string name="proxy_import_added" formatted="true">✓ Додано: %1$d</string>
+    <string name="proxy_import_nothing">✗ Нічого не додано</string>
+    <string name="proxy_import_duplicates" formatted="true">уже були: %1$d</string>
+    <string name="proxy_import_failed" formatted="true">не розібрано: %1$d</string>
+    <string name="proxy_import_unsupported" formatted="true">Не підтримує ядро: %1$s</string>
+    <string name="proxy_testing">перевіряю…</string>
+    <string name="proxy_test_ok" formatted="true">✓ працює, %1$d мс</string>
+    <string name="proxy_test_ok_exit" formatted="true">✓ працює, %1$d мс · вихід: %2$s</string>
+    <string name="proxy_test_bad_answer" formatted="true">✗ відповідь не 2xx, %1$d мс</string>
+    <!-- the way of the requests to the AI services (hidden) -->
+    <string name="ai_section_route">ШЛЯХ ЗАПИТІВ</string>
+    <string name="ai_route_all_auto">АВТО</string>
+    <string name="ai_route_all_vpn">ЛИШЕ VPN</string>
+    <string name="ai_route_all_direct">НАПРЯМУ</string>
+    <string name="ai_route_auto">ШЛЯХ: АВТО</string>
+    <string name="ai_route_vpn">ШЛЯХ: ЛИШЕ VPN</string>
+    <string name="ai_route_direct">ШЛЯХ: НАПРЯМУ</string>
+    <string name="ai_route_hint">«Авто»: напряму, а якщо сервіс відмовляє країні (403) або не відкривається — через профілі VPN по черзі. «Лише VPN»: одразу через профілі, без спроби напряму. Профілі VPN ті самі, що й для станцій. Шлях окремого сервісу змінюється кнопкою «ШЛЯХ» на його картці. Якщо модель перевантажена (429), пробується наступна: у полі моделі можна вказати кілька через кому.</string>
+    <!-- weather test (hidden) -->
+    <string name="weather_test_section">ТЕСТ ПОГОДИ</string>
+    <string name="screen_section">ЕКРАН НА ЗАРЯДЦІ (ДОСЛІД)</string>
+    <string name="screen_boost_off">ЯК ЗАВЖДИ</string>
+    <string name="screen_boost_on">ЯСКРАВІШЕ ВДЕНЬ</string>
+    <string name="screen_hint">Поки грає радіо, екран на зарядці не гасне, а в альбомному положенні — 20 хвилин після останнього дотику. «ЯСКРАВІШЕ ВДЕНЬ»: на зарядці з 7 до 22 екран яскравіший (80 %), уночі лишається яскравість системи.</string>
+    <string name="weather_test_open">Тест скла погоди →</string>
+    <string name="weather_test_title">Тест погоди</string>
+    <string name="weather_test_intro">Погода, задана вручну замість справжньої: скло одразу показує іній, імлу, дощ або сніг. Вимкніть, щоб повернути справжню.</string>
+    <string name="weather_test_on">УВІМК</string>
+    <string name="weather_test_off">ВИМК</string>
+    <string name="weather_test_temp">ТЕМПЕРАТУРА</string>
+    <string name="weather_test_humidity">ВОЛОГІСТЬ</string>
+    <string name="weather_test_fog">ТУМАН</string>
+    <string name="weather_test_fall">ОПАДИ</string>
+    <string name="weather_fall_none">НЕМАЄ</string>
+    <string name="weather_fall_drizzle">МРЯКА</string>
+    <string name="weather_fall_rain">ДОЩ</string>
+    <string name="weather_fall_storm">ЗЛИВА</string>
+    <string name="weather_fall_snow">СНІГ</string>
+    <string name="weather_fall_sleet">СНІГ З ДОЩЕМ</string>
+    <string name="weather_test_style">ВІЗЕРУНОК ІНЕЮ</string>
+    <string name="weather_style_auto">АВТО</string>
+    <string name="weather_style_fern">ПІР’Я</string>
+    <string name="weather_style_stars">ЗІРКИ</string>
+    <string name="weather_style_matte">МАТОВЕ</string>
+    <string name="weather_test_glass">Скло: іній %1$d %%, імла %2$d %%</string>
+</resources>

@@ -1,5 +1,6 @@
 package app.smradio.playback
 
+import app.smradio.text.Language
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.drop
@@ -325,6 +326,8 @@ class PlaybackService : MediaLibraryService() {
             .setBitmapLoader(RetroArtworkLoader(this, androidx.media3.datasource.DataSourceBitmapLoader(this)) { findStation(it) })
             .build()
         sessionButtons.start()
+        // the names of the genres and of the folders in the car
+        scope.launch { Language.now.drop(1).collect { session?.notifyChildrenChanged(LibraryTree.ROOT, Int.MAX_VALUE, null) } }
         netCallback = container.network.monitor.listen(handler) { onNetworkAvailable() }
         scope.launch { container.settings.state.collect { onSettingsChanged(it) } }
         scope.launch { container.sleep.endAtMs.collectLatest { end -> if (end != null) runSleepTimer(end) } }

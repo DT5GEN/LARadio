@@ -1,5 +1,6 @@
 package app.smradio.schedule
 
+import app.smradio.text.Language
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -117,7 +118,7 @@ class ScheduledRecordingService : Service() {
             /** The file is opened on the first connection; a reconnection must bring the same format. */
             fun sinkFor(ext: String, mime: String): Sink {
                 val current = sink ?: run {
-                    val label = SimpleDateFormat("d MMM HH:mm", Locale("ru")).format(Date(job.startMs))
+                    val label = SimpleDateFormat("d MMM HH:mm", Language.of(this).locale).format(Date(job.startMs))
                     val base = RecSink.sanitize("${plan.stationName} ${SimpleDateFormat("yyyy-MM-dd HH-mm", Locale.US).format(Date(job.startMs))}")
                     val opened = RecSink.open(this, base, getString(R.string.sched_file_title, plan.stationName, label), null, plan.stationName, ext, mime, ext == "mp3")
                         ?: throw IllegalStateException("cannot create file")
@@ -196,7 +197,7 @@ class ScheduledRecordingService : Service() {
         val seconds = ((System.currentTimeMillis() - job.startMs) / 1000).toInt()
         val saved = try { sink?.close?.invoke(bytes > MIN_BYTES) } catch (t: Throwable) { null }
         if (saved != null) {
-            val label = SimpleDateFormat("d MMM HH:mm", Locale("ru")).format(Date(job.startMs))
+            val label = SimpleDateFormat("d MMM HH:mm", Language.of(this).locale).format(Date(job.startMs))
             container.recording.store.add(
                 Recording(
                     id = "s" + System.currentTimeMillis(),
@@ -267,9 +268,8 @@ class ScheduledRecordingService : Service() {
     private fun ensureChannel() {
         run {
             val nm = getSystemService(NotificationManager::class.java)
-            if (nm.getNotificationChannel(CHANNEL) == null) {
-                nm.createNotificationChannel(NotificationChannel(CHANNEL, getString(R.string.sched_channel), NotificationManager.IMPORTANCE_LOW))
-            }
+            // again each time: its name follows the language
+            nm.createNotificationChannel(NotificationChannel(CHANNEL, getString(R.string.sched_channel), NotificationManager.IMPORTANCE_LOW))
         }
     }
 

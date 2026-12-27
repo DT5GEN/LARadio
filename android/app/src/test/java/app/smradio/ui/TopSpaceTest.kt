@@ -35,7 +35,7 @@ import org.robolectric.annotation.GraphicsMode
 /** The room of the camera is kept once, by the screens themselves (the frame around them must not add it again). */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], application = android.app.Application::class, qualifiers = "w384dp-h832dp-mdpi")
+@Config(sdk = [34], application = android.app.Application::class, qualifiers = "ru-w384dp-h832dp-mdpi")
 class TopSpaceTest {
     @get:Rule val compose = createComposeRule()
 

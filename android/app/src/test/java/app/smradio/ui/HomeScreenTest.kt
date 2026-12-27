@@ -19,7 +19,7 @@ import org.robolectric.annotation.Config
 
 /** The portrait home screen: the header buttons, the country tabs, favourites and genre tiles lead where they say. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], application = android.app.Application::class, qualifiers = "w411dp-h891dp")
+@Config(sdk = [34], application = android.app.Application::class, qualifiers = "ru-w411dp-h891dp")
 class HomeScreenTest {
     @get:Rule val compose = createComposeRule()
 

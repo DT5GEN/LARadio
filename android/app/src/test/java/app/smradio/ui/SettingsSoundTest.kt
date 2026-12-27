@@ -29,7 +29,7 @@ import org.robolectric.annotation.Config
 
 /** What the listener finds in the usual settings: another app's sound and the glass effects of the weather. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], application = android.app.Application::class, qualifiers = "w360dp-h800dp")
+@Config(sdk = [34], application = android.app.Application::class, qualifiers = "ru-w360dp-h800dp")
 class SettingsSoundTest {
     @get:Rule val compose = createComposeRule()
     private var mode by mutableStateOf(OtherAudio.Mode.of(null))

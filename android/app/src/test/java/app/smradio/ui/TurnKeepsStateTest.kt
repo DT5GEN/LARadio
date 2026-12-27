@@ -41,7 +41,7 @@ import org.robolectric.annotation.GraphicsMode
 /** What the listener has begun on a screen is still there after the phone is turned, and after it is turned back. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], application = android.app.Application::class, qualifiers = "w384dp-h832dp-port")
+@Config(sdk = [34], application = android.app.Application::class, qualifiers = "ru-w384dp-h832dp-port")
 class TurnKeepsStateTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 

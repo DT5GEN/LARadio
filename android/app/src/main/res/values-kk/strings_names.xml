@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Names kept by their ids (genres, countries, places) and what the code used to say itself. Lists: name=name, one after another by "|". -->
+<resources>
+    <string name="language_code">kk</string>
+    <string name="language_phone">Телефондағыдай</string>
+    <string name="language_hint">Бүкіл қолданбаның, хабарландырулардың және Android Auto тілі.</string>
+    <string name="genre_hiphop">Хип-хоп</string>
+    <string name="genre_classic_hiphop">Олдскул</string>
+    <string name="genre_rnb">R&amp;B / Соул</string>
+    <string name="genre_top40">Поп / Хиттер</string>
+    <string name="genre_latin">Латино</string>
+    <string name="genre_alternative">Альтернатива</string>
+    <string name="genre_rock">Рок</string>
+    <string name="genre_classic_hits">70–90 хиттері</string>
+    <string name="genre_jazz">Джаз</string>
+    <string name="genre_classical">Классика</string>
+    <string name="genre_eclectic">Тәуелсіз</string>
+    <string name="genre_country">Кантри</string>
+    <string name="genre_electronic">Электроника</string>
+    <string name="genre_adult">Жеңіл музыка</string>
+    <string name="genre_news">Жаңалықтар</string>
+    <string name="genre_folk">Фолк және дәстүр</string>
+    <string name="genre_schlager">Шлягер</string>
+    <string name="los_angeles_list">Лос-Анджелес (іріктеме)</string>
+    <string name="country_names">US=АҚШ (бүкіл ел)</string>
+    <string name="first_city">Астана|Қазақстан|51.17|71.43</string>
+    <string name="voice_words">қос|қосшы|қосыңыз|ойнат|тыңдау|радио|радиостанция|станция|станцияны|радионы|өтінемін</string>
+    <string name="photo_captions"></string>
+    <string name="ai_kind_openai">OpenAI-мен үйлесімді</string>
+    <string name="proxy_error_address_short">мекенжай түсініксіз</string>
+    <string name="proxy_error_protocol">протоколға қолдау жоқ</string>
+    <string name="proxy_error_bad_address">мекенжай қате</string>
+    <string name="proxy_error_no_host">сервер мекенжайы жоқ</string>
+    <string name="proxy_error_port">порт қате</string>
+    <string name="proxy_error_transport" formatted="true">«%1$s» транспортына қолдау жоқ</string>
+    <string name="proxy_error_security" formatted="true">«%1$s» қорғанысына қолдау жоқ</string>
+    <string name="proxy_error_reality">REALITY сілтемесінде ашық кілт (pbk) жоқ</string>
+    <string name="proxy_error_uuid">UUID жоқ</string>
+    <string name="proxy_error_password">пароль жоқ</string>
+    <string name="proxy_error_vmess">vmess: оқылмайды (JSON бар base64 күтіледі)</string>
+    <string name="proxy_error_plugin" formatted="true">Shadowsocks «%1$s» плагиніне қолдау жоқ</string>
+    <string name="proxy_error_login" formatted="true">ss: логин оқылмайды (%1$s…)</string>
+    <string name="proxy_error_base64">ss: base64 оқылмайды</string>
+    <string name="proxy_error_method">ss: шифрлау әдісі немесе пароль жоқ</string>
+    <string name="proxy_error_core" formatted="true">ядро: %1$s</string>
+    <string name="proxy_error_core_missing">Xray ядросы жүктелмеді</string>
+    <string name="proxy_error_core_config">ядро конфигті қабылдамады</string>
+    <string name="proxy_error_core_stopped">ядро іске қосылмаған</string>
+    <string name="proxy_error_not_ready">клиент әлі дайын емес</string>
+    <string name="proxy_error_no_profile">мұндай профиль жоқ</string>
+    <string name="proxy_error_locked">ел құлыпталған: VPN профильдері жоқ</string>
+    <string name="proxy_error_no_route">жол жоқ</string>
+    <string name="proxy_no_tls">TLS жоқ</string>
+    <plurals name="stations_count">
+        <item quantity="one">%d ст.</item>
+        <item quantity="other">%d ст.</item>
+    </plurals>
+    <string name="scan_recent">бәрі жақында тексерілген</string>
+    <string name="scan_paused">пауза, қолданба жасырылған</string>
+    <string name="scan_waits">желі жоқ, күтудемін</string>
+    <string name="scan_broken_off">интернет жоқ, тексеру үзілді</string>
+    <string name="scan_ready">дайын</string>
+</resources>

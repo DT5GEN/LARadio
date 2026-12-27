@@ -192,6 +192,9 @@ internal class ClockPlace {
     /** the room for it; the first line of the home screen stands there too */
     var name by mutableStateOf<NameRoom?>(null)
 
+    /** the clock stands in the top line of the screen itself ([HeaderClock]) */
+    var inHeader by mutableStateOf(false)
+
     /** the press on the clock: opens the alarm, or the board of the phone's state ([StatusBoard]) when the hidden menu says so */
     var press: () -> Unit = {}
 
@@ -200,6 +203,26 @@ internal class ClockPlace {
 }
 
 internal val LocalClockPlace = staticCompositionLocalOf { ClockPlace() }
+
+/** What stands around a screen. */
+internal enum class Frame {
+    /** the player: under the screen, or at its side with the clock */
+    PANEL,
+    /** the car screen has all of its own */
+    CAR,
+    /** nothing: the whole room is for the screen */
+    BARE,
+}
+
+internal fun frameOf(nav: BackStack): Frame = when {
+    nav.top == Destination.CarRecordings || nav.inCar && nav.top == Destination.Forecast -> Frame.BARE
+    nav.inCar -> Frame.CAR
+    nav.top == Destination.Globe || nav.top == Destination.Alarm -> Frame.BARE
+    else -> Frame.PANEL
+}
+
+/** On its side a screen without the panel and its clock has the clock in its top line. */
+internal fun headerClockShown(landscape: Boolean, nav: BackStack) = landscape && frameOf(nav) == Frame.BARE
 
 /** The landscape has clocks of its own. */
 internal fun clockShown(landscape: Boolean) = !landscape
@@ -214,12 +237,13 @@ internal fun brandShown(landscape: Boolean, nav: BackStack) = !landscape && nav.
  * [alarm]; with [board] the board of the phone, where the alarm is a line.
  */
 @Composable
-internal fun WithClock(shown: Boolean, brand: Boolean = false, onBrand: () -> Unit = {}, pressed: Boolean = true, alarm: BoardAlarm? = null, board: Boolean = false, content: @Composable () -> Unit) {
+internal fun WithClock(shown: Boolean, brand: Boolean = false, onBrand: () -> Unit = {}, pressed: Boolean = true, alarm: BoardAlarm? = null, board: Boolean = false, inHeader: Boolean = false, content: @Composable () -> Unit) {
     val place = remember { ClockPlace() }
     var open by rememberTurnSaved("board") { false }
     place.press = { if (board) { open = true; DebugLog.i("UI", "табло: открыто нажатием на часы") } else alarm?.onOpen() }
     place.presses = if (board) R.string.board_open else R.string.alarm_open
     place.brand = brand
+    place.inHeader = inHeader
     if (board && open) StatusBoard(phoneState(), alarm?.let { a -> BoardAlarm(a.time) { open = false; a.onOpen() } }, onClose = { open = false })
     val cuts = cameraRects().map { HeaderFit.Cut(it.left, it.top, it.right, it.bottom) }
     val slots = listOf(

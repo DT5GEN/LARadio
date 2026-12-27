@@ -1,5 +1,7 @@
 package app.smradio.ui
 
+import androidx.compose.ui.res.pluralStringResource
+import app.smradio.text.genreName
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -241,7 +243,7 @@ private fun CarList(
             }
             items(catalog.genres.sortedBy { it.order }, key = { it.id }) { g ->
                 val count = catalog.stations.count { g.id in it.genres }
-                CarRow("", g.nameRu, parseColor(g.color), false, compact, sub = stringResource(R.string.car_station_count, count)) { onGenre(g.id) }
+                CarRow("", genreName(g), parseColor(g.color), false, compact, sub = pluralStringResource(R.plurals.stations_count, count, count)) { onGenre(g.id) }
             }
         } else {
             val list = catalog.stations.filter { genre.id in it.genres && it.playable }

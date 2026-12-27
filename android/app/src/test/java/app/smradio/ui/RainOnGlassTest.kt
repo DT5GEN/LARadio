@@ -49,7 +49,7 @@ import org.robolectric.util.ReflectionHelpers
 /** Rain and snow in the app: they begin and end with the weather, the finger wipes them and still presses the buttons. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], application = android.app.Application::class, qualifiers = "w360dp-h640dp-mdpi")
+@Config(sdk = [34], application = android.app.Application::class, qualifiers = "ru-w360dp-h640dp-mdpi")
 class RainOnGlassTest {
     @get:Rule val compose = createComposeRule()
 

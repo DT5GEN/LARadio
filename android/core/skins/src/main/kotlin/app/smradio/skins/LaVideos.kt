@@ -19,22 +19,22 @@ object LaVideos {
     private const val FREEWAY = "Aerial views of freeway in Los Angeles, California, USA.webm"
 
     val clips = listOf(
-        clip(VENICE, "Волнорез в Венис", 112, 122, "Венис-Бич"),
-        clip(VENICE, "Венис-Бич", 144, 153, "Венис-Бич"),
-        clip(VENICE, "Пальмы Венис-Бич", 187, 203, "Венис-Бич"),
-        clip(VENICE, "Каналы Венис", 155, 167, "Каналы Венис"),
-        clip(VENICE, "Над каналами Венис", 169, 185, "Каналы Венис"),
-        clip("Malibu-Surfrider Beach-First Point.ogg", "Волны Малибу", 18, 32, "Пляжи Малибу", "Мыс Дьюм", "Лео-Каррильо"),
-        clip(HIGHWAY_1, "Дорога вдоль Малибу", 56, 74, "Пляжи Малибу", "Уилл Роджерс"),
-        clip(BACKBONE, "Тропа Бэкбон", 84, 91, "Горы Санта-Моника", "Топанга"),
-        clip(BACKBONE, "Горы Санта-Моника", 16, 22, "Горы Санта-Моника", "Малибу-Крик"),
-        clip(SAN_ANTONIO, "Облака над Сан-Антонио", 0, 18, "Гора Сан-Антонио"),
-        clip(SAN_ANTONIO, "Склоны Сан-Антонио", 30, 48, "Гора Сан-Антонио"),
-        clip("Angeles National Forest from Mount Wilson.webm", "Облака над лесом Анджелес", 0, 18, "Лес Анджелес"),
-        clip(ROUTE_2, "Дорога в горы Сан-Габриел", 342, 357, "Горы Сан-Габриел", "Лес Анджелес"),
-        clip(ROUTE_2, "Вечер в горах Сан-Габриел", 582, 595, "Горы Сан-Габриел"),
-        clip(FREEWAY, "Шоссе на закате", 14, 34, "Панорама города"),
-        clip(FREEWAY, "Вечерние шоссе", 102, 122, "Панорама города"),
+        clip(VENICE, "Venice Breakwater", 112, 122, "Venice Beach"),
+        clip(VENICE, "Venice Beach", 144, 153, "Venice Beach"),
+        clip(VENICE, "Venice Beach Palms", 187, 203, "Venice Beach"),
+        clip(VENICE, "Venice Canals", 155, 167, "Venice Canals"),
+        clip(VENICE, "Over the Venice Canals", 169, 185, "Venice Canals"),
+        clip("Malibu-Surfrider Beach-First Point.ogg", "Malibu Waves", 18, 32, "Malibu Beaches", "Point Dume", "Leo Carrillo"),
+        clip(HIGHWAY_1, "Road along Malibu", 56, 74, "Malibu Beaches", "Will Rogers"),
+        clip(BACKBONE, "Backbone Trail", 84, 91, "Santa Monica Mountains", "Topanga"),
+        clip(BACKBONE, "Santa Monica Mountains", 16, 22, "Santa Monica Mountains", "Malibu Creek"),
+        clip(SAN_ANTONIO, "Clouds over San Antonio", 0, 18, "Mount San Antonio"),
+        clip(SAN_ANTONIO, "Slopes of San Antonio", 30, 48, "Mount San Antonio"),
+        clip("Angeles National Forest from Mount Wilson.webm", "Clouds over Angeles Forest", 0, 18, "Angeles Forest"),
+        clip(ROUTE_2, "Road to San Gabriel", 342, 357, "San Gabriel Mountains", "Angeles Forest"),
+        clip(ROUTE_2, "Evening in San Gabriel", 582, 595, "San Gabriel Mountains"),
+        clip(FREEWAY, "Freeway at Sunset", 14, 34, "City Panorama"),
+        clip(FREEWAY, "Evening Freeways", 102, 122, "City Panorama"),
     )
 
     /** Whether a photo called [caption] can come alive. */

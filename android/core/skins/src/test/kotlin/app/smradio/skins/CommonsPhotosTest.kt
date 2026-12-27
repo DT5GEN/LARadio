@@ -7,8 +7,8 @@ import org.junit.Test
 /** Free photos of Los Angeles from Wikimedia Commons: who took them, under which license, where the small copy is. */
 class CommonsPhotosTest {
     private val picks = listOf(
-        PhotoPick("Santa_Monica_Ferris_Wheel.jpg", "Колесо на пирсе"),
-        PhotoPick("Sunset_in_santa_monica.jpg", "Закат в Санта-Монике"),
+        PhotoPick("Santa_Monica_Ferris_Wheel.jpg", "Ferris Wheel"),
+        PhotoPick("Sunset_in_santa_monica.jpg", "Santa Monica Sunset"),
         PhotoPick("Gfdl_only.jpg", "Только GFDL"),
         PhotoPick("No_derivatives.jpg", "Без изменений"),
         PhotoPick("Gone.jpg", "Удалено"),
@@ -38,7 +38,7 @@ class CommonsPhotosTest {
     private val photos = CommonsPhotos.parse(answer, picks)!!
 
     @Test fun `free photos are kept with their caption`() =
-        assertEquals(listOf("Колесо на пирсе", "Закат в Санта-Монике"), photos.map { it.caption })
+        assertEquals(listOf("Ferris Wheel", "Santa Monica Sunset"), photos.map { it.caption })
 
     @Test fun `the author is plain text without links`() {
         assertEquals("Dwaynewilbert", photos[0].author)
@@ -79,7 +79,7 @@ class CommonsPhotosTest {
         assertEquals(null, CommonsPhotos.parse("""{"error":{"code":"ratelimited"}}""", picks))
 
     @Test fun `credits name the place, author and license`() =
-        assertEquals("Колесо на пирсе — Dwaynewilbert, CC BY-SA 4.0", PhotoCredits.line(photos[0]))
+        assertEquals("Ferris Wheel — Dwaynewilbert, CC BY-SA 4.0", PhotoCredits.line(photos[0]))
 
     @Test fun `a bigger copy of a photo is asked from the same thumbnail address`() =
         assertEquals(

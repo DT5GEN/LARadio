@@ -1,5 +1,18 @@
 # Santa Monica Radio
 
+**English.** A retro radio player for Android: free stations of Los Angeles and of any country you choose, in the style of an
+80s monitor. Records songs from the air, shows lyrics with a translation, wakes you with your station, has a car mode and
+Android Auto. No ads, no account. The app speaks English, Spanish, Portuguese, Ukrainian, Kazakh and Russian.
+
+How to install: open [Releases](https://github.com/DT5GEN/LARadio/releases), take the top version and download
+`SantaMonicaRadio-….apk` under **Assets** (for old phones, `…-old-phones.apk`). Open the file on the phone and allow the
+installation from this source. Android 8 or newer is needed. The language follows the phone; to change it, open Settings, the
+first line is “ЯЗЫК / LANGUAGE”.
+
+---
+
+**По-русски.**
+
 Ретро-радиоплеер для Android: бесплатные радиостанции Лос-Анджелеса и стран, которые выбрал слушатель, в стиле
 монитора 80-х (ЭЛТ-эффекты, сегментное табло, столбики эквалайзера), с записью песен из эфира, текстами песен для
 изучения языка и «стеклом по погоде».
@@ -32,6 +45,9 @@
 | ![](docs/screenshots/translation.jpg) | ![](docs/screenshots/meaning.jpg) |
 
 ## Что умеет
+
+Приложение говорит на шести языках: русский, English, Español, Português, Українська, Қазақша. Выбор — первой строкой
+«Настроек», меняется сразу.
 
 ### Радио
 - **~1400 станций.** Подборка Лос-Анджелеса (хип-хоп, олдскул, R&B, поп, латино, альтернатива, рок, джаз, классика, новости)

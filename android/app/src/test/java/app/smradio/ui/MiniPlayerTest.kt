@@ -17,7 +17,7 @@ import org.robolectric.annotation.Config
 
 /** The player panel at the bottom of the portrait screen: what it says in each state, and where its buttons lead. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], application = android.app.Application::class, qualifiers = "w411dp-h891dp")
+@Config(sdk = [34], application = android.app.Application::class, qualifiers = "ru-w411dp-h891dp")
 class MiniPlayerTest {
     @get:Rule val compose = createComposeRule()
 

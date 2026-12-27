@@ -1,5 +1,6 @@
 package app.smradio.ui
 
+import app.smradio.text.SearchWords
 import android.content.Context
 import androidx.core.content.edit
 import androidx.lifecycle.ViewModel
@@ -81,6 +82,8 @@ class PlayerViewModel(
     io: CoroutineDispatcher = Dispatchers.IO,
     /** once at start, off the main thread: old recordings pruned and checked */
     housekeeping: suspend () -> Unit = {},
+    /** the words of a request by voice; asked for only when there is one */
+    private val words: () -> StationSearch.Words = { StationSearch.Words() },
 ) : ViewModel() {
     /** a yes/no kept between launches */
     interface Flag {
@@ -165,7 +168,7 @@ class PlayerViewModel(
     /** "Play Power 106" from the voice assistant: the best match, inside its genre so ⏮ ⏭ keep working. */
     fun playFromSearch(query: String) {
         val all = stations.full.stations
-        val station = StationSearch.best(query, all)
+        val station = StationSearch.best(query, all, words())
         DebugLog.i("UI", "голосовой запрос «$query» → ${station?.let { "${it.id} «${it.name}»" } ?: "ничего не найдено"}")
         if (station == null) {
             if (query.isBlank() && !_ui.value.isPlaying) togglePlay()
@@ -305,6 +308,7 @@ class PlayerViewModel(
                     container.settingsRepository, container.recording.store, PrefsFlag(context, "playback", SHUFFLE_KEY),
                     container.visibility.visible,
                     housekeeping = { container.recording.store.prune(); container.recording.store.audit() },
+                    words = { SearchWords.of(context) },
                 )
             }
         }

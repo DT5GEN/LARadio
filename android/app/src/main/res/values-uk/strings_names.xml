@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Names kept by their ids (genres, countries, places) and what the code used to say itself. Lists: name=name, one after another by "|". -->
+<resources>
+    <string name="language_code">uk</string>
+    <string name="language_phone">Як у телефоні</string>
+    <string name="language_hint">Мова всього застосунку, сповіщень та Android Auto.</string>
+    <string name="genre_hiphop">Хіп-хоп</string>
+    <string name="genre_classic_hiphop">Олдскул</string>
+    <string name="genre_rnb">R&amp;B / Соул</string>
+    <string name="genre_top40">Поп / Хіти</string>
+    <string name="genre_latin">Латино</string>
+    <string name="genre_alternative">Альтернатива</string>
+    <string name="genre_rock">Рок</string>
+    <string name="genre_classic_hits">Хіти 70–90-х</string>
+    <string name="genre_jazz">Джаз</string>
+    <string name="genre_classical">Класика</string>
+    <string name="genre_eclectic">Незалежне</string>
+    <string name="genre_country">Кантрі</string>
+    <string name="genre_electronic">Електроніка</string>
+    <string name="genre_adult">Легка музика</string>
+    <string name="genre_news">Новини</string>
+    <string name="genre_folk">Фолк і традиції</string>
+    <string name="genre_schlager">Шлягер</string>
+    <string name="los_angeles_list">Лос-Анджелес (добірка)</string>
+    <string name="country_names">US=США (уся країна)|GB=Велика Британія</string>
+    <string name="first_city">Київ|Україна|50.45|30.52</string>
+    <string name="voice_words">увімкни|ввімкни|увімкнути|постав|грай|слухати|радіо|радіостанцію|станцію|будь|ласка</string>
+    <string name="photo_captions"></string>
+    <string name="ai_kind_openai">Сумісний з OpenAI</string>
+    <string name="proxy_error_address_short">не розібрати адресу</string>
+    <string name="proxy_error_protocol">протокол не підтримується</string>
+    <string name="proxy_error_bad_address">неправильна адреса</string>
+    <string name="proxy_error_no_host">немає адреси сервера</string>
+    <string name="proxy_error_port">неправильний порт</string>
+    <string name="proxy_error_transport" formatted="true">транспорт «%1$s» не підтримується</string>
+    <string name="proxy_error_security" formatted="true">захист «%1$s» не підтримується</string>
+    <string name="proxy_error_reality">у посиланні REALITY немає публічного ключа (pbk)</string>
+    <string name="proxy_error_uuid">немає UUID</string>
+    <string name="proxy_error_password">немає пароля</string>
+    <string name="proxy_error_vmess">vmess: не читається (очікується base64 із JSON)</string>
+    <string name="proxy_error_plugin" formatted="true">плагін Shadowsocks «%1$s» не підтримується</string>
+    <string name="proxy_error_login" formatted="true">ss: не читається логін (%1$s…)</string>
+    <string name="proxy_error_base64">ss: не читається base64</string>
+    <string name="proxy_error_method">ss: немає методу шифрування або пароля</string>
+    <string name="proxy_error_core" formatted="true">ядро: %1$s</string>
+    <string name="proxy_error_core_missing">ядро Xray не завантажилося</string>
+    <string name="proxy_error_core_config">ядро не прийняло конфіг</string>
+    <string name="proxy_error_core_stopped">ядро не запущено</string>
+    <string name="proxy_error_not_ready">клієнт ще не готовий</string>
+    <string name="proxy_error_no_profile">немає такого профілю</string>
+    <string name="proxy_error_locked">країна під замком: немає профілів VPN</string>
+    <string name="proxy_error_no_route">немає маршруту</string>
+    <string name="proxy_no_tls">без TLS</string>
+    <plurals name="stations_count">
+        <item quantity="one">%d ст.</item>
+        <item quantity="few">%d ст.</item>
+        <item quantity="many">%d ст.</item>
+        <item quantity="other">%d ст.</item>
+    </plurals>
+    <string name="scan_recent">усе перевірено нещодавно</string>
+    <string name="scan_paused">пауза, застосунок згорнуто</string>
+    <string name="scan_waits">немає мережі, чекаю</string>
+    <string name="scan_broken_off">немає інтернету, перевірку перервано</string>
+    <string name="scan_ready">готово</string>
+</resources>

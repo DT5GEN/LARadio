@@ -80,6 +80,7 @@ internal fun ScreenHeader(
 ) {
     val path = LocalScreenPath.current
     if (path != null && start == null) return AddressLine(path, title, color, modifier, within, end)
+    val atEnd = endWithClock(end)
     // choosing takes the line of the address, at the same height; so does every line under the name of the radio
     val addressed = path != null || LocalClockPlace.current.brand
     val begin: @Composable () -> Unit = start ?: { BackLabel(back, onBack) }
@@ -95,8 +96,8 @@ internal fun ScreenHeader(
         val free = Constraints(maxWidth = limits.maxWidth)
         val left = subcompose("start") { Box(Modifier.heightIn(min = LINE).padding(start = SIDE_START), contentAlignment = Alignment.Center) { begin() } }.map { it.measure(free) }
         val startW = (left.maxOfOrNull { it.width } ?: 0) + TITLE_GAP.roundToPx()
-        val right = if (end == null) emptyList() else {
-            subcompose("end") { Box(Modifier.heightIn(min = LINE).padding(end = SIDE_END), contentAlignment = Alignment.Center) { end() } }
+        val right = if (atEnd == null) emptyList() else {
+            subcompose("end") { Box(Modifier.heightIn(min = LINE).padding(end = SIDE_END), contentAlignment = Alignment.Center) { atEnd() } }
                 .map { it.measure(free) }
         }
         val endW = right.maxOfOrNull { it.width } ?: 0
@@ -148,7 +149,7 @@ internal fun HeadedScreen(
                     stringResource(R.string.back), color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold,
                     modifier = Modifier.weight(1f).clickable(onClick = onBack).padding(vertical = 12.dp, horizontal = 4.dp),
                 )
-                end?.invoke()
+                endWithClock(end)?.invoke()
             }
         } else ScreenHeader(title, onBack, end = end)
         Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp), content = content)

@@ -1,5 +1,6 @@
 package app.smradio.xray
 
+import app.smradio.xray.LinkError.Why
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -42,15 +43,18 @@ object XrayLinks {
         return Extracted(links, unsupported)
     }
 
+    private const val NO_TLS = "no TLS"
+
     fun parse(link: String): Link = when (link.trim().substringBefore("://").lowercase()) {
         "vless" -> vless(link)
         "vmess" -> vmess(link)
         "trojan" -> trojan(link)
         "ss" -> ss(link)
-        else -> fail("протокол не поддерживается")
+        else -> fail(Why.PROTOCOL, "протокол не поддерживается")
     }
 
-    fun label(link: String): String = try { parse(link).label } catch (_: Throwable) { "?" }
+    /** "VLESS · reality · tcp"; [noTls]: how the interface calls a link without it */
+    fun label(link: String, noTls: String = NO_TLS): String = try { parse(link).label.replace(NO_TLS, noTls) } catch (_: Throwable) { "?" }
     fun target(link: String): String = try { parse(link).target } catch (_: Throwable) { "" }
 
     // ---- helpers
@@ -77,7 +81,7 @@ object XrayLinks {
         return out.toString(Charsets.UTF_8.name())
     }
 
-    private fun fail(msg: String): Nothing = throw IllegalArgumentException(msg)
+    private fun fail(why: Why, log: String, about: String = ""): Nothing = throw LinkError(why, log, about)
 
     private fun b64(s: String): String {
         val clean = s.trim().replace('-', '+').replace('_', '/').replace(Regex("\\s"), "").trimEnd('=')
@@ -90,7 +94,7 @@ object XrayLinks {
     private fun hostPort(hp: String): Pair<String, Int> {
         if (hp.startsWith("[")) {
             val end = hp.indexOf(']')
-            if (end < 0) fail("неверный адрес")
+            if (end < 0) fail(Why.BAD_ADDRESS, "неверный адрес")
             return hp.substring(1, end) to (hp.substringAfter("]:", "").toIntOrNull() ?: 0)
         }
         return if (':' in hp) hp.substringBeforeLast(':') to (hp.substringAfterLast(':').toIntOrNull() ?: 0) else hp to 0
@@ -105,8 +109,8 @@ object XrayLinks {
         val auth = rest.substringBefore('/')
         val user = if ('@' in auth) auth.substringBeforeLast('@') else null
         val (host, port) = hostPort(auth.substringAfterLast('@'))
-        if (host.isBlank()) fail("нет адреса сервера")
-        if (port !in 1..65535) fail("неверный порт")
+        if (host.isBlank()) fail(Why.NO_HOST, "нет адреса сервера")
+        if (port !in 1..65535) fail(Why.PORT, "неверный порт")
         val q = HashMap<String, String>()
         for (kv in query.split('&')) {
             if (kv.isEmpty()) continue
@@ -141,13 +145,13 @@ object XrayLinks {
             "splithttp", "xhttp" -> "xhttp"
             "mkcp", "kcp" -> "kcp"
             "ws", "grpc", "httpupgrade" -> o.net
-            else -> fail("транспорт «${o.net}» не поддерживается")
+            else -> fail(Why.TRANSPORT, "транспорт «${o.net}» не поддерживается", o.net)
         }
         val sec = when (o.sec) {
             "", "none" -> "none"
             "tls", "reality" -> o.sec
             "xtls" -> "tls"
-            else -> fail("защита «${o.sec}» не поддерживается")
+            else -> fail(Why.SECURITY, "защита «${o.sec}» не поддерживается", o.sec)
         }
         return buildJsonObject {
             put("network", net)
@@ -208,19 +212,19 @@ object XrayLinks {
                 put("publicKey", o.pbk)
                 put("shortId", o.sid)
                 if (o.spx.isNotEmpty()) put("spiderX", o.spx)
-                if (o.pbk.isEmpty()) fail("в ссылке REALITY нет публичного ключа (pbk)")
+                if (o.pbk.isEmpty()) fail(Why.REALITY_KEY, "в ссылке REALITY нет публичного ключа (pbk)")
             }
         }
     }
 
     private fun describe(proto: String, o: Opt) =
-        proto.uppercase() + " · " + (if (o.sec == "none" || o.sec.isEmpty()) "без TLS" else o.sec) + " · " + o.net.ifEmpty { "tcp" }
+        proto.uppercase() + " · " + (if (o.sec == "none" || o.sec.isEmpty()) NO_TLS else o.sec) + " · " + o.net.ifEmpty { "tcp" }
 
     // ---- protocols
 
     private fun vless(link: String): Link {
         val p = split(link)
-        val id = p.user?.takeIf { it.isNotBlank() } ?: fail("нет UUID")
+        val id = p.user?.takeIf { it.isNotBlank() } ?: fail(Why.UUID, "нет UUID")
         val o = optFrom(p.q, "none")
         val ob = buildJsonObject {
             put("protocol", "vless")
@@ -245,7 +249,7 @@ object XrayLinks {
 
     private fun trojan(link: String): Link {
         val p = split(link)
-        val pass = p.user?.takeIf { it.isNotEmpty() } ?: fail("нет пароля")
+        val pass = p.user?.takeIf { it.isNotEmpty() } ?: fail(Why.PASSWORD, "нет пароля")
         val o = optFrom(p.q, "tls")
         val ob = buildJsonObject {
             put("protocol", "trojan")
@@ -264,13 +268,13 @@ object XrayLinks {
         val j: JsonObject = try {
             Json.parseToJsonElement(b64(raw)).jsonObject
         } catch (_: Throwable) {
-            fail("vmess: не читается (ожидается base64 с JSON)")
+            fail(Why.VMESS, "vmess: не читается (ожидается base64 с JSON)")
         }
         fun s(k: String) = j[k]?.jsonPrimitive?.contentOrNull ?: ""
         val host = s("add"); val port = s("port").toIntOrNull() ?: 0
-        if (host.isBlank()) fail("нет адреса сервера")
-        if (port !in 1..65535) fail("неверный порт")
-        val id = s("id").ifEmpty { fail("нет UUID") }
+        if (host.isBlank()) fail(Why.NO_HOST, "нет адреса сервера")
+        if (port !in 1..65535) fail(Why.PORT, "неверный порт")
+        val id = s("id").ifEmpty { fail(Why.UUID, "нет UUID") }
         val o = Opt(
             net = s("net").ifEmpty { "tcp" }.lowercase(), header = s("type"), host = s("host"), path = s("path"),
             sec = s("tls").ifEmpty { "none" }.lowercase(), sni = s("sni"), fp = s("fp"), alpn = s("alpn"),
@@ -306,26 +310,26 @@ object XrayLinks {
         val query = if ('?' in body) body.substringAfter('?') else ""
         body = body.substringBefore('?').trimEnd('/')
         val q = query.split('&').filter { it.isNotEmpty() }.associate { it.substringBefore('=').lowercase() to percentDecode(it.substringAfter('=', "")) }
-        q["plugin"]?.takeIf { it.isNotBlank() }?.let { fail("плагин Shadowsocks «${it.substringBefore(';')}» не поддерживается") }
+        q["plugin"]?.takeIf { it.isNotBlank() }?.let { fail(Why.PLUGIN, "плагин Shadowsocks «${it.substringBefore(';')}» не поддерживается", it.substringBefore(';')) }
 
         val cred: String
         val hp: String
         if ('@' in body) {
             val ui = percentDecode(body.substringBeforeLast('@'))
-            cred = if (':' in ui) ui else try { b64(ui) } catch (_: Throwable) { fail("ss: не читается логин (${ui.take(6)}…)") }
+            cred = if (':' in ui) ui else try { b64(ui) } catch (_: Throwable) { fail(Why.LOGIN, "ss: не читается логин (${ui.take(6)}…)", ui.take(6)) }
             hp = body.substringAfterLast('@')
         } else {
-            val d = try { b64(body) } catch (_: Throwable) { fail("ss: не читается base64") }
-            if ('@' !in d) fail("ss: нет адреса сервера")
+            val d = try { b64(body) } catch (_: Throwable) { fail(Why.BASE64, "ss: не читается base64") }
+            if ('@' !in d) fail(Why.NO_HOST, "ss: нет адреса сервера")
             cred = d.substringBeforeLast('@')
             hp = d.substringAfterLast('@')
         }
-        if (':' !in cred) fail("ss: нет метода шифрования или пароля")
+        if (':' !in cred) fail(Why.METHOD, "ss: нет метода шифрования или пароля")
         val method = cred.substringBefore(':').lowercase()
         val pass = cred.substringAfter(':')
         val (host, port) = hostPort(hp)
-        if (host.isBlank()) fail("нет адреса сервера")
-        if (port !in 1..65535) fail("неверный порт")
+        if (host.isBlank()) fail(Why.NO_HOST, "нет адреса сервера")
+        if (port !in 1..65535) fail(Why.PORT, "неверный порт")
         val ob = buildJsonObject {
             put("protocol", "shadowsocks")
             putJsonObject("settings") {

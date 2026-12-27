@@ -1,5 +1,6 @@
 package app.smradio.alarm
 
+import app.smradio.text.LanguageChoice
 import android.app.KeyguardManager
 import android.media.AudioManager
 import android.os.Build
@@ -26,6 +27,8 @@ import app.smradio.ui.ThemePalette
 
 /** The screen of the ring, over the lock screen. The ring itself is [AlarmService]: a turn of the phone does not touch it. */
 class AlarmActivity : ComponentActivity() {
+    override fun attachBaseContext(newBase: android.content.Context) = super.attachBaseContext(LanguageChoice.wrap(newBase))
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()

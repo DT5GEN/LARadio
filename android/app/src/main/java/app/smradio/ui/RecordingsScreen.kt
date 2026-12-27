@@ -1,5 +1,7 @@
 package app.smradio.ui
 
+import app.smradio.text.language
+import app.smradio.text.genreName
 import androidx.compose.animation.CapturedAnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -127,7 +129,7 @@ fun RecordingsScreen(
     // the search looks through everything, whatever genre and station are chosen
     val shown = if (searching) remember(recs, search, words) { RecSearch.filter(recs, search.orEmpty(), { words[it.id] }) { listOf(it.artist, it.title) } }
     else recs.filter { (gf == null || gf in it.genres) && (sf == null || it.stationName == sf) }
-    val genreName = genres.associate { it.id to it.nameRu }
+    val genreName = genres.associate { it.id to genreName(it) }
 
     Column(Modifier.fillMaxSize().background(Bg).then(if (searching) Modifier.fitInside(WindowInsetsRulers.Ime.current) else Modifier)) {
         val chosen = stringResource(R.string.recs_selected, sel.size)
@@ -168,6 +170,7 @@ fun RecordingsScreen(
                 Text(chosen, color = TextMain, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
                 chosenActions()
                 FilterChip("✕", false, Muted) { selected = emptySet() }
+                endWithClock(null)?.invoke()
             }
             // the keyboard leaves little room in landscape: it all goes to what is found
             searching -> Unit
@@ -184,7 +187,10 @@ fun RecordingsScreen(
                     Text("${shown.size}", color = Muted, fontFamily = FontFamily.Monospace, fontSize = 14.sp, modifier = Modifier.padding(bottom = 4.dp))
                 }
                 // when the title leaves too little room the buttons go whole to the next line instead of being squeezed
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { listActions() }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    listActions()
+                    endWithClock(null)?.let { clock -> Box(Modifier.padding(start = 10.dp, top = 8.dp)) { clock() } }
+                }
             }
         }
 
@@ -199,7 +205,7 @@ fun RecordingsScreen(
             if (!searching && genreChips.isNotEmpty()) {
                 ChipRow(gap = if (landscape) 4.dp else 2.dp) {
                     FilterChip(stringResource(R.string.recs_all_genres), gf == null, Lit) { genreFilter = null }
-                    for (g in genreChips) FilterChip(g.nameRu, gf == g.id, parseColor(g.color)) { genreFilter = if (gf == g.id) null else g.id }
+                    for (g in genreChips) FilterChip(genreName(g), gf == g.id, parseColor(g.color)) { genreFilter = if (gf == g.id) null else g.id }
                 }
             }
             if (!searching && stationChips.isNotEmpty()) {
@@ -343,7 +349,8 @@ private fun RecordingRow(
     val click by rememberUpdatedState(onClick)
     val longClick by rememberUpdatedState(onLongClick)
     val shape = RoundedCornerShape(12.dp)
-    val date = remember(r.timeMs) { SimpleDateFormat("d MMM HH:mm", Locale("ru")).format(Date(r.timeMs)) }
+    val locale = language().locale
+    val date = remember(r.timeMs, locale) { SimpleDateFormat("d MMM HH:mm", locale).format(Date(r.timeMs)) }
     val tags = listOf(
         if (r.gappy) stringResource(R.string.recs_tag_gappy) else null,
         if (r.kind == "show") stringResource(R.string.recs_tag_air) else null,

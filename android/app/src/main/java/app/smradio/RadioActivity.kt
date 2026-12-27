@@ -1,5 +1,6 @@
 package app.smradio
 
+import app.smradio.text.LanguageChoice
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
@@ -83,6 +84,8 @@ class RadioActivity : ComponentActivity() {
     private val notificationPermission =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { /* playback works without it */ }
 
+    override fun attachBaseContext(newBase: android.content.Context) = super.attachBaseContext(LanguageChoice.wrap(newBase))
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -93,6 +96,9 @@ class RadioActivity : ComponentActivity() {
             RetroTheme {
                 // the segment display style: numbers in the DSEG font
                 var segments by remember { mutableStateOf(displayPrefs.segments) }
+                // read anew when the texts change: it may be chosen in the settings of the phone
+                val texts = app.smradio.text.language()
+                var spoken by remember(texts) { mutableStateOf((application as App).language.chosen) }
                 var dial by remember { mutableStateOf(displayPrefs.dial) }
                 var hearts by remember { mutableStateOf(displayPrefs.hearts) }
                 var boost by remember { mutableStateOf(displayPrefs.boostOnCharge) }
@@ -116,13 +122,21 @@ class RadioActivity : ComponentActivity() {
                                 val nav by navViewModel.stack.collectAsState()
                                 val openAlarm = { DebugLog.i("UI", "будильник: открыт с часов"); val alarm = app.smradio.ui.nav.Destination.Alarm; if (alarm in nav.entries) navViewModel.goTo(alarm) else navViewModel.open(alarm) }
                                 val turned = app.smradio.ui.isLandscape()
-                                app.smradio.ui.WithClock(app.smradio.ui.clockShown(turned), brand = app.smradio.ui.brandShown(turned, nav), onBrand = navViewModel::home, pressed = !nav.carScreen, board = clockBoard, alarm = app.smradio.ui.BoardAlarm(alarmViewModel.shownTime(), openAlarm)) { AppRoot(viewModel, settingsViewModel, routingViewModel, recordingsViewModel, countriesViewModel, lyricsViewModel, savedLyricsViewModel, translationViewModel, listenViewModel, songNotesViewModel, aiServicesViewModel, weatherViewModel, navViewModel, diagnosticsViewModel, alarmViewModel,
+                                app.smradio.ui.WithClock(app.smradio.ui.clockShown(turned), brand = app.smradio.ui.brandShown(turned, nav), onBrand = navViewModel::home, pressed = !nav.carScreen, board = clockBoard, inHeader = app.smradio.ui.headerClockShown(turned, nav), alarm = app.smradio.ui.BoardAlarm(alarmViewModel.shownTime(), openAlarm)) { AppRoot(viewModel, settingsViewModel, routingViewModel, recordingsViewModel, countriesViewModel, lyricsViewModel, savedLyricsViewModel, translationViewModel, listenViewModel, songNotesViewModel, aiServicesViewModel, weatherViewModel, navViewModel, diagnosticsViewModel, alarmViewModel,
                                     isVisible = { (application as App).container.visibility.visible.value },
                                     segments = segments,
                                     onSegments = {
                                         segments = it
                                         displayPrefs.segments = it
                                         DebugLog.i("Settings", "табло: ${it.name}")
+                                    },
+                                    language = spoken,
+                                    onLanguage = {
+                                        DebugLog.i("Settings", "язык: ${it?.tag ?: "как в телефоне"}")
+                                        spoken = it
+                                        (application as App).language.choose(it)
+                                        // Android 13 and newer change the texts of an open screen themselves
+                                        if (Build.VERSION.SDK_INT < 33) recreate()
                                     },
                                     palette = palette,
                                     onPalette = {

@@ -19,7 +19,7 @@ import org.robolectric.annotation.Config
 
 /** "Тексты": the listener's own texts first, the texts of recordings by choice, each with its mark. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], application = android.app.Application::class, qualifiers = "w384dp-h832dp")
+@Config(sdk = [34], application = android.app.Application::class, qualifiers = "ru-w384dp-h832dp")
 class SavedLyricsScreenTest {
     @get:Rule val compose = createComposeRule()
 

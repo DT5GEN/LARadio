@@ -1,5 +1,6 @@
 package app.smradio.ui
 
+import app.smradio.text.photoCaption
 import android.animation.ValueAnimator
 import android.graphics.BitmapFactory
 import androidx.activity.compose.BackHandler
@@ -118,7 +119,7 @@ internal fun HeaderPolaroids(
                     modifier = Modifier.fillMaxWidth().aspectRatio(1f),
                 )
                 LikedText(
-                    photo.photo.title in liked, photo.photo.caption, PolaroidInk,
+                    photo.photo.title in liked, photoCaption(photo.photo.caption), PolaroidInk,
                     TextStyle(fontFamily = FontFamily.Monospace, fontSize = 7.sp, lineHeight = 9.sp), Modifier.padding(top = 1.dp),
                 )
             }
@@ -255,7 +256,7 @@ internal fun PhotoViewer(
                 val zoom = rememberSlowZoom(shown.photo.photo.title)
                 Box(Modifier.fillMaxWidth().aspectRatio(aspect).clipToBounds().testTag(PHOTO_FRAME)) {
                     Image(
-                        image, contentDescription = shown.photo.photo.caption, contentScale = ContentScale.Fit,
+                        image, contentDescription = photoCaption(shown.photo.photo.caption), contentScale = ContentScale.Fit,
                         // read while drawing: the screen is not composed again on every frame
                         modifier = Modifier.fillMaxSize().graphicsLayer {
                             val z = zoom()
@@ -268,7 +269,7 @@ internal fun PhotoViewer(
                     shown.video?.let { videoLayer(it) { on -> playing = on } }
                 }
                 Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    SignText(seen?.let { "▶ " + it.clip.caption } ?: shown.photo.photo.caption, color = PolaroidInk, style = TextStyle(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 15.sp), modifier = Modifier.weight(1f))
+                    SignText(seen?.let { "▶ " + photoCaption(it.clip.caption) } ?: photoCaption(shown.photo.photo.caption), color = PolaroidInk, style = TextStyle(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 15.sp), modifier = Modifier.weight(1f))
                     val on = shown.photo.photo.title in liked
                     Heart(on, 28.sp, red = LikeRed, empty = PolaroidInk, modifier = Modifier.clickable(onClick = onLike).padding(horizontal = 6.dp))
                 }

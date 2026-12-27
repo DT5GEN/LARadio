@@ -32,7 +32,7 @@ class WeatherViewModelTest {
 
     private class MemoryPrefs : WeatherPrefs {
         override var enabled = true
-        override var city: City = WeatherPrefs.DEFAULT_CITY
+        override var city: City = City("Бишкек", "Киргизия", 42.87, 74.59)
         override var intervalMin = WeatherInterval.DEFAULT_MIN
         override var test: TestWeather? = null
         override var glass = true

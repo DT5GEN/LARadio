@@ -88,9 +88,8 @@ class BackgroundRecordingService : Service() {
 
     private fun notification(title: String?): Notification {
         val nm = getSystemService(NotificationManager::class.java)
-        if (nm.getNotificationChannel(CHANNEL) == null) {
-            nm.createNotificationChannel(NotificationChannel(CHANNEL, getString(R.string.bg_rec_channel), NotificationManager.IMPORTANCE_LOW))
-        }
+        // again each time: its name follows the language
+        nm.createNotificationChannel(NotificationChannel(CHANNEL, getString(R.string.bg_rec_channel), NotificationManager.IMPORTANCE_LOW))
         val open = PendingIntent.getActivity(this, 0, Intent(this, RadioActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         val stop = PendingIntent.getService(
             this, 2, Intent(this, BackgroundRecordingService::class.java).setAction(ACTION_STOP), PendingIntent.FLAG_IMMUTABLE,

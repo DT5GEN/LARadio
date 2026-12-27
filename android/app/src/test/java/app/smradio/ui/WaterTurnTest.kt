@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.Rule
 import org.junit.runner.RunWith
@@ -26,7 +27,7 @@ import org.robolectric.shadows.ShadowSensor
 
 /** The water outlives the screen, and the sensor works only while there is water to move. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], application = android.app.Application::class, qualifiers = "w360dp-h640dp-mdpi")
+@Config(sdk = [34], application = android.app.Application::class, qualifiers = "ru-w360dp-h640dp-mdpi")
 class WaterTurnTest {
     @get:Rule val compose = createComposeRule()
 
@@ -67,8 +68,10 @@ class WaterTurnTest {
         // held on its left side: the drop runs to the left
         shadowOf(manager).sendSensorEventToListeners(SensorEventBuilder.newBuilder().setSensor(gravity).setValues(floatArrayOf(9.81f, 0f, 0f)).build())
         val x = live.drops.drops.maxBy { it.r }.x
-        repeat(20) { wait(100) }
-        assert(live.drops.drops.maxBy { it.r }.x < x - 10) { "${live.drops.drops.maxBy { it.r }.x} $x" }
+        // looked at on the way: a quick drop is over the edge before the two seconds end, and only its beads are left
+        var ran = false
+        for (i in 1..20) { wait(100); if (live.drops.drops.any { it.r > 4 && it.x < x - 10 }) { ran = true; break } }
+        assertTrue("to the left of $x", ran)
         visible.value = false
         compose.waitForIdle(); shadowOf(android.os.Looper.getMainLooper()).idle()
         assertEquals("in the background", 0, listeners())

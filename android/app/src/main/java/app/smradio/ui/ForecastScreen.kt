@@ -1,5 +1,6 @@
 package app.smradio.ui
 
+import app.smradio.text.language
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -32,6 +33,7 @@ import java.util.Locale
 @Composable
 fun ForecastScreen(state: WeatherUi, onBack: () -> Unit) {
     val parts = listOf(R.string.weather_night, R.string.weather_morning, R.string.weather_day, R.string.weather_evening).map { stringResource(it) }
+    val locale = language().locale
     HeadedScreen(stringResource(R.string.weather_forecast_title), onBack, Modifier.background(Bg)) {
         ScrolledTitle(stringResource(R.string.weather_forecast_title))
         Text(state.city.name, color = Sand, fontFamily = FontFamily.Monospace, fontSize = 13.sp, modifier = Modifier.padding(bottom = 10.dp))
@@ -39,7 +41,7 @@ fun ForecastScreen(state: WeatherUi, onBack: () -> Unit) {
             for (d in state.weather?.days.orEmpty()) {
                 val date = runCatching { LocalDate.parse(d.date) }.getOrNull()
                 val title = date?.let {
-                    it.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault()).uppercase() + " " + String.format(Locale.US, "%02d.%02d", it.dayOfMonth, it.monthValue)
+                    it.dayOfWeek.getDisplayName(TextStyle.SHORT, locale).uppercase(locale) + " " + String.format(Locale.US, "%02d.%02d", it.dayOfMonth, it.monthValue)
                 } ?: d.date
                 Column(Modifier.fillMaxWidth().padding(bottom = 8.dp).clip(RoundedCornerShape(12.dp)).background(Panel2).padding(12.dp)) {
                     Text(title, color = TextMain, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 14.sp)

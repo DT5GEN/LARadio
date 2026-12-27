@@ -15,6 +15,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -25,6 +26,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -52,8 +55,8 @@ class CarLyrics(
 }
 
 /**
- * The lyrics in the car: the sung line and two around it in big letters, no translation or notes (not while driving).
- * A tap on the line being sung sets the timing; the timing buttons are big and hide [AutoHide.AFTER_MS] after the
+ * The lyrics in the car: in big letters, as many lines as the height takes, no translation or notes (not while driving).
+ * A tap on the line being sung, any one in sight, sets the timing; the timing buttons are big and hide [AutoHide.AFTER_MS] after the
  * last touch.
  */
 @Composable
@@ -90,6 +93,8 @@ internal fun CarLyricsPage(lyrics: CarLyrics, modifier: Modifier = Modifier) {
 
     val timed = state.lyrics?.lines.orEmpty()
     val lines = remember(state.lyrics) { timed.ifEmpty { state.lyrics?.plain?.lines()?.map { LrcLine(0, it.trim()) }.orEmpty() } }
+    // kept while the buttons are hidden: the text does not move when they come back
+    var buttonsH by remember { mutableIntStateOf(0) }
     Box(modifier.background(Color.Black)) {
         if (!lyrics.ready) {
             Text(
@@ -107,8 +112,9 @@ internal fun CarLyricsPage(lyrics: CarLyrics, modifier: Modifier = Modifier) {
         }
         SyncedLines(
             lines, shown, now, Modifier.fillMaxSize().padding(horizontal = 14.dp), overrides = emptyMap(), busy = emptySet(), plain = timed.isEmpty(),
-            // on pause too: with the other lines hidden, a list left elsewhere would be an empty screen
-            follow = true, focus = FOCUS, timing = lyrics.offsetMs to mark, zoom = CAR_ZOOM, around = AROUND,
+            // on pause too: the sung line is found at a glance
+            follow = true, focus = FOCUS, timing = lyrics.offsetMs to mark, zoom = CAR_ZOOM,
+            bottomPad = with(LocalDensity.current) { buttonsH.toDp() },
         ) { i ->
             if (timed.isEmpty()) return@SyncedLines
             touched()
@@ -123,7 +129,7 @@ internal fun CarLyricsPage(lyrics: CarLyrics, modifier: Modifier = Modifier) {
         }
         if (timed.isNotEmpty() && controls != LyricsControls.NONE) {
             Row(
-                Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Color.Black.copy(alpha = 0.85f)).padding(horizontal = 14.dp, vertical = 6.dp),
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth().onSizeChanged { buttonsH = it.height }.background(Color.Black.copy(alpha = 0.85f)).keepTaps().padding(horizontal = 14.dp, vertical = 6.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 for ((label, by) in STEPS) CarShiftButton(stringResource(label)) {
@@ -154,8 +160,5 @@ private const val TICK_MS = 200L
 /** against the usual letters of the landscape lyrics page */
 private const val CAR_ZOOM = 1.28f
 
-/** lines shown before and after the sung one */
-private const val AROUND = 2
-
-/** of the height: the sung line stands here, the timing buttons lie under the two after it */
+/** of the height: the sung line stands here */
 private const val FOCUS = 0.38f

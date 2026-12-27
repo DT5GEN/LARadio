@@ -1,0 +1,630 @@
+<resources>
+    <string name="app_name">Santa Monica Radio</string>
+
+    <!-- player, main screen, landscape panel -->
+    <string name="tagline">LOS ANGELES / LIVE</string>
+    <string name="cover_recording">CINTA</string>
+    <string name="tagline_short">LOS ANGELES</string>
+    <string name="favorites">FAVORITAS</string>
+    <string name="genres">GÉNEROS</string>
+    <string name="pick_station">Elija una emisora</string>
+    <string name="unavailable">Emisora no disponible</string>
+    <string name="official_player">Reproductor oficial</string>
+    <string name="back">‹ Atrás</string>
+    <!-- The address line and the signs at the clock -->
+    <string name="path_home">A la pantalla principal</string>
+    <string name="path_country_say" formatted="true">País: %1$s, cambiar</string>
+    <string name="path_country_guest_say" formatted="true">País: %1$s, de visita, cambiar</string>
+    <string name="path_list">Lista de países</string>
+    <string name="dial_say" formatted="true">Género: %1$s, %2$d de %3$d</string>
+    <string name="dial_next">siguiente</string>
+    <string name="dial_before">anterior</string>
+    <string name="path_guest">de visita</string>
+    <string name="path_add">AÑADIR A MIS TRES</string>
+    <string name="path_other">OTRO PAÍS…</string>
+    <string name="globe_choose">ELEGIR PAÍS</string>
+    <string name="path_search">Buscar un país</string>
+    <string name="path_not_found">Este país no está en la lista.</string>
+    <string name="path_replace_title">¿Qué país sustituir?</string>
+    <string name="path_replace_text" formatted="true">En la pantalla principal caben tres países. %1$s ocupará el lugar del que elija.</string>
+    <string name="sign_wifi">Wi-Fi</string>
+    <string name="sign_mobile">Red móvil</string>
+    <string name="sign_battery">Batería</string>
+    <string name="sign_battery_charging">Batería cargando</string>
+    <string name="alarm_open">Abrir la alarma</string>
+    <string name="board_section">PANEL DEL TELÉFONO AL TOCAR EL RELOJ</string>
+    <string name="board_section_hint">Red, ubicación y batería en una ventana pequeña. Apagado: el reloj abre la alarma.</string>
+    <string name="glass_full_section">CRISTAL EN TODA LA PANTALLA</string>
+    <string name="glass_full_hint">Escarcha, vaho y gotas en toda la pantalla; toque el tiempo en la esquina para limpiar el cristal o echarle el aliento. Funciona si “Cristal del tiempo” está encendido en Ajustes. Apagado: cristal ligero por los bordes.</string>
+    <string name="old_countries_section">LISTA ANTIGUA DE PAÍSES</string>
+    <string name="old_countries_hint">“ELEGIR PAÍSES” y Ajustes abren la lista antigua con casillas en vez del globo.</string>
+    <string name="board_open">Red, ubicación y batería</string>
+    <string name="board_wifi_on">Wi-Fi encendido</string>
+    <string name="board_wifi_off_mobile">Wi-Fi apagado, red móvil</string>
+    <string name="board_wifi_idle_mobile">Wi-Fi sin conexión, red móvil</string>
+    <string name="board_no_net">Sin red</string>
+    <string name="board_gps_on">Ubicación encendida</string>
+    <string name="board_gps_off">Ubicación apagada</string>
+    <string name="board_wifi_window">PANEL Wi-Fi ›</string>
+    <string name="board_settings">AJUSTES ›</string>
+    <string name="board_battery" formatted="true">%1$d %%</string>
+    <string name="board_battery_charging" formatted="true">%1$d %%, cargando</string>
+    <string name="board_note">Los cambios los hace el propio teléfono: Android no lo permite a las apps. Después puede volver a la radio.</string>
+    <string name="alarm_title">Alarma</string>
+    <string name="alarm_caps">ALARMA</string>
+    <string name="alarm_is_off">apagada</string>
+    <string name="alarm_hint">Primero la melodía, luego la radio. Sin conexión: sus propias grabaciones.</string>
+    <string-array name="alarm_days"><item>Lu</item><item>Ma</item><item>Mi</item><item>Ju</item><item>Vi</item><item>Sá</item><item>Do</item></string-array>
+    <string name="alarm_hours">Horas</string>
+    <string name="alarm_minutes">Minutos</string>
+    <string name="alarm_station">Emisora</string>
+    <string name="alarm_first">Primero</string>
+    <string name="alarm_tune_own">melodía, 15 s</string>
+    <string name="alarm_tune_phone">sonido del teléfono, 15 s</string>
+    <string name="alarm_instead">Si la radio no suena</string>
+    <string name="alarm_instead_recordings">mis grabaciones</string>
+    <string name="alarm_instead_tune">melodía</string>
+    <string name="alarm_volume">Volumen</string>
+    <string name="alarm_volume_gently">sube en 30 s</string>
+    <string name="alarm_volume_at_once">al máximo enseguida</string>
+    <string name="alarm_on">ENCENDER</string>
+    <string name="alarm_off">APAGAR</string>
+    <string name="alarm_quiet" formatted="true">Volumen de la alarma: %1$d de %2$d, quizá no la oiga por la mañana</string>
+    <string name="alarm_louder">SUBIR</string>
+    <string name="alarm_test">PROBAR</string>
+    <string name="alarm_rings" formatted="true">suena en %1$s</string>
+    <string name="alarm_would_ring" formatted="true">si se enciende, sonará en %1$s</string>
+    <string name="alarm_in_dh" formatted="true">%1$d d %2$d h</string>
+    <string name="alarm_in_hm" formatted="true">%1$d h %2$d min</string>
+    <string name="alarm_in_m" formatted="true">%1$d min</string>
+    <string name="alarm_again" formatted="true">Aplazada hasta las %1$s</string>
+    <string name="alarm_again_cancel">cancelar</string>
+    <string name="alarm_allow">PERMITIR</string>
+    <string name="alarm_need_notifications">Las notificaciones están bloqueadas: oirá la alarma, pero solo podrá apagarla en la app.</string>
+    <string name="alarm_need_full_screen">El teléfono no permite mostrar la alarma sobre la pantalla de bloqueo.</string>
+    <string name="alarm_need_exact">Las alarmas exactas están bloqueadas: puede sonar unos minutos tarde.</string>
+    <string name="alarm_snooze">10 MIN MÁS</string>
+    <string name="alarm_listen">SEGUIR OYENDO</string>
+    <string name="alarm_connecting">la radio se conecta…</string>
+    <string name="alarm_from_recordings">Mis grabaciones</string>
+    <string name="alarm_ringing" formatted="true">Alarma %1$s</string>
+    <string name="alarm_channel">Alarma</string>
+    <string name="alarm_missed_channel">Alarma perdida</string>
+    <string name="alarm_missed" formatted="true">La alarma de las %1$s no sonó</string>
+    <string name="alarm_missed_why">El teléfono estaba apagado a esa hora.</string>
+    <string name="back_caps">‹ ATRÁS</string>
+    <string name="connecting">Conectando…</string>
+    <string name="live">En antena</string>
+    <string name="on_air">ON AIR</string>
+    <string name="from_buffer">DIFERIDO</string>
+    <string name="paused">PAUSA</string>
+    <string name="hold_for_live">mantenga ▶ para volver al directo</string>
+    <string name="paused_missed">búfer lleno: %1$d min de emisión sin guardar · mantenga ▶ para el directo</string>
+    <string name="no_stream">sin señal directa</string>
+    <string name="settings">AJUSTES</string>
+    <string name="recordings">GRABADAS</string>
+    <string name="car">COCHE</string>
+    <!-- what the screen reader says on the round buttons of the player -->
+    <string name="icon_play">Reproducir</string>
+    <string name="icon_pause">Pausa</string>
+    <string name="icon_previous">Anterior</string>
+    <string name="icon_next">Siguiente</string>
+    <string name="los_angeles">Los Ángeles</string>
+    <string name="reconnecting">Reconectando…</string>
+    <string name="offline">Sin red, esperando…</string>
+    <string name="empty_country">Aún no hay emisoras de este país. Toque “ACTUALIZAR” (hace falta internet).</string>
+    <string name="empty_country_loading">Cargando las emisoras de este país… Suele tardar unos segundos.</string>
+    <string name="empty_country_failed">No se cargaron las emisoras. Compruebe internet y toque “ACTUALIZAR”.</string>
+    <string name="rec_source_name">● CINTA</string>
+    <string name="rec_info">CINTA</string>
+    <string name="crash_title">La app se cerró por un fallo la última vez</string>
+    <string name="crash_text">Envíe el informe al desarrollador (Telegram, correo): contiene la causa y los últimos sucesos.</string>
+    <string name="send_report">ENVIAR INFORME</string>
+    <string name="close">CERRAR</string>
+    <string name="rec_button">● REC</string>
+    <string name="rec_stop">■ PARAR</string>
+    <string name="rec_now">● YA</string>
+    <string name="rec_waiting_short">◌ ESPERA</string>
+    <string name="back_to_radio">✕ RADIO</string>
+    <string name="info_buffer_label">BÚFER</string>
+    <string name="info_buffer_value" formatted="true">%1$d s</string>
+    <string name="info_sleep_label">SUEÑO</string>
+    <string name="info_sleep_value" formatted="true">%1$d:%2$02d</string>
+    <string name="info_recording" formatted="true">● REC %1$s</string>
+    <string name="info_waiting_song" formatted="true">◌ ESPERO UNA CANCIÓN NUEVA %1$s</string>
+    <string name="info_now_playing" formatted="true">\u0020· ahora: %1$s</string>
+    <string name="info_background" formatted="true">⇣ TERMINO EN SEGUNDO PLANO: %1$s</string>
+
+    <!-- Settings screen -->
+    <string name="settings_quality_auto">Auto</string>
+    <string name="settings_quality_high">Alta</string>
+    <string name="settings_quality_medium">Media</string>
+    <string name="settings_quality_low">Ahorro</string>
+    <string name="settings_quality_auto_hint">Con Wi-Fi, la mejor señal. Con datos móviles o cortes frecuentes pasa sola a una más ligera (si la emisora la tiene).</string>
+    <string name="settings_quality_high_hint">Siempre la mejor señal de la emisora.</string>
+    <string name="settings_quality_medium_hint">El punto medio: señales de unos 64–96 kbit/s.</string>
+    <string name="settings_quality_low_hint">El menor consumo (hasta 48 kbit/s). Para conexiones débiles.</string>
+    <string name="settings_buffer_fast">Rápido</string>
+    <string name="settings_buffer_normal">Normal</string>
+    <string name="settings_buffer_road">Viaje</string>
+    <string name="settings_buffer_fast_hint">Suena en ~1 s. Reserva pequeña, para buena conexión.</string>
+    <string name="settings_buffer_normal_hint">Suena en ~3 s, 6 intentos de reconexión.</string>
+    <string name="settings_buffer_road_hint">Suena en ~6 s, reserva de hasta 10 minutos, 12 intentos de reconexión. Para viajes y conexión débil.</string>
+    <string name="settings_sleep_15">15</string>
+    <string name="settings_sleep_30">30</string>
+    <string name="settings_sleep_60">60</string>
+    <string name="settings_sleep_90">90</string>
+    <string name="settings_title">Ajustes</string>
+    <string name="settings_group_look">ASPECTO</string>
+    <string name="palette_section">COLOR DE LA INTERFAZ</string>
+    <string name="palette_hint">El color principal de toda la app: texto, paneles, barras del ecualizador, botones. Los acentos (puntas de las barras, rótulos ámbar, grabación) conservan otro color para que la pantalla no se vuelva uniforme. El color de los dígitos se elige aparte, más abajo.</string>
+    <string name="dial_section">ESCALA DE GÉNEROS</string>
+    <string name="dial_amber">ÁMBAR</string>
+    <string name="dial_green">VERDE</string>
+    <string name="dial_sample">Jazz|Rock|Soul|Pop</string>
+    <string name="hearts_section">CORAZONES</string>
+    <string name="hearts_red">ROJOS</string>
+    <string name="hearts_theme">COLOR DE LA INTERFAZ</string>
+    <string name="segments_section">ESTILO DE LOS DÍGITOS</string>
+    <string name="segments_off">NO</string>
+    <string name="segments_green">VERDE</string>
+    <string name="segments_amber">ÁMBAR</string>
+    <string name="segments_blue">AZUL</string>
+    <string name="segments_red">ROJO</string>
+    <string name="segments_hint">Las frecuencias, el reloj, el búfer y el temporizador en dígitos de segmentos, iluminados desde abajo.</string>
+    <string name="settings_group_sound">RADIO Y SONIDO</string>
+    <string name="settings_group_stations">PAÍSES Y EMISORAS</string>
+    <string name="settings_group_rest">OTROS</string>
+    <string name="settings_section_countries">PAÍSES</string>
+    <string name="settings_countries_open">Elegir países y actualizar emisoras ›</string>
+    <string name="settings_section_quality">CALIDAD DE LA SEÑAL</string>
+    <string name="settings_section_buffer">BÚFER Y CONEXIÓN</string>
+    <string name="settings_buffer_note">La radio es en directo: la reserva no puede crecer más rápido de lo que suena. La principal protección contra cortes es la reconexión automática: si se pierde la red, el reproductor la espera y sigue solo.</string>
+    <string name="other_audio_section">CUANDO SUENA OTRA APP</string>
+    <string name="other_audio_pause">PAUSA</string>
+    <string name="other_audio_duck">AL 20 %</string>
+    <string name="other_audio_duck_quiet">AL 10 %</string>
+    <string name="other_audio_off">NO TOCAR</string>
+    <string name="other_audio_after_music">TRAS MÚSICA Y YOUTUBE</string>
+    <string name="other_audio_go_on">CONTINUAR</string>
+    <string name="other_audio_press">ESPERAR</string>
+    <string name="other_audio_hint">Por ejemplo, un vídeo en YouTube o Telegram. Tras la pausa la radio vuelve sola si el otro sonido termina en menos de 10 minutos: enseguida después de un vídeo en Telegram, tras 5 segundos de silencio después de YouTube y música. Las llamadas y los mensajes de voz siempre pausan la radio.</string>
+    <string name="settings_section_rec">GRABACIÓN (REC)</string>
+    <string name="settings_rec_track">Una pista</string>
+    <string name="settings_rec_whole">Canción entera</string>
+    <string name="settings_rec_air">Emisión</string>
+    <string name="settings_rec_track_hint">Se graba una canción: se detiene sola cuando empieza una cuña, un anuncio u otra pista. Si la canción empezó antes de abrir la emisora, faltará el principio.</string>
+    <string name="settings_rec_whole_hint">Solo canciones enteras. Si pulsa REC a mitad de una canción cuyo principio no se captó, el botón queda armado (“ESPERA”) y graba la siguiente canción desde el primer segundo hasta el final. Si la canción empezó después de conectarse, se graba entera enseguida: el principio sale del búfer de los últimos 15 minutos. Otra pulsación durante la espera empieza a grabar ya (desde ese momento); la cruz de al lado cancela la espera. El comienzo de la canción se confirma con una vibración y la línea roja “● REC”.</string>
+    <string name="settings_rec_air_hint">Se graba la emisión tal cual, con canciones, cuñas y anuncios, desde este momento. Se detiene con el botón PARAR (3 horas como máximo). Se guarda como “Emisión” en la lista de grabaciones.</string>
+    <string name="settings_section_lyrics">LETRA EN HORIZONTAL</string>
+    <string name="settings_lyrics_usual">Normal</string>
+    <string name="settings_lyrics_big">Grande</string>
+    <string name="settings_lyrics_hint">El tamaño de la letra en la página de letras con el teléfono en horizontal. En vertical no cambia.</string>
+    <string name="settings_countries_button">BOTÓN EN EL INICIO</string>
+    <string name="settings_countries_button_show">MOSTRAR</string>
+    <string name="settings_countries_button_hide">OCULTAR</string>
+    <string name="home_countries">ELEGIR PAÍSES</string>
+    <string name="home_countries_say">Elegir países</string>
+    <string name="settings_crt_band">BANDA MÓVIL</string>
+    <string name="settings_crt_jumps">SALTOS</string>
+    <string name="settings_section_crt">ESTILO CRT</string>
+    <string name="settings_off">No</string>
+    <string name="settings_crt_light">Ligero</string>
+    <string name="settings_crt_full">Completo</string>
+    <string name="settings_crt_hardcore">Extremo</string>
+    <string name="settings_crt_off_hint">Pantalla limpia, sin efectos.</string>
+    <string name="settings_crt_light_hint">Líneas de barrido, brillo del texto, esquinas oscuras. Casi no gasta batería.</string>
+    <string name="settings_crt_full_hint">Pantalla curva, grano de película, ondulación ligera e interferencias de televisor cada 15–20 segundos. Necesita Android 13+, gasta bastante más batería.</string>
+    <string name="settings_crt_hardcore_hint">Monitor viejo: solo verde y ámbar, grano grueso, líneas fuertes, saltos verticales ocasionales e interferencias frecuentes. Necesita Android 13+, gasta batería.</string>
+    <string name="settings_section_header">CABECERA</string>
+    <string name="settings_section_icon">ICONO</string>
+    <string name="settings_icon_sunset">OCASO</string>
+    <string name="settings_icon_night">NOCHE</string>
+    <string name="settings_icon_hint">La imagen de la app en la pantalla de inicio del teléfono. Cambia al salir de la app. En algunos teléfonos el acceso directo puede moverse o desaparecer: añádalo de nuevo desde la lista de apps.</string>
+    <string name="header_skin_polaroid">Polaroids</string>
+    <string name="header_skin_collage">Collage</string>
+    <string name="header_skin_off_hint">Cabecera sencilla, sin fotos.</string>
+    <string name="header_skin_hint">Fotos con licencia libre de lugares de Los Ángeles; nuevas cada hora.</string>
+    <string name="header_skin_loading">Cargando fotos…</string>
+    <string name="header_skin_no_photos">Las fotos aún no se han cargado: hace falta red. La cabecera las mostrará cuando haya internet.</string>
+    <string name="header_skin_authors">Autores de fotos y vídeos (%1$d) ▸</string>
+    <string name="header_skin_authors_hide">Autores de fotos y vídeos (%1$d) ▾</string>
+    <string name="header_skin_authors_note">Fotos y vídeos de Wikimedia Commons. Toque una línea para abrir la página con la licencia completa.</string>
+    <string name="settings_crt_car_note">Los efectos funcionan también en el modo Coche.</string>
+    <string name="settings_section_scan">COMPROBACIÓN DE EMISORAS</string>
+    <string name="settings_on">Sí</string>
+    <string name="settings_scan_hint">Mientras la app funciona, intenta conectarse a una emisora cada 5 segundos (sin reproducirla, unos KB por emisora) y averigua cuáles no están disponibles. Primero los países de la pantalla principal, después los demás cargados.</string>
+    <string name="settings_hide_dead">Ocultar no disponibles</string>
+    <string name="settings_show_all">Mostrar todas</string>
+    <string name="settings_scan_dead_rule">Una emisora se considera no disponible tras dos comprobaciones fallidas seguidas. Las redes sin internet no afectan al resultado.</string>
+    <string name="settings_scan_running" formatted="true">Comprobando: %1$s/%2$s · no disponibles %3$s</string>
+    <string name="settings_scan_done" formatted="true">Terminado: no disponibles %1$s</string>
+    <string name="settings_scan_never">Aún no se ha hecho</string>
+    <string name="settings_scan_stop">■ PARAR COMPROBACIÓN</string>
+    <string name="settings_scan_now">↻ COMPROBAR TODO YA</string>
+    <string name="settings_section_debug">MODO DE DEPURACIÓN</string>
+    <string name="settings_debug_hint">En lugar del indicador de nivel, abajo se ve el registro de sucesos: órdenes, toques, conexiones, estado del reproductor, red, errores. Verde es normal, ámbar son avisos y errores. El registro se escribe siempre, el interruptor solo lo muestra.</string>
+    <string name="settings_log_open">Abrir el registro ›</string>
+    <string name="settings_log_share">Enviar rápido el registro de los últimos…</string>
+    <string name="settings_log_3">3 min</string>
+    <string name="settings_log_5">5 min</string>
+    <string name="settings_log_15">15 min</string>
+    <string name="settings_section_sleep">TEMPORIZADOR, MIN</string>
+    <string name="settings_sleep_fade">El sonido se apaga poco a poco en los últimos 15 segundos.</string>
+    <string name="settings_sleep_left" formatted="true">Se apagará en %1$d:%2$02d</string>
+
+    <!-- Countries screen -->
+    <string name="countries_ago_now">ahora mismo</string>
+    <string name="countries_ago_min" formatted="true">hace %1$s min</string>
+    <string name="countries_ago_hours" formatted="true">hace %1$s h</string>
+    <string name="countries_ago_days" formatted="true">hace %1$s d</string>
+    <string name="countries_import_pick">¿A qué país importar?</string>
+    <string name="countries_chosen" formatted="true">ELEGIDOS %1$s/3</string>
+    <string name="countries_la_sub">selección propia, se actualiza con el catálogo</string>
+    <string name="countries_updating">actualizando…</string>
+    <string name="countries_not_loaded">aún sin cargar</string>
+    <string name="countries_update">ACTUALIZAR</string>
+    <string name="countries_all">TODOS</string>
+    <string name="countries_title">Países</string>
+    <string name="countries_update_all">↻ TODO</string>
+    <string name="countries_intro">Elija hasta 3 países: serán las pestañas de la pantalla principal.</string>
+    <string name="countries_intro_more">Las emisoras vienen de la base Radio Browser y se actualizan una vez al día; “ACTUALIZAR” cambia los enlaces caídos por otros que funcionan.</string>
+    <string name="countries_add_station">＋ EMISORA</string>
+    <string name="countries_import_file">⇩ IMPORTAR</string>
+    <string name="cancel">CANCELAR</string>
+    <string name="done">LISTO</string>
+    <string name="station_country_pick">País de la emisora</string>
+    <string name="station_new_title">Emisora nueva</string>
+    <string name="station_country" formatted="true">"País: %1$s %2$s  ▾"</string>
+    <string name="station_name">Nombre</string>
+    <string name="station_url">Enlace a la señal (http…)</string>
+    <string name="station_freq">Frecuencia (opcional, p. ej. 101.2 FM)</string>
+    <string name="station_genre">Género</string>
+    <string name="station_save_note">Al guardar, la app comprueba que la señal se abre y tiene sonido.</string>
+    <string name="save">GUARDAR</string>
+
+    <!-- Recordings, schedule, log, equalizer, car mode, sharing -->
+    <string name="schedule_repeat_once">Una vez</string>
+    <string name="schedule_repeat_daily">Cada día</string>
+    <string name="schedule_repeat_weekdays">Laborables</string>
+    <string name="schedule_repeat_weekly">Cada semana</string>
+    <string name="eq_preset_flat">Plano</string>
+    <string name="eq_preset_less_bass">Menos graves</string>
+    <string name="eq_preset_more_bass">Más graves</string>
+    <string name="eq_preset_car">Coche</string>
+    <string name="eq_preset_voice">Voz</string>
+    <string name="eq_preset_treble">Agudos</string>
+    <string name="share_unsupported">Estos archivos no se pueden enviar en esta versión de Android</string>
+    <string name="share_chooser">Enviar</string>
+    <string name="share_preparing">Preparando las grabaciones para enviar…</string>
+    <string name="share_too_many" formatted="true">No se pueden enviar más de %1$d grabaciones a la vez</string>
+    <string name="share_failed">No se pudo abrir el envío</string>
+    <string name="recs_selected" formatted="true">Elegidas: %1$s</string>
+    <string name="recs_select_all">TODAS</string>
+    <string name="recs_share">⇪ ENVIAR</string>
+    <string name="recs_search">Buscar en las grabaciones</string>
+    <string name="recs_search_hint">Artista o título</string>
+    <string name="recs_search_clear">Borrar la búsqueda</string>
+    <string name="recs_search_nothing" formatted="true">No hay nada para “%1$s”.\nPruebe con parte de una palabra: el artista o el título.</string>
+    <string name="recs_title">Grabaciones</string>
+    <string name="recs_schedule">⏰ PROGRAMA</string>
+    <string name="recs_empty">Aún está vacío.\nPulse ● REC durante una canción y se guardará aquí.</string>
+    <string name="recs_all_genres">TODOS LOS GÉNEROS</string>
+    <string name="recs_all_stations">TODAS LAS EMISORAS</string>
+    <string name="recs_delete_title">¿Borrar la grabación?</string>
+    <string name="delete">BORRAR</string>
+    <string name="recs_tag_air">RADIO</string>
+    <string name="recs_tag_broken">⚠ ilegible</string>
+    <string name="recs_tag_gappy">⚠ con cortes</string>
+    <string name="cancel_back">‹ CANCELAR</string>
+    <string name="schedule_pick_title">Emisora</string>
+    <string name="schedule_form_title">Grabación nueva</string>
+    <string name="schedule_edit_title">Editar grabación</string>
+    <string name="schedule_running">● GRABANDO</string>
+    <string name="schedule_running_sub" formatted="true">hasta las %1$s · %2$d MB</string>
+    <string name="schedule_stop">■ PARAR</string>
+    <string name="schedule_in_hm" formatted="true">en %1$d h %2$d min</string>
+    <string name="schedule_in_m" formatted="true">en %1$d min</string>
+    <string name="rec_scheduled_running" formatted="true">● GRABANDO LA EMISIÓN: %1$s hasta las %2$s</string>
+    <string name="schedule_title">Programa</string>
+    <string name="schedule_label_station">EMISORA</string>
+    <string name="schedule_pick">Elegir…</string>
+    <string name="schedule_label_start">INICIO</string>
+    <string name="schedule_label_duration">DURACIÓN, MIN</string>
+    <string name="schedule_label_repeat">REPETIR</string>
+    <string name="schedule_size_note" formatted="true">≈ %1$s MB. Se graba solo, incluso con la pantalla apagada.</string>
+    <string name="schedule_past">Esta hora ya ha pasado.</string>
+    <string name="schedule_new">＋ GRABACIÓN</string>
+    <string name="schedule_empty">Aquí estarán las grabaciones programadas: usted elige la emisora, la hora y la duración. La grabación terminada aparece en la lista de grabaciones.</string>
+    <string name="minutes" formatted="true">%1$s min</string>
+    <string name="on_caps">SÍ</string>
+    <string name="off_caps">NO</string>
+    <string name="log_title">Registro</string>
+    <string name="log_intro" formatted="true">Verde: todo bien; ámbar: avisos y errores (desde el inicio: %1$s). El registro se escribe siempre, también con el modo de depuración apagado.</string>
+    <string name="log_share">ENVIAR REGISTRO (Telegram, correo…)</string>
+    <string name="log_3">3 MIN</string>
+    <string name="log_5">5 MIN</string>
+    <string name="log_15">15 MIN</string>
+    <string name="log_all">TODO</string>
+    <string name="log_only_problems">SOLO PROBLEMAS</string>
+    <string name="log_scan_running" formatted="true">Comprobación de emisoras: %1$s/%2$s, no disponibles %3$s</string>
+    <string name="log_scan_done" formatted="true">Comprobación terminada: no disponibles %1$s (%2$s)</string>
+    <string name="log_scan_never">La comprobación de emisoras aún no se ha hecho</string>
+    <string name="eq_on">● SÍ</string>
+    <string name="eq_off">○ NO</string>
+    <string name="eq_title">ECUALIZADOR</string>
+    <string name="eq_subtitle">5 bandas de 160 Hz a 6,5 kHz · ±12 dB · doble toque = 0</string>
+    <string name="eq_presets">AJUSTES LISTOS</string>
+    <string name="eq_band_bass">GRAVE</string>
+    <string name="eq_band_low">BAJOS</string>
+    <string name="eq_band_middle">MEDIOS</string>
+    <string name="eq_band_voice">VOZ</string>
+    <string name="eq_band_treble">AGUDO</string>
+    <string name="eq_compare">COMPARAR</string>
+    <string name="eq_compare_hint">Mantenga pulsado: sonido sin ecualizador. Suelte: con él otra vez.</string>
+    <string name="car_rec_armed">◌ ESPERA</string>
+    <string name="car_recording" formatted="true">● REC %1$s</string>
+    <string name="car_waiting_song">◌ Espero a que empiece la próxima canción…</string>
+    <string name="car_failed">Emisora no disponible</string>
+    <string name="car_offline">Sin red, esperando…</string>
+    <string name="car_reconnecting">Reconectando…</string>
+    <string name="car_connecting">Conectando…</string>
+    <string name="car_from_buffer" formatted="true">Del búfer %1$s</string>
+    <string name="car_paused_behind" formatted="true">Pausa %1$s · mantenga ▶ para el directo</string>
+    <string name="car_paused_missed" formatted="true">Pausa %1$s · %2$d min de emisión sin guardar · mantenga ▶ para el directo</string>
+    <string name="car_on_air">En antena</string>
+    <string name="car_paused">En pausa</string>
+    <string name="car_genres">‹ GÉNEROS</string>
+    <string name="car_exit">‹ SALIR</string>
+    <string name="car_recs">GRABADAS</string>
+    <string name="car_no_lyrics">No hay letra de esta canción</string>
+    <string name="car_pick_station">Elija una emisora</string>
+    <string name="car_favorites">FAVORITAS</string>
+    <string name="car_genres_section">GÉNEROS</string>
+    <string name="log_clear">BORRAR</string>
+    <string name="schedule_all_countries">TODOS</string>
+    <string name="schedule_search">Buscar: nombre, frecuencia, ciudad</string>
+    <string name="schedule_nothing_found">No se encontró nada.</string>
+    <string name="schedule_favorites">FAVORITAS</string>
+    <string name="schedule_other">OTRAS</string>
+    <string name="schedule_found" formatted="true">ENCONTRADAS: %1$d</string>
+
+    <!-- Messages from logic: countries, station check, recorder, scheduled recording -->
+    <string name="error_generic">error</string>
+    <string name="countries_too_many" formatted="true">En las pestañas caben solo %1$d países. Quite uno para añadir “%2$s”.</string>
+    <string name="countries_last_one">Debe quedar al menos un país.</string>
+    <string name="countries_checking">Comprobando la emisora…</string>
+    <string name="countries_not_added" formatted="true">No añadida: %1$s</string>
+    <string name="countries_reading_file">Leyendo el archivo…</string>
+    <string name="countries_import_failed" formatted="true">No se pudo importar: %1$s</string>
+    <string name="countries_error_no_name">escriba un nombre</string>
+    <string name="countries_station_exists">Esta emisora ya está.</string>
+    <string name="countries_station_added" formatted="true">Emisora “%1$s” añadida.</string>
+    <string name="countries_file_unreadable">no se pudo abrir el archivo</string>
+    <string name="countries_import_all_known">Todas las emisoras del archivo ya estaban añadidas.</string>
+    <string name="countries_not_mine">Este país no está entre sus favoritos: ábralo en el globo.</string>
+    <string name="countries_la_update">La lista de Los Ángeles se actualiza sola.</string>
+    <string name="countries_updating_one" formatted="true">Actualizando: %1$s…</string>
+    <string name="countries_said" formatted="true">%1$s: %2$s</string>
+    <string name="countries_tools">Emisoras: actualizar, añadir la suya, importar</string>
+    <string name="countries_tools_title">Emisoras</string>
+    <string name="countries_tools_update">ACTUALIZAR EMISORAS</string>
+    <string name="countries_tools_add">MI EMISORA</string>
+    <string name="countries_tools_import">IMPORTAR ARCHIVO</string>
+    <string name="countries_star_add">Añadir a países favoritos</string>
+    <string name="countries_star_remove">Quitar de países favoritos</string>
+    <string name="countries_imported" formatted="true">Emisoras importadas: %1$d. La señal se comprueba al reproducirla.</string>
+    <string name="station_check_scheme">La dirección debe empezar por http:// o https://</string>
+    <string name="station_check_http" formatted="true">la emisora respondió HTTP %1$d</string>
+    <string name="station_check_no_stream">no hay dirección de la señal en la lista</string>
+    <string name="station_check_not_audio" formatted="true">no es una señal de audio (%1$s)</string>
+    <string name="station_check_empty">respuesta vacía</string>
+    <string name="station_check_silent">la señal no tiene sonido</string>
+    <string name="station_check_failed">no se obtuvo señal de esta dirección</string>
+    <string name="sync_no_stations">La base no tiene emisoras adecuadas para este país</string>
+    <string name="sync_unreachable" formatted="true">Sin conexión con la base de emisoras: %1$s</string>
+    <string name="import_no_stations">no hay emisoras adecuadas en el archivo</string>
+    <string name="rec_arm_cancelled">Ya no se espera la canción</string>
+    <string name="rec_format_unsupported">Este formato no se puede grabar</string>
+    <string name="rec_started" formatted="true">● GRABACIÓN INICIADA: %1$s</string>
+    <string name="rec_arm_timeout">En 15 minutos no empezó ninguna canción nueva, dejo de esperar</string>
+    <string name="rec_station_format_unsupported">El formato de esta emisora no se puede grabar</string>
+    <string name="rec_not_ready">Espere: la señal aún se está conectando</string>
+    <string name="rec_arm_after_jingle">Suena una cuña o un anuncio: espero la próxima canción (REC otra vez para grabar ya)</string>
+    <string name="rec_arm_song_started">Esta canción empezó antes de conectarse: espero la próxima para grabarla entera (REC otra vez para grabar ya)</string>
+    <string name="rec_confirm_jingle">Parece un anuncio o una cuña. Si oye una canción, pulse REC otra vez y se grabará tal cual</string>
+    <string name="rec_title_air" formatted="true">Emisión %1$s</string>
+    <string name="rec_air_running">Se graba la emisión: pulse PARAR para guardarla</string>
+    <string name="rec_file_failed">No se pudo crear el archivo</string>
+    <string name="rec_title_from" formatted="true">Grabación de las %1$s</string>
+    <string name="rec_forced">Grabo como usted decidió: parará cuando empiece la próxima canción (o pulse PARAR)</string>
+    <string name="rec_background_busy">Ya se termina una canción en segundo plano: esta se guarda hasta aquí</string>
+    <string name="rec_take_kept_old">Esta canción ya está en sus grabaciones, más larga o con mejor calidad: la nueva se borró</string>
+    <string name="rec_take_replaced">Se sustituyó la grabación anterior de esta canción: la nueva es más larga o mejor</string>
+    <string name="rec_unreadable">El archivo está guardado, pero el sistema no lo puede leer: envíe el registro</string>
+    <string name="rec_too_short">Demasiado corta, no se guardó</string>
+    <string name="rec_save_failed">No se pudo guardar</string>
+    <string name="rec_saved_partial" formatted="true">Guardada (no desde el principio): %1$s</string>
+    <string name="rec_saved" formatted="true">Guardada: %1$s</string>
+    <string name="rec_play_error" formatted="true">El archivo no se reproduce (%1$s)</string>
+    <string name="quality_high_short">ALTA</string>
+    <string name="quality_medium_short">MED</string>
+    <string name="quality_low_short">BAJA</string>
+    <string name="sched_preparing">Preparando la grabación de la emisión…</string>
+    <string name="sched_file_title" formatted="true">Emisión %1$s %2$s</string>
+    <string name="sched_title" formatted="true">Emisión %1$s</string>
+    <string name="sched_done" formatted="true">Emisión grabada: %1$s</string>
+    <string name="sched_done_details" formatted="true">%1$d MB · %2$d min</string>
+    <string name="sched_failed">La emisión no se grabó</string>
+    <string name="sched_running" formatted="true">Grabando la emisión: %1$s</string>
+    <string name="notification_scheduled_recording">● REC · %1$s hasta las %2$s</string>
+    <string name="sched_channel">Grabación programada</string>
+    <string name="sched_stop">Parar la grabación</string>
+    <string name="auto_favorites">★ Favoritas</string>
+    <string name="auto_recordings">● Grabaciones</string>
+    <string name="bg_rec_channel">Terminar una canción en segundo plano</string>
+    <string name="bg_rec_title">● Terminando la canción</string>
+    <string name="bg_rec_stop">Parar y guardar</string>
+    <string name="log_share_chooser">Enviar el registro</string>
+    <string name="crash_share_chooser">Enviar el informe del fallo</string>
+    <string name="hold_go_live">Volver al directo</string>
+    <string name="hold_live_step">DIRECTO · siga manteniendo para APAGAR</string>
+    <string name="hold_off_step">APAGAR RADIO</string>
+    <string name="rec_stop_background">■ FONDO</string>
+
+    <!-- Lyrics -->
+    <string name="lyrics_button">♪ LETRA</string>
+    <string name="lyrics_tab">♪ LETRA  ˄</string>
+    <string name="lyrics_close">˅</string>
+    <string name="lyrics_title">Letra</string>
+    <string name="lyrics_no_song">Ahora no suena una canción o la emisora no envía el título. La letra aparecerá cuando empiece una canción.</string>
+    <string name="lyrics_loading">Buscando la letra…</string>
+    <string name="lyrics_error" formatted="true">No se pudo cargar la letra: %1$s</string>
+    <string name="lyrics_retry">↻ REPETIR</string>
+    <string name="lyrics_not_found">La base LRCLIB no tiene la letra de esta canción.</string>
+    <string name="lyrics_instrumental">Pieza instrumental, sin palabras.</string>
+    <string name="lyrics_plain_only">Letra sin tiempos: las líneas no se resaltan.</string>
+    <string name="lyrics_no_position">La canción empezó antes de encender la emisora, por eso no se sabe en qué punto va. Toque la línea que oye ahora y el resaltado seguirá desde ahí.</string>
+    <string name="lyrics_minus_big">−5</string>
+    <string name="lyrics_minus_small">−0,5</string>
+    <string name="lyrics_plus_small">+0,5</string>
+    <string name="lyrics_plus_big">+5</string>
+    <string name="lyrics_shift_label">AJUSTE</string>
+    <string name="lyrics_shift" formatted="true">%1$s s</string>
+    <string name="lyrics_times_off">Los tiempos no coinciden con la grabación. Toque la línea que oye ahora: el ajuste se recuerda para esta grabación.</string>
+    <string name="lyrics_tap_hint">Toque la línea que oye ahora y la letra la seguirá.</string>
+    <string name="lyrics_source">Letra: LRCLIB (lrclib.net) · se guarda solo en el teléfono</string>
+
+    <!-- Saved lyrics -->
+    <string name="recs_lyrics">♪ LETRA</string>
+    <string name="recs_shuffle">MEZCLA</string>
+    <string name="saved_lyrics_title">Letras</string>
+    <string name="saved_lyrics_tab_saved" formatted="true">GUARDADAS · %1$d</string>
+    <string name="saved_lyrics_tab_search">BUSCAR</string>
+    <string name="saved_lyrics_own" formatted="true">★ MÍAS · %1$d</string>
+    <string name="saved_lyrics_recorded" formatted="true">GRABADAS · %1$d</string>
+    <string name="saved_lyrics_all">TODAS</string>
+    <string name="saved_lyrics_of_recording">de una grabación</string>
+    <string name="saved_lyrics_query">Artista, título o palabras</string>
+    <string name="saved_lyrics_empty">Aquí estarán las letras que marque con la estrella ☆ en la página de letras o en la búsqueda, y las de las canciones grabadas: esas se guardan solas.</string>
+    <string name="saved_lyrics_nothing">No se encontró nada.</string>
+    <string name="saved_lyrics_search_hint">Escriba al menos dos letras: el artista, el título o una línea de la canción.</string>
+    <string name="saved_lyrics_search_error" formatted="true">Fallo en la búsqueda: %1$s</string>
+    <string name="saved_lyrics_synced">con tiempos</string>
+    <string name="saved_lyrics_plain">solo texto</string>
+    <string name="lyrics_translate">Aa TRADUC.</string>
+    <string name="lyrics_translate_hint">Toque un párrafo para ver la traducción, otra vez para el original. La primera traducción a un idioma descarga un modelo (~30 MB).</string>
+    <string name="lyrics_translate_error">No se pudo traducir: %1$s</string>
+    <string name="translate_unsupported">Este idioma no se admite</string>
+    <string name="lyrics_listen">▶ ESCUCHAR</string>
+    <string name="lyrics_copy_short">⧉ COPIAR</string>
+    <!-- the same without the sign, for a narrow row -->
+    <string name="lyrics_copy_word">COPIAR</string>
+    <string name="lyrics_translate_word">TRADUC.</string>
+    <string name="lyrics_listen_word">ESCUCHAR</string>
+    <string name="lyrics_copy_sign">⧉</string>
+    <string name="lyrics_translate_sign">Aa</string>
+    <string name="lyrics_listen_sign">▶</string>
+    <string name="lyrics_all_short">⇄ TODO</string>
+    <string name="lyrics_engine_ai_short">✦ IA</string>
+    <string name="lyrics_translate_hint_ai">Toque un párrafo para traducir por el sentido, otra vez para el original. “TODO” traduce la letra en una sola petición.</string>
+    <string name="lyrics_listen_hint">Toque un párrafo para oírlo en su grabación (%1$s). Si el resaltado va adelantado o atrasado, mantenga pulsada la línea que oye ahora o use los botones: el ajuste se recuerda para esta grabación.</string>
+    <string name="lyrics_copied">Letra copiada</string>
+    <!-- the meaning of the song (AI) -->
+    <string name="ai_gist">SENTIDO</string>
+    <string name="ai_deep">ANÁLISIS COMPLETO</string>
+    <string name="ai_again">↻ OTRA VEZ</string>
+    <string name="ai_thinking">Escribo sobre la canción… Suele tardar 5–20 segundos.</string>
+    <string name="ai_thinking_deep">Busco entrevistas, artículos y comentarios sobre la canción y escribo el análisis… Con la búsqueda puede tardar hasta un minuto.</string>
+    <string name="ai_sources">FUENTES</string>
+    <string name="ai_answered_by">Respondió: %1$s · %2$s</string>
+    <string name="ai_gist_caution">Según lo que sabe el modelo, sin buscar en internet: fechas y hechos pueden ser inexactos.</string>
+    <string name="ai_none">No hay servicios conectados.</string>
+    <string name="ai_all_failed">Ningún servicio respondió:</string>
+    <string name="ai_no_address">Falta la dirección del servicio</string>
+    <string name="ai_no_key">Falta la clave</string>
+    <string name="ai_no_model_name">Falta el modelo</string>
+    <string name="ai_bad_key">La clave no fue aceptada (%1$d): %2$s</string>
+    <string name="ai_refused">El servicio no admite esta red o país (%1$d): %2$s</string>
+    <string name="ai_no_vpn">La ruta elegida para este servicio no existe</string>
+    <string name="ai_no_credits">La cuenta del servicio no tiene saldo (%1$d): %2$s</string>
+    <string name="ai_no_model">No existe ese modelo (%1$d): %2$s</string>
+    <string name="ai_limit">Demasiadas peticiones, límite del servicio (%1$d): %2$s</string>
+    <string name="ai_http">Error del servicio %1$d: %2$s</string>
+    <string name="ai_empty">El servicio devolvió una respuesta vacía</string>
+    <!-- weather -->
+    <string name="settings_section_weather">TIEMPO</string>
+    <string name="weather_on">MOSTRAR</string>
+    <string name="weather_off">NO</string>
+    <string name="weather_hint">El tiempo en la esquina inferior derecha, bajo “⏭”: dibujo y temperatura. Mantenga 1,5 s para ver el pronóstico de la semana. Datos: Open-Meteo, sin clave y sin acceso a la ubicación.</string>
+    <string name="weather_city">Ciudad: %1$s</string>
+    <string name="weather_now">Ahora: %1$s, humedad %2$d %%</string>
+    <string name="weather_search">Otra ciudad (buscar)</string>
+    <string name="weather_interval_label">ACTUALIZAR CADA</string>
+    <string name="weather_interval">%1$d min</string>
+    <string name="weather_glass">CRISTAL DEL TIEMPO</string>
+    <string name="weather_glass_on">SÍ</string>
+    <string name="weather_glass_off">NO</string>
+    <string name="weather_glass_hint">Escarcha ligera o vaho por los bordes de la pantalla, unos copos y gotas, como en la calle. El centro siempre queda limpio.</string>
+    <string name="weather_wipe_hint">Pase el dedo para raspar la escarcha. Déjelo quieto para derretirla (más tiempo si hiela fuerte). “ALIENTO”: el aliento en la parte baja del teléfono empaña el cristal.</string>
+    <string name="weather_wipe_done">LISTO</string>
+    <string name="weather_breath_hint">Eche el aliento al cristal: toque “ALIENTO” y sople en la parte baja del teléfono, donde está el micrófono. Escucha 6 segundos, no se graba nada.</string>
+    <string name="weather_breath">ALIENTO</string>
+    <string name="weather_breath_listening">ESCUCHO…</string>
+    <string name="weather_hold_hint">Mantenga para ver el pronóstico de la semana</string>
+    <string name="weather_forecast_title">Pronóstico</string>
+    <string name="weather_night">NOCHE</string>
+    <string name="weather_morning">MAÑ.</string>
+    <string name="weather_day">DÍA</string>
+    <string name="weather_evening">TARDE</string>
+    <string name="weather_source">Tiempo: Open-Meteo (open-meteo.com)</string>
+    <!-- buttons beside play/pause in the notification and on the lock screen (D-141) -->
+    <string name="session_rec">Grabar la canción</string>
+    <string name="session_rec_now">Grabar desde aquí</string>
+    <string name="session_rec_stop">Parar la grabación</string>
+    <string name="session_rec_cancel">No esperar la próxima canción</string>
+    <string name="session_txt">Guardar la letra y el sentido</string>
+    <string name="session_txt_busy">Buscando la letra</string>
+    <string name="session_txt_saved">Letra guardada</string>
+    <string name="session_txt_missing">No hay letra en la base, toque para buscar otra vez</string>
+
+    <!-- AI services: the keys of the user -->
+    <string name="ai_section">SERVICIOS DE IA</string>
+    <string name="ai_open">Servicios de IA →</string>
+    <string name="ai_open_hint">Su propia clave para “Sentido”, “Análisis completo” y la traducción “✦ IA”.</string>
+    <string name="ai_title">Servicios de IA</string>
+    <string name="ai_intro">“Sentido” es un resumen breve, “Análisis completo” es la historia y las referencias, “✦ IA” es la traducción por el sentido. Hace falta su propia clave de uno de los servicios; algunos son gratuitos. Si hay varios, se prueban en orden: si el primero no responde, se pregunta al siguiente. OpenRouter, Z.ai y Claude pueden buscar en internet para el análisis; eso es de pago (unos $0.01 por petición).</string>
+    <string name="ai_section_list">ORDEN</string>
+    <string name="ai_none_yet">Aún no hay servicios.</string>
+    <string name="ai_models">sentido: %1$s · análisis: %2$s</string>
+    <string name="ai_remove_title">¿Borrar el servicio?</string>
+    <string name="ai_remove_text">%1$s (%2$s). La clave se guarda solo en este teléfono: tras borrarla habrá que pegarla de nuevo.</string>
+    <string name="ai_section_add">AÑADIR</string>
+    <string name="ai_hint_openrouter">1. Abra la página de las claves e inicie sesión (sirve una cuenta de Google).\n2. Toque “Create key” y copie la clave: se muestra una sola vez.\n3. Vuelva aquí, pegue la clave y toque “AÑADIR SERVICIO”.\nEl modelo “openrouter/free” es gratuito: hasta 50 peticiones al día.</string>
+    <string name="ai_hint_zai">1. Abra la página de las claves e inicie sesión.\n2. Cree una clave (API Key) y cópiela.\n3. Vuelva aquí, pegue la clave y toque “AÑADIR SERVICIO”.\nLos modelos GLM Flash son gratuitos; la búsqueda en internet es de pago.</string>
+    <string name="ai_hint_claude">1. Abra la página de las claves e inicie sesión.\n2. Toque “Create key” y copie la clave.\n3. Vuelva aquí, pegue la clave y toque “AÑADIR SERVICIO”.\nEl servicio se paga por uso; la búsqueda en internet cuesta $10 por 1000 peticiones.</string>
+    <string name="ai_hint_openai">Cualquier servidor con la API de OpenAI (/v1/chat/completions): escriba la dirección, la clave y el modelo. Con estos servidores no se busca en internet.</string>
+    <string name="ai_key">Clave</string>
+    <string name="ai_paste_key">⧉ PEGAR LA CLAVE</string>
+    <string name="ai_name">Nombre (opcional)</string>
+    <string name="ai_model">Modelo para “Sentido”</string>
+    <string name="ai_deep_model">Modelo para “Análisis completo”</string>
+    <string name="ai_same_model">el mismo</string>
+    <string name="ai_address">Dirección de la API</string>
+    <string name="ai_add">＋ AÑADIR SERVICIO</string>
+    <string name="ai_privacy">Las claves se guardan solo en el teléfono y no van a la copia de Google. La petición al servicio contiene el título, el artista y la letra de la canción.</string>
+    <string name="ai_testing">… preguntando</string>
+    <string name="ai_section_open">RESPUESTA LISTA</string>
+    <string name="ai_open_tap">AL TOCAR</string>
+    <string name="ai_open_auto">ABRIR SOLA</string>
+    <string name="ai_open_mode_hint">La petición sigue en segundo plano mientras lee o escucha: el cristal del botón gira. “Al tocar”: la respuesta lista enciende el cristal y se abre al tocarlo. “Abrir sola”: la respuesta se abre en cuanto está lista si está en la página de esa canción.</string>
+    <string name="ai_test_ok">✓ respondió en %1$s s · %2$s</string>
+    <string name="ai_hint_gemini">1. Abra la página de claves de Google AI Studio e inicie sesión en su cuenta de Google.\n2. Toque “Create API key” y copie la clave.\n3. Vuelva aquí, pegue la clave y toque “AÑADIR SERVICIO”.\nLa clave es gratuita, con un límite diario; en el plan gratuito Google puede usar las peticiones para mejorar sus servicios. Gemini no está disponible en todos los países (no en Rusia ni en Ucrania): elija entonces OpenRouter o Z.ai.</string>
+    <string name="ai_key_page">ABRIR LA PÁGINA DE CLAVES ›</string>
+    <string name="ai_added">✓ Servicio añadido. Toque “PROBAR” en la lista de arriba para comprobar que la clave funciona.</string>
+    <string name="ai_key_window_title">Hace falta una clave</string>
+    <string name="ai_key_window_text">Para esto hace falta su propia clave de un servicio de IA (por ejemplo, OpenRouter: la clave es gratuita). Se guarda solo en este teléfono.</string>
+    <string name="ai_key_window_plans">Está prevista una opción lista, sin clave propia.</string>
+    <string name="ai_key_window_add">AÑADIR CLAVE</string>
+    <string name="ai_key_window_later">LUEGO</string>
+</resources>

@@ -29,7 +29,7 @@ import org.robolectric.annotation.GraphicsMode
 /** The first frame after the phone is turned may give the page no room at all. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], application = android.app.Application::class, qualifiers = "w832dp-h384dp-land")
+@Config(sdk = [34], application = android.app.Application::class, qualifiers = "ru-w832dp-h384dp-land")
 class RotationTest {
     @get:Rule val compose = createComposeRule()
 

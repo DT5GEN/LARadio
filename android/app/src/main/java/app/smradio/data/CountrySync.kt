@@ -131,7 +131,7 @@ class CountrySync(private val context: Context, private val http: OkHttpClient) 
                     .build()
                 client.newCall(req).execute().use { r ->
                     if (!r.isSuccessful) throw IOException("HTTP ${r.code}")
-                    val body = r.body?.string() ?: throw IOException("пустой ответ")
+                    val body = r.body?.string() ?: throw IOException("empty answer")
                     DebugLog.i("Sync", "$host: ответ ${body.length / 1024} КБ за ${System.currentTimeMillis() - t0} мс ($cc)")
                     return json.decodeFromString(ListSerializer(RbStation.serializer()), body)
                 }

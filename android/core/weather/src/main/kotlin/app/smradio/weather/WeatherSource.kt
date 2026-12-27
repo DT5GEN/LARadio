@@ -12,13 +12,14 @@ interface WeatherSource {
     suspend fun search(name: String): List<City>
 }
 
-class OpenMeteoSource(private val http: OkHttpClient) : WeatherSource {
+/** [language]: the names of the cities found are in it */
+class OpenMeteoSource(private val http: OkHttpClient, private val language: () -> String) : WeatherSource {
     override suspend fun fetch(city: City): Weather = withContext(Dispatchers.IO) {
         OpenMeteo.parseForecast(get(OpenMeteo.forecastUrl(city)), System.currentTimeMillis())
     }
 
     override suspend fun search(name: String): List<City> = withContext(Dispatchers.IO) {
-        OpenMeteo.parseCities(get(OpenMeteo.searchUrl(name, java.util.Locale.getDefault().language.ifBlank { "ru" })))
+        OpenMeteo.parseCities(get(OpenMeteo.searchUrl(name, language())))
     }
 
     private fun get(url: String): String = http.newCall(Request.Builder().url(url).build()).execute().use { r ->
@@ -39,8 +40,4 @@ interface WeatherPrefs {
     var glassFull: Boolean
     /** the look of the frost (hidden weather test) */
     var frostStyle: FrostStyle
-
-    companion object {
-        val DEFAULT_CITY = City("Бишкек", "Киргизия", 42.87, 74.59)
-    }
 }

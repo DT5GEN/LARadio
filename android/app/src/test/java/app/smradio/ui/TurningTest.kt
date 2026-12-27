@@ -70,7 +70,7 @@ import org.robolectric.annotation.GraphicsMode
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], application = android.app.Application::class, qualifiers = "w900dp-h900dp")
+@Config(sdk = [34], application = android.app.Application::class, qualifiers = "ru-w900dp-h900dp")
 class TurningTest {
     @get:Rule val compose = createComposeRule()
     @get:Rule val temp = TemporaryFolder()

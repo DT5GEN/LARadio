@@ -31,7 +31,7 @@ import org.robolectric.annotation.Config
 
 /** The magnifier in the recordings: a song is found while the user types, and the list goes on after it as usual. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], application = android.app.Application::class, qualifiers = "w384dp-h832dp")
+@Config(sdk = [34], application = android.app.Application::class, qualifiers = "ru-w384dp-h832dp")
 class RecordingsSearchTest {
     @get:Rule val compose = createComposeRule()
 

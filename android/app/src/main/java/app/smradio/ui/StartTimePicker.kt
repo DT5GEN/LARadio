@@ -1,5 +1,6 @@
 package app.smradio.ui
 
+import app.smradio.text.language
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -53,7 +54,7 @@ private const val DAYS_AHEAD = 60
 @Composable
 internal fun StartTimeOverlay(startMs: Long, onDone: (Long) -> Unit, onDismiss: () -> Unit) {
     val days = remember { StartTime.days(System.currentTimeMillis(), DAYS_AHEAD) }
-    val dayLabel = remember { SimpleDateFormat("EEE d MMM", Locale("ru")) }
+    val dayLabel = language().locale.let { remember(it) { SimpleDateFormat("EEE d MMM", it) } }
     val start = remember(startMs) { Calendar.getInstance().apply { timeInMillis = startMs } }
     var day by rememberTurnSaved("start.day") { days.indexOf(StartTime.dayOf(startMs)).coerceAtLeast(0) }
     var hour by rememberTurnSaved("start.hour") { start.get(Calendar.HOUR_OF_DAY) }

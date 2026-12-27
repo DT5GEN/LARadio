@@ -29,7 +29,7 @@ class XrayCore(private val context: Context, private val log: XrayLog) {
     private var controller: CoreController? = null
     private var signature: String? = null
     private val ports = java.util.concurrent.ConcurrentHashMap<String, Int>()
-    private val errors = java.util.concurrent.ConcurrentHashMap<String, String>()
+    private val errors = java.util.concurrent.ConcurrentHashMap<String, LinkError>()
     private var inited = false
 
     private val handler = object : CoreCallbackHandler {
@@ -40,7 +40,7 @@ class XrayCore(private val context: Context, private val log: XrayLog) {
 
     // not synchronized: the router asks on every request, also while the core is being (re)started
     fun portOf(link: String): Int? = ports[link]
-    fun errorOf(link: String): String? = errors[link]
+    fun errorOf(link: String): LinkError? = errors[link]
 
     @Synchronized fun running(): Boolean = try { controller?.isRunning == true } catch (_: Throwable) { false }
 
@@ -53,7 +53,7 @@ class XrayCore(private val context: Context, private val log: XrayLog) {
         ports.clear(); errors.clear()
         if (links.isEmpty()) return
         if (!init()) {
-            links.forEach { errors[it] = "ядро Xray не загрузилось" }
+            links.forEach { errors[it] = LinkError(LinkError.Why.CORE_MISSING, "ядро Xray не загрузилось") }
             return
         }
 
@@ -63,7 +63,7 @@ class XrayCore(private val context: Context, private val log: XrayLog) {
             try {
                 good += Triple(l, BASE_PORT + k, XrayLinks.parse(l))
             } catch (e: Throwable) {
-                errors[l] = e.message ?: e.javaClass.simpleName
+                errors[l] = e as? LinkError ?: said(e.message ?: e.javaClass.simpleName)
             }
         }
         if (good.isEmpty()) return
@@ -77,7 +77,7 @@ class XrayCore(private val context: Context, private val log: XrayLog) {
         log.w("Core", "набор не запустился, проверяю профили по одному")
         val ok = ArrayList<Triple<String, Int, XrayLinks.Link>>()
         for (g in good) {
-            if (start(listOf(g), quiet = true)) { ok += g; stopLocked() } else errors[g.first] = lastError ?: "ядро не приняло конфиг"
+            if (start(listOf(g), quiet = true)) { ok += g; stopLocked() } else errors[g.first] = lastError?.let(::said) ?: LinkError(LinkError.Why.CORE_CONFIG, "ядро не приняло конфиг")
         }
         if (ok.isNotEmpty() && start(ok)) {
             ok.forEach { ports[it.first] = it.second }
@@ -92,6 +92,7 @@ class XrayCore(private val context: Context, private val log: XrayLog) {
     }
 
     private var lastError: String? = null
+    private fun said(text: String) = LinkError(LinkError.Why.CORE_SAID, text, text)
 
     private fun start(items: List<Triple<String, Int, XrayLinks.Link>>, quiet: Boolean = false): Boolean {
         return try {

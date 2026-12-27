@@ -52,7 +52,7 @@ import kotlin.math.abs
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], application = android.app.Application::class, qualifiers = "w384dp-h832dp-450dpi")
+@Config(sdk = [34], application = android.app.Application::class, qualifiers = "ru-w384dp-h832dp-450dpi")
 class TopLineTest {
     @get:Rule val compose = createComposeRule()
 
@@ -125,7 +125,7 @@ class TopLineTest {
     @Test fun `with big letters and segments too`() = oneLine(SegmentStyle.AMBER, 1.3f, whole = false)
 
     /** Samsung saves the battery with fewer pixels: 720 across and 300 to the inch. */
-    @Test @Config(qualifiers = "w384dp-h832dp-300dpi")
+    @Test @Config(qualifiers = "ru-w384dp-h832dp-300dpi")
     fun `with few pixels the line is even, the signs do not run together and the name is whole`() {
         show(SegmentStyle.AMBER, cut = IntRect(343, 0, 377, 50))
         val p = picture()
@@ -223,7 +223,7 @@ class TopLineTest {
         assertTrue("$first, $letters", abs(first.first - letters.first) <= 1 && abs(first.last - letters.last) <= 1)
     }
 
-    @Test @Config(qualifiers = "w320dp-h640dp-450dpi")
+    @Test @Config(qualifiers = "ru-w320dp-h640dp-450dpi")
     fun `on a narrow screen the signs stand closer before the percent goes`() {
         show(cut = IntRect(425, 0, 475, 76))
         assertTrue(shown(hasText("88%")).left.value > 0)
@@ -231,7 +231,7 @@ class TopLineTest {
         assertTrue("$all", all.left.value * dpi >= 475)
     }
 
-    @Test @Config(qualifiers = "w320dp-h640dp-450dpi")
+    @Test @Config(qualifiers = "ru-w320dp-h640dp-450dpi")
     fun `on a narrow screen it is shorter, with big letters it goes`() {
         show(cut = IntRect(425, 0, 475, 76), fontScale = 1.3f)
         assertTrue(compose.onAllNodesWithTag("brand").fetchSemanticsNodes().isEmpty() || name().right.value * dpi <= 425)

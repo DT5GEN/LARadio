@@ -1,5 +1,7 @@
 package app.smradio.ui
 
+import androidx.compose.ui.res.stringResource
+import app.smradio.R
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -129,11 +131,12 @@ internal fun LanguageChip(language: String, onLanguage: (String) -> Unit, modifi
     var open by remember { mutableStateOf(false) }
     Box(modifier) {
         // short on the button ("РУС ▾"), the full names in the list
-        ControlChip((SHORT[language] ?: language.uppercase()) + " ▾", modifier = Modifier.fillMaxWidth().fillMaxHeight()) { open = true }
+        val names = languageNames()
+        ControlChip((names[language]?.first ?: language.uppercase()) + " ▾", modifier = Modifier.fillMaxWidth().fillMaxHeight()) { open = true }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }, containerColor = Panel) {
-            for ((code, name) in LANGUAGES) {
+            for ((code, name) in names) {
                 DropdownMenuItem(
-                    text = { Text(name, color = if (code == language) Sand else TextMain) },
+                    text = { Text(name.second, color = if (code == language) Sand else TextMain) },
                     onClick = { open = false; if (code != language) onLanguage(code) },
                 )
             }
@@ -141,16 +144,12 @@ internal fun LanguageChip(language: String, onLanguage: (String) -> Unit, modifi
     }
 }
 
-internal val SHORT = mapOf(
-    "ru" to "РУС", "en" to "ENG", "uk" to "УКР", "es" to "ESP", "de" to "DEU", "fr" to "FRA", "it" to "ITA",
-    "pt" to "POR", "pl" to "POL", "tr" to "TUR", "zh" to "中文", "ja" to "日本", "ko" to "한국",
-)
-
-/** Languages offered for translation (ML Kit codes); names in their own language. */
-internal val LANGUAGES = listOf(
-    "ru" to "Русский", "en" to "English", "uk" to "Українська", "es" to "Español", "de" to "Deutsch", "fr" to "Français",
-    "it" to "Italiano", "pt" to "Português", "pl" to "Polski", "tr" to "Türkçe", "zh" to "中文", "ja" to "日本語", "ko" to "한국어",
-)
+/** Languages offered for translation (ML Kit codes): code to the short name of the button and the name, both in the language itself. */
+@Composable
+internal fun languageNames(): Map<String, Pair<String, String>> {
+    val list = stringResource(R.string.language_names)
+    return remember(list) { list.split('|').map { it.split('=') }.associate { (code, short, name) -> code to (short to name) } }
+}
 
 /** The whole text for the clipboard: "Artist — Title", then the lines (or the plain text). */
 internal fun lyricsText(song: app.smradio.lyrics.Song?, l: app.smradio.lyrics.Lyrics): String {

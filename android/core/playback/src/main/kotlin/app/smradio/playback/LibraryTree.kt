@@ -1,5 +1,6 @@
 package app.smradio.playback
 
+import app.smradio.data.Genre
 import app.smradio.data.Catalog
 import app.smradio.data.Station
 
@@ -19,19 +20,19 @@ object LibraryTree {
     /** a recording as the tree needs it (the app's Recording lives with the files) */
     class Rec(val id: String, val title: String, val subtitle: String, val timeMs: Long)
 
-    /** [genreId] for a genre folder (its title comes from the catalog), [station] for a station */
+    /** [genreId] for a genre folder (its title is given by the app), [station] for a station */
     class Node(val id: String, val kind: Kind, val title: String, val subtitle: String = "", val station: Station? = null) {
         val browsable get() = kind == Kind.FAVORITES || kind == Kind.GENRE || kind == Kind.RECORDINGS
     }
 
-    fun children(parentId: String, catalog: Catalog, favorites: Set<String>, recordings: List<Rec>): List<Node> {
+    fun children(parentId: String, catalog: Catalog, favorites: Set<String>, recordings: List<Rec>, genreName: (Genre) -> String): List<Node> {
         val playable = catalog.stations.filter { it.playable }
         return when {
             parentId == ROOT -> buildList {
                 if (playable.any { it.id in favorites }) add(Node(FAVORITES, Kind.FAVORITES, ""))
                 catalog.genres.sortedBy { it.order }
                     .filter { g -> playable.any { g.id in it.genres } }
-                    .forEach { add(Node(GENRE + it.id, Kind.GENRE, it.nameRu)) }
+                    .forEach { add(Node(GENRE + it.id, Kind.GENRE, genreName(it))) }
                 if (recordings.isNotEmpty()) add(Node(RECORDINGS, Kind.RECORDINGS, ""))
             }
             parentId == FAVORITES -> playable.filter { it.id in favorites }.map { it.node() }

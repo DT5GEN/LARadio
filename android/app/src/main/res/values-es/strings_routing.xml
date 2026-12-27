@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Texts of the hidden screens (Settings → seven taps on the version line). Not used by public screens. -->
+<resources>
+    <!-- Country rules (hidden) -->
+    <string name="rules_title">Reglas de países</string>
+    <string name="rules_intro">Escudo encendido con candado: todas las emisoras de ese país se abren SOLO a través de los perfiles VPN. La app ni siquiera lo intenta directamente, sea cual sea el modo en “Rutas”. Si no hay perfiles o no responden, la emisora no suena.</string>
+    <string name="rules_no_profiles">Aún no hay perfiles VPN: las emisoras de los países con candado no sonarán. Añada perfiles: Ajustes → siete toques en la línea de la versión.</string>
+
+    <!-- Routing (hidden) -->
+    <string name="proxy_clipboard_empty">✗ El portapapeles está vacío. Copie los enlaces en V2RayTun (u otro cliente) y vuelva aquí.</string>
+    <string name="proxy_link_missing">✗ Pegue un enlace.</string>
+    <string name="proxy_title">Rutas</string>
+    <string name="proxy_intro">Para emisoras bloqueadas por el proveedor o el país. La app abre la emisora directamente y, si no puede, prueba los perfiles de la lista en orden y recuerda qué vía funcionó. El núcleo Xray integrado entiende enlaces vless://, vmess://, trojan:// y ss://: no hace falta otro cliente VPN.</string>
+    <string name="proxy_section_mode">MODO</string>
+    <string name="proxy_mode_off">NO</string>
+    <string name="proxy_mode_auto">AUTO</string>
+    <string name="proxy_mode_always">SIEMPRE</string>
+    <string name="proxy_mode_off_hint">No se usan proxys.</string>
+    <string name="proxy_mode_auto_hint">Primero directo (4 s), después por los perfiles.</string>
+    <string name="proxy_mode_always_hint">Todo va por los perfiles; no se intenta la conexión directa.</string>
+    <string name="proxy_mode_empty_hint">\nLa lista está vacía: añada perfiles abajo, si no, el modo no tiene efecto.</string>
+    <string name="proxy_section_profiles">PERFILES</string>
+    <string name="proxy_test_all">PROBAR TODOS</string>
+    <string name="proxy_none">Aún no hay.</string>
+    <string name="proxy_test">PROBAR</string>
+    <string name="proxy_remove">BORRAR</string>
+    <string name="proxy_add">AÑADIR</string>
+    <string name="proxy_paste">PEGAR</string>
+    <string name="proxy_paste_hint">Puede pegar todos los enlaces a la vez: uno por línea o una suscripción entera. Cada uno será un perfil aparte.</string>
+    <string name="proxy_section_manual">O A MANO</string>
+    <string name="proxy_name">Nombre (opcional)</string>
+    <string name="proxy_url">Enlace o dirección: vless://…, socks5://127.0.0.1:10808</string>
+    <string name="proxy_formats_hint">Otros formatos: socks5://usuario:clave@servidor:1080, http://usuario:clave@servidor:8080. Si hay una VPN del sistema encendida, todo el tráfico pasa por ella: para que “directo” sea de verdad, excluya esta app de la VPN en los ajustes del cliente.</string>
+    <string name="proxy_section_rules">REGLAS DE PAÍSES</string>
+    <string name="proxy_rules_open">Reglas de países ›</string>
+    <string name="proxy_rules_hint">Los países con escudo se abren solo por los perfiles, sin intentarlo directamente.</string>
+    <string name="proxy_remove_title">¿Borrar el perfil?</string>
+    <string name="proxy_remove_text" formatted="true">%1$s\n%2$s\n\nPara recuperarlo habrá que pegar el enlace otra vez.</string>
+
+    <!-- Routing reports -->
+    <string name="proxy_import_none">✗ No hay enlaces en el texto (vless://, vmess://, trojan://, ss://, socks5://, http://).</string>
+    <string name="proxy_import_added" formatted="true">✓ Añadidos: %1$d</string>
+    <string name="proxy_import_nothing">✗ No se añadió nada</string>
+    <string name="proxy_import_duplicates" formatted="true">ya estaban: %1$d</string>
+    <string name="proxy_import_failed" formatted="true">no entendidos: %1$d</string>
+    <string name="proxy_import_unsupported" formatted="true">No admitidos por el núcleo: %1$s</string>
+    <string name="proxy_testing">probando…</string>
+    <string name="proxy_test_ok" formatted="true">✓ funciona, %1$d ms</string>
+    <string name="proxy_test_ok_exit" formatted="true">✓ funciona, %1$d ms · salida: %2$s</string>
+    <string name="proxy_test_bad_answer" formatted="true">✗ la respuesta no es 2xx, %1$d ms</string>
+    <!-- the way of the requests to the AI services (hidden) -->
+    <string name="ai_section_route">RUTA DE LAS PETICIONES</string>
+    <string name="ai_route_all_auto">AUTO</string>
+    <string name="ai_route_all_vpn">SOLO VPN</string>
+    <string name="ai_route_all_direct">DIRECTO</string>
+    <string name="ai_route_auto">RUTA: AUTO</string>
+    <string name="ai_route_vpn">RUTA: SOLO VPN</string>
+    <string name="ai_route_direct">RUTA: DIRECTO</string>
+    <string name="ai_route_hint">“Auto”: directo y, si el servicio rechaza el país (403) o no se abre, por los perfiles VPN en orden. “Solo VPN”: enseguida por los perfiles, sin intentar directo. Los perfiles VPN son los mismos que para las emisoras. La ruta de un servicio se cambia con “RUTA” en su tarjeta. Si un modelo está saturado (429), se prueba el siguiente: en el campo del modelo se pueden escribir varios separados por comas.</string>
+    <!-- weather test (hidden) -->
+    <string name="weather_test_section">PRUEBA DEL TIEMPO</string>
+    <string name="screen_section">PANTALLA AL CARGAR (EXPERIMENTO)</string>
+    <string name="screen_boost_off">COMO SIEMPRE</string>
+    <string name="screen_boost_on">MÁS BRILLO</string>
+    <string name="screen_hint">Mientras suena la radio, la pantalla no se apaga al cargar, y en horizontal, durante 20 minutos tras el último toque. “MÁS BRILLO”: al cargar, de 7 a 22 la pantalla brilla más (80 %); de noche queda el brillo del sistema.</string>
+    <string name="weather_test_open">Prueba del cristal del tiempo →</string>
+    <string name="weather_test_title">Prueba del tiempo</string>
+    <string name="weather_test_intro">Tiempo puesto a mano en vez del real: el cristal muestra enseguida escarcha, vaho, lluvia o nieve. Apáguelo para volver al tiempo real.</string>
+    <string name="weather_test_on">SÍ</string>
+    <string name="weather_test_off">NO</string>
+    <string name="weather_test_temp">TEMPERATURA</string>
+    <string name="weather_test_humidity">HUMEDAD</string>
+    <string name="weather_test_fog">NIEBLA</string>
+    <string name="weather_test_fall">LLUVIA O NIEVE</string>
+    <string name="weather_fall_none">NADA</string>
+    <string name="weather_fall_drizzle">LLOVIZNA</string>
+    <string name="weather_fall_rain">LLUVIA</string>
+    <string name="weather_fall_storm">AGUACERO</string>
+    <string name="weather_fall_snow">NIEVE</string>
+    <string name="weather_fall_sleet">AGUANIEVE</string>
+    <string name="weather_test_style">DIBUJO DE LA ESCARCHA</string>
+    <string name="weather_style_auto">AUTO</string>
+    <string name="weather_style_fern">HOJAS</string>
+    <string name="weather_style_stars">ESTRELLAS</string>
+    <string name="weather_style_matte">MATE</string>
+    <string name="weather_test_glass">Cristal: escarcha %1$d %%, vaho %2$d %%</string>
+</resources>

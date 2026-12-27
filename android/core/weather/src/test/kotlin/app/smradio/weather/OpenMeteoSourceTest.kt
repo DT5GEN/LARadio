@@ -23,7 +23,7 @@ class OpenMeteoSourceTest {
         Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(code).message("HTTP $code")
             .body(body.toResponseBody("application/json".toMediaType())).build()
     }.build()
-    private val source = OpenMeteoSource(http)
+    private val source = OpenMeteoSource(http) { "ru" }
     private val bishkek = City("Бишкек", "Киргизия", 42.87, 74.59)
 
     @Test fun `the weather of the city is fetched from its forecast address`() {

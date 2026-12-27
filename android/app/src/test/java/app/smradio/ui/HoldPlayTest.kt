@@ -24,7 +24,7 @@ import org.robolectric.annotation.Config
  * off 1.5 s after it went live, while the stream was still connecting and nothing on the screen said so.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], application = android.app.Application::class, qualifiers = "w411dp-h891dp")
+@Config(sdk = [34], application = android.app.Application::class, qualifiers = "ru-w411dp-h891dp")
 class HoldPlayTest {
     @get:Rule val compose = createComposeRule()
 
@@ -128,7 +128,7 @@ class HoldPlayTest {
     }
 
     @Test
-    @Config(qualifiers = "w891dp-h411dp-land")
+    @Config(qualifiers = "ru-w891dp-h411dp-land")
     fun `the same on the side`() {
         show(landscape = true)
         press()

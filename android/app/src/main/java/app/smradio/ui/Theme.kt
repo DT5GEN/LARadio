@@ -84,6 +84,9 @@ object CrtFx {
     fun on(chosen: Boolean?, animations: Boolean = ValueAnimator.areAnimatorsEnabled()): Boolean = chosen ?: animations
 }
 
+/** The soft glow of the green phosphor around the letters. */
+internal fun phosphor() = Shadow(Lit.copy(alpha = 0.45f), Offset.Zero, 7f)
+
 @Composable
 fun RetroTheme(content: @Composable () -> Unit) {
     val level = CrtFx.level
@@ -101,7 +104,7 @@ fun RetroTheme(content: @Composable () -> Unit) {
         CompositionLocalProvider(LocalHapticFeedback provides rememberFeltHaptics()) { ProvideTextStyle(
             TextStyle(
                 fontFamily = FontFamily.Monospace,
-                shadow = if (level >= 1) Shadow(Lit.copy(alpha = 0.45f), Offset.Zero, 7f) else null,
+                shadow = if (level >= 1) phosphor() else null,
             )
         ) {
             // One wrapper whatever the effect level, only its modifier changes: the content keeps its place in the

@@ -1,5 +1,7 @@
 package app.smradio.ui
 
+import androidx.compose.ui.res.pluralStringResource
+import app.smradio.text.countryName
 import android.net.Uri
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -103,7 +105,8 @@ internal fun GlobeScreen(
     val typed = rememberTurnSavedObject("globe.search", TextFieldState.Saver) { TextFieldState() }
     var chosen by rememberTurnSaved("globe.country") { current.takeIf { it in COUNTRY_PLACES } ?: "la" }
     val query = typed.text.toString()
-    val found = remember(query) { AllCountries.find(query, AllCountries.byName) }
+    val all = rememberAllCountries()
+    val found = remember(query, all) { all.find(query) }
     val at = found.indexOfFirst { it.id == chosen }.coerceAtLeast(0)
     val drum = remember(found) { LazyListState(DrumMath.firstFor(at, found.size, wraps = false)) }
     val turn = remember { GlobeTurn(COUNTRY_PLACES.getValue(chosen)) }
@@ -126,7 +129,7 @@ internal fun GlobeScreen(
         }
     }
     val tools = rememberStationTools(ids, work.busy, work.onAdd, work.onImport, start = chosen)
-    if (replace) ReplaceDialog(mine, AllCountries.byName.first { it.id == chosen }.name, onDismiss = { replace = false }) { replace = false; onStar(chosen, it) }
+    if (replace) ReplaceDialog(mine, all.name(chosen), onDismiss = { replace = false }) { replace = false; onStar(chosen, it) }
     if (menu) ToolsDialog(ids + (chosen.takeIf { it !in ids && found.isNotEmpty() }?.let(::listOf) ?: emptyList()), work, tools) { menu = false }
     RoomForKeyboard()
 
@@ -173,10 +176,12 @@ internal fun GlobeScreen(
         ) {
             // the favourites hide from the keyboard and on a very low screen
             val fav = !typing && maxHeight >= MINE_NEEDS
-            val fit = GlobeFit.of(maxHeight.value - if (fav) MINE.value else 0f, typing, landscape)
+            // on its side there is no line of the clock over the screen: it stands over the favourites
+            val clock = landscape && maxHeight >= CLOCK_NEEDS
+            val fit = GlobeFit.of(maxHeight.value - (if (fav) MINE.value else 0f) - if (clock) CLOCK.value else 0f, typing, landscape)
             val rows = Modifier.heightIn(max = (GlobeFit.ROW * fit.rows).dp)
             val gap = Arrangement.spacedBy(10.dp)
-            if (landscape) OnItsSide(fit, { Column(verticalArrangement = gap) { if (fav) favourites(); search() } }, buttons, { list(rows) }, globe = { globe(Modifier.fillMaxSize()) })
+            if (landscape) OnItsSide(fit, { Column(verticalArrangement = gap) { if (clock) HeaderClock(Modifier.align(Alignment.CenterHorizontally)); if (fav) favourites(); search() } }, buttons, { list(rows) }, globe = { globe(Modifier.fillMaxSize()) })
             else Column(Modifier.fillMaxSize(), gap) {
                 if (fav) favourites()
                 if (fit.globe) globe(Modifier.weight(1f).fillMaxWidth()) else Spacer(Modifier.weight(0.001f))
@@ -380,11 +385,11 @@ private fun ToolsDialog(ids: List<String>, work: CountryWork, tools: StationTool
                         id == "la" -> stringResource(R.string.countries_la_sub)
                         s?.busy == true -> stringResource(R.string.countries_updating)
                         s?.error != null -> s.error.asString()
-                        i != null -> stringResource(R.string.countries_info, i.second, ago(i.first))
+                        i != null -> pluralStringResource(R.plurals.stations_count, i.second, i.second) + " · " + ago(i.first)
                         else -> stringResource(R.string.countries_not_loaded)
                     }
                     Text(
-                        stringResource(R.string.countries_said, AllCountries.byName.find { it.id == id }?.name ?: id, known), color = if (s?.error != null) ErrorRed else Muted, fontSize = 12.sp, lineHeight = 17.sp,
+                        stringResource(R.string.countries_said, countryName(id), known), color = if (s?.error != null) ErrorRed else Muted, fontSize = 12.sp, lineHeight = 17.sp,
                         modifier = Modifier.padding(horizontal = 12.dp),
                     )
                 }
@@ -402,6 +407,9 @@ private fun ToolsDialog(ids: List<String>, work: CountryWork, tools: StationTool
 private val STAR = 56.dp
 /** the row of the favourites with the gap under it */
 private val MINE = 54.dp
+/** the clock with the gap under it, and the least height with room for it, the search and the buttons */
+private val CLOCK = HEADER_CLOCK_HEIGHT + 10.dp
+private val CLOCK_NEEDS = 150.dp
 /** a lower screen shows them no more: the globe, the drum and the buttons need it */
 private val MINE_NEEDS = 300.dp
 

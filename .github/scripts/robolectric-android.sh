@@ -24,6 +24,7 @@ image() {
   case "$1:$2" in
     4.14.1:newest) echo 15-robolectric-12650502-i7 ;;
     4.14.1:34) echo 14-robolectric-10818077-i7 ;;
+    4.14.1:32) echo 12.1-robolectric-8229987-i7 ;;
     *) echo "::error::add the image of Robolectric $1 for sdk $2 to .github/scripts/robolectric-android.sh" >&2; return 1 ;;
   esac
 }

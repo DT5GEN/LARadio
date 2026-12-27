@@ -20,7 +20,7 @@ object PlayRequest {
     /** [voice]: each voice request and the station id it found (null: nothing) — for the log */
     data class Result(val entries: List<Entry>, val dropped: Int, val voice: List<Pair<String, String?>>)
 
-    fun resolve(asks: List<Ask>, stations: List<Station>, recordings: List<Recording>, quality: QualityPref): Result {
+    fun resolve(asks: List<Ask>, stations: List<Station>, recordings: List<Recording>, quality: QualityPref, words: StationSearch.Words = StationSearch.Words()): Result {
         val byId = stations.associateBy { it.id }
         val saved = recordings.associateBy { MediaIds.recording(it.id) }
         val playable = stations.filter { it.playable }
@@ -29,7 +29,7 @@ object PlayRequest {
         val entries = asks.mapNotNull { ask ->
             saved[ask.id]?.let { return@mapNotNull Entry.Saved(it) }
             val station = if (ask.id.isEmpty() && ask.query != null) {
-                StationSearch.best(ask.query, playable).also { voice += ask.query to it?.id }
+                StationSearch.best(ask.query, playable, words).also { voice += ask.query to it?.id }
             } else byId[ask.id]
             val url = station?.let { StreamSelector.order(it, quality).firstOrNull()?.url }
             if (station == null || url == null) { dropped++; null } else Entry.Radio(station, url)

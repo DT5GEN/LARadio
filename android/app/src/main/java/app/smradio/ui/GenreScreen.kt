@@ -1,5 +1,6 @@
 package app.smradio.ui
 
+import app.smradio.text.genreName
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
@@ -60,9 +61,9 @@ internal fun GenreScreen(
 ) {
     Column(Modifier.fillMaxSize()) {
         val addressed = LocalScreenPath.current != null
-        if (!landscape || addressed) ScreenHeader(genre.nameRu, onBack, color = parseColor(genre.color))
+        if (!landscape || addressed) ScreenHeader(genreName(genre), onBack, color = parseColor(genre.color))
         val at = genres.indexOfFirst { it.id == genre.id }.coerceAtLeast(0)
-        val dial = rememberDial(genres.map { it.nameRu }, at)
+        val dial = rememberDial(genres.map { genreName(it) }, at)
         // the genre was changed by something else than the dial; not while it is being turned
         LaunchedEffect(genre.id, dial) { if (!dial.turn.turning && dial.turn.index != at) dial.turn.put(at) }
         val high = with(LocalDensity.current) { (DIAL_HIGH + DIAL_GAP).toPx() }
@@ -78,7 +79,7 @@ internal fun GenreScreen(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 if (landscape && !addressed) item {
-                    Text(genre.nameRu, color = parseColor(genre.color), fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+                    Text(genreName(genre), color = parseColor(genre.color), fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
                 }
                 items(stations, key = { it.id }) { station ->
                     StationRow(station, station.id == currentId, station.id in favorites, { onPlay(station, stations) }, { onFavorite(station.id) }, { onOfficial(station.id) })
