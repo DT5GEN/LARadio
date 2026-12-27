@@ -43,7 +43,7 @@ internal val LocalUpdateSign = staticCompositionLocalOf<UpdateSign?> { null }
 /** Not in the car, not over the alarm, not beside the words of a song. */
 internal fun updateSignShown(nav: BackStack) = !nav.inCar && frameOf(nav) != Frame.CAR && nav.top != Destination.Alarm && nav.top != Destination.Lyrics && nav.top != Destination.LyricsReader
 
-private val DISK = listOf(
+internal val UPDATE_DISK = listOf(
     "#############.", "#..#######..##", "#..####..#..##", "#..####..#..##", "#..#######..##", "#............#",
     "#..########..#", "#..#......#..#", "#..#.####.#..#", "#..#......#..#", "#..#.####.#..#", "##############",
 )
@@ -54,10 +54,10 @@ private const val SWAY = 2
 private val PRESS = 48.dp
 
 /** A dot of the disk when it is about [high] pixels high: whole pixels, for it moves by dots. */
-private fun dot(high: Int) = (high / DISK.size.toFloat()).roundToInt().coerceAtLeast(1)
+private fun dot(high: Int) = (high / UPDATE_DISK.size.toFloat()).roundToInt().coerceAtLeast(1)
 
 /** How wide the sign is in a line [high] pixels high. */
-internal fun updateSignWide(high: Int): Int = dot(high) * (DISK[0].length + 2 * SWAY)
+internal fun updateSignWide(high: Int): Int = dot(high) * (UPDATE_DISK[0].length + 2 * SWAY)
 
 /** The disk stands on the line; the arrow is over it, out of the box. Drawn only when a step begins ([SignMoves]): at rest nothing is. */
 @Composable
@@ -77,13 +77,13 @@ internal fun UpdateGlyph(high: Int, moves: Boolean, modifier: Modifier = Modifie
     val dot = dot(high)
     val disk = Sand
     val arrow = Lit
-    val size = with(LocalDensity.current) { Modifier.size(updateSignWide(high).toDp(), (dot * DISK.size).toDp()) }
+    val size = with(LocalDensity.current) { Modifier.size(updateSignWide(high).toDp(), (dot * UPDATE_DISK.size).toDp()) }
     Spacer(
         modifier.then(size).drawBehind {
             onDraw()
             val now = if (runs) SignMoves.cycle[step.intValue] else SignMoves.still
-            dots(DISK, SWAY + now.sway, 0, dot, disk)
-            now.arrow?.let { dots(ARROW, SWAY + (DISK[0].length - ARROW[0].length) / 2, it, dot, arrow) }
+            dots(UPDATE_DISK, SWAY + now.sway, 0, dot, disk)
+            now.arrow?.let { dots(ARROW, SWAY + (UPDATE_DISK[0].length - ARROW[0].length) / 2, it, dot, arrow) }
         },
     )
 }

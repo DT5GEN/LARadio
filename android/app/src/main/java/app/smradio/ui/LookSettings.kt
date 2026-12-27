@@ -48,7 +48,7 @@ internal data class InterfaceLook(
 @Composable
 internal fun LookSettings(look: InterfaceLook) = Column(Modifier.fillMaxWidth()) {
     // in two languages: found also by who has opened the app in a strange one
-    Text(stringResource(R.string.language_section), color = Muted, fontFamily = FontFamily.Monospace, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 8.dp))
+    SettingHeading(stringResource(R.string.language_section), SettingSign.LANGUAGE)
     val scroll = rememberScrollState()
     /** where the chosen one stands in the row, in pixels */
     var chosen by remember { mutableStateOf(IntRange.EMPTY) }
@@ -71,7 +71,7 @@ internal fun LookSettings(look: InterfaceLook) = Column(Modifier.fillMaxWidth())
         color = Muted.copy(alpha = 0.8f), fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(top = 8.dp),
     )
 
-    Text(stringResource(R.string.palette_section), color = Muted, fontFamily = FontFamily.Monospace, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 22.dp, bottom = 8.dp))
+    SettingHeading(stringResource(R.string.palette_section), SettingSign.PALETTE, Modifier.padding(top = 22.dp))
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         val names = listOf(
             UiPalette.GREEN to R.string.segments_green, UiPalette.AMBER to R.string.segments_amber,
@@ -86,7 +86,7 @@ internal fun LookSettings(look: InterfaceLook) = Column(Modifier.fillMaxWidth())
 
     // the other colours light the dial by themselves
     if (look.palette == UiPalette.GREEN) {
-        Text(stringResource(R.string.dial_section), color = Muted, fontFamily = FontFamily.Monospace, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 22.dp, bottom = 8.dp))
+        SettingHeading(stringResource(R.string.dial_section), SettingSign.DIAL, Modifier.padding(top = 22.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             FilterChip(stringResource(R.string.dial_amber), look.dial == DialLight.AMBER, Sand) { look.onDial(DialLight.AMBER) }
             FilterChip(stringResource(R.string.dial_green), look.dial == DialLight.GREEN, Lit) { look.onDial(DialLight.GREEN) }
@@ -95,13 +95,13 @@ internal fun LookSettings(look: InterfaceLook) = Column(Modifier.fillMaxWidth())
         }
     }
 
-    Text(stringResource(R.string.hearts_section), color = Muted, fontFamily = FontFamily.Monospace, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 22.dp, bottom = 8.dp))
+    SettingHeading(stringResource(R.string.hearts_section), SettingSign.HEART, Modifier.padding(top = 22.dp))
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         FilterChip(stringResource(R.string.hearts_red), look.hearts == HeartLook.RED, ErrorRed) { look.onHearts(HeartLook.RED) }
         FilterChip(stringResource(R.string.hearts_theme), look.hearts == HeartLook.THEME, Lit) { look.onHearts(HeartLook.THEME) }
     }
 
-    Text(stringResource(R.string.segments_section), color = Muted, fontFamily = FontFamily.Monospace, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 22.dp, bottom = 8.dp))
+    SettingHeading(stringResource(R.string.segments_section), SettingSign.DIGITS, Modifier.padding(top = 22.dp))
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         val names = listOf(
             SegmentStyle.OFF to R.string.segments_off, SegmentStyle.GREEN to R.string.segments_green, SegmentStyle.AMBER to R.string.segments_amber,
