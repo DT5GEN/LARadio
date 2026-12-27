@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -36,7 +37,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** The lyrics on the car screen: big, only the lines around the sung one, nothing to read but them. */
+/** The lyrics on the car screen: big, as many lines as there is room for, nothing to read but them. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], application = android.app.Application::class, qualifiers = "ru-w891dp-h411dp-land")
@@ -94,11 +95,60 @@ class CarLyricsTest {
         assertEquals("nothing moves", play, box("▶"))
     }
 
-    @Test fun `only the sung line and two around it are drawn`() {
-        show()
+    /** the song stands at the sixth line, so that a tap has an exact answer */
+    private fun standing(lines: Int = 12, at: Long = 20_500) = CarLyrics(
+        state = LyricsState(song = words.song, lyrics = Lyrics(List(lines) { LrcLine(it * 4_000L, "Line $it") }, plain = null, instrumental = false)),
+        offsetMs = 0, position = { at }, playing = { false }, onShift = { shifts += it }, onSetOffset = { offsets += it },
+    )
+
+    /** three and more lines away from the sung one: seen, and a tap says it is the one being sung */
+    private fun farLinesWork() {
+        run(5_000)
+        gone("−5")
+        for (i in 2..8) compose.onNodeWithText("Line $i").assertIsDisplayed()
+        offsets.clear()
+        compose.onNodeWithText("Line 8").performClick()
+        compose.onNodeWithText("Line 2").performClick()
+        assertEquals(listOf(32_000L - 20_500, 8_000L - 20_500), offsets)
+    }
+
+    private fun farLinesWorkAlways(landscape: Boolean) {
+        show(landscape, standing())
         open()
-        for (i in 3..7) compose.onNodeWithText("Line $i").assertExists()
-        for (i in listOf(1, 2, 8, 9)) gone("Line $i")
+        farLinesWork()
+        compose.onNodeWithText("Line 5").performTouchInput { swipeUp(startY = 0f, endY = -120f, durationMillis = 300) }
+        // the pause after a scroll by hand is counted by the clock of the phone, not by that of the test
+        Thread.sleep(5_200)
+        run(1_500)
+        farLinesWork()
+    }
+
+    @Test fun `every line in sight is shown and can be tapped, after a scroll by hand too`() = farLinesWorkAlways(landscape = true)
+
+    @Config(qualifiers = "ru-w411dp-h891dp-port")
+    @Test fun `in portrait every line in sight is shown and can be tapped, after a scroll by hand too`() = farLinesWorkAlways(landscape = false)
+
+    private fun lastLinesOverButtons(landscape: Boolean) {
+        show(landscape, standing(lines = 40, at = 39 * 4_000L + 500))
+        open()
+        val buttons = box("−5")
+        assertTrue("${box("Line 39")} over $buttons", box("Line 39").bottom <= buttons.top)
+    }
+
+    @Test fun `the end of the song comes up over the timing buttons`() = lastLinesOverButtons(landscape = true)
+
+    @Config(qualifiers = "ru-w411dp-h891dp-port")
+    @Test fun `in portrait the end of the song comes up over the timing buttons`() = lastLinesOverButtons(landscape = false)
+
+    @Config(qualifiers = "ru-w411dp-h891dp-port")
+    @Test fun `a tap between the timing buttons does not reach the line under them`() {
+        show(landscape = false, lyrics = standing(lines = 40))
+        open()
+        val left = box("−5")
+        val gap = (left.right + box("−0,5").left) / 2
+        compose.onRoot().performTouchInput { click(androidx.compose.ui.geometry.Offset(gap.toPx(), ((left.top + left.bottom) / 2).toPx())) }
+        run(300)
+        assertEquals(emptyList<Long>(), offsets)
     }
 
     @Test fun `the letters are a quarter bigger than on the lyrics page`() {
@@ -115,14 +165,6 @@ class CarLyricsTest {
         show(lyrics = CarLyrics(state = long, offsetMs = 0, position = { 120_500 }, playing = { false }, onShift = {}, onSetOffset = {}))
         open()
         compose.onNodeWithText("Line 30").assertIsDisplayed()
-    }
-
-    @Test fun `scrolling by hand shows the other lines`() {
-        show()
-        open()
-        compose.onNodeWithText("Line 5").performTouchInput { swipeUp(startY = 0f, endY = -120f, durationMillis = 300) }
-        run(600)
-        compose.onNodeWithText("Line 8").assertExists()
     }
 
     @Test fun `nothing of the reading page is there`() {
