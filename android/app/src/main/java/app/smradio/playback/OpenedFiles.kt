@@ -44,7 +44,7 @@ class OpenedFiles(private val now: () -> Long = System::currentTimeMillis, priva
         // the same for the same file opened again: what the listener has set for its text is found by it
         id = MediaIds.OPENED + "%08x".format("${f.name}|${f.size}|${f.durationMs}".hashCode()),
         uri = uri, fileName = f.name,
-        title = f.title?.trim()?.takeIf { it.isNotEmpty() } ?: f.name.substringBeforeLast('.').replace('_', ' ').trim().ifEmpty { f.name },
+        title = (f.title?.trim()?.takeIf { it.isNotEmpty() } ?: f.name.substringBeforeLast('.')).replace(NUMBER, "").replace('_', ' ').trim().ifEmpty { f.name },
         artist = f.artist?.trim()?.takeIf { it.isNotEmpty() },
         timeMs = now(), sizeBytes = f.size, durationSec = (f.durationMs / 1000).toInt(), partial = f.durationMs <= 0, kind = KIND,
     )
@@ -53,6 +53,8 @@ class OpenedFiles(private val now: () -> Long = System::currentTimeMillis, priva
         const val KIND = "opened"
         const val MOST = 100
         private const val TAKEN = "app.smradio.files-taken"
+        /** the number on the disk, "05_Song", "05. Song": with it the text is not found */
+        private val NUMBER = Regex("^\\d{1,3}\\s*[._-]+\\s*(?=\\D)")
 
         /**
          * The files [intent] asks to play, given out once (see SharedStationViewModel.addressOf). Null: it is about something
