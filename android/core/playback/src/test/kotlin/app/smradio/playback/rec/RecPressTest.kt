@@ -188,4 +188,12 @@ class RecPressTest {
         assertFalse(RecPress.overrun(RecPress.Kind.UNTIL_NEXT_SONG, audioMs = 10 * 60_000L, expectedMs = 60_000L))
         assertFalse(RecPress.overrun(RecPress.Kind.AIR, audioMs = 10 * 60_000L, expectedMs = 60_000L))
     }
+
+    @Test fun `what is said before a switch is what the switch does`() {
+        val air = RecPress.Kind.AIR; val song = RecPress.Kind.SONG
+        assertEquals(RecPress.Switched.SONG_GOES_ON, RecPress.switched(song, backgroundBusy = false, elapsedMs = 1_000, ownConnection = true))
+        assertEquals(RecPress.Switched.AIR_GOES_ON, RecPress.switched(air, backgroundBusy = false, elapsedMs = 1_000, ownConnection = true))
+        assertEquals("HLS", RecPress.Switched.SAVED_NOW, RecPress.switched(song, backgroundBusy = false, elapsedMs = 1_000, ownConnection = false))
+        assertEquals("another one is being finished", RecPress.Switched.SAVED_NOW, RecPress.switched(air, backgroundBusy = true, elapsedMs = 1_000, ownConnection = true))
+    }
 }
