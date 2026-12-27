@@ -139,6 +139,10 @@
     <string name="shared_missing">Мұндай станция табылмады: ол жабылған немесе өзгерген болуы мүмкін.</string>
     <string name="shared_no_network">Байланыс жоқ: станцияны іздеу мүмкін болмады.</string>
     <string name="shared_bad_link">Сілтеме бүлінген: қайта жіберуін сұраңыз.</string>
+    <string name="offline_said">Желі жоқ</string>
+    <string name="offline_play_recordings">ЖАЗБАЛАРДЫ ҚОСУ</string>
+    <string name="online_said">Байланыс бар</string>
+    <string name="online_to_radio">РАДИОҒА</string>
     <string name="rec_button">● REC</string>
     <string name="rec_stop">■ СТОП</string>
     <string name="rec_now">● ҚАЗІР</string>

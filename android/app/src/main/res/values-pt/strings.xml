@@ -139,6 +139,10 @@
     <string name="shared_missing">Esta estação não foi encontrada: pode ter fechado ou mudado.</string>
     <string name="shared_no_network">Sem conexão: não foi possível procurar a estação.</string>
     <string name="shared_bad_link">O link está danificado: peça que o enviem de novo.</string>
+    <string name="offline_said">Sem rede</string>
+    <string name="offline_play_recordings">TOCAR GRAVAÇÕES</string>
+    <string name="online_said">Conexão de volta</string>
+    <string name="online_to_radio">PARA O RÁDIO</string>
     <string name="rec_button">● REC</string>
     <string name="rec_stop">■ PARAR</string>
     <string name="rec_now">● JÁ</string>

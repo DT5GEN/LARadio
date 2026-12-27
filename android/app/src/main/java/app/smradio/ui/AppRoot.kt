@@ -224,7 +224,7 @@ internal fun AppRoot(
             onPlay = { station, list -> vm.play(station, list) },
             onToggle = vm::togglePlay, onGoLive = vm::goLive, onPrev = vm::previous, onNext = vm::next,
             textOpen = nav.carText, onText = navVm::showCarText,
-            onExit = leaveCar,
+            onExit = leaveCar, onOffer = vm::acceptOffer,
             landscape = landscape,
             rec = rec, onRec = ticking(vm::toggleRecord), onRecs = { open(Destination.CarRecordings) },
             // landscape: big, under ▶, as on the landscape home screen

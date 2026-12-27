@@ -139,6 +139,10 @@
     <string name="shared_missing">Такої станції не знайдено: можливо, вона закрилася або змінилася.</string>
     <string name="shared_no_network">Немає зв’язку: знайти станцію не вдалося.</string>
     <string name="shared_bad_link">Посилання зіпсоване: попросіть надіслати його ще раз.</string>
+    <string name="offline_said">Немає мережі</string>
+    <string name="offline_play_recordings">УВІМКНУТИ ЗАПИСИ</string>
+    <string name="online_said">Зв’язок є</string>
+    <string name="online_to_radio">ДО РАДІО</string>
     <string name="rec_button">● REC</string>
     <string name="rec_stop">■ СТОП</string>
     <string name="rec_now">● ЗАРАЗ</string>

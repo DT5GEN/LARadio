@@ -71,6 +71,8 @@ internal fun LandscapeShell(
     isOpen: (Destination) -> Boolean = { false },
     /** the weather in the status line, under ▶ */
     weather: (@Composable () -> Unit)? = null,
+    /** the button of [PlayerUi.offer] */
+    onOffer: () -> Unit = {},
     content: @Composable () -> Unit,
 ) {
     val held = rememberPlayHeld(ui)
@@ -100,6 +102,7 @@ internal fun LandscapeShell(
                 }
             }
         }
+        OfferLine(ui.offer, onOffer, Modifier.background(Panel).padding(horizontal = 12.dp, vertical = 4.dp))
         if (ui.stationId != null) {
             Row(Modifier.fillMaxWidth().background(Panel).padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
                 // the same 3 : 1 as above, so the weather stands right under ▶

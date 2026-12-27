@@ -139,6 +139,10 @@
     <string name="shared_missing">Такая станция не нашлась: возможно, она закрылась или изменилась.</string>
     <string name="shared_no_network">Нет связи: найти станцию не получилось.</string>
     <string name="shared_bad_link">Ссылка испорчена: попросите прислать её ещё раз.</string>
+    <string name="offline_said">Нет сети</string>
+    <string name="offline_play_recordings">ВКЛЮЧИТЬ ЗАПИСИ</string>
+    <string name="online_said">Связь есть</string>
+    <string name="online_to_radio">К РАДИО</string>
     <string name="rec_button">● REC</string>
     <string name="rec_stop">■ СТОП</string>
     <string name="rec_now">● СЕЙЧАС</string>

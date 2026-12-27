@@ -94,6 +94,8 @@ internal fun MiniPlayer(
     corner: (@Composable () -> Unit)? = null,
     /** a scheduled recording runs now: "● ЗАПИСЬ ЭФИРА: POWER 106 до 02:10" (D-135) */
     scheduled: String? = null,
+    /** the button of [PlayerUi.offer] */
+    onOffer: () -> Unit = {},
 ) {
     val txt: (@Composable () -> Unit)? = if (lyricsReady) ({ TxtTag(lyricsSynced, onLyrics, lyricsOpen) }) else null
     // station, track and the info line scroll one after another
@@ -161,6 +163,7 @@ internal fun MiniPlayer(
             PlayButton(ui, onToggle, onGoLive, onPowerOff, held)
             PlayerButton(PlayerIcon.NEXT, onNext)
         }
+        OfferLine(ui.offer, onOffer, Modifier.padding(top = 8.dp, bottom = 4.dp))
         if (ui.failed) {
             Text(
                 T.OFFICIAL, color = Sand, fontWeight = FontWeight.Bold, fontSize = 14.sp,

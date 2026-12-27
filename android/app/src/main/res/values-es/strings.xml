@@ -139,6 +139,10 @@
     <string name="shared_missing">No se encontró esta emisora: puede que haya cerrado o cambiado.</string>
     <string name="shared_no_network">Sin conexión: no se pudo buscar la emisora.</string>
     <string name="shared_bad_link">El enlace está dañado: pida que se lo envíen de nuevo.</string>
+    <string name="offline_said">Sin red</string>
+    <string name="offline_play_recordings">PONER GRABACIONES</string>
+    <string name="online_said">Hay conexión</string>
+    <string name="online_to_radio">A LA RADIO</string>
     <string name="rec_button">● REC</string>
     <string name="rec_stop">■ PARAR</string>
     <string name="rec_now">● YA</string>

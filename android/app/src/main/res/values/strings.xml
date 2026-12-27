@@ -139,6 +139,10 @@
     <string name="shared_missing">This station was not found: it may have closed or changed.</string>
     <string name="shared_no_network">No connection: the station could not be looked up.</string>
     <string name="shared_bad_link">The link is damaged: ask for it to be sent again.</string>
+    <string name="offline_said">No network</string>
+    <string name="offline_play_recordings">PLAY RECORDINGS</string>
+    <string name="online_said">Back online</string>
+    <string name="online_to_radio">TO THE RADIO</string>
     <string name="rec_button">● REC</string>
     <string name="rec_stop">■ STOP</string>
     <string name="rec_now">● NOW</string>

@@ -36,6 +36,7 @@ class SessionButtonsController(
     private val container: AppContainer,
     /** the service's main-thread scope: the layout is set on the session from there */
     private val scope: CoroutineScope,
+    private val onRecordings: () -> Unit,
     private val session: () -> MediaSession?,
 ) {
     /** the item playing (a station id or a recording) and the song heard now */
@@ -43,6 +44,9 @@ class SessionButtonsController(
     /** the song whose lyrics are being looked up now, and the songs without lyrics in the base */
     private val busy = MutableStateFlow<String?>(null)
     private val missing = MutableStateFlow<Set<String>>(emptySet())
+
+    /** the recordings are offered: there is no network */
+    val offline = MutableStateFlow(false)
 
     private val quick get() = container.songs.lyricsQuickSave
 
@@ -59,7 +63,8 @@ class SessionButtonsController(
                     key in m -> SessionButtons.Txt.MISSING
                     else -> SessionButtons.Txt.READY
                 }
-                SessionButtons.layout(recButton, txt)
+                recButton to txt
+            }.combine(offline) { (recButton, txt), offline -> SessionButtons.layout(recButton, txt, offline)
             // the names of the buttons change with the language
             }.combine(Language.now) { buttons, language -> buttons to language }.distinctUntilChanged().collect { (buttons, _) ->
                 try {
@@ -82,6 +87,7 @@ class SessionButtonsController(
             CMD_REC -> record()
             CMD_REC_CANCEL -> { DebugLog.i("UI", "уведомление: не ждать следующую песню"); container.recording.recorder.disarm() }
             CMD_LYRICS -> saveLyrics()
+            CMD_RECORDINGS -> onRecordings()
             else -> return false
         }
         return true
@@ -125,6 +131,7 @@ class SessionButtonsController(
             Button.TXT_BUSY -> Triple(CMD_LYRICS, R.drawable.ic_session_txt_busy, R.string.session_txt_busy)
             Button.TXT_SAVED -> Triple(CMD_LYRICS, R.drawable.ic_session_txt_saved, R.string.session_txt_saved)
             Button.TXT_MISSING -> Triple(CMD_LYRICS, R.drawable.ic_session_txt_missing, R.string.session_txt_missing)
+            Button.RECORDINGS -> Triple(CMD_RECORDINGS, R.drawable.ic_session_recordings, R.string.offline_play_recordings)
         }
         return CommandButton.Builder(CommandButton.ICON_UNDEFINED)
             .setCustomIconResId(icon)
@@ -137,6 +144,7 @@ class SessionButtonsController(
         const val CMD_REC = "app.smradio.REC"
         const val CMD_REC_CANCEL = "app.smradio.REC_CANCEL"
         const val CMD_LYRICS = "app.smradio.SAVE_LYRICS"
-        val COMMANDS = listOf(CMD_REC, CMD_REC_CANCEL, CMD_LYRICS)
+        const val CMD_RECORDINGS = "app.smradio.PLAY_RECORDINGS"
+        val COMMANDS = listOf(CMD_REC, CMD_REC_CANCEL, CMD_LYRICS, CMD_RECORDINGS)
     }
 }

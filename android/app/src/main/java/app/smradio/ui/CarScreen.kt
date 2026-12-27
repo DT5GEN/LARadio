@@ -83,6 +83,8 @@ fun CarScreen(
     /** the lyrics are open; kept in the back stack, so [onExit] leads to their usual page */
     textOpen: Boolean = false,
     onText: (Boolean) -> Unit = {},
+    /** the button of [PlayerUi.offer] */
+    onOffer: () -> Unit = {},
 ) {
     val view = LocalView.current
     DisposableEffect(view) {
@@ -150,6 +152,7 @@ fun CarScreen(
                     }
                 }
             }
+            OfferLine(ui.offer, onOffer, Modifier.background(Panel).padding(horizontal = 14.dp, vertical = 6.dp), big = true)
             Row(Modifier.fillMaxWidth().background(Panel).padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 // the same 2 : 1 as above, so the weather stands right under ▶
                 Row(Modifier.weight(2f).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -182,6 +185,7 @@ fun CarScreen(
         }
         if (page != null) CarLyricsPage(page, Modifier.weight(1f).fillMaxWidth()) else CarList(Modifier.weight(1f).fillMaxWidth(), catalog, favorites, ui, genre, compact = false, regions = regions, regionId = regionId, onRegion = onRegion, onPlay = onPlay, onGenre = { genreId = it })
         Column(Modifier.fillMaxWidth().background(Panel).padding(horizontal = 16.dp, vertical = 10.dp)) {
+            OfferLine(ui.offer, onOffer, Modifier.padding(bottom = 10.dp), big = true)
             if (ui.stationId != null) {
                 val lines = rememberMarqueeSequence(2)
                 Row(verticalAlignment = Alignment.CenterVertically) {

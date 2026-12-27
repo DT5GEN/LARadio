@@ -1,5 +1,7 @@
 package app.smradio.ui
 
+import app.smradio.playback.OwnRecordings
+import app.smradio.playback.OfflineOffer
 import app.smradio.playback.rec.RecPress
 import app.smradio.text.SearchWords
 import android.content.Context
@@ -62,6 +64,8 @@ data class PlayerUi(
     val fromRecording: Boolean = false,
     /** the radio is switched off (play held long, D-153): nothing plays or loads */
     val off: Boolean = false,
+    /** no network: the recordings are offered; it is back while they play: the radio (D-229) */
+    val offer: OfflineOffer.Offer = OfflineOffer.Offer.NONE,
 )
 
 /**
@@ -266,6 +270,24 @@ class PlayerViewModel(
         val a = actions ?: return
         DebugLog.i("RecPlay", "играть запись: ${r.fileName} · список ${list.size}" + if (_recShuffle.value) " · вперемешку" else "")
         a.playList(list.map { MediaIds.recording(it.id) }, MediaIds.recording(r.id), startMs = 0L, shuffle = _recShuffle.value)
+    }
+
+    /** The button of [PlayerUi.offer]. The switch "shuffle" of the recordings stays as it is: the order itself is random. */
+    fun acceptOffer() {
+        val a = actions ?: return
+        when (_ui.value.offer) {
+            OfflineOffer.Offer.RECORDINGS -> {
+                val ids = OwnRecordings.order(OwnRecordings.good(recordings.items.value), station(_ui.value.stationId)).map { MediaIds.recording(it) }
+                DebugLog.i("Offline", "нажато: включить записи, ${ids.size}")
+                if (ids.isNotEmpty()) a.playList(ids, ids.first(), startMs = 0L)
+            }
+            OfflineOffer.Offer.RADIO -> viewModelScope.launch {
+                val plan = prefs.lastStation.first()?.restore(stations.full.stations.map { it.id }.toSet())
+                DebugLog.i("Offline", "нажато: к радио, ${plan?.let { it.ids[it.index] } ?: "станции больше нет"}")
+                if (plan == null) stopRec() else a.playList(plan.ids, plan.ids[plan.index])
+            }
+            OfflineOffer.Offer.NONE -> {}
+        }
     }
 
     private var clipJob: Job? = null
