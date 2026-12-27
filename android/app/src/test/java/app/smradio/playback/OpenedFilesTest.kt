@@ -53,6 +53,11 @@ class OpenedFilesTest {
         assertEquals("the page of the text names the file", "one.mp3", recordingLabel(one))
     }
 
+    @Test fun `the number on the disk is not a part of the title`() {
+        fun title(tag: String) = OpenedFiles(look = { Look.Good("x.mp3", 1, 1, tag) }).open(listOf("content://a/1")).files.single().title
+        for ((tag, title) in listOf("05_Ходят кони" to "Ходят кони", "05. Song" to "Song", "12 - Song" to "Song", "99 Luftballons" to "99 Luftballons", "21.12" to "21.12", "1999" to "1999")) assertEquals(title, title(tag))
+    }
+
     @Test fun `the same file from another address is the same one, at the new address`() {
         val before = files.open(listOf("content://a/1", "content://a/2")).files.first()
         val again = files.open(listOf("content://b/1")).files.single()
