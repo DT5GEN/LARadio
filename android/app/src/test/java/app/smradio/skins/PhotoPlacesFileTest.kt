@@ -21,7 +21,7 @@ class PhotoPlacesFileTest {
     @Test fun `there are places for the countries whose photos were looked at, and for no others`() {
         val known = COUNTRIES.map { it.code.lowercase() }.toSet()
         assertEquals(emptySet<String>(), others - known)
-        assertTrue("only ${others.size}", others.size >= 25)
+        assertTrue("only ${others.size}", others.size >= 35)
     }
 
     @Test fun `a country has four to six places with their categories`() = others.forEach { c ->
