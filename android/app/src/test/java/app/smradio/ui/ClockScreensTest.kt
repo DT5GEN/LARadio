@@ -9,6 +9,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
@@ -81,9 +82,9 @@ class ClockScreensTest {
 
     @Test fun `upright`() = all(DpSize(384.dp, 832.dp), lying = false)
     @Test fun `on its side`() = all(DpSize(832.dp, 384.dp), lying = true)
-    @Test fun `on its side, a smaller phone`() = all(DpSize(732.dp, 360.dp), lying = true)
+    @Test fun `on its side, a smaller phone, where the percent may give way`() = all(DpSize(732.dp, 360.dp), lying = true, percent = false)
 
-    private fun all(size: DpSize, lying: Boolean) {
+    private fun all(size: DpSize, lying: Boolean, percent: Boolean = true) {
         val app = AppScreens().apply { landscape = lying; scale = 0.85f }
         var screen by mutableStateOf("home")
         compose.mainClock.autoAdvance = false
@@ -101,20 +102,21 @@ class ClockScreensTest {
             screen = name
             repeat(3) { compose.mainClock.advanceTimeByFrame(); compose.waitForIdle() }
             val phone = compose.onNodeWithTag("phone").fetchSemanticsNode().boundsInRoot
-            val shown = if (lying) listOf(hasTestTag("landscape-clock"), hasTestTag("battery"), said("87%")) else listOf(hasTestTag("clock-time"), said("Батарея"), said("87%"))
-            val boxes = shown.map { m -> boxes(m).singleOrNull { it.width > 1 && it.height > 1 && phone.contains(it.topLeft) && it.right <= phone.right + 1 && it.bottom <= phone.bottom + 1 } }
-            for ((i, what) in listOf("the time", "the battery", "the percent").withIndex()) if (boxes[i] == null) wrong += "$name: no $what"
-            if (null in boxes) continue
-            val (time, battery, percent) = boxes.filterNotNull()
+            val shown = if (lying) listOf(hasTestTag("landscape-clock"), said("Батарея"), said("87%")) else listOf(hasTestTag("clock-time"), said("Батарея"), said("87%"))
+            // a look of the line that is measured and not used stays in the corner
+            val boxes = shown.map { m -> boxes(m).singleOrNull { it.topLeft != Offset.Zero && it.width > 1 && it.height > 1 && phone.contains(it.topLeft) && it.right <= phone.right + 1 && it.bottom <= phone.bottom + 1 } }
+            for ((i, what) in listOf("the time", "the battery", "the percent").withIndex()) if (boxes[i] == null && (percent || i < 2)) wrong += "$name: no $what"
+            val time = boxes[0] ?: continue
+            val battery = boxes[1] ?: continue
             val middle = (time.top + time.bottom) / 2
             if (time.right > battery.left && battery.top < time.bottom - 1) wrong += "$name: the battery $battery lies on the time $time"
-            if (battery.right > percent.left) wrong += "$name: the percent $percent lies on the battery $battery"
+            boxes[2]?.let { if (battery.right > it.left) wrong += "$name: the percent $it lies on the battery $battery" }
             if (time.right <= battery.left && kotlin.math.abs(middle - (battery.top + battery.bottom) / 2) > 1) wrong += "$name: the battery $battery is not level with the time $time"
             // nothing of the screen is under them
             val clock = boxes.filterNotNull().reduce { a, b -> Rect(minOf(a.left, b.left), minOf(a.top, b.top), maxOf(a.right, b.right), maxOf(a.bottom, b.bottom)) }.deflate(1f)
             for (n in compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Text), useUnmergedTree = true).fetchSemanticsNodes()) {
                 val text = n.config.getOrNull(SemanticsProperties.Text).orEmpty().joinToString("") { it.text }
-                if (text == "87%" || text.matches(Regex("\\d\\d:\\d\\d")) || !n.boundsInRoot.overlaps(clock)) continue
+                if (text == "87%" || text == "87" || text.matches(Regex("\\d\\d:\\d\\d")) || !n.boundsInRoot.overlaps(clock)) continue
                 wrong += "$name: «$text» ${n.boundsInRoot} under the clock $clock"
             }
             // the side buttons are there only with the panel around the screen

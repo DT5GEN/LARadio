@@ -61,6 +61,7 @@ class LandscapeHomeTest {
     private var canBack by mutableStateOf(false)
     /** null: asked from the phone */
     private var phone: PhoneState? = null
+    private var digits = SegmentStyle.OFF
 
     @Composable private fun Home(catalog: Catalog) = HomeScreen(
         catalog = catalog, regions = listOf(Region("ru", nameRu = "Россия"), Region("ua", nameRu = "Украина")), regionId = "ua", onRegion = {},
@@ -73,7 +74,7 @@ class LandscapeHomeTest {
     /** The whole landscape screen at the scale [AppRoot] gives it. */
     private fun showShell(weather: (@Composable () -> Unit)? = null) = compose.setContent {
         val d = LocalDensity.current
-        CompositionLocalProvider(LocalDensity provides Density(d.density * 0.85f, d.fontScale), LocalPhoneState provides phone) {
+        CompositionLocalProvider(LocalDensity provides Density(d.density * 0.85f, d.fontScale), LocalPhoneState provides phone, LocalSegments provides digits) {
             LandscapeShell(
                 ui = PlayerUi(stationId = "s", stationName = "Хіт ФМ", info = UiText.Raw("32K · MP3")), eqOn = false, rec = RecState(), onRec = {}, canBack = canBack, onBack = {},
                 onToggle = {}, onGoLive = null, onPrev = {}, onNext = {}, onEq = {}, onSettings = {}, onCar = {}, onRecs = {}, onOfficial = {},
@@ -160,6 +161,7 @@ class LandscapeHomeTest {
 
     @Test fun `with back the clock is smaller, stands over it and nothing moves`() {
         phone = PhoneState(87)
+        digits = SegmentStyle.AMBER
         showShell()
         val rec = box("REC")
         val big = clock.getUnclippedBoundsInRoot()

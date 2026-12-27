@@ -55,6 +55,8 @@ class SegmentLightTest {
     /** the points of a green light, not of the amber digits or of the background */
     private fun Bitmap.lit(): Int = (0 until height).sumOf { y -> (0 until width).count { x -> getPixel(x, y).let { green(it) > red(it) + 12 && green(it) > blue(it) + 12 } } }
 
+    // the shader of the levels 2 and 3 is not for the graphics of the tests: before Android 13 they are drawn without it
+    @Config(sdk = [32])
     @Test fun `the digits are lit from below at every level of the effect`() {
         var level by mutableStateOf(1)
         CrtFx.level = 1
