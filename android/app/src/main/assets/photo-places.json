@@ -1,1 +1,223 @@
-{}
+{
+ "us": [
+  {"name": "Grand Canyon", "quality": "Grand Canyon National Park"},
+  {"name": "Golden Gate Bridge", "quality": "Golden Gate Bridge"},
+  {"name": "Yosemite", "quality": "Yosemite Valley"},
+  {"name": "Horseshoe Bend", "quality": "Horseshoe Bend (Arizona)"},
+  {"name": "Brooklyn Bridge", "quality": "Brooklyn Bridge"},
+  {"name": "Bryce Canyon", "quality": "Bryce Canyon National Park"}
+ ],
+ "gb": [
+  {"name": "Seven Sisters", "quality": "Seven Sisters, Sussex"},
+  {"name": "Tower Bridge", "quality": "Tower Bridge"},
+  {"name": "Lake District", "quality": "Derwent Water"},
+  {"name": "Edinburgh", "quality": "Edinburgh Castle"}
+ ],
+ "de": [
+  {"name": "Neuschwanstein", "quality": "Neuschwanstein Castle"},
+  {"name": "Rhine Valley", "quality": "Loreley"},
+  {"name": "Heidelberg", "quality": "Heidelberg Castle"},
+  {"name": "Zugspitze", "quality": "Zugspitze"},
+  {"name": "Hamburg Speicherstadt", "quality": "Speicherstadt"}
+ ],
+ "fr": [
+  {"name": "Mont-Saint-Michel", "quality": "Mont Saint-Michel"},
+  {"name": "Étretat", "quality": "Cliffs of Étretat"},
+  {"name": "Eiffel Tower", "quality": "Eiffel Tower"},
+  {"name": "Mont Blanc", "quality": "Mont Blanc"},
+  {"name": "Verdon Gorge", "quality": "Gorges du Verdon"}
+ ],
+ "es": [
+  {"name": "Alhambra", "quality": "Alhambra"},
+  {"name": "Toledo", "quality": "Toledo, Spain"},
+  {"name": "Teide", "quality": "Teide"},
+  {"name": "Segovia Aqueduct", "quality": "Aqueduct of Segovia"}
+ ],
+ "it": [
+  {"name": "Venice", "quality": "Canals in Venice"},
+  {"name": "Tuscany", "quality": "Val d'Orcia"},
+  {"name": "Dolomites", "quality": "Tre Cime di Lavaredo"},
+  {"name": "Cinque Terre", "quality": "Manarola"},
+  {"name": "Positano", "quality": "Positano"},
+  {"name": "Florence", "quality": "Views from Piazzale Michelangelo"}
+ ],
+ "pt": [
+  {"name": "Porto", "quality": "Ribeira (Porto)"},
+  {"name": "Belém Tower", "quality": "Torre de Belém"},
+  {"name": "Douro Valley", "quality": "Douro River"},
+  {"name": "Pena Palace", "quality": "Exterior of Palácio Nacional da Pena"},
+  {"name": "Madeira", "quality": "Ponta de São Lourenço"},
+  {"name": "Cabo da Roca", "quality": "Cabo da Roca"}
+ ],
+ "nl": [
+  {"name": "Kinderdijk", "quality": "Kinderdijk"},
+  {"name": "Amsterdam Canals", "quality": "Canals in Amsterdam"},
+  {"name": "Tulip Fields", "quality": "Tulip fields in the Netherlands"},
+  {"name": "Zaanse Schans", "quality": "Zaanse Schans"},
+  {"name": "Giethoorn", "quality": "Giethoorn"},
+  {"name": "Texel", "quality": "Texel"}
+ ],
+ "be": [
+  {"name": "Bruges", "quality": "Canals in Bruges"},
+  {"name": "Ghent", "quality": "Graslei"},
+  {"name": "Dinant", "quality": "Dinant"},
+  {"name": "High Fens", "quality": "High Fens"}
+ ],
+ "ch": [
+  {"name": "Matterhorn", "quality": "Matterhorn"},
+  {"name": "Lauterbrunnen", "quality": "Lauterbrunnen"},
+  {"name": "Lucerne", "quality": "Kapellbrücke"},
+  {"name": "Lake Geneva", "quality": "Château de Chillon"},
+  {"name": "Aletsch Glacier", "quality": "Aletschgletscher"},
+  {"name": "Bern", "quality": "Old City of Bern"}
+ ],
+ "se": [
+  {"name": "Stockholm", "quality": "Gamla stan"},
+  {"name": "Visby", "quality": "Visby"},
+  {"name": "Smögen", "quality": "Smögen"},
+  {"name": "Kebnekaise", "quality": "Sarek National Park"},
+  {"name": "Turning Torso", "quality": "Turning Torso"},
+  {"name": "Fårö", "quality": "Langhammars"}
+ ],
+ "no": [
+  {"name": "Geirangerfjord", "quality": "Geirangerfjorden"},
+  {"name": "Lofoten", "quality": "Reine"},
+  {"name": "Nærøyfjord", "quality": "Aurlandsfjorden"},
+  {"name": "Ålesund", "quality": "Ålesund"}
+ ],
+ "dk": [
+  {"name": "Kronborg", "quality": "Kronborg"},
+  {"name": "Nyhavn", "categories": ["Nyhavn"]},
+  {"name": "Møns Klint", "categories": ["Møns Klint"]},
+  {"name": "Rubjerg Knude", "categories": ["Rubjerg Knude Fyr", "Rubjerg Knude"]},
+  {"name": "Skagen", "categories": ["Grenen", "Skagen"]}
+ ],
+ "fi": [
+  {"name": "Helsinki", "quality": "Suomenlinna"},
+  {"name": "Lapland", "quality": "Pallas-Yllästunturi National Park"},
+  {"name": "Porvoo", "quality": "Porvoo"},
+  {"name": "Saimaa", "quality": "Saimaa"}
+ ],
+ "ie": [
+  {"name": "Cliffs of Moher", "quality": "Cliffs of Moher"},
+  {"name": "Killarney", "quality": "Killarney National Park"},
+  {"name": "Dingle", "quality": "Dingle Peninsula"},
+  {"name": "Connemara", "quality": "Kylemore Abbey"}
+ ],
+ "pl": [
+  {"name": "Kraków", "quality": "Wawel Castle"},
+  {"name": "Tatra Mountains", "quality": "Morskie Oko"},
+  {"name": "Gdańsk", "quality": "Motława in Gdańsk"},
+  {"name": "Wrocław", "quality": "Ostrów Tumski in Wrocław"},
+  {"name": "Słowiński Dunes", "quality": "Słowiński National Park"},
+  {"name": "Bieszczady", "quality": "Bieszczady"}
+ ],
+ "cz": [
+  {"name": "Prague", "quality": "Views of Prague Castle"},
+  {"name": "Český Krumlov", "quality": "Český Krumlov"},
+  {"name": "Telč", "quality": "Telč"},
+  {"name": "Lednice", "quality": "Lednice Castle"}
+ ],
+ "sk": [
+  {"name": "Spiš Castle", "quality": "Spiš Castle"},
+  {"name": "Bratislava", "quality": "Bratislava Castle"},
+  {"name": "Malá Fatra", "quality": "Malá Fatra"},
+  {"name": "Orava Castle", "categories": ["Orava Castle"]}
+ ],
+ "ro": [
+  {"name": "Transfăgărășan", "quality": "Transfăgărășan"},
+  {"name": "Brașov", "quality": "Brașov"},
+  {"name": "Bucegi", "quality": "Bucegi"},
+  {"name": "Danube Delta", "quality": "Danube Delta"}
+ ],
+ "bg": [
+  {"name": "Veliko Tarnovo", "quality": "Tsarevets"},
+  {"name": "Nesebar", "quality": "Nesebar"},
+  {"name": "Pirin", "quality": "Pirin"},
+  {"name": "Plovdiv", "quality": "Plovdiv"},
+  {"name": "Kaliakra", "quality": "Kaliakra"}
+ ],
+ "gr": [
+  {"name": "Santorini", "quality": "Santorini"},
+  {"name": "Meteora", "quality": "Meteora"},
+  {"name": "Acropolis", "quality": "Acropolis of Athens"},
+  {"name": "Corfu", "quality": "Corfu"},
+  {"name": "Rhodes", "quality": "Lindos"}
+ ],
+ "rs": [
+  {"name": "Golubac", "categories": ["Golubac Fortress"]},
+  {"name": "Drina House", "categories": ["Kućica na Drini", "Drina"]},
+  {"name": "Belgrade", "categories": ["Ada Bridge", "Belgrade Fortress", "Temple of Saint Sava"]},
+  {"name": "Novi Sad", "categories": ["Petrovaradin Fortress"]},
+  {"name": "Tara", "categories": ["Zlatibor"]}
+ ],
+ "hr": [
+  {"name": "Plitvice Lakes", "quality": "Plitvice Lakes National Park"},
+  {"name": "Dubrovnik", "quality": "Views of Dubrovnik"},
+  {"name": "Rovinj", "quality": "Rovinj"},
+  {"name": "Krka Waterfalls", "quality": "Skradinski buk"},
+  {"name": "Hvar", "quality": "Hvar"},
+  {"name": "Velebit", "quality": "Velebit"}
+ ],
+ "si": [
+  {"name": "Lake Bled", "quality": "Lake Bled"},
+  {"name": "Triglav", "quality": "Triglav National Park"},
+  {"name": "Piran", "quality": "Piran"},
+  {"name": "Ljubljana", "quality": "Ljubljana Castle"}
+ ],
+ "tr": [
+  {"name": "Cappadocia", "quality": "Cappadocia"},
+  {"name": "Pamukkale", "quality": "Pamukkale"},
+  {"name": "Istanbul", "quality": "Hagia Sophia"},
+  {"name": "Bosphorus", "quality": "Bosphorus"}
+ ],
+ "ua": [
+  {"name": "Carpathians", "quality": "Carpathian National Nature Park"},
+  {"name": "Kamianets-Podilskyi", "quality": "Kamianets-Podilskyi Castle"},
+  {"name": "Lviv", "quality": "Lviv"},
+  {"name": "Kyiv", "quality": "Kyiv Pechersk Lavra"},
+  {"name": "Khotyn", "quality": "Khotyn Fortress"},
+  {"name": "Dniester Canyon", "quality": "Dniester Canyon"}
+ ],
+ "ru": [
+  {"name": "Lake Baikal", "quality": "Lake Baikal"},
+  {"name": "Moscow", "quality": "Moscow Kremlin"},
+  {"name": "Saint Petersburg", "quality": "Palace Bridge"},
+  {"name": "Altai", "quality": "Katun River"},
+  {"name": "Elbrus", "quality": "Elbrus"},
+  {"name": "Kizhi", "quality": "Kizhi"}
+ ],
+ "kz": [
+  {"name": "Burabay", "quality": "Burabay National Park"},
+  {"name": "Mangystau", "quality": "Bozjyra"},
+  {"name": "Shymbulak", "quality": "Shymbulak"},
+  {"name": "Kaindy Lake", "categories": ["Kaindy Lake"]}
+ ],
+ "jp": [
+  {"name": "Kinkaku-ji", "quality": "Kinkaku-ji"},
+  {"name": "Himeji Castle", "quality": "Himeji Castle"},
+  {"name": "Arashiyama", "quality": "Arashiyama"},
+  {"name": "Shirakawa-go", "quality": "Shirakawa-go"},
+  {"name": "Matsumoto Castle", "quality": "Matsumoto Castle"}
+ ],
+ "mx": [
+  {"name": "Chichén Itzá", "quality": "Chichén Itzá"},
+  {"name": "Popocatépetl", "categories": ["Popocatépetl", "Iztaccíhuatl"]},
+  {"name": "Los Cabos", "categories": ["Cabo San Lucas"]},
+  {"name": "Hierve el Agua", "categories": ["Hierve el Agua"]}
+ ],
+ "br": [
+  {"name": "Rio de Janeiro", "categories": ["Sugarloaf Mountain"]},
+  {"name": "Iguazu Falls", "categories": ["Iguaçu National Park"]},
+  {"name": "Lençóis Maranhenses", "categories": ["Parque Nacional dos Lençóis Maranhenses"]},
+  {"name": "Chapada Diamantina", "categories": ["Chapada Diamantina", "Parque Nacional da Chapada Diamantina", "Morro do Pai Inácio"]},
+  {"name": "Fernando de Noronha", "categories": ["Fernando de Noronha", "Baía do Sancho", "Morro Dois Irmãos (Fernando de Noronha)", "Baía dos Porcos"]}
+ ],
+ "ar": [
+  {"name": "Perito Moreno Glacier", "quality": "Perito Moreno Glacier"},
+  {"name": "Purmamarca", "quality": "Quebrada de Humahuaca"},
+  {"name": "Fitz Roy", "categories": ["Mount Fitz Roy", "Cerro Torre"]},
+  {"name": "Buenos Aires", "categories": ["Puente de la Mujer"]},
+  {"name": "Bariloche", "categories": ["Nahuel Huapi Lake", "Nahuel Huapi National Park"]}
+ ]
+}
