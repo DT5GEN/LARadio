@@ -36,6 +36,25 @@ data class PhotoPool(val places: List<PlacePhotos> = emptyList()) {
     /** Without the places that left the app's list. */
     fun only(keys: Collection<String>): PhotoPool = PhotoPool(places.filter { it.key in keys })
 
+    /** The places of one [country]. */
+    fun of(country: String): PhotoPool = PhotoPool(places.filter { countryOf(it.key) == country })
+
+    /**
+     * Without the countries listened to long ago: besides Los Angeles and the country [now] only the [count] - 1 asked for
+     * last. Of the others the [liked] photos stay.
+     */
+    fun keepCountries(now: String, count: Int, liked: Set<String>): PhotoPool {
+        val recent = places.filter { countryOf(it.key) != LOS_ANGELES && countryOf(it.key) != now }
+            .groupBy { countryOf(it.key) }.entries.sortedByDescending { (_, list) -> list.maxOf { it.askedAtMs } }.take(count - 1).map { it.key }
+        val kept = recent + LOS_ANGELES + now
+        return PhotoPool(places.mapNotNull { place ->
+            if (countryOf(place.key) in kept) place
+            else place.photos.filter { it.title in liked }.takeIf { it.isNotEmpty() }?.let { place.copy(askedAtMs = 0, photos = it) }
+        })
+    }
+
+    private fun countryOf(key: String): String = COUNTRY.find(key)?.groupValues?.get(1) ?: LOS_ANGELES
+
     /** The captions as [captionOf] gives them now by the place and the title: a list kept by an older version had its own. */
     fun named(captionOf: (String, String) -> String?): PhotoPool =
         PhotoPool(places.map { place -> place.copy(photos = place.photos.map { it.copy(caption = captionOf(place.key, it.title) ?: it.caption) }) })
@@ -54,6 +73,8 @@ data class PhotoPool(val places: List<PlacePhotos> = emptyList()) {
     }).toString()
 
     companion object {
+        private val COUNTRY = Regex("^([a-z]{2})/")
+
         const val MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000L
 
         fun decode(text: String): PhotoPool = try {

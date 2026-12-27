@@ -17,9 +17,9 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 
 /** Stations the user added by hand or imported from a file: filesDir/user-stations.json. Never touched by country sync. */
-class UserStationStore(private val context: Context) {
+class UserStationStore(private val context: Context, private val name: String = "user-stations.json") {
     private val json = Json { ignoreUnknownKeys = true; coerceInputValues = true }
-    private val file get() = File(context.filesDir, "user-stations.json")
+    private val file get() = File(context.filesDir, name)
 
     fun load(): List<Station> = try {
         if (file.exists()) json.decodeFromString(ListSerializer(Station.serializer()), file.readText()) else emptyList()

@@ -35,6 +35,13 @@ jobs:
         continue-on-error: true
       - run: npm run build
         working-directory: catalog
+      # what the app compares itself with; without it the catalog goes out all the same
+      - name: The last release for the app
+        run: npm run update
+        working-directory: catalog
+        continue-on-error: true
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
       - name: Add to job summary
         run: cat catalog/dist/report.md >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/configure-pages@v5

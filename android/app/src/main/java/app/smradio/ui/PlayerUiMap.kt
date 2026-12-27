@@ -41,6 +41,7 @@ internal object PlayerUiMap {
             behindSec = behindSec,
             missedSec = missedSec,
             off = !recording && off,
+            offer = x.offer,
         )
     }
 

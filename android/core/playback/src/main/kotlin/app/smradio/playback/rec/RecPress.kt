@@ -83,6 +83,16 @@ object RecPress {
         return if (kind == Kind.AIR) minOf(left, AIR_AFTER_SWITCH_MS) else left
     }
 
+    /** What becomes of the recording when the listener switches to another station. */
+    enum class Switched { SAVED_NOW, AIR_GOES_ON, SONG_GOES_ON }
+
+    /** [ownConnection]: the stream can be read a second time (not HLS). */
+    fun switched(kind: Kind, backgroundBusy: Boolean, elapsedMs: Long, ownConnection: Boolean): Switched = when {
+        !ownConnection || afterSwitch(kind, backgroundBusy, elapsedMs) == null -> Switched.SAVED_NOW
+        kind == Kind.AIR -> Switched.AIR_GOES_ON
+        else -> Switched.SONG_GOES_ON
+    }
+
     /** Does a title on the background connection end the recording? Its [first] title is the song still playing. */
     fun backgroundStops(kind: Kind, music: Boolean, first: Boolean, sameTitle: Boolean): Boolean {
         if (first && sameTitle) return false
@@ -95,6 +105,17 @@ object RecPress {
      */
     fun stopsBackground(currentStation: String?, backgroundStation: String?, recordingHere: Boolean): Boolean =
         !recordingHere && currentStation != null && currentStation == backgroundStation
+
+    /**
+     * The station sends no names of songs, so the start of the next one would never come (D-226): nothing arrived, or
+     * the [only] title since the connection has been standing for [heldMs], longer than a song or an ad break lasts.
+     * [marks]: title marks in the buffer; one that came later than the connection proves that titles change.
+     */
+    fun noSongTitles(marks: Int, only: Mark?, heldMs: Long): Boolean =
+        marks == 0 || marks == 1 && only != null && !only.fromStart && heldMs >= if (only.music) SAME_SONG_MS else SAME_NAME_MS
+
+    private const val SAME_SONG_MS = 8 * 60_000L
+    private const val SAME_NAME_MS = 3 * 60_000L
 
     fun decide(i: Input): Decision {
         if (!i.formatSupported) return Decision.UNSUPPORTED

@@ -1,5 +1,6 @@
 package app.smradio.ui
 
+import kotlinx.coroutines.flow.MutableStateFlow
 import app.smradio.skins.HeaderPhoto
 import app.smradio.skins.HeaderPhotoSource
 import app.smradio.skins.HeaderSkin
@@ -25,8 +26,16 @@ import org.junit.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class HeaderSkinViewModelTest {
     private class MemoryStore(override var headerSkin: HeaderSkin = HeaderSkin.OFF, override var likedPhotos: Set<String> = emptySet()) : HeaderSkinStore {
-        override var photoTurn: PhotoTurn? = null
+        override var shownCountry = "la"
+        private val turns = mutableMapOf<String, PhotoTurn?>()
+        override var photoTurn: PhotoTurn?
+            get() = turns[shownCountry]
+            set(v) { turns[shownCountry] = v }
     }
+
+    private val country = MutableStateFlow("la")
+    private val follows = mutableListOf<Boolean>()
+    private val german = (0 until 6).map { HeaderPhoto("de$it", "g$it", "ude$it", "p$it", "a$it", "CC0") }
 
     private val dispatcher = UnconfinedTestDispatcher()
     private val photos = (0 until 8).map { LoadedPhoto(HeaderPhoto("t$it", "c$it", "u$it", "p$it", "a$it", "CC0"), "/f$it") }
@@ -45,14 +54,14 @@ class HeaderSkinViewModelTest {
     /** titles of the photos whose small copy the system has deleted */
     private var gone = emptySet<String>()
     private val source = object : HeaderPhotoSource {
-        override suspend fun known(): List<HeaderPhoto> {
+        override suspend fun known(country: String): List<HeaderPhoto> {
             loads++
             if (fail) throw java.io.IOException("offline")
-            return photos.map { it.photo }
+            return if (country == "de") german else if (country == "la") photos.map { it.photo } else emptyList()
         }
-        override suspend fun refill(liked: Set<String>): List<HeaderPhoto> {
+        override suspend fun refill(liked: Set<String>, country: String): List<HeaderPhoto> {
             refills++
-            return photos.map { it.photo } + more
+            return if (country == "de") german else photos.map { it.photo } + more
         }
         override suspend fun small(photo: HeaderPhoto): LoadedPhoto? {
             downloads += photo.title
@@ -81,7 +90,7 @@ class HeaderSkinViewModelTest {
     private val beach = LoadedPhoto(HeaderPhoto("beach", "Venice Beach", "u", "p", "a", "CC0"), "/beach")
 
     private fun vm(store: MemoryStore = MemoryStore()) =
-        HeaderSkinViewModel(store, source, videos, io = dispatcher, clock = { now }, random = java.util.Random(1))
+        HeaderSkinViewModel(store, source, videos, country, onFollow = { follows += it }, io = dispatcher, clock = { now }, random = java.util.Random(1))
 
     @Before fun setUp() = Dispatchers.setMain(dispatcher)
 
@@ -338,5 +347,77 @@ class HeaderSkinViewModelTest {
         broken = all
         stock = setOf("t5")
         assertEquals(listOf("t5"), vm(MemoryStore(HeaderSkin.POLAROID)).state.value.shown.map { it.photo.title })
+    }
+
+    // ---- the photos of the country listened to (D-227)
+
+    private fun HeaderSkinViewModel.titles() = state.value.shown.map { it.photo.title }
+
+    @Test fun `another country brings its photos at once, not after the hour`() {
+        val store = MemoryStore(HeaderSkin.COLLAGE)
+        val vm = vm(store)
+        now += 1_000
+        country.value = "de"
+        assertEquals(4, vm.titles().size)
+        assertTrue(vm.titles().all { it.startsWith("de") })
+        assertEquals("de", store.shownCountry)
+        assertTrue("the authors of these photos", vm.state.value.credits.all { it.title.startsWith("de") })
+    }
+
+    @Test fun `until its photos are on the phone those before stay, then they change`() {
+        val vm = vm(MemoryStore(HeaderSkin.COLLAGE))
+        val before = vm.titles()
+        broken = german.map { it.title }.toSet()
+        country.value = "de"
+        assertEquals(before, vm.titles())
+        broken = emptySet()
+        vm.rotate()
+        assertEquals("not at every look", before, vm.titles())
+        now += HeaderSkinViewModel.RETRY_MS
+        vm.rotate()
+        assertTrue(vm.titles().all { it.startsWith("de") })
+    }
+
+    @Test fun `a country with no list leaves the photos, and they still change every hour`() {
+        val vm = vm(MemoryStore(HeaderSkin.COLLAGE))
+        val before = vm.titles()
+        country.value = "zz"
+        assertEquals(before, vm.titles())
+        now += HeaderSkinViewModel.PERIOD_MS
+        vm.rotate()
+        assertNotEquals(before, vm.titles())
+        assertTrue(vm.titles().none { it.startsWith("de") })
+    }
+
+    @Test fun `after a restart the photos of the country are there within the hour`() {
+        val store = MemoryStore(HeaderSkin.POLAROID)
+        vm(store)
+        country.value = "de"
+        val before = store.photoTurn!!.titles
+        assertEquals(before, vm(store).titles())
+    }
+
+    @Test fun `the choice of the settings is told on`() {
+        val vm = vm()
+        assertTrue(vm.state.value.follow)
+        vm.setFollow(false)
+        assertEquals(listOf(false), follows)
+        assertEquals(false, vm.state.value.follow)
+    }
+
+    @Test fun `back in the first country`() {
+        val vm = vm(MemoryStore(HeaderSkin.POLAROID))
+        country.value = "de"
+        country.value = "la"
+        assertEquals(3, vm.titles().size)
+        assertTrue(vm.titles().none { it.startsWith("de") })
+    }
+
+    @Test fun `the plain header does not load a country`() {
+        val vm = vm()
+        country.value = "de"
+        assertEquals(0, loads)
+        vm.setSkin(HeaderSkin.POLAROID)
+        assertTrue(vm.titles().all { it.startsWith("de") })
     }
 }

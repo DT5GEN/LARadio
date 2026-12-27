@@ -1,5 +1,6 @@
 package app.smradio.ui
 
+import androidx.compose.runtime.setValue
 import app.smradio.text.Language
 import android.content.Intent
 import android.content.res.Configuration
@@ -96,6 +97,7 @@ internal fun AppRoot(
     onHeaderSkin: (HeaderSkin) -> Unit = {},
     onHeaderRotate: () -> Unit = {},
     onHeaderPhoto: (LoadedPhoto) -> Unit = {},
+    onHeaderFollow: (Boolean) -> Unit = {},
 ) {
     val m = remember(vm, settingsVm, routingVm, recordingsVm, countriesVm, lyricsVm, savedLyricsVm, translationVm, listenVm, notesVm, aiVm, weatherVm, navVm, diagVm, alarmVm) {
         AppModels(vm, settingsVm, routingVm, recordingsVm, countriesVm, lyricsVm, savedLyricsVm, translationVm, listenVm, notesVm, aiVm, weatherVm, navVm, diagVm, alarmVm)
@@ -134,6 +136,15 @@ internal fun AppRoot(
     val lyricsSynced = lyricsState.lyrics?.lines?.isNotEmpty() == true
     // the previous run crashed: offer to send the report
     CrashDialog()
+    // a station held long: share it, make it a favourite
+    var heldStation by rememberTurnSaved<String?>("station.held") { null }
+    vm.station(heldStation)?.let { station ->
+        val shareFrom = LocalContext.current
+        StationWindow(
+            station, station.id in favorites, onShare = { heldStation = null; shareStation(shareFrom, station) },
+            onFavorite = { vm.toggleFavorite(station.id) }, onClose = { heldStation = null },
+        )
+    }
     val settings by settingsVm.settings.collectAsState()
     val context = LocalContext.current
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
@@ -213,7 +224,7 @@ internal fun AppRoot(
             onPlay = { station, list -> vm.play(station, list) },
             onToggle = vm::togglePlay, onGoLive = vm::goLive, onPrev = vm::previous, onNext = vm::next,
             textOpen = nav.carText, onText = navVm::showCarText,
-            onExit = leaveCar,
+            onExit = leaveCar, onOffer = vm::acceptOffer,
             landscape = landscape,
             rec = rec, onRec = ticking(vm::toggleRecord), onRecs = { open(Destination.CarRecordings) },
             // landscape: big, under ▶, as on the landscape home screen
@@ -245,7 +256,7 @@ internal fun AppRoot(
     val look = InterfaceLook(language, onLanguage, segments, onSegments, palette, onPalette, dial, onDial, hearts, onHearts)
     val sound = OtherAudioChoice(otherAudio, onOtherAudio, afterMusic, onAfterMusic)
     val iconChoice = AppIconChoice(icon, onIcon)
-    val headerLook = HeaderLook(header, onHeaderSkin, onHeaderRotate, onHeaderPhoto)
+    val headerLook = HeaderLook(header, onHeaderSkin, onHeaderRotate, onHeaderPhoto, onHeaderFollow)
 
     // the search of the recordings: open only on their own screen, and its keyboard takes the place of the panel
     val recSearch by recordingsVm.search.collectAsState()
@@ -281,6 +292,7 @@ internal fun AppRoot(
         if (Destination.Lyrics !in nav.entries) lyricsVm.load(songNow())
         navVm.toggle(Destination.Lyrics)
     })
+    CompositionLocalProvider(LocalStationHold provides { id -> DebugLog.i("UI", "удержание станции $id"); heldStation = id }) {
     if (landscape) {
         LandscapeFrame(
             m = m, ui = shownUi, controls = controls, canBack = nav.canGoBack, lyrics = lyricsButton, onCar = openCar,
@@ -291,5 +303,6 @@ internal fun AppRoot(
             m = m, ui = shownUi, controls = controls, recPlay = recPlay, debug = settings.debug, lyrics = lyricsButton,
             onOfficial = { openOfficial(ui.stationId) }, corner = weatherOf(WeatherSize.SMALL), panel = !typingSearch, content = body,
         )
+    }
     }
 }

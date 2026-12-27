@@ -101,6 +101,7 @@ internal fun PortraitFrame(
                 eqOpen = Destination.Eq in nav.entries,
                 lyricsOpen = Destination.Lyrics in nav.entries,
                 corner = corner,
+                onOffer = vm::acceptOffer,
                 scheduled = runningShows.firstOrNull()?.let { s ->
                     stringResource(R.string.rec_scheduled_running, s.stationName, SimpleDateFormat("HH:mm", Locale.US).format(Date(s.endMs)))
                 },
@@ -166,6 +167,7 @@ internal fun LandscapeFrame(
             lyricsSynced = lyrics.synced,
             isOpen = { it in nav.entries },
             weather = weather,
+            onOffer = vm::acceptOffer,
             content = content,
         )
     }

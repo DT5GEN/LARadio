@@ -61,10 +61,10 @@ class ScheduleFireReceiver : BroadcastReceiver() {
     }
 }
 
-/** After reboot the alarms are gone: restore them. */
+/** After a reboot and after an update of the app the alarms are gone: restore them. */
 class ScheduleBootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action == Intent.ACTION_BOOT_COMPLETED) {
+        if (intent.action == Intent.ACTION_BOOT_COMPLETED || intent.action == Intent.ACTION_MY_PACKAGE_REPLACED) {
             (context.applicationContext as? App)?.container?.recording?.schedule?.armAll()
         }
     }

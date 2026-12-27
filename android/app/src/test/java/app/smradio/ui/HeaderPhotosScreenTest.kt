@@ -1,5 +1,10 @@
 package app.smradio.ui
 
+import androidx.compose.ui.test.performClick
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.foundation.layout.Column
 import android.graphics.Bitmap
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -45,6 +50,33 @@ class HeaderPhotosScreenTest {
         compose.setContent { HomeHeader({}, {}, {}, header = HeaderSkinUi(HeaderSkin.POLAROID, shown = shown)) }
         compose.waitUntil(5_000) { count("Pier") == 1 }
         assertEquals(0, count("Canals"))
+    }
+
+    // D-227: the photos of another country take the place of those before, nothing is empty in between
+    @Test fun `other photos come softly over those before`() {
+        var shown by mutableStateOf(listOf(photo("Pier", onDisk = true)))
+        compose.setContent { HomeHeader({}, {}, {}, header = HeaderSkinUi(HeaderSkin.POLAROID, shown = shown)) }
+        compose.waitUntil(5_000) { count("Pier") == 1 }
+        compose.mainClock.autoAdvance = false
+        shown = listOf(photo("Rhine", onDisk = true))
+        val end = System.currentTimeMillis() + 5_000
+        while (count("Rhine") == 0 && System.currentTimeMillis() < end) {
+            assertEquals("until the new one is ready the old one is there", 1, count("Pier"))
+            compose.mainClock.advanceTimeByFrame()
+            Thread.sleep(5)
+        }
+        assertEquals("both while they change", 1, count("Pier"))
+        compose.mainClock.advanceTimeBy(3_000)
+        assertEquals(0, count("Pier"))
+        assertEquals(1, count("Rhine"))
+    }
+
+    @Test fun `the settings offer whose photos to show`() {
+        val chosen = mutableListOf<Boolean>()
+        compose.setContent { Column { HeaderSkinSettings(HeaderSkinUi(HeaderSkin.COLLAGE), {}, chosen::add) } }
+        compose.onNodeWithText("Лос-Анджелес").performClick()
+        compose.onNodeWithText("Страна, которую слушаю").performClick()
+        assertEquals(listOf(false, true), chosen)
     }
 
     @Test fun `the big polaroid waits for a picture`() {

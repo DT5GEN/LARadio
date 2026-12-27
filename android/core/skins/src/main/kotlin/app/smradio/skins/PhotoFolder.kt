@@ -10,6 +10,8 @@ import java.io.IOException
 class PhotoFolder(
     private val dir: File,
     private val maxBytes: Long = Long.MAX_VALUE,
+    /** the names of the copies that are never deleted to make room */
+    private val kept: () -> Set<String> = { emptySet() },
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
     /** The copy called [name], or null when it has to be downloaded. */
@@ -38,7 +40,9 @@ class PhotoFolder(
     private fun trim(keep: File) {
         val files = dir.listFiles().orEmpty().filter { it.isFile }
         var total = files.sumOf { it.length() }
-        for (file in files.filter { it != keep }.sortedBy { it.lastModified() }) {
+        if (total <= maxBytes) return
+        val always = kept()
+        for (file in files.filter { it != keep && it.name !in always }.sortedBy { it.lastModified() }) {
             if (total <= maxBytes) return
             val size = file.length()
             if (file.delete()) total -= size

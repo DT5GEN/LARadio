@@ -5,11 +5,11 @@ data class LoadedPhoto(val photo: HeaderPhoto, val path: String)
 
 /** Where the header photos come from (the app: Wikimedia Commons, kept on the phone). */
 interface HeaderPhotoSource {
-    /** Every photo known by now, without their pictures. */
-    suspend fun known(): List<HeaderPhoto>
+    /** Every photo of [country] known by now, without their pictures. */
+    suspend fun known(country: String = LOS_ANGELES): List<HeaderPhoto>
 
-    /** Asks for the next few places and returns every photo known then; the [liked] ones are kept. */
-    suspend fun refill(liked: Set<String>): List<HeaderPhoto>
+    /** Asks for the next few places of [country] and returns every photo of it known then; the [liked] ones are kept. */
+    suspend fun refill(liked: Set<String>, country: String = LOS_ANGELES): List<HeaderPhoto>
 
     /** [photo] with its small copy on the phone; null when it cannot be had. */
     suspend fun small(photo: HeaderPhoto): LoadedPhoto?
@@ -41,6 +41,16 @@ interface HeaderSkinStore {
     var headerSkin: HeaderSkin
     /** titles of the photos the listener liked in the big view (D-155) */
     var likedPhotos: Set<String>
-    /** the photos shown now and those shown before them */
+    /** the country whose photos are shown now */
+    var shownCountry: String
+    /** the photos of [shownCountry] shown now and those shown before them */
     var photoTurn: PhotoTurn?
+}
+
+/** Whose photos the header is to show, kept between launches (D-227). */
+interface HeaderCountryStore {
+    /** the country listened to last for long enough */
+    var heardCountry: String
+    /** the photos follow the listener; otherwise they are of Los Angeles */
+    var photosFollow: Boolean
 }

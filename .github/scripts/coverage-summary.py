@@ -9,7 +9,7 @@ import os
 import sys
 import xml.etree.ElementTree as ET
 
-MODULES = [":app", ":xray", ":core:playback", ":core:lyrics", ":core:ai", ":core:weather", ":core:skins", ":core:io"]
+MODULES = [":app", ":xray", ":core:playback", ":core:lyrics", ":core:ai", ":core:weather", ":core:skins", ":core:update", ":core:io"]
 REPORT = os.path.join("build", "reports", "kover", "reportCoverage.xml")
 
 

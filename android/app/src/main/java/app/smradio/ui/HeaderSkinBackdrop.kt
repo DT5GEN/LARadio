@@ -1,5 +1,6 @@
 package app.smradio.ui
 
+import androidx.compose.animation.Crossfade
 import app.smradio.text.photoCaption
 import android.animation.ValueAnimator
 import android.graphics.BitmapFactory
@@ -82,6 +83,24 @@ private val faded = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturatio
 private val PolaroidPaper = Color(0xFFEFE6D2)
 private val PolaroidInk = Color(0xFF5A4A33)
 
+/** The photos with their pictures decoded; a picture is null when its file is gone. */
+private class ReadyPhotos(val photos: List<LoadedPhoto>, val images: List<ImageBitmap?>)
+
+/**
+ * [content] of [photos] once all of them are decoded; others take their place softly, with those before still seen
+ * underneath (D-227): the header does not blink when the hour or the country changes.
+ */
+@Composable
+private fun SoftChange(photos: List<LoadedPhoto>, modifier: Modifier, content: @Composable (ReadyPhotos) -> Unit) {
+    // the value stays while the next photos are being decoded
+    val ready by produceState<ReadyPhotos?>(null, photos) {
+        value = ReadyPhotos(photos, withContext(Dispatchers.IO) { photos.map { decode(it.path) } })
+    }
+    Crossfade(ready, modifier, tween(CHANGE_MS), label = "photos") { if (it != null) content(it) }
+}
+
+private const val CHANGE_MS = 1_500
+
 /** The photos of the header lying side by side as polaroids, each leaning its own way (D-151). */
 @Composable
 internal fun HeaderPolaroids(
@@ -89,7 +108,10 @@ internal fun HeaderPolaroids(
     modifier: Modifier = Modifier,
     liked: Set<String> = emptySet(),
     onOpen: (LoadedPhoto) -> Unit = {},
-) {
+) = SoftChange(photos, modifier) { Polaroids(it.photos, it.images, Modifier.fillMaxSize(), liked, onOpen) }
+
+@Composable
+private fun Polaroids(photos: List<LoadedPhoto>, images: List<ImageBitmap?>, modifier: Modifier, liked: Set<String>, onOpen: (LoadedPhoto) -> Unit) {
     val haptic = LocalHapticFeedback.current
     BoxWithConstraints(modifier) {
         val aspect = if (maxHeight.value > 0f) maxWidth.value / maxHeight.value else 1f
@@ -103,9 +125,10 @@ internal fun HeaderPolaroids(
                 }
             })
         })
-        for ((photo, frame) in photos.zip(frames)) {
-            // no picture yet, or its file is gone: no empty frame with a caption (D-167)
-            val image = rememberPhoto(photo.path) ?: continue
+        for ((i, frame) in frames.withIndex()) {
+            val photo = photos[i]
+            // its file is gone: no empty frame with a caption (D-167)
+            val image = images[i] ?: continue
             Column(
                 Modifier
                     .offset(x = maxWidth * frame.left, y = maxHeight * frame.top)
@@ -132,9 +155,12 @@ internal fun HeaderPolaroids(
  * read as one picture), with scan lines; the bottom fades into the list.
  */
 @Composable
-internal fun HeaderCollage(photos: List<LoadedPhoto>, modifier: Modifier = Modifier, onOpen: (LoadedPhoto) -> Unit = {}) {
+internal fun HeaderCollage(photos: List<LoadedPhoto>, modifier: Modifier = Modifier, onOpen: (LoadedPhoto) -> Unit = {}) =
+    SoftChange(photos, modifier) { Collage(it.photos, it.images, Modifier.fillMaxSize(), onOpen) }
+
+@Composable
+private fun Collage(photos: List<LoadedPhoto>, images: List<ImageBitmap?>, modifier: Modifier, onOpen: (LoadedPhoto) -> Unit) {
     val slices = remember(photos) { CollageLayout.slices(photos.size, seedOf(photos)) }
-    val images = photos.map { rememberPhoto(it.path) }
     val bg = Bg
     val haptic = LocalHapticFeedback.current
     // holding one of the photos opens it big (D-155)

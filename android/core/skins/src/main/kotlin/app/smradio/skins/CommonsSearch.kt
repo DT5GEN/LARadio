@@ -14,10 +14,18 @@ object CommonsSearch {
 
     fun requestUrl(place: PhotoPlace, widthPx: Int): String = CommonsPhotos.apiUrl(
         "generator" to "search", "gsrnamespace" to "6", "gsrlimit" to ASKED.toString(), "gsrsort" to "random",
-        "gsrsearch" to "incategory:\"${place.categories.joinToString("|")}\" filemime:image/jpeg filew:>${MIN_WIDTH - 1}",
+        "gsrsearch" to "${where(place)} filemime:image/jpeg filew:>${MIN_WIDTH - 1}",
         "prop" to "imageinfo", "iiprop" to "url|size|extmetadata", "iiurlwidth" to widthPx.toString(),
         "iiextmetadatafilter" to "Artist|LicenseShortName|Categories|DateTimeOriginal",
     )
+
+    /**
+     * A category of a famous place holds car parks and beetles in boxes too, so quality images are asked for where there are
+     * enough of them (D-227), with the categories inside: there are few in one category.
+     */
+    private fun where(place: PhotoPlace): String =
+        if (!place.quality) "incategory:\"${place.categories.joinToString("|")}\""
+        else "deepcat:\"${place.categories.first()}\" incategory:\"Quality images\""
 
     /** The photos fit for the header, at most [limit]; null when [json] is not an answer (an error, a sign-in page). */
     fun parse(json: String, place: PhotoPlace, limit: Int = PER_PLACE): List<HeaderPhoto>? =
@@ -54,14 +62,16 @@ object PhotoFilter {
         // trademarks, signs, papers, art
         "hollywood sign|signs?|signage|logos?|billboards?|advertis\\w*|neon|disney\\w*|mcdonald\\w*|starbucks|coca|rayban|sunglasses|" +
             "maps?|diagrams?|drawings?|paintings?|postcards?|engravings?|lithographs?|stereo\\w*|documents?|books?|newspapers?|" +
-            "plaques?|memorials?|(?<!wiki loves )monuments?|graffiti|murals?|statues?|sculptures?|watermarks?|m\\*a\\*s\\*h|mash|tv series",
+            "plaques?|memorials?|(?<!wiki loves )(?<!heritage )monuments?(?! valley)|graffiti|murals?|statues?|sculptures?|watermarks?|m\\*a\\*s\\*h|mash|tv series",
         // archives and services
         "historical|latimes|uclamss|black and white|monochrome|nrcs|air force|army|navy|military|marines|coast guard|milimedia|space shuttle",
         // misfortune and rubbish
         "police|homeless\\w*|crimes?|fires?|wildfires?|burn\\w*|damage\\w*|accidents?|crash\\w*|wrecks?|demoli\\w*|ruins|trash|litter|" +
             "pollution|toilets?|weapons?|guns?|construction|abandoned",
         // close-ups and insides
-        "interiors?|inside|rooms?|equipment|telescopes?|fresnel|visitor cent(er|re)s?|schools?|restaurants?|food|parking|" +
+        "interiors?|inside|altars?|altarpieces?|(pipe )?organs?(?! pipes)|(bas-)?reliefs?|ducks?|sheep|" +
+            "frogs?|amphibians?|bees?|wasps?|flags?|football\\w*|soccer|satellites?|beers?|bunkers?|artillery|cannons?|submarines?|" +
+            "rooms?|equipment|telescopes?|fresnel|visitor cent(er|re)s?|schools?|restaurants?|food|parking|" +
             "entrances?|trains?|locomotives?|buses|metro|helicopters?|automobiles?|cars?|trucks?|jeeps?|bicycles?|cruiser|" +
             "insects?|birds?|pelicans?|(sea)?gulls?|animals?|mammals?|reptiles?|lizards?|snakes?|fish|spiders?|dogs?|cats?|cougars?|puma|" +
             "fungi|herbarium|seaweed|geocaching|sand castles?",

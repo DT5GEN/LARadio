@@ -1,5 +1,6 @@
 package app.smradio.ui
 
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.ui.res.pluralStringResource
 import app.smradio.text.regionName
 import app.smradio.text.genreName
@@ -449,7 +450,10 @@ internal fun StationRow(
             .clip(shape)
             .background(Panel2)
             .border(BorderStroke(1.dp, borderColor), shape)
-            .clickable(onClick = if (station.playable) onClick else onOfficial)
+            .combinedClickable(
+                onLongClickLabel = stringResource(R.string.station_hold), onLongClick = LocalStationHold.current?.let { hold -> { hold(station.id) } },
+                onClick = if (station.playable) onClick else onOfficial,
+            )
             .padding(start = ROW_START, top = 10.dp, bottom = 10.dp, end = ROW_END),
         verticalAlignment = Alignment.CenterVertically,
     ) {

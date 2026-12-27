@@ -19,39 +19,59 @@ import java.io.IOException
 class CommonsPhotoRepository(
     context: Context,
     private val http: OkHttpClient,
+    /** the places of the countries; read when a photo is first asked for */
+    places: () -> CountryPhotos = { CountryPhotos(emptyMap()) },
     private val clock: () -> Long = System::currentTimeMillis,
 ) : HeaderPhotoSource {
     private val folder = File(context.applicationContext.filesDir, "skins").apply { mkdirs() }
     private val poolFile = File(folder, "pool.json")
     // kept out of the automatic backup (res/xml/backup_rules.xml)
-    private val small = PhotoFolder(File(context.applicationContext.filesDir, "skins/small"), SMALL_MAX_BYTES, clock)
+    private val small = PhotoFolder(File(context.applicationContext.filesDir, "skins/small"), SMALL_MAX_BYTES, kept = { likedFiles }, clock = clock)
     private val large = PhotoFolder(File(context.applicationContext.cacheDir, "skins"), clock = clock)
 
-    private val keys = listOf(PICKS) + LaPlaces.all.map { it.key }
+    private val places by lazy(places)
+    /** the small copies of the liked photos stay whatever room they take */
+    @Volatile private var likedFiles = emptySet<String>()
     private val asking = Mutex()
     private var pool: PhotoPool? = null
 
-    override suspend fun known(): List<HeaderPhoto> = asking.withLock {
+    override suspend fun known(country: String): List<HeaderPhoto> = asking.withLock {
         val saved = saved()
-        (if (saved.photos.isEmpty()) ask(listOf(PICKS), saved, emptySet()) else saved).photos
+        val first = if (country == LOS_ANGELES) listOf(PICKS) else keysOf(country).take(PLACES_AT_ONCE)
+        // a few liked photos of a country listened to long ago are not its list
+        val here = saved.places.any { it.key in keysOf(country) && it.askedAtMs > 0 && it.photos.isNotEmpty() }
+        val liked = saved.of(country).photos.map { it.title }.toSet()
+        (if (here) saved else ask(first, saved, liked, country)).of(country).photos
     }
 
-    override suspend fun refill(liked: Set<String>): List<HeaderPhoto> = asking.withLock {
+    override suspend fun refill(liked: Set<String>, country: String): List<HeaderPhoto> = asking.withLock {
         val saved = saved()
-        ask(saved.due(keys, clock(), PLACES_AT_ONCE), saved, liked).photos
+        likedFiles = saved.photos.filter { it.title in liked }.map { fileName(it.imageUrl, SMALL) }.toSet()
+        val asked = ask(saved.due(keysOf(country), clock(), PLACES_AT_ONCE), saved, liked, country)
+        asked.keepCountries(country, COUNTRIES_KEPT, liked).also { if (it != asked) keep(it) }.of(country).photos
     }
+
+    private fun keep(now: PhotoPool) {
+        pool = now
+        poolFile.writeTextAtomically(now.encode())
+    }
+
+    private fun keysOf(country: String): List<String> =
+        (if (country == LOS_ANGELES) listOf(PICKS) else emptyList()) + places.of(country).map { it.key }
+
+    private val all: Map<String, PhotoPlace> by lazy { this.places.countries.flatMap { this.places.of(it) }.associateBy { it.key } }
 
     private fun saved(): PhotoPool = pool ?: run {
         // the list of fifteen photos of the versions before D-168
         File(folder, "photos.json").delete()
-        (if (poolFile.isFile) PhotoPool.decode(poolFile.readText()).only(keys).named(::captionOf) else PhotoPool()).also { pool = it }
+        (if (poolFile.isFile) PhotoPool.decode(poolFile.readText()).only(all.keys + PICKS).named(::captionOf) else PhotoPool()).also { pool = it }
     }
 
     private fun captionOf(key: String, title: String): String? =
-        if (key == PICKS) LaPhotos.picks.firstOrNull { it.fileTitle == title }?.caption else LaPlaces.all.firstOrNull { it.key == key }?.caption
+        if (key == PICKS) LaPhotos.picks.firstOrNull { it.fileTitle == title }?.caption else all[key]?.caption
 
     /** Asks for the places [due] one by one; a refusal or no network ends it, the rest are asked next time. */
-    private fun ask(due: List<String>, saved: PhotoPool, liked: Set<String>): PhotoPool {
+    private fun ask(due: List<String>, saved: PhotoPool, liked: Set<String>, country: String): PhotoPool {
         var now = saved
         var answered = 0
         for (key in due) {
@@ -65,15 +85,14 @@ class CommonsPhotoRepository(
             answered++
         }
         if (answered > 0) {
-            pool = now
-            poolFile.writeTextAtomically(now.encode())
-            DebugLog.i("Skin", "фото с Wikimedia Commons: всего ${now.photos.size}, мест ${now.places.size} из ${keys.size}")
+            keep(now)
+            DebugLog.i("Skin", "фото с Wikimedia Commons: «$country» ${now.of(country).photos.size}, мест ${now.of(country).places.size} из ${keysOf(country).size}, всех стран ${now.photos.size}")
         }
         return now
     }
 
     private fun photosOf(key: String): List<HeaderPhoto>? {
-        val place = LaPlaces.all.firstOrNull { it.key == key }
+        val place = all[key]
         val url = if (place == null) CommonsPhotos.requestUrl(LaPhotos.picks, WIDTH_PX) else CommonsSearch.requestUrl(place, WIDTH_PX)
         val json = String(get(url), Charsets.UTF_8)
         return if (place == null) CommonsPhotos.parse(json, LaPhotos.picks) else CommonsSearch.parse(json, place)
@@ -86,11 +105,11 @@ class CommonsPhotoRepository(
     override fun isHere(photo: LoadedPhoto): Boolean = File(photo.path).isFile
 
     override suspend fun onPhone(photos: List<HeaderPhoto>): List<LoadedPhoto> =
-        photos.mapNotNull { p -> small.peek(fileName(p.imageUrl, "photo"))?.let { LoadedPhoto(p, it.path) } }
+        photos.mapNotNull { p -> small.peek(fileName(p.imageUrl, SMALL))?.let { LoadedPhoto(p, it.path) } }
 
     /** The small copy on the phone, downloaded the first time. */
     override suspend fun small(photo: HeaderPhoto): LoadedPhoto? =
-        download(photo.imageUrl, small, "photo", photo.caption)?.let { LoadedPhoto(photo, it.path) }
+        download(photo.imageUrl, small, SMALL, photo.caption)?.let { LoadedPhoto(photo, it.path) }
 
     /** The copy of [url] in [folder], downloaded the first time. */
     private fun download(url: String, folder: PhotoFolder, prefix: String, caption: String): File? {
@@ -123,6 +142,9 @@ class CommonsPhotoRepository(
         const val PLACES_AT_ONCE = 6
         /** the place of [LaPhotos.picks] in the list */
         private const val PICKS = "picks"
+        private const val SMALL = "photo"
+        /** the lists of the countries listened to last; Los Angeles besides */
+        internal const val COUNTRIES_KEPT = 6
         private const val WIDTH_PX = 400
         private const val LARGE_PX = 1280
         /** a small copy is 30-60 KB: room for a few hundred */

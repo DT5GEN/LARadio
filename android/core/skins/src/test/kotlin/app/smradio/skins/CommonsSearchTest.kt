@@ -30,6 +30,30 @@ class CommonsSearchTest {
         assertTrue(url.contains("iiurlwidth=400"))
     }
 
+    @Test fun `only quality images of a place, from its category and those inside it`() {
+        val url = URLDecoder.decode(CommonsSearch.requestUrl(PhotoPlace("Rhine", listOf("Loreley"), "de", quality = true), 400), "UTF-8")
+        assertTrue(url.contains("""gsrsearch=deepcat:"Loreley" incategory:"Quality images" filemime:image/jpeg filew:>1599"""))
+        assertFalse("deepcat:" in URLDecoder.decode(CommonsSearch.requestUrl(place, 400), "UTF-8"))
+    }
+
+    @Test fun `Monument Valley is a valley, a monument is still left out`() {
+        assertEquals(1, parse(page("Monument Valley 01.jpg", categories = "Monument Valley")).size)
+        assertEquals(0, parse(page("Valley.jpg", categories = "Monuments in Utah")).size)
+    }
+
+    @Test fun `a protected old building is a view, though Commons calls it a heritage monument`() {
+        assertEquals(1, parse(page("Castle.jpg", categories = "Cultural heritage monuments in Ukraine with known IDs|Castles")).size)
+        assertEquals(0, parse(page("Castle.jpg", categories = "Soviet monuments in Ukraine")).size)
+    }
+
+    @Test fun `the inside of a church, small beasts, flags, sport and bunkers are no view`() {
+        for (c in listOf("Altars in Alsace", "Organs in Bavaria", "Reliefs in Colmar", "Ducks in Cumbria", "Sheep in Normandy", "Flags in Poland",
+            "Footballers of Salzburg", "Beer brands", "Satellite pictures of Asia", "Bunkers in Slovenia", "Wasps", "Frogs of Sweden")) {
+            assertEquals(c, 0, parse(page("A.jpg", categories = c)).size)
+        }
+        assertEquals(1, parse(page("Organ Pipes National Park.jpg", categories = "Views of Namibia")).size)
+    }
+
     @Test fun `a photo carries the place, the author and the license`() {
         val p = parse(page("Pier at noon.jpg")).single()
         assertEquals("Pier at noon.jpg", p.title)

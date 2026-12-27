@@ -29,9 +29,10 @@ class HeaderLayoutTest {
     }
 
     @Test fun `the header look is read from settings`() {
-        assertEquals(HeaderSkin.OFF, HeaderSkin.of(null))
+        assertEquals(HeaderSkin.COLLAGE, HeaderSkin.of(null))
         assertEquals(HeaderSkin.POLAROID, HeaderSkin.of("POLAROID"))
-        assertEquals(HeaderSkin.OFF, HeaderSkin.of("something else"))
+        assertEquals(HeaderSkin.OFF, HeaderSkin.of("OFF"))
+        assertEquals(HeaderSkin.COLLAGE, HeaderSkin.of("something else"))
     }
 
     // user 06.12: the cards lay half on each other; spread them so the one below shows more

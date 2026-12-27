@@ -1,0 +1,7 @@
+{"schemaVersion": 1, "version": "0.8.0", "versionCode": NEXT, "date": "2026-12-30",
+ "files": {
+  "usual": {"url": "https://github.com/DT5GEN/LARadio/releases/download/v0.6.0/SantaMonicaRadio-0.6.0-821.apk", "size": 63964377, "sha256": "bdc549e586f0c88329d814c311cc9013cf333a024663a624e0b06851295e02cf"},
+  "oldPhones": {"url": "https://github.com/DT5GEN/LARadio/releases/download/v0.6.0/SantaMonicaRadio-0.6.0-821-old-phones.apk", "size": 109363984, "sha256": "a20fd535220fa7391eb9b052926d41cea1e6dcd57a359018e512921c7d1b0e51"}},
+ "news": {
+  "en": ["This is a made-up version, to look at the window", "Its file is an older one: it is downloaded, checked and refused", "Nothing is installed"],
+  "ru": ["Это придуманная версия, чтобы посмотреть на окно", "Файл у неё старый: он скачается, не пройдёт проверку и удалится", "Ничего не установится"]}}

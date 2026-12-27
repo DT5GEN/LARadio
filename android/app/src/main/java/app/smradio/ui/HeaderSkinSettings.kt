@@ -1,5 +1,9 @@
 package app.smradio.ui
 
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.IntrinsicSize
 import app.smradio.text.photoCaption
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -37,25 +41,13 @@ import app.smradio.skins.PhotoCredits
 
 /** The HEADER section of the settings: the look and, as the photos' licenses ask, who took them (D-151). */
 @Composable
-internal fun HeaderSkinSettings(state: HeaderSkinUi, onSkin: (HeaderSkin) -> Unit) {
+internal fun HeaderSkinSettings(state: HeaderSkinUi, onSkin: (HeaderSkin) -> Unit, onFollow: (Boolean) -> Unit = {}) {
     val options = listOf(
         stringResource(R.string.settings_off) to HeaderSkin.OFF,
         stringResource(R.string.header_skin_polaroid) to HeaderSkin.POLAROID,
         stringResource(R.string.header_skin_collage) to HeaderSkin.COLLAGE,
     )
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        for ((label, skin) in options) {
-            val on = skin == state.skin
-            val shape = RoundedCornerShape(10.dp)
-            Box(
-                Modifier.weight(1f).clip(shape).background(if (on) Lit else Panel2)
-                    .border(BorderStroke(1.dp, if (on) Lit else Line), shape).clickable { onSkin(skin) }.padding(vertical = 13.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(label, color = if (on) Bg else TextMain, fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1)
-            }
-        }
-    }
+    Choice(options, state.skin, onSkin)
     val hint = when {
         state.skin == HeaderSkin.OFF -> stringResource(R.string.header_skin_off_hint)
         state.loading -> stringResource(R.string.header_skin_loading)
@@ -63,7 +55,33 @@ internal fun HeaderSkinSettings(state: HeaderSkinUi, onSkin: (HeaderSkin) -> Uni
         else -> stringResource(R.string.header_skin_hint)
     }
     Text(hint, color = Muted, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 8.dp))
+    if (state.skin != HeaderSkin.OFF) {
+        Text(
+            stringResource(R.string.header_photos_section), color = Muted, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 12.sp,
+            modifier = Modifier.padding(top = 14.dp, bottom = 8.dp),
+        )
+        Choice(listOf(stringResource(R.string.header_photos_follow) to true, stringResource(R.string.los_angeles) to false), state.follow, onFollow)
+        if (state.follow) Text(stringResource(R.string.header_photos_follow_hint), color = Muted, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 8.dp))
+    }
     if (state.credits.isNotEmpty()) PhotoAuthors(state)
+}
+
+/** Buttons side by side, as high as the highest: a long name takes two lines. */
+@Composable
+private fun <T> Choice(options: List<Pair<String, T>>, chosen: T, onChoose: (T) -> Unit) {
+    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        for ((label, value) in options) {
+            val on = value == chosen
+            val shape = RoundedCornerShape(10.dp)
+            Box(
+                Modifier.weight(1f).fillMaxHeight().clip(shape).background(if (on) Lit else Panel2)
+                    .border(BorderStroke(1.dp, if (on) Lit else Line), shape).clickable { onChoose(value) }.padding(horizontal = 6.dp, vertical = 13.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(label, color = if (on) Bg else TextMain, fontWeight = FontWeight.Bold, fontSize = 13.sp, lineHeight = 16.sp, textAlign = TextAlign.Center, maxLines = 2)
+            }
+        }
+    }
 }
 
 @Composable

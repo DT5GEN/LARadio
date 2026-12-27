@@ -234,7 +234,8 @@ internal fun brandShown(landscape: Boolean, nav: BackStack) = !landscape && nav.
  * The line of the clock over the [content]: one for all the screens, so it neither moves nor blinks when they change. It
  * is measured first and says where it stands ([LocalClockPlace]); the top lines leave that place free. [brand]: the name
  * of the radio is at the left, the press on it is [onBrand]. Not [pressed] in the car. The press on the clock opens the
- * [alarm]; with [board] the board of the phone, where the alarm is a line.
+ * [alarm]; with [board] the board of the phone, where the alarm is a line. The sign of an update ([LocalUpdateSign]) stands
+ * left of the clock: the name gives it room, the clock does not.
  */
 @Composable
 internal fun WithClock(shown: Boolean, brand: Boolean = false, onBrand: () -> Unit = {}, pressed: Boolean = true, alarm: BoardAlarm? = null, board: Boolean = false, inHeader: Boolean = false, content: @Composable () -> Unit) {
@@ -246,13 +247,16 @@ internal fun WithClock(shown: Boolean, brand: Boolean = false, onBrand: () -> Un
     place.inHeader = inHeader
     if (board && open) StatusBoard(phoneState(), alarm?.let { a -> BoardAlarm(a.time) { open = false; a.onOpen() } }, onClose = { open = false })
     val cuts = cameraRects().map { HeaderFit.Cut(it.left, it.top, it.right, it.bottom) }
+    val update = LocalUpdateSign.current
     val slots = listOf(
         content, { if (shown) Clocks(place) }, { if (shown && pressed) ClockPress(stringResource(place.presses)) { place.press() } },
         { if (shown && brand) TopName(BRAND, BRAND_SHORT, Modifier.clearAndSetSemantics { testTag = "brand" }) },
         { if (shown && brand && pressed) Spacer(Modifier.clickable(interactionSource = null, indication = null, onClick = onBrand).clearAndSetSemantics { testTag = "brand-press" }) },
+        { if (shown && update != null) { UpdateGlyph(lineHigh(), update.moves, Modifier.testTag("update-sign")); UpdatePress(update) } },
     )
     CompositionLocalProvider(LocalClockPlace provides place) {
-        Layout(contents = slots) { (screen, clocks, presses, names, namePress), limits ->
+        Layout(contents = slots) { measurables, limits ->
+            val (screen, clocks, presses, names, namePress) = measurables
             val free = Constraints(maxWidth = limits.maxWidth)
             val looks = clocks.map { it.measure(free) }
             val margin = CLOCK_SIDE.roundToPx()
@@ -262,7 +266,10 @@ internal fun WithClock(shown: Boolean, brand: Boolean = false, onBrand: () -> Un
             val clock = spot?.let { looks[it.look] }
             place.box = clock?.let { ClockBox(spot.left, limits.maxWidth - margin, top, top + it.height, it[FirstBaseline]) }
             if (spot != null) place.look = spot.look
-            val room = clock?.let { NameRoom.of(margin, gap, spot.left, cuts, top + it.height) }
+            val updates = measurables[5]
+            val disk = if (clock == null) null else updates.firstOrNull()?.measure(Constraints())
+            val diskLeft = disk?.let { SignSpot.left(spot!!.left, it.width, margin, SIGN_ASIDE.roundToPx(), cuts, top + clock!!.height) }
+            val room = clock?.let { NameRoom.of(margin, gap, diskLeft ?: spot.left, cuts, top + it.height) }
             place.name = room
             val name = room?.let { r -> names.firstOrNull()?.measure(Constraints(maxWidth = r.width)) }?.takeIf { it.width > 0 }
             val under = screen.map { it.measure(limits) }
@@ -277,7 +284,14 @@ internal fun WithClock(shown: Boolean, brand: Boolean = false, onBrand: () -> Un
                 }
                 if (clock != null && name != null) {
                     name.place(room.left, top + clock[FirstBaseline] - name[FirstBaseline])
-                    namePress.forEach { it.measure(Constraints.fixed(minOf(room.left + name.width + around, spot.left - around).coerceAtLeast(0), top + clock.height + around)).place(0, 0) }
+                    namePress.forEach { it.measure(Constraints.fixed(minOf(room.left + name.width + around, (diskLeft ?: spot.left) - around).coerceAtLeast(0), top + clock.height + around)).place(0, 0) }
+                }
+                if (clock != null && disk != null && diskLeft != null) {
+                    disk.place(diskLeft, top + clock[FirstBaseline] - disk.height)
+                    // as big as a finger, up to where the press on the clock begins
+                    val right = maxOf(diskLeft + disk.width, minOf(diskLeft + disk.width + around, spot.left - around))
+                    val finger = SIGN_PRESS.roundToPx()
+                    updates[1].measure(Constraints.fixed(finger, finger)).place((right - finger).coerceAtLeast(0), 0)
                 }
             }
         }
@@ -315,6 +329,9 @@ internal val CLOCK_TOP = 4.dp
 private val CLOCK_GAP = 4.dp
 private val CLOCK_AROUND = 8.dp
 private const val LOOKS = 4
+/** between the sign of an update and the clock */
+private val SIGN_ASIDE = 6.dp
+private val SIGN_PRESS = 48.dp
 
 private const val BRAND = "SANTA MONICA RADIO"
 private const val BRAND_SHORT = "SANTA MONICA"

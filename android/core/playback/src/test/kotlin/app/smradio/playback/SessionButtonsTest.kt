@@ -33,4 +33,11 @@ class SessionButtonsTest {
         // a song of this station is being finished in the background: REC stops it, as in the app
         assertEquals(Rec.RECORDING, SessionButtons.recOf(canRecord = true, recording = false, armed = false, backgroundHere = true))
     }
+
+    @Test fun `without the network the recordings take a free place and push nothing out`() {
+        assertEquals(listOf(Button.RECORDINGS), SessionButtons.layout(Rec.NONE, Txt.NONE, offline = true))
+        assertEquals(listOf(Button.TXT_SAVED, Button.RECORDINGS), SessionButtons.layout(Rec.NONE, Txt.SAVED, offline = true))
+        assertEquals(listOf(Button.REC, Button.TXT), SessionButtons.layout(Rec.IDLE, Txt.READY, offline = true))
+        assertEquals(listOf(Button.REC_NOW, Button.REC_CANCEL), SessionButtons.layout(Rec.ARMED, Txt.NONE, offline = true))
+    }
 }

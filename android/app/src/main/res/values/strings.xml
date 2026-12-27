@@ -50,6 +50,52 @@
     <string name="board_battery" formatted="true">%1$d %%</string>
     <string name="board_battery_charging" formatted="true">%1$d %%, charging</string>
     <string name="board_note">The phone itself does the switching: Android does not let apps do it. You can return to the radio afterwards.</string>
+    <string name="update_say">Update available</string>
+    <string name="update_title" formatted="true">Version %1$s is out</string>
+    <string name="update_sub" formatted="true">you have %1$s · %2$d MB</string>
+    <string name="update_metered" formatted="true">Mobile or limited network: %1$d MB will be downloaded.</string>
+    <string name="update_music">The music will stop while it is being installed.</string>
+    <string name="update_get">UPDATE</string>
+    <string name="update_go_on">CONTINUE</string>
+    <string name="update_later">LATER</string>
+    <string name="update_stay">Favorites and recordings will stay</string>
+    <string name="update_loading" formatted="true">Downloading: %1$d %%</string>
+    <string name="update_loading_hint">You can close this window: the download goes on, and so does the radio.</string>
+    <string name="update_cancel">CANCEL</string>
+    <string name="update_checking">Checking the file…</string>
+    <string name="update_permission">The phone asks for your permission to install updates of this app: switch it on in the settings and come back.</string>
+    <string name="update_settings">OPEN SETTINGS</string>
+    <string name="update_ready">The file is downloaded and checked. The app will close for a minute.</string>
+    <string name="update_install">INSTALL</string>
+    <string name="update_installing">Installing… The app will close; the notification opens it again.</string>
+    <string name="update_bad_net" formatted="true">The connection broke off, %1$d %% is downloaded. It will go on from there.</string>
+    <string name="update_bad_metered">Wi-Fi is gone. Go on over the mobile network?</string>
+    <string name="update_bad_server">The file is not on the page of releases now. Try again later.</string>
+    <string name="update_bad_space">Not enough free space on the phone. Free some up and try again.</string>
+    <string name="update_bad_file">The file came damaged and was deleted. Try to download it again.</string>
+    <string name="update_bad_other">This is not the file that was promised, it was deleted. Your version goes on working.</string>
+    <string name="update_bad_key">The file is signed with another key and does not fit over your version. Nothing has changed: favorites and recordings are in place. Do not remove the app, write to us.</string>
+    <string name="update_wait_rec">A recording is going on, and the app closes while it is updated. Install it when the recording is over.</string>
+    <string name="update_wait_show">A scheduled recording begins in less than 10 minutes. Install it after that.</string>
+    <string name="update_wait_alarm">The alarm rings in less than 10 minutes. Install it after that.</string>
+    <string name="update_refused">Not installed: you said no. The file is kept, you can install it later.</string>
+    <string name="update_failed">The phone could not install the update. Your version goes on working, try again later.</string>
+    <string name="update_section">CHECK FOR UPDATES</string>
+    <string name="update_section_hint">Once a day the app looks whether a new version is out and shows a floppy disk by the clock. Nothing is downloaded until you ask for it.</string>
+    <string name="update_look">CHECK FOR AN UPDATE</string>
+    <string name="update_looking">Looking…</string>
+    <string name="update_newest">You have the newest version.</string>
+    <string name="update_no_net">No network. Check again when you are online.</string>
+    <string name="update_no_answer">The page of releases does not answer. Try again later.</string>
+    <string name="update_off_debug">Off in a test build.</string>
+    <string name="update_channel">Updates of the app</string>
+    <string name="update_note_ready">The update is downloaded</string>
+    <string name="update_note_stopped">The update was not downloaded</string>
+    <string name="update_note_press">Tap to open the app</string>
+    <string name="update_done" formatted="true">Updated to %1$s</string>
+    <string name="update_done_open">Tap to open the radio</string>
+    <string name="fake_update_section">MADE-UP UPDATE</string>
+    <string name="fake_update_hint">Shows the sign and the window of an update. Nothing can be installed.</string>
     <string name="alarm_title">Alarm</string>
     <string name="alarm_caps">ALARM</string>
     <string name="alarm_is_off">off</string>
@@ -121,6 +167,28 @@
     <string name="crash_text">Send the report to the developer (Telegram, email): it has the cause and the latest events.</string>
     <string name="send_report">SEND REPORT</string>
     <string name="close">CLOSE</string>
+    <string name="station_hold">Share or add to favorites</string>
+    <string name="share_station">SHARE STATION</string>
+    <string name="share_own_station">You added this station yourself: a link would not find it on another phone.</string>
+    <string name="favorite_add">♥ ADD TO FAVORITES</string>
+    <string name="favorite_remove">REMOVE FROM FAVORITES</string>
+    <string name="shared_title">A station was shared with you</string>
+    <string name="shared_play">PLAY</string>
+    <string name="shared_later">NOT NOW</string>
+    <string name="shared_retry">TRY AGAIN</string>
+    <string name="shared_plays_now" formatted="true">Now playing: %1$s</string>
+    <string name="shared_plays_already">It is already playing.</string>
+    <string name="shared_rec_song">The song being recorded will be finished in the background and saved.</string>
+    <string name="shared_rec_air">The recording of the broadcast will go on in the background for up to 5 minutes, then stop and be saved.</string>
+    <string name="shared_rec_saved">The recording will stop and be saved.</string>
+    <string name="shared_searching">Looking for the station…</string>
+    <string name="shared_missing">This station was not found: it may have closed or changed.</string>
+    <string name="shared_no_network">No connection: the station could not be looked up.</string>
+    <string name="shared_bad_link">The link is damaged: ask for it to be sent again.</string>
+    <string name="offline_said">No network</string>
+    <string name="offline_play_recordings">PLAY RECORDINGS</string>
+    <string name="online_said">Back online</string>
+    <string name="online_to_radio">TO THE RADIO</string>
     <string name="rec_button">● REC</string>
     <string name="rec_stop">■ STOP</string>
     <string name="rec_now">● NOW</string>
@@ -224,7 +292,10 @@
     <string name="header_skin_polaroid">Polaroids</string>
     <string name="header_skin_collage">Collage</string>
     <string name="header_skin_off_hint">A plain header without photos.</string>
-    <string name="header_skin_hint">Freely licensed photos of places in Los Angeles; new ones every hour.</string>
+    <string name="header_skin_hint">Freely licensed photos of beautiful places; new ones every hour.</string>
+    <string name="header_photos_section">PHOTOS</string>
+    <string name="header_photos_follow">The country I listen to</string>
+    <string name="header_photos_follow_hint">Listen to a station of one of your three countries for five minutes, and the photos will be of that country.</string>
     <string name="header_skin_loading">Loading photos…</string>
     <string name="header_skin_no_photos">The photos have not loaded yet: a network is needed. The header will show them once there is internet.</string>
     <string name="header_skin_authors">Photo and video authors (%1$d) ▸</string>
@@ -435,6 +506,7 @@
     <string name="rec_confirm_jingle">This looks like an ad or a jingle. If you hear a song, press REC again and it will be recorded as is</string>
     <string name="rec_title_air" formatted="true">Broadcast %1$s</string>
     <string name="rec_air_running">The broadcast is being recorded: press STOP to save it</string>
+    <string name="rec_no_titles">● This station sends no song titles: recording from this moment, press STOP to save</string>
     <string name="rec_file_failed">Could not create the file</string>
     <string name="rec_title_from" formatted="true">Recording from %1$s</string>
     <string name="rec_forced">Recording as you decided: it stops when the next song begins (or press STOP)</string>

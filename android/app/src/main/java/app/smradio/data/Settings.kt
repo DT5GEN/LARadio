@@ -34,8 +34,8 @@ data class Settings(
     val crtJumps: Boolean? = null,
     /** "choose countries" on the home screen */
     val countriesButton: Boolean = true,
-    /** REC mode: 0 = one song (stops at a track change / jingle / ad), 1 = continuous air until STOP */
-    val recMode: Int = 0,
+    /** REC mode: 0 = one song (stops at a track change / jingle / ad), 1 = continuous air until STOP, 2 = whole songs only */
+    val recMode: Int = 2,
     /** debug mode: the event log replaces the level meter, quick log export */
     val debug: Boolean = false,
     /** background check of station availability (connect-only, one station every few seconds) */

@@ -1,5 +1,7 @@
 package app.smradio.display
 
+import app.smradio.skins.LOS_ANGELES
+import app.smradio.skins.HeaderCountryStore
 import android.content.Context
 import androidx.core.content.edit
 import app.smradio.skins.HeaderSkin
@@ -15,7 +17,7 @@ import app.smradio.ui.UiPalette
  * charger) and the header look of the settings (D-151): the activity, the playback service (the player cover is drawn
  * in the interface colour) and the screen keeper read the same keys.
  */
-class DisplayPrefs(context: Context) : HeaderSkinStore {
+class DisplayPrefs(context: Context) : HeaderSkinStore, HeaderCountryStore {
     private val prefs = context.applicationContext.getSharedPreferences("display", Context.MODE_PRIVATE)
 
     var palette: UiPalette
@@ -43,9 +45,24 @@ class DisplayPrefs(context: Context) : HeaderSkinStore {
         get() = prefs.getStringSet(LIKED_PHOTOS, null)?.toSet() ?: emptySet()
         set(v) = prefs.edit { putStringSet(LIKED_PHOTOS, v.toSet()) }
 
+    override var shownCountry: String
+        get() = prefs.getString(SHOWN_COUNTRY, null) ?: LOS_ANGELES
+        set(v) = prefs.edit { putString(SHOWN_COUNTRY, v) }
+
+    /** each country goes on with its own round; Los Angeles has the key it had when it was alone */
     override var photoTurn: PhotoTurn?
-        get() = PhotoTurn.decode(prefs.getString(PHOTO_TURN, null))
-        set(v) = prefs.edit { putString(PHOTO_TURN, v?.encode()) }
+        get() = PhotoTurn.decode(prefs.getString(turnKey(), null))
+        set(v) = prefs.edit { putString(turnKey(), v?.encode()) }
+
+    private fun turnKey() = shownCountry.let { if (it == LOS_ANGELES) PHOTO_TURN else PHOTO_TURN + "_" + it }
+
+    override var heardCountry: String
+        get() = prefs.getString(HEARD_COUNTRY, null) ?: LOS_ANGELES
+        set(v) = prefs.edit { putString(HEARD_COUNTRY, v) }
+
+    override var photosFollow: Boolean
+        get() = prefs.getBoolean(PHOTOS_FOLLOW, true)
+        set(v) = prefs.edit { putBoolean(PHOTOS_FOLLOW, v) }
 
     var boostOnCharge: Boolean
         get() = prefs.getBoolean(BOOST, false)
@@ -72,5 +89,8 @@ class DisplayPrefs(context: Context) : HeaderSkinStore {
         const val HEADER_SKIN = "header_skin"
         const val LIKED_PHOTOS = "liked_photos"
         const val PHOTO_TURN = "photo_turn"
+        const val SHOWN_COUNTRY = "photo_country"
+        const val HEARD_COUNTRY = "heard_country"
+        const val PHOTOS_FOLLOW = "photos_follow"
     }
 }

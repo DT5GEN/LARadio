@@ -1,0 +1,44 @@
+{
+  "en": [
+    "Share a station: hold it in a list and send a link",
+    "The header photos are of the country you listen to",
+    "No network: the app offers your own recordings",
+    "REC records whole songs by default",
+    "The app tells you when a new version is out"
+  ],
+  "ru": [
+    "Поделиться станцией: подержите её в списке и отправьте ссылку",
+    "В шапке фото той страны, которую вы слушаете",
+    "Нет сети: приложение предложит ваши записи",
+    "REC сразу пишет целые песни",
+    "Приложение само скажет, что вышла новая версия"
+  ],
+  "es": [
+    "Comparte una emisora: mantenla pulsada en la lista y envía el enlace",
+    "Las fotos de la cabecera son del país que escuchas",
+    "Sin conexión: la app ofrece tus grabaciones",
+    "REC graba canciones enteras desde el principio",
+    "La app avisa cuando sale una versión nueva"
+  ],
+  "pt": [
+    "Compartilhe uma estação: segure-a na lista e envie o link",
+    "As fotos do topo são do país que você ouve",
+    "Sem rede: o app oferece suas gravações",
+    "REC grava músicas inteiras por padrão",
+    "O app avisa quando sai uma versão nova"
+  ],
+  "uk": [
+    "Поділитися станцією: потримайте її у списку й надішліть посилання",
+    "У шапці фото тієї країни, яку ви слухаєте",
+    "Немає мережі: застосунок запропонує ваші записи",
+    "REC одразу пише цілі пісні",
+    "Застосунок сам скаже, що вийшла нова версія"
+  ],
+  "kk": [
+    "Станциямен бөлісу: тізімде басып тұрып, сілтемені жіберіңіз",
+    "Жоғарғы фотолар тыңдап отырған еліңізден",
+    "Желі жоқ болса, қолданба өз жазбаларыңызды ұсынады",
+    "REC бірден тұтас әндерді жазады",
+    "Жаңа нұсқа шыққанын қолданба өзі айтады"
+  ]
+}

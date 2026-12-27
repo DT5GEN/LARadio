@@ -2,6 +2,8 @@ package app.smradio.data
 
 import app.smradio.text.Language
 import android.content.Context
+import androidx.annotation.VisibleForTesting
+import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -57,6 +59,8 @@ class Prefs(private val context: Context) : CountrySelection, ListenerPrefs {
     private val qualityKey = stringPreferencesKey("quality")
     private val bufferKey = stringPreferencesKey("buffer")
     private val recModeKey = androidx.datastore.preferences.core.intPreferencesKey("rec_mode")
+    /** written with every save since 0.7.0: from then on a zero in [recModeKey] is a choice ([recModeOf]) */
+    private val recModeChosenKey = booleanPreferencesKey("rec_mode_chosen")
     private val debugKey = androidx.datastore.preferences.core.booleanPreferencesKey("debug_mode")
     private val healthScanKey = androidx.datastore.preferences.core.booleanPreferencesKey("health_scan")
     private val hideDeadKey = androidx.datastore.preferences.core.booleanPreferencesKey("hide_dead")
@@ -74,12 +78,27 @@ class Prefs(private val context: Context) : CountrySelection, ListenerPrefs {
             crtBand = prefs[crtBandKey],
             crtJumps = prefs[crtJumpsKey],
             countriesButton = prefs[countriesButtonKey] ?: true,
-            recMode = prefs[recModeKey] ?: 0,
+            recMode = recModeOf(prefs),
             debug = prefs[debugKey] ?: false,
             healthScan = prefs[healthScanKey] ?: true,
             hideDead = prefs[hideDeadKey] ?: true,
             bigLyrics = prefs[bigLyricsKey] ?: true,
         )
+    }
+
+    /**
+     * "One track" was the default before 0.7.0 and got written together with any other setting: such a zero becomes
+     * "whole song", the new default (D-226). "The air" could only be chosen by hand and stays.
+     */
+    private fun recModeOf(prefs: Preferences): Int {
+        val default = Settings().recMode
+        val saved = prefs[recModeKey] ?: return default
+        return if (saved == 0 && prefs[recModeChosenKey] != true) default else saved
+    }
+
+    @VisibleForTesting
+    internal suspend fun saveAsBefore070(recMode: Int) {
+        context.settingsStore.edit { it[recModeKey] = recMode; it.remove(recModeChosenKey) }
     }
 
     suspend fun saveSettings(settings: Settings) {
@@ -91,6 +110,7 @@ class Prefs(private val context: Context) : CountrySelection, ListenerPrefs {
             settings.crtJumps?.let { prefs[crtJumpsKey] = it }
             prefs[countriesButtonKey] = settings.countriesButton
             prefs[recModeKey] = settings.recMode
+            prefs[recModeChosenKey] = true
             prefs[debugKey] = settings.debug
             prefs[healthScanKey] = settings.healthScan
             prefs[hideDeadKey] = settings.hideDead

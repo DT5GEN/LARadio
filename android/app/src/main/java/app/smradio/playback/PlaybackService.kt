@@ -117,6 +117,8 @@ class PlaybackService : MediaLibraryService() {
     private var lastPlayWhenReady = false
     private var lastStat = 0L
     private var lastPositionSave = 0L
+    /** the countries of the listener's tabs */
+    private var tabs: List<String> = emptyList()
 
     private val settings: Settings get() = container.settings.state.value
     private val repo get() = container.network.catalog
@@ -148,8 +150,10 @@ class PlaybackService : MediaLibraryService() {
     private val statsTick = object : Runnable {
         override fun run() {
             container.recording.recorder.aheadMs = player.totalBufferedDuration
+            container.header.country.tick(android.os.SystemClock.elapsedRealtime(), if (player.isPlaying) findStation(currentId)?.region else null, tabs)
             val nowMs = android.os.SystemClock.elapsedRealtime()
             val playingId = player.currentMediaItem?.mediaId
+            tickOffer(nowMs, playingId)
             if (PositionSave.due(nowMs, lastPositionSave, player.isPlaying, playingId) && playingId != null) {
                 lastPositionSave = nowMs
                 rememberStation(playingId, player.currentPosition)
@@ -172,6 +176,42 @@ class PlaybackService : MediaLibraryService() {
             }
             handler.postDelayed(this, BackgroundPolicy.statsTickMs(player.playWhenReady, container.visibility.visible.value))
         }
+    }
+
+    private val offline = OfflineOffer()
+
+    private fun ownRecordings() = OwnRecordings.good(container.recording.store.items.value)
+
+    /** No network and nothing left to play: the panel offers the recordings, later the radio (D-229). */
+    private fun tickOffer(nowMs: Long, playingId: String?) {
+        val before = offline.offer
+        val now = offline.tick(
+            nowMs,
+            recording = playingId != null && MediaIds.isRecording(playingId),
+            wanted = playingId != null && (player.playWhenReady || pausedForNetwork),
+            silent = player.playbackState != Player.STATE_READY,
+            online = isOnline(),
+            hasRecordings = ownRecordings().isNotEmpty(),
+        )
+        if (now != before) DebugLog.i("Offline", when (now) {
+            OfflineOffer.Offer.RECORDINGS -> "тишина без сети ${OfflineOffer.SILENCE_MS / 1000} с — предлагаю записи (${nameOf(playingId)})"
+            OfflineOffer.Offer.RADIO -> "сеть вернулась, играют записи — предлагаю радио"
+            OfflineOffer.Offer.NONE -> "предложение убрано: сеть ${if (isOnline()) "есть" else "нет"}, играет ${nameOf(playingId)}"
+        })
+        if (now != extras.offer) { extras = extras.copy(offer = now); pushExtras() }
+    }
+
+    /** "Recordings" in the notification, while they are offered. */
+    private fun playRecordings() {
+        if (offline.offer != OfflineOffer.Offer.RECORDINGS) return
+        val own = ownRecordings().associateBy { it.id }
+        val items = OwnRecordings.order(own.values, findStation(currentId)).mapNotNull { own[it]?.toMediaItem(palette()) }
+        if (items.isEmpty()) return
+        DebugLog.i("Offline", "уведомление: включить записи, ${items.size}")
+        player.shuffleModeEnabled = false
+        player.setMediaItems(items, 0, C.TIME_UNSET)
+        player.prepare()
+        player.play()
     }
 
     private fun reasonName(r: Int) = PlayerNames.transition(r)
@@ -232,6 +272,7 @@ class PlaybackService : MediaLibraryService() {
         }
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
+            container.sounds.value = isPlaying
             LiveStats.air.onSound(isPlaying, android.os.SystemClock.elapsedRealtime())
             DebugLog.i("Player", if (isPlaying) "звук идёт: ${nameOf(currentId)} · вывод: ${AudioOutput.describe(this@PlaybackService)}" else "звук остановлен (${stateName(player.playbackState)}, playWhenReady=${player.playWhenReady})")
             otherAudio.soundChanged()
@@ -331,6 +372,7 @@ class PlaybackService : MediaLibraryService() {
         netCallback = container.network.monitor.listen(handler) { onNetworkAvailable() }
         scope.launch { container.settings.state.collect { onSettingsChanged(it) } }
         scope.launch { container.sleep.endAtMs.collectLatest { end -> if (end != null) runSleepTimer(end) } }
+        scope.launch { container.prefs.selectedRegions.collect { tabs = it } }
         handler.post(statsTick)
         otherAudio.start()
         // the alarm rings with players of its own; it is not to be followed by the radio that played before it
@@ -407,7 +449,7 @@ class PlaybackService : MediaLibraryService() {
     }
 
     /** REC and TXT beside play/pause in the notification and on the lock screen (D-141). */
-    private val sessionButtons by lazy { SessionButtonsController(this, container, scope) { session } }
+    private val sessionButtons by lazy { SessionButtonsController(this, container, scope, ::playRecordings) { session } }
 
     /** Another app plays sound without asking for audio focus: duck or pause (settings, D-122). */
     private val otherAudio by lazy {
@@ -509,6 +551,7 @@ class PlaybackService : MediaLibraryService() {
 
     override fun onDestroy() {
         DebugLog.w("Service", "сервис воспроизведения уничтожен")
+        container.sounds.value = false
         clearListener()
         handler.removeCallbacksAndMessages(null)
         otherAudio.stop()
@@ -632,6 +675,7 @@ class PlaybackService : MediaLibraryService() {
         extras = extras.copy(errorStationId = failedId, status = statusName())
         session?.setSessionExtras(extras.toBundle())
         sessionButtons.onSong(player.currentMediaItem?.mediaId, extras.track)
+        sessionButtons.offline.value = extras.offer == OfflineOffer.Offer.RECORDINGS
         showNowPlaying()
     }
 
@@ -772,6 +816,7 @@ class PlaybackService : MediaLibraryService() {
         const val EXTRA_QUALITY = "quality"
         /** the song heard now, from the stream metadata (null: jingle, ad, no titles) */
         const val EXTRA_TRACK = "track"
+        const val EXTRA_OFFER = "offer"
         const val STATUS_OK = "ok"
         const val STATUS_RECONNECTING = "reconnecting"
         const val STATUS_OFFLINE = "offline"

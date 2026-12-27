@@ -22,6 +22,8 @@ import app.smradio.lyrics.RecLyricsKeeper
 import app.smradio.playback.NetworkLog
 import app.smradio.playback.rec.BackgroundRecordingService
 import app.smradio.playback.rec.RecKeepAlive
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -68,6 +70,8 @@ class App : Application() {
         keepBackgroundSongsAlive()
         keepRecordedTexts()
         container.appScope.launch { LauncherIcon(this@App).followScreen(container.visibility.visible) }
+        // is a newer version out: once a day, and only while somebody looks
+        container.appScope.launch { container.visibility.visible.collectLatest { on -> while (on) { container.updates.lookIfDue(); delay(3_600_000) } } }
         // who uses the CPU while folded away (D-129): the log names the thread before Android closes the app
         CpuWatchdog(container.appScope, container.visibility.visible).start()
     }

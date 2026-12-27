@@ -1,5 +1,6 @@
 package app.smradio.ui
 
+import app.smradio.playback.OfflineOffer
 import app.smradio.data.Catalog
 import app.smradio.data.ListenerPrefs
 import app.smradio.data.Settings
@@ -548,5 +549,35 @@ class PlayerViewModelTest {
         assertTrue(recorder.toggles.isEmpty())
         assertEquals(PlayerUi(), vm.ui.value)
         assertEquals(RecPlayState(), vm.recPlay.value)
+    }
+
+    // ---- no network (D-229)
+
+    @Test fun `the recordings that are offered play in an order of their own, the shuffle switch stays`() {
+        val vm = vm()
+        session.snap = SessionSnapshot(mediaId = "a", itemTitle = "Alpha", playWhenReady = true)
+        session.extras(SessionExtras(offer = OfflineOffer.Offer.RECORDINGS))
+        assertTrue("nothing by itself", session.player.calls.isEmpty())
+        vm.acceptOffer()
+        assertEquals(2, session.player.itemCount)
+        assertTrue(MediaIds.isRecording(session.player.currentId!!))
+        assertFalse(session.player.shuffled)
+        assertFalse(flag.on)
+        assertTrue("play" in session.player.calls)
+    }
+
+    @Test fun `back to the radio plays the same station in its list`() {
+        prefs.lastStation.value = LastStation("b", listOf("a", "b", "c"), 0)
+        val vm = vm()
+        playingRecording("r1")
+        session.extras(SessionExtras(offer = OfflineOffer.Offer.RADIO))
+        session.player.calls.clear()
+        vm.acceptOffer()
+        assertEquals(listOf("set a,b,c @1", "prepare", "play"), session.player.calls)
+    }
+
+    @Test fun `a station of a link plays among the stations of its genre`() {
+        vm().playInGenre(a)
+        assertEquals(listOf("set a,b @0", "prepare", "play"), session.player.calls)
     }
 }

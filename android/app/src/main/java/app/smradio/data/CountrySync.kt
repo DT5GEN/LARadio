@@ -1,5 +1,6 @@
 package app.smradio.data
 
+import app.smradio.playback.StationLink
 import android.content.Context
 import android.util.Log
 import app.smradio.AppContainer
@@ -75,12 +76,22 @@ class CountrySync(private val context: Context, private val http: OkHttpClient) 
     /** Throws when the network is unreachable or the country has no usable stations (the old list stays then). */
     suspend fun sync(code: String, genreIds: Set<String>): SyncedCountry = withContext(Dispatchers.IO) {
         val cc = code.uppercase()
-        val raw = fetch(cc)
+        val raw = fetch(cc, "json/stations/bycountrycodeexact/$cc?hidebroken=true&order=clickcount&reverse=true&limit=1500")
         val stations = convert(raw, cc, genreIds, MAX_PER_COUNTRY)
         if (stations.isEmpty()) throw UserError(UiText.res(R.string.sync_no_stations), "в базе нет подходящих станций")
         val result = SyncedCountry(cc.lowercase(), System.currentTimeMillis(), stations)
         file(cc).writeTextAtomically(json.encodeToString(SyncedCountry.serializer(), result))
         result
+    }
+
+    /** One station of the database by its name and the beginning of its number ([StationLink.uuidStart]): one the list of the country has no room for. */
+    suspend fun search(code: String, name: String, uuidStart: String, genreIds: Set<String>): Station? = withContext(Dispatchers.IO) {
+        val cc = code.uppercase()
+        val query = java.net.URLEncoder.encode(name, "UTF-8").replace("+", "%20")
+        val path = "json/stations/search?name=$query&countrycode=$cc&hidebroken=true&order=clickcount&reverse=true&limit=500"
+        // the listener waits: the address that names the servers may take half a minute (log 27.12), these answer in a second
+        val raw = try { fetch(cc, path, QUICK_HOSTS, quick) } catch (_: UserError) { fetch(cc, path) }
+        convert(raw.filter { it.stationuuid.startsWith(uuidStart) }, cc, genreIds, 1).firstOrNull()
     }
 
     /** Client with a DNS fallback: some networks/ISPs fail to resolve radio-browser hosts, then we ask DoH. */
@@ -117,15 +128,16 @@ class CountrySync(private val context: Context, private val http: OkHttpClient) 
         return (live + fallback).distinct()
     }
 
-    private fun fetch(cc: String): List<RbStation> {
+    private val quick: OkHttpClient by lazy { client.newBuilder().callTimeout(5, TimeUnit.SECONDS).build() }
+
+    private fun fetch(cc: String, path: String, hosts: List<String> = servers(), client: OkHttpClient = this.client): List<RbStation> {
         val errors = LinkedHashMap<String, String>()
-        val hosts = servers()
         DebugLog.i("Sync", "серверы Radio Browser: ${hosts.joinToString { it.substringBefore('.') }}")
         for (host in hosts) {
             val t0 = System.currentTimeMillis()
             try {
                 val req = Request.Builder()
-                    .url("https://$host/json/stations/bycountrycodeexact/$cc?hidebroken=true&order=clickcount&reverse=true&limit=1500")
+                    .url("https://$host/$path")
                     .header("User-Agent", AppContainer.USER_AGENT)
                     .header(ProxyRouter.REGION_HEADER, cc.lowercase())
                     .build()
@@ -249,6 +261,7 @@ class CountrySync(private val context: Context, private val http: OkHttpClient) 
 
     private companion object {
         const val TAG = "CountrySync"
+        val QUICK_HOSTS = listOf("de1", "fi1", "de2").map { "$it.api.radio-browser.info" }
         const val MAX_PER_COUNTRY = 300
         const val IMPORT_MAX = 500
     }

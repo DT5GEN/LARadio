@@ -62,6 +62,16 @@ internal data class ClockSpot(val left: Int, val look: Int) {
     }
 }
 
+/** Where the sign of an update stands: left of the clock, or of a camera there. */
+internal object SignSpot {
+    /** The left edge of the sign [wide] pixels wide; null: there is no room for it, the [clock] is more important. */
+    fun left(clock: Int, wide: Int, margin: Int, gap: Int, cuts: List<HeaderFit.Cut>, height: Int): Int? {
+        var right = clock - gap
+        for (hole in cuts.filter { it.top < height }.sortedByDescending { it.right }) if (hole.left < right + gap && right - wide < hole.right + gap) right = hole.left - gap
+        return (right - wide).takeIf { it >= margin }
+    }
+}
+
 /** The room at the left of the line of the clock, in pixels: for the name of the radio, on the home screen for its first line. */
 internal data class NameRoom(val left: Int, val width: Int) {
     companion object {

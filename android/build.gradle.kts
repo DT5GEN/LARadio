@@ -27,6 +27,7 @@ dependencies {
     kover(project(":core:weather"))
     kover(project(":core:io"))
     kover(project(":core:skins"))
+    kover(project(":core:update"))
 }
 
 kover {
@@ -44,7 +45,7 @@ kover {
             // coverage floor (D-159), percent of lines and of branches: raised as tests are added, never lowered
             verify {
                 rule {
-                    minBound(71)
+                    minBound(73)
                     minBound(55, CoverageUnit.BRANCH)
                 }
             }

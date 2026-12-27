@@ -53,9 +53,11 @@ class CommonsPhotoRepositoryTest {
         Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(code).message("-").body(body).build()
     }.build()
 
+    private val codes = listOf("de", "fr", "es", "it", "se", "no", "fi", "pl")
+    private val countries = CountryPhotos(codes.associateWith { c -> listOf("One", "Two").map { PhotoPlace("$c $it", listOf("$c $it"), c) } })
     private val photos = repository()
 
-    private fun repository() = CommonsPhotoRepository(app, http) { now }
+    private fun repository() = CommonsPhotoRepository(app, http, { countries }) { now }
 
     /** the two hand-picked photos with their small copies */
     private fun load() = runBlocking { photos.known().take(2).mapNotNull { photos.small(it) } }
@@ -150,5 +152,37 @@ class CommonsPhotoRepositoryTest {
         val titles = refill().map { it.title }
         assertTrue("Place 1.jpg" in titles)
         assertFalse("Place 2.jpg" in titles)
+    }
+
+    // ---- the places of the countries (D-227)
+
+    @Test fun `a country has the photos of its own places`() {
+        runBlocking { photos.known() }
+        val german = runBlocking { photos.known("de") }
+        assertEquals(listOf("de One", "de Two"), german.map { it.caption })
+        assertEquals("Los Angeles keeps its own", 2, runBlocking { photos.known() }.size)
+        assertEquals("known without asking again", german, asked.size.let { n -> runBlocking { photos.known("de") }.also { assertEquals(n, asked.size) } })
+    }
+
+    @Test fun `without the network a new country has no photos and is asked for again later`() {
+        offline = true
+        assertTrue(runBlocking { photos.known("de") }.isEmpty())
+        offline = false
+        assertEquals(2, runBlocking { photos.known("de") }.size)
+    }
+
+    @Test fun `the countries of long ago leave the list, their liked photos stay`() {
+        for (c in codes) {
+            now += 1_000
+            val list = runBlocking { photos.known(c) }
+            runBlocking { photos.refill(setOf("Place 1.jpg"), c); list.forEach { photos.small(it) } }
+        }
+        val file = File(app.filesDir, "skins/pool.json").readText()
+        val pool = PhotoPool.decode(file)
+        assertEquals(listOf("Place 1.jpg"), pool.of("de").photos.map { it.title })
+        assertTrue(pool.of("fr").photos.isEmpty())
+        assertEquals(CommonsPhotoRepository.COUNTRIES_KEPT * 2 + 1, pool.photos.size)
+        // back in the first country: one liked photo is not its list
+        assertEquals(3, runBlocking { photos.known("de") }.size)
     }
 }

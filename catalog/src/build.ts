@@ -1,6 +1,6 @@
 // Builds dist/stations.json (schemaVersion 1, see docs/CONCEPT.md section 4.3) and dist/report.md
 // from curated.yaml by checking every stream. Usage: npm run build
-import { readFileSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
+import { readFileSync, writeFileSync, mkdirSync, existsSync, cpSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import YAML from "yaml";
@@ -105,5 +105,7 @@ if (!validate(out)) {
 mkdirSync(join(dir, "..", "dist"), { recursive: true });
 writeFileSync(join(dir, "..", "dist", "stations.json"), JSON.stringify(out, null, 2));
 writeFileSync(join(dir, "..", "dist", "report.md"), md);
+// the page of a shared station (/s/) goes with the catalog: a publication replaces the whole site
+cpSync(join(dir, "..", "site"), join(dir, "..", "dist"), { recursive: true });
 console.log(md);
 console.log(`stations.json: ${stations.length} stations, ${out.genres.length} genres`);

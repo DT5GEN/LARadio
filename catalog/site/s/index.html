@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- nothing is loaded from anywhere: no scripts, fonts or counters of others -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<title>Santa Monica Radio</title>
+<style>
+  :root { --bg: #050807; --panel: #0c1210; --panel2: #111a16; --line: #24352c; --lit: #67ff91; --sand: #e5c18b; --text: #e8f3ec; --muted: #8fa398; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px 16px;
+    background: var(--bg); color: var(--text); font: 17px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  /* the lines of the tube, as in the app */
+  body::before {
+    content: ""; position: fixed; inset: 0; pointer-events: none;
+    background: repeating-linear-gradient(to bottom, rgba(0,0,0,0) 0 2px, rgba(0,0,0,.16) 2px 4px);
+  }
+  main { width: 100%; max-width: 430px; padding: 26px 20px; border: 1px solid var(--line); border-radius: 18px; background: var(--panel); text-align: center; }
+  .mono { font-family: ui-monospace, Consolas, "Roboto Mono", monospace; }
+  .brand { color: var(--lit); font-weight: 700; letter-spacing: .14em; font-size: 14px; text-shadow: 0 0 12px rgba(103,255,145,.45); }
+  .bars { display: flex; justify-content: center; align-items: flex-end; gap: 5px; height: 44px; margin: 18px 0 20px; }
+  .bars i { width: 13px; background: repeating-linear-gradient(to top, var(--lit) 0 4px, transparent 4px 6px); opacity: .85; }
+  .said { color: var(--muted); font-size: 15px; margin: 0 0 12px; }
+  .flag { font-size: 40px; line-height: 1.2; color: var(--sand); }
+  h1 { font-size: 27px; line-height: 1.2; margin: 4px 0 6px; overflow-wrap: anywhere; }
+  .country { color: var(--sand); font-size: 15px; margin: 0 0 22px; }
+  a.button { display: block; margin-top: 12px; padding: 16px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel2); color: var(--sand); font-weight: 700; font-size: 15px; text-decoration: none; }
+  a.main { background: var(--lit); border-color: var(--lit); color: var(--bg); }
+  a:focus-visible { outline: 3px solid var(--text); outline-offset: 3px; }
+  .note { color: var(--muted); font-size: 14px; margin: 18px 0 0; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <div class="brand mono">SANTA MONICA RADIO</div>
+  <div class="bars" id="bars" aria-hidden="true"></div>
+  <p class="said" id="said"></p>
+  <div class="flag" id="flag" aria-hidden="true"></div>
+  <h1 id="name"></h1>
+  <p class="country mono" id="country"></p>
+  <a class="button main mono" id="open" hidden></a>
+  <a class="button mono" id="get" href="https://github.com/DT5GEN/LARadio/releases/latest" rel="noreferrer"></a>
+  <p class="note" id="note"></p>
+  <noscript><p class="note">Santa Monica Radio — Android. JavaScript is off, so the station cannot be shown.</p></noscript>
+</main>
+<script>
+(function () {
+  "use strict";
+  var RELEASES = "https://github.com/DT5GEN/LARadio/releases/latest";
+  var ru = /^ru\b/i.test((navigator.languages && navigator.languages[0]) || navigator.language || "");
+  var words = ru ? {
+    said: "С вами поделились радиостанцией", open: "ОТКРЫТЬ В ПРИЛОЖЕНИИ", get: "СКАЧАТЬ ПРИЛОЖЕНИЕ",
+    android: "Приложения ещё нет? Скачайте и установите его, затем вернитесь на эту страницу и нажмите «Открыть в приложении».",
+    other: "Приложение пока есть только для Android. Откройте эту ссылку на телефоне с Android.",
+    bad: "Ссылка испорчена: попросите прислать её ещё раз.", la: "Лос-Анджелес", station: "Радиостанция"
+  } : {
+    said: "A radio station was shared with you", open: "OPEN IN THE APP", get: "GET THE APP",
+    android: "No app yet? Download and install it, then come back to this page and press “Open in the app”.",
+    other: "The app is only for Android so far. Open this link on an Android phone.",
+    bad: "The link is damaged: ask for it to be sent again.", la: "Los Angeles", station: "Radio station"
+  };
+  function el(id) { return document.getElementById(id); }
+  // everything of the address is somebody else's text: it is checked, and written as text only
+  function say(id, text) { el(id).textContent = text; }
+
+  document.documentElement.lang = ru ? "ru" : "en";
+  [9, 16, 26, 34, 42, 38, 30, 40, 33, 22, 28, 18, 12, 7].forEach(function (h) {
+    var bar = document.createElement("i");
+    bar.style.height = h + "px";
+    el("bars").appendChild(bar);
+  });
+
+  var given = new URLSearchParams(location.search);
+  var id = given.get("id") || "", c = given.get("c") || "";
+  var name = Array.from((given.get("n") || "").replace(/[\p{C}\p{Zl}\p{Zp}]/gu, "").replace(/\s+/g, " ").trim()).slice(0, 80).join("");
+  var android = /android/i.test(navigator.userAgent);
+  say("get", words.get);
+  if (!/^[a-z0-9][a-z0-9-]{0,79}$/.test(id) || id.indexOf("u-") === 0 || !/^[a-z]{2}$/.test(c)) {
+    say("said", words.bad);
+    say("note", android ? "" : words.other);
+    return;
+  }
+  var code = c === "la" ? "US" : c.toUpperCase();
+  var country = code;
+  try { country = c === "la" ? words.la : new Intl.DisplayNames([ru ? "ru" : "en"], { type: "region" }).of(code); } catch (e) { /* the code will do */ }
+  say("said", words.said);
+  say("flag", String.fromCodePoint(0x1F1E6 + code.charCodeAt(0) - 65, 0x1F1E6 + code.charCodeAt(1) - 65));
+  say("name", name || words.station);
+  say("country", country);
+  document.title = (name || words.station) + " · Santa Monica Radio";
+  say("note", android ? words.android : words.other);
+  if (android) {
+    var open = el("open");
+    open.textContent = words.open;
+    open.href = "intent://station?id=" + id + "&c=" + c + "&n=" + encodeURIComponent(name).replace(/'/g, "%27") +
+      "#Intent;scheme=smradio;package=app.smradio;S.browser_fallback_url=" + encodeURIComponent(RELEASES) + ";end";
+    open.hidden = false;
+  }
+})();
+</script>
+</body>
+</html>

@@ -50,6 +50,52 @@
     <string name="board_battery" formatted="true">%1$d %%</string>
     <string name="board_battery_charging" formatted="true">%1$d %%, a carregar</string>
     <string name="board_note">Quem liga e desliga é o próprio telefone: o Android não deixa as apps fazerem isso. Depois pode voltar à rádio.</string>
+    <string name="update_say">Atualização disponível</string>
+    <string name="update_title" formatted="true">Saiu a versão %1$s</string>
+    <string name="update_sub" formatted="true">você tem a %1$s · %2$d MB</string>
+    <string name="update_metered" formatted="true">Rede móvel ou limitada: serão baixados %1$d MB.</string>
+    <string name="update_music">A música vai parar durante a instalação.</string>
+    <string name="update_get">ATUALIZAR</string>
+    <string name="update_go_on">CONTINUAR</string>
+    <string name="update_later">MAIS TARDE</string>
+    <string name="update_stay">Favoritos e gravações continuam</string>
+    <string name="update_loading" formatted="true">Baixando: %1$d %%</string>
+    <string name="update_loading_hint">Pode fechar esta janela: o download e o rádio continuam.</string>
+    <string name="update_cancel">CANCELAR</string>
+    <string name="update_checking">Verificando o arquivo…</string>
+    <string name="update_permission">O telefone pede permissão para o app instalar atualizações: ative nas configurações e volte.</string>
+    <string name="update_settings">ABRIR CONFIGURAÇÕES</string>
+    <string name="update_ready">O arquivo foi baixado e verificado. O app vai fechar por um minuto.</string>
+    <string name="update_install">INSTALAR</string>
+    <string name="update_installing">Instalando… O app vai fechar; abra de novo pela notificação.</string>
+    <string name="update_bad_net" formatted="true">A conexão caiu, %1$d %% baixado. Vai continuar daí.</string>
+    <string name="update_bad_metered">O Wi-Fi caiu. Continuar pela rede móvel?</string>
+    <string name="update_bad_server">O arquivo não está agora na página de versões. Tente mais tarde.</string>
+    <string name="update_bad_space">Falta espaço no telefone. Libere um pouco e tente de novo.</string>
+    <string name="update_bad_file">O arquivo veio com defeito e foi apagado. Baixe de novo.</string>
+    <string name="update_bad_other">Não é o arquivo prometido e foi apagado. Sua versão continua funcionando.</string>
+    <string name="update_bad_key">O arquivo está assinado com outra chave e não serve para a sua versão. Nada mudou: favoritos e gravações continuam. Não apague o app, escreva para nós.</string>
+    <string name="update_wait_rec">Há uma gravação em andamento e o app fecha ao instalar. Instale quando terminar.</string>
+    <string name="update_wait_show">Faltam menos de 10 minutos para uma gravação agendada. Instale depois.</string>
+    <string name="update_wait_alarm">Faltam menos de 10 minutos para o alarme. Instale depois.</string>
+    <string name="update_refused">Não instalado: você recusou. O arquivo fica guardado para depois.</string>
+    <string name="update_failed">O telefone não conseguiu instalar a atualização. Sua versão continua funcionando, tente mais tarde.</string>
+    <string name="update_section">PROCURAR ATUALIZAÇÕES</string>
+    <string name="update_section_hint">Uma vez por dia o app vê se saiu uma versão nova e mostra um disquete ao lado do relógio. Nada é baixado sem você pedir.</string>
+    <string name="update_look">PROCURAR ATUALIZAÇÃO</string>
+    <string name="update_looking">Procurando…</string>
+    <string name="update_newest">Você tem a versão mais nova.</string>
+    <string name="update_no_net">Sem rede. Verifique quando estiver online.</string>
+    <string name="update_no_answer">A página de versões não responde. Tente mais tarde.</string>
+    <string name="update_off_debug">Desligado na versão de teste.</string>
+    <string name="update_channel">Atualizações do app</string>
+    <string name="update_note_ready">Atualização baixada</string>
+    <string name="update_note_stopped">A atualização não foi baixada</string>
+    <string name="update_note_press">Toque para abrir o app</string>
+    <string name="update_done" formatted="true">Atualizado para a %1$s</string>
+    <string name="update_done_open">Toque para abrir o rádio</string>
+    <string name="fake_update_section">ATUALIZAÇÃO INVENTADA</string>
+    <string name="fake_update_hint">Mostra o ícone e a janela de atualização. Nada pode ser instalado.</string>
     <string name="alarm_title">Alarme</string>
     <string name="alarm_caps">ALARME</string>
     <string name="alarm_is_off">desligado</string>
@@ -121,6 +167,28 @@
     <string name="crash_text">Envie o relatório ao autor (Telegram, e-mail): tem a causa e os últimos acontecimentos.</string>
     <string name="send_report">ENVIAR RELATÓRIO</string>
     <string name="close">FECHAR</string>
+    <string name="station_hold">Compartilhar ou adicionar aos favoritos</string>
+    <string name="share_station">COMPARTILHAR ESTAÇÃO</string>
+    <string name="share_own_station">Você adicionou esta estação: um link não a encontraria em outro telefone.</string>
+    <string name="favorite_add">♥ AOS FAVORITOS</string>
+    <string name="favorite_remove">REMOVER DOS FAVORITOS</string>
+    <string name="shared_title">Compartilharam uma estação com você</string>
+    <string name="shared_play">OUVIR</string>
+    <string name="shared_later">AGORA NÃO</string>
+    <string name="shared_retry">TENTAR DE NOVO</string>
+    <string name="shared_plays_now" formatted="true">Agora toca %1$s</string>
+    <string name="shared_plays_already">Já está tocando.</string>
+    <string name="shared_rec_song">A música que está sendo gravada será concluída em segundo plano e salva.</string>
+    <string name="shared_rec_air">A gravação da transmissão continuará em segundo plano por até 5 minutos, depois vai parar e será salva.</string>
+    <string name="shared_rec_saved">A gravação vai parar e será salva.</string>
+    <string name="shared_searching">Procurando a estação…</string>
+    <string name="shared_missing">Esta estação não foi encontrada: pode ter fechado ou mudado.</string>
+    <string name="shared_no_network">Sem conexão: não foi possível procurar a estação.</string>
+    <string name="shared_bad_link">O link está danificado: peça que o enviem de novo.</string>
+    <string name="offline_said">Sem rede</string>
+    <string name="offline_play_recordings">TOCAR GRAVAÇÕES</string>
+    <string name="online_said">Conexão de volta</string>
+    <string name="online_to_radio">PARA O RÁDIO</string>
     <string name="rec_button">● REC</string>
     <string name="rec_stop">■ PARAR</string>
     <string name="rec_now">● JÁ</string>
@@ -224,7 +292,10 @@
     <string name="header_skin_polaroid">Polaroids</string>
     <string name="header_skin_collage">Colagem</string>
     <string name="header_skin_off_hint">Topo simples, sem fotos.</string>
-    <string name="header_skin_hint">Fotos de licença livre de lugares de Los Angeles; novas a cada hora.</string>
+    <string name="header_skin_hint">Fotos de licença livre de lugares bonitos; novas a cada hora.</string>
+    <string name="header_photos_section">FOTOS</string>
+    <string name="header_photos_follow">O país que ouço</string>
+    <string name="header_photos_follow_hint">Ouça cinco minutos uma estação de um dos seus três países e as fotos serão desse país.</string>
     <string name="header_skin_loading">A carregar fotos…</string>
     <string name="header_skin_no_photos">As fotos ainda não carregaram: é preciso rede. O topo mostra-as quando houver internet.</string>
     <string name="header_skin_authors">Autores das fotos e vídeos (%1$d) ▸</string>
@@ -435,6 +506,7 @@
     <string name="rec_confirm_jingle">Parece um anúncio ou uma vinheta. Se ouve uma música, toque em REC outra vez e será gravada tal como está</string>
     <string name="rec_title_air" formatted="true">Emissão %1$s</string>
     <string name="rec_air_running">A emissão está a ser gravada: toque em PARAR para a guardar</string>
+    <string name="rec_no_titles">● Esta estação não envia títulos das músicas: gravo a partir de agora, PARAR para guardar</string>
     <string name="rec_file_failed">Não foi possível criar o arquivo</string>
     <string name="rec_title_from" formatted="true">Gravação das %1$s</string>
     <string name="rec_forced">Gravo como decidiu: para quando começar a próxima música (ou toque em PARAR)</string>

@@ -1,5 +1,6 @@
 package app.smradio.ui
 
+import app.smradio.playback.OfflineOffer
 import app.smradio.R
 import app.smradio.playback.PlaybackService
 import app.smradio.playback.SessionExtras
@@ -71,5 +72,9 @@ class PlayerUiMapTest {
             PlayerUiMap.streamInfo(SessionExtras(kbps = 128, format = "aac", quality = "high")),
         )
         assertEquals(UiText.Join(emptyList(), " · "), PlayerUiMap.streamInfo(SessionExtras()))
+    }
+
+    @Test fun `what is offered without the network comes through the session`() {
+        for (o in OfflineOffer.Offer.entries) assertEquals(o, ui(SessionSnapshot(mediaId = "a"), SessionExtras(offer = o)).offer)
     }
 }

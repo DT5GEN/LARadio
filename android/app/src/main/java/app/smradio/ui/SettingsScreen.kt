@@ -43,6 +43,7 @@ import app.smradio.data.Settings
 import app.smradio.debug.DebugLog
 import app.smradio.playback.OtherAudio
 import app.smradio.skins.AppIcon
+import app.smradio.update.LookAnswer
 import kotlinx.coroutines.delay
 
 private val QUALITY_OPTIONS = listOf(
@@ -99,6 +100,8 @@ fun SettingsScreen(
     onBack: () -> Unit,
     /** the colour of the interface and the style of the digits ([LookSettings]) */
     looks: @Composable () -> Unit = {},
+    /** the updates of the app, at the line of the version */
+    updates: (@Composable () -> Unit)? = null,
     /** the WEATHER section (its own view model) */
     weather: @Composable () -> Unit = {},
     /** the HEADER section: the look of the home header (its own view model, D-151) */
@@ -206,7 +209,7 @@ fun SettingsScreen(
         Spacer(Modifier.height(22.dp))
 
         Section(stringResource(R.string.settings_section_rec))
-        Chips(listOf(stringResource(R.string.settings_rec_track) to 0, stringResource(R.string.settings_rec_whole) to 2, stringResource(R.string.settings_rec_air) to 1), settings.recMode, onRecMode)
+        Chips(listOf(stringResource(R.string.settings_rec_whole) to 2, stringResource(R.string.settings_rec_track) to 0, stringResource(R.string.settings_rec_air) to 1), settings.recMode, onRecMode)
         Hint(
             if (settings.recMode == 0)
                 stringResource(R.string.settings_rec_track_hint)
@@ -283,6 +286,8 @@ fun SettingsScreen(
         Chips(listOf(stringResource(R.string.settings_log_3) to 3, stringResource(R.string.settings_log_5) to 5, stringResource(R.string.settings_log_15) to 15), -1, onShareLog)
         Spacer(Modifier.height(34.dp))
 
+        updates?.invoke()
+
         // seven taps open the hidden administrator screen
         var taps by remember { androidx.compose.runtime.mutableIntStateOf(0) }
         val context = LocalContext.current
@@ -340,6 +345,27 @@ private fun Switch(name: String, on: Boolean, tag: String, onChange: (Boolean) -
 private fun Group(text: String) {
     Text(text, color = Sand, fontFamily = FontFamily.Monospace, fontSize = 19.sp, lineHeight = 25.sp, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
     Spacer(Modifier.padding(top = 6.dp, bottom = 16.dp).fillMaxWidth().height(1.dp).background(Line))
+}
+
+/** "Check for updates": by itself once a day, and by hand; the answer stands under the button. */
+@Composable
+internal fun UpdateSettings(on: Boolean, answer: LookAnswer?, onSwitch: (Boolean) -> Unit, onLook: () -> Unit) {
+    Section(stringResource(R.string.update_section))
+    Chips(listOf(stringResource(R.string.settings_on) to true, stringResource(R.string.settings_off) to false), on, onSwitch, tag = { "updates-$it" })
+    Hint(stringResource(R.string.update_section_hint))
+    Text(
+        stringResource(R.string.update_look), color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 14.sp,
+        modifier = Modifier.padding(top = 10.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Panel2).clickable(onClick = onLook).padding(14.dp),
+    )
+    val words = when (answer) {
+        LookAnswer.LOOKING -> R.string.update_looking
+        LookAnswer.NEWEST -> R.string.update_newest
+        LookAnswer.NO_NET -> R.string.update_no_net
+        LookAnswer.NO_ANSWER -> R.string.update_no_answer
+        LookAnswer.OFF -> R.string.update_off_debug
+        null -> null
+    }
+    if (words != null) Text(stringResource(words), color = Lit, fontSize = 14.sp, lineHeight = 19.sp, modifier = Modifier.padding(top = 10.dp))
 }
 
 @Composable

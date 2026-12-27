@@ -1,8 +1,12 @@
 package app.smradio.skins
 
-/** A place whose photos are found by its [categories] on Wikimedia Commons; [caption] is written on the polaroid. */
-data class PhotoPlace(val caption: String, val categories: List<String>) {
-    val key: String get() = categories.first()
+/**
+ * A place whose photos are found by its [categories] on Wikimedia Commons; [caption] is written on the polaroid.
+ * [quality]: only the photos Commons named quality images, of its one category and those inside.
+ */
+data class PhotoPlace(val caption: String, val categories: List<String>, val country: String = LOS_ANGELES, val quality: Boolean = false) {
+    /** Los Angeles was alone before 0.7.0: its keys have no country */
+    val key: String get() = if (country == LOS_ANGELES) categories.first() else "$country/${categories.first()}"
 }
 
 /**

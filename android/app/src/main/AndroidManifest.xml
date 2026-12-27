@@ -24,6 +24,9 @@
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
     <!-- the alarm over the lock screen -->
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+    <!-- updates of the app from its own page of releases, after a press (D-231) -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
     <!-- "breathe on the glass" (weather glass): a few seconds when asked, nothing is recorded -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
@@ -48,6 +51,24 @@
             <intent-filter>
                 <action android:name="android.media.action.MEDIA_PLAY_FROM_SEARCH" />
                 <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <!-- a shared station (D-228): the button of the page, and the address of the page. That one is
+                 verified by .well-known/assetlinks.json of the site, so the app opens at once; where the phone has not
+                 read it, the page has its button. A debug build signed with another key does not pass, as it should be -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="smradio" android:host="station" />
+            </intent-filter>
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:host="dt5gen.github.io" />
+                <data android:path="/LARadio/s" />
+                <data android:pathPrefix="/LARadio/s/" />
             </intent-filter>
         </activity>
 
@@ -155,6 +176,19 @@
         <receiver android:name=".schedule.ScheduleBootReceiver" android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- the download of an update goes on without the screen -->
+        <service
+            android:name=".update.UpdateService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+        <receiver android:name=".update.InstallAnswerReceiver" android:exported="false" />
+        <receiver android:name=".update.UpdateDoneReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
         <provider

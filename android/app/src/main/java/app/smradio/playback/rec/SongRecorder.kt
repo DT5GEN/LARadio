@@ -13,4 +13,6 @@ interface SongRecorder {
     fun disarm()
     /** save the song finishing in the background up to this moment */
     fun stopBackground()
+    /** what a switch to another station would do to the recording that runs now; null: nothing is recorded */
+    fun switched(): RecPress.Switched? = null
 }
