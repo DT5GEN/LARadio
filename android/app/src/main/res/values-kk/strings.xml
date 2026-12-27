@@ -55,6 +55,9 @@
     <string name="update_sub" formatted="true">сізде %1$s · %2$d МБ</string>
     <string name="update_metered" formatted="true">Желі мобильді не шектеулі: %1$d МБ жүктеледі.</string>
     <string name="update_music">Орнату кезінде музыка тоқтайды.</string>
+    <string name="update_closes">Қолданба жабылып, бірнеше секундтан кейін қайтады. Өзі ашылмаса, хабарландыру келеді.</string>
+    <string name="update_closes_silent">Қолданба бірнеше секундқа жабылады. Хабарландыруларға тыйым салынған: өзі ашылмаса, белгішесінен ашыңыз.</string>
+    <string name="update_allow_notes">ХАБАРЛАНДЫРУҒА РҰҚСАТ ЕТУ</string>
     <string name="update_get">ЖАҢАРТУ</string>
     <string name="update_go_on">ЖАЛҒАСТЫРУ</string>
     <string name="update_later">КЕЙІН</string>
@@ -65,9 +68,9 @@
     <string name="update_checking">Файл тексерілуде…</string>
     <string name="update_permission">Телефон қолданбаға жаңарту орнатуға рұқсат сұрайды: оны баптауларда қосып, қайта келіңіз.</string>
     <string name="update_settings">БАПТАУЛАРДЫ АШУ</string>
-    <string name="update_ready">Файл жүктеліп, тексерілді. Қолданба бір минутқа жабылады.</string>
+    <string name="update_ready">Файл жүктеліп, тексерілді.</string>
     <string name="update_install">ОРНАТУ</string>
-    <string name="update_installing">Орнатылуда… Қолданба жабылады, оны хабарландырудан қайта ашуға болады.</string>
+    <string name="update_installing">Орнатып жатырмын… Қолданба жабылып, бірнеше секундтан кейін қайтады. Өзі ашылмаса, хабарландыру келеді.</string>
     <string name="update_bad_net" formatted="true">Байланыс үзілді, %1$d %% жүктелді. Осы жерден жалғасады.</string>
     <string name="update_bad_metered">Wi-Fi жоғалды. Мобильді желімен жалғастыру керек пе?</string>
     <string name="update_bad_server">Файл қазір шығарылымдар бетінде жоқ. Кейінірек көріңіз.</string>
@@ -89,6 +92,7 @@
     <string name="update_no_answer">Шығарылымдар беті жауап бермейді. Кейінірек көріңіз.</string>
     <string name="update_off_debug">Сынақ нұсқасында өшірулі.</string>
     <string name="update_channel">Қолданба жаңартулары</string>
+    <string name="update_channel_done">Қолданба жаңартылды</string>
     <string name="update_note_ready">Жаңарту жүктелді</string>
     <string name="update_note_stopped">Жаңарту жүктелмеді</string>
     <string name="update_note_press">Қолданбаны ашу үшін басыңыз</string>

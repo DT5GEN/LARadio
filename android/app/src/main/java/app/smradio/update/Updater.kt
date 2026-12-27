@@ -80,6 +80,8 @@ data class UpdateState(
     val percent: Int = 0,
     val problem: UpdateProblem? = null,
     val answer: LookAnswer? = null,
+    /** the version that runs now, right after an update: what is new in it is told once */
+    val fresh: UpdateInfo? = null,
 ) {
     /** is the floppy disk at the clock */
     val sign: Boolean get() = on && info != null
@@ -106,7 +108,7 @@ class Updater(
     private val keepAlive: () -> Unit = {},
 ) {
     private val http = http.newBuilder().followSslRedirects(false).build()
-    private val _state = MutableStateFlow(UpdateState(info = if (enabled()) store.known?.let(::newer) else null, on = store.on, quiet = UpdateTime.quiet(clock(), store.later)))
+    private val _state = MutableStateFlow(UpdateState(info = if (enabled()) store.known?.let(::newer) else null, on = store.on, quiet = UpdateTime.quiet(clock(), store.later), fresh = if (enabled()) store.known?.let(UpdateInfo::parse)?.takeIf { it.versionCode == phone.mine.versionCode } else null))
     val state: StateFlow<UpdateState> = _state.asStateFlow()
     val version: String get() = phone.version
     private var work: Job? = null
@@ -163,7 +165,8 @@ class Updater(
             store.looked = clock()
             val info = read.takeIf { it.newerThan(phone.mine.versionCode) }
             DebugLog.i(TAG, "вышла ${read.version} (${read.versionCode}), стоит ${phone.version} (${phone.mine.versionCode})" + if (info != null) ": есть обновление" else "")
-            store.known = info?.source
+            // what is new in this very version is kept until it is read
+            store.known = info?.source ?: _state.value.fresh?.source
             _state.update {
                 // what is being downloaded or installed now is not replaced under way
                 if (it.stage != UpdateStage.OFFER && it.info != null) it.copy(open = it.open || byHand, answer = null)
@@ -355,6 +358,13 @@ class Updater(
             InstallAnswer.INVALID -> { clean(); put(UpdateStage.OFFER, UpdateProblem.DAMAGED) }
         }
         _state.update { it.copy(open = true) }
+    }
+
+    /** The listener has read what is new in the version that runs. */
+    fun read() {
+        DebugLog.i(TAG, "что нового: прочитано")
+        if (store.known == _state.value.fresh?.source) store.known = null
+        _state.update { it.copy(fresh = null) }
     }
 
     /** After an update: the file goes; the version, once, when it came from here. */

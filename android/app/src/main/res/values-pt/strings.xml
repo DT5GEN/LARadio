@@ -55,6 +55,9 @@
     <string name="update_sub" formatted="true">você tem a %1$s · %2$d MB</string>
     <string name="update_metered" formatted="true">Rede móvel ou limitada: serão baixados %1$d MB.</string>
     <string name="update_music">A música vai parar durante a instalação.</string>
+    <string name="update_closes">O aplicativo vai fechar e voltar em alguns segundos. Se não abrir sozinho, virá uma notificação.</string>
+    <string name="update_closes_silent">O aplicativo vai fechar por alguns segundos. As notificações estão desativadas: se não abrir sozinho, abra pelo ícone.</string>
+    <string name="update_allow_notes">PERMITIR NOTIFICAÇÕES</string>
     <string name="update_get">ATUALIZAR</string>
     <string name="update_go_on">CONTINUAR</string>
     <string name="update_later">MAIS TARDE</string>
@@ -65,9 +68,9 @@
     <string name="update_checking">Verificando o arquivo…</string>
     <string name="update_permission">O telefone pede permissão para o app instalar atualizações: ative nas configurações e volte.</string>
     <string name="update_settings">ABRIR CONFIGURAÇÕES</string>
-    <string name="update_ready">O arquivo foi baixado e verificado. O app vai fechar por um minuto.</string>
+    <string name="update_ready">O arquivo foi baixado e verificado.</string>
     <string name="update_install">INSTALAR</string>
-    <string name="update_installing">Instalando… O app vai fechar; abra de novo pela notificação.</string>
+    <string name="update_installing">Instalando… O aplicativo vai fechar e voltar em alguns segundos. Se não abrir sozinho, virá uma notificação.</string>
     <string name="update_bad_net" formatted="true">A conexão caiu, %1$d %% baixado. Vai continuar daí.</string>
     <string name="update_bad_metered">O Wi-Fi caiu. Continuar pela rede móvel?</string>
     <string name="update_bad_server">O arquivo não está agora na página de versões. Tente mais tarde.</string>
@@ -89,6 +92,7 @@
     <string name="update_no_answer">A página de versões não responde. Tente mais tarde.</string>
     <string name="update_off_debug">Desligado na versão de teste.</string>
     <string name="update_channel">Atualizações do app</string>
+    <string name="update_channel_done">O aplicativo foi atualizado</string>
     <string name="update_note_ready">Atualização baixada</string>
     <string name="update_note_stopped">A atualização não foi baixada</string>
     <string name="update_note_press">Toque para abrir o app</string>

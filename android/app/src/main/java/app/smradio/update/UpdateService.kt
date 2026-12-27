@@ -11,9 +11,12 @@ import android.content.Intent
 import android.content.pm.PackageInstaller
 import android.content.pm.ServiceInfo
 import android.os.Build
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import android.os.PowerManager
 import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.IntentCompat
@@ -87,15 +90,20 @@ object UpdateNotes {
     const val OPEN = "open-update"
     internal const val LOADING = 7501
     private const val WAITING = 7502
+    private const val DONE = 7504
     private const val CHANNEL = "update"
+    /** pops up and trembles for a moment; the download has the quiet one, and the loudness of a channel cannot be changed later */
+    internal const val CHANNEL_DONE = "update-done"
 
     internal fun show(context: Context, id: Int, note: Notification) = context.getSystemService(NotificationManager::class.java).notify(id, note)
 
     private fun builder(context: Context, window: Boolean): NotificationCompat.Builder {
+        val channel = if (window) NotificationChannel(CHANNEL, context.getString(R.string.update_channel), NotificationManager.IMPORTANCE_LOW)
+        else NotificationChannel(CHANNEL_DONE, context.getString(R.string.update_channel_done), NotificationManager.IMPORTANCE_HIGH).apply { vibrationPattern = longArrayOf(0, 120); enableVibration(true); setSound(null, null) }
         // again each time: its name follows the language
-        context.getSystemService(NotificationManager::class.java).createNotificationChannel(NotificationChannel(CHANNEL, context.getString(R.string.update_channel), NotificationManager.IMPORTANCE_LOW))
+        context.getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
         val open = PendingIntent.getActivity(context, if (window) 7501 else 7502, Intent(context, RadioActivity::class.java).apply { if (window) putExtra(OPEN, true) }, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        return NotificationCompat.Builder(context, CHANNEL).setSmallIcon(R.drawable.ic_stat_boombox).setContentIntent(open)
+        return NotificationCompat.Builder(context, channel.id).setSmallIcon(R.drawable.ic_stat_boombox).setContentIntent(open)
     }
 
     internal fun loading(context: Context, s: UpdateState): Notification = builder(context, window = true)
@@ -116,8 +124,13 @@ object UpdateNotes {
 
     internal fun done(context: Context, version: String) {
         context.getSystemService(NotificationManager::class.java).cancel(WAITING)
-        show(context, WAITING, builder(context, window = false).setContentTitle(context.getString(R.string.update_done, version)).setContentText(context.getString(R.string.update_done_open)).setAutoCancel(true).build())
+        show(context, DONE, builder(context, window = false).setContentTitle(context.getString(R.string.update_done, version)).setContentText(context.getString(R.string.update_done_open)).setPriority(NotificationCompat.PRIORITY_HIGH).setAutoCancel(true).build())
     }
+
+    /** The app is on the screen: nobody has to be told that it is updated. */
+    fun opened(context: Context) = context.getSystemService(NotificationManager::class.java).cancel(DONE)
+
+    fun allowed(context: Context): Boolean = NotificationManagerCompat.from(context).areNotificationsEnabled()
 }
 
 /** What the system says of the file it was given. */
@@ -155,8 +168,21 @@ class InstallAnswerReceiver : BroadcastReceiver() {
 class UpdateDoneReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
-        val version = (context.applicationContext as? App)?.container?.updates?.done() ?: return
+        val app = context.applicationContext as? App ?: return
+        val version = app.container.updates.done() ?: return
         DebugLog.i(Updater.TAG, "обновлено до $version")
-        UpdateNotes.done(context, version)
+        // where Android lets an app come back by itself; where it does not, it says nothing, so the screen is looked at
+        try { app.startActivity(Intent(app, RadioActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (e: Exception) { DebugLog.w(Updater.TAG, "сама не открылась: ${e.message}") }
+        val wait: PendingResult? = goAsync()
+        Handler(Looper.getMainLooper()).postDelayed({
+            DebugLog.i(Updater.TAG, if (app.seen) "после обновления открылась сама" else "после обновления сама не открылась, показываю уведомление")
+            if (!app.seen) UpdateNotes.done(app, version)
+            wait?.finish()
+        }, LOOK_MS)
+    }
+
+    internal companion object {
+        /** so long the first screen may take to appear */
+        const val LOOK_MS = 2_500L
     }
 }

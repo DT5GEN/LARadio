@@ -55,6 +55,9 @@
     <string name="update_sub" formatted="true">у вас %1$s · %2$d МБ</string>
     <string name="update_metered" formatted="true">Сеть мобильная или с лимитом: скачается %1$d МБ.</string>
     <string name="update_music">На время установки музыка прервётся.</string>
+    <string name="update_closes">Приложение закроется и вернётся через несколько секунд. Если не откроется само, придёт уведомление.</string>
+    <string name="update_closes_silent">Приложение закроется на несколько секунд. Уведомления запрещены: если не откроется само, откройте его значком.</string>
+    <string name="update_allow_notes">РАЗРЕШИТЬ УВЕДОМЛЕНИЯ</string>
     <string name="update_get">ОБНОВИТЬ</string>
     <string name="update_go_on">ПРОДОЛЖИТЬ</string>
     <string name="update_later">ПОЗЖЕ</string>
@@ -65,9 +68,9 @@
     <string name="update_checking">Проверяю файл…</string>
     <string name="update_permission">Телефон просит разрешить приложению ставить обновления: включите это в настройках и вернитесь назад.</string>
     <string name="update_settings">ОТКРЫТЬ НАСТРОЙКИ</string>
-    <string name="update_ready">Файл скачан и проверен. Приложение закроется на минуту.</string>
+    <string name="update_ready">Файл скачан и проверен.</string>
     <string name="update_install">УСТАНОВИТЬ</string>
-    <string name="update_installing">Устанавливаю… Приложение закроется, открыть его снова можно из уведомления.</string>
+    <string name="update_installing">Устанавливаю… Приложение закроется и вернётся через несколько секунд. Если не откроется само, придёт уведомление.</string>
     <string name="update_bad_net" formatted="true">Связь прервалась, скачано %1$d %%. Продолжится с этого места.</string>
     <string name="update_bad_metered">Wi-Fi пропал. Продолжить по мобильной сети?</string>
     <string name="update_bad_server">Файла сейчас нет на странице выпусков. Попробуйте позже.</string>
@@ -89,6 +92,7 @@
     <string name="update_no_answer">Страница выпусков не отвечает. Попробуйте позже.</string>
     <string name="update_off_debug">В пробной сборке выключено.</string>
     <string name="update_channel">Обновления приложения</string>
+    <string name="update_channel_done">Приложение обновлено</string>
     <string name="update_note_ready">Обновление скачано</string>
     <string name="update_note_stopped">Обновление не скачалось</string>
     <string name="update_note_press">Нажмите, чтобы открыть приложение</string>

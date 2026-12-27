@@ -55,6 +55,9 @@
     <string name="update_sub" formatted="true">you have %1$s · %2$d MB</string>
     <string name="update_metered" formatted="true">Mobile or limited network: %1$d MB will be downloaded.</string>
     <string name="update_music">The music will stop while it is being installed.</string>
+    <string name="update_closes">The app will close and come back in a few seconds. If it does not open by itself, a notification will come.</string>
+    <string name="update_closes_silent">The app will close for a few seconds. Notifications are off: if it does not open by itself, open it by its icon.</string>
+    <string name="update_allow_notes">ALLOW NOTIFICATIONS</string>
     <string name="update_get">UPDATE</string>
     <string name="update_go_on">CONTINUE</string>
     <string name="update_later">LATER</string>
@@ -65,9 +68,9 @@
     <string name="update_checking">Checking the file…</string>
     <string name="update_permission">The phone asks for your permission to install updates of this app: switch it on in the settings and come back.</string>
     <string name="update_settings">OPEN SETTINGS</string>
-    <string name="update_ready">The file is downloaded and checked. The app will close for a minute.</string>
+    <string name="update_ready">The file is downloaded and checked.</string>
     <string name="update_install">INSTALL</string>
-    <string name="update_installing">Installing… The app will close; the notification opens it again.</string>
+    <string name="update_installing">Installing… The app will close and come back in a few seconds. If it does not open by itself, a notification will come.</string>
     <string name="update_bad_net" formatted="true">The connection broke off, %1$d %% is downloaded. It will go on from there.</string>
     <string name="update_bad_metered">Wi-Fi is gone. Go on over the mobile network?</string>
     <string name="update_bad_server">The file is not on the page of releases now. Try again later.</string>
@@ -89,6 +92,7 @@
     <string name="update_no_answer">The page of releases does not answer. Try again later.</string>
     <string name="update_off_debug">Off in a test build.</string>
     <string name="update_channel">Updates of the app</string>
+    <string name="update_channel_done">The app is updated</string>
     <string name="update_note_ready">The update is downloaded</string>
     <string name="update_note_stopped">The update was not downloaded</string>
     <string name="update_note_press">Tap to open the app</string>

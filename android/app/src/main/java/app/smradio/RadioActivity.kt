@@ -282,19 +282,22 @@ class RadioActivity : ComponentActivity() {
         if (!restored) (application as App).container.updates.open()
     }
 
+    private var notesAllowed by mutableStateOf(true)
+
     /** The window of an update; it waits while the alarm rings. */
     @androidx.compose.runtime.Composable
     private fun UpdateOffer() {
         val updates = (application as App).container.updates
         val update by updates.state.collectAsState()
         val ring by AlarmRing.now.collectAsState()
+        val language = app.smradio.text.language().tag
+        update.fresh?.takeIf { ring == null }?.let { app.smradio.ui.UpdatedWindow(it, language, updates::read) }
         val info = update.info?.takeIf { update.open && ring == null } ?: return
         val sounds by (application as App).container.sounds.collectAsState()
-        val language = app.smradio.text.language().tag
         app.smradio.ui.UpdateWindow(
             update,
-            app.smradio.ui.UpdateFacts(updates.version, remember(info) { updates.file(info).size }, language, metered = remember(update.stage) { !updates.unmetered() }, plays = sounds),
-            app.smradio.ui.UpdateActions(updates::go, updates::later, updates::cancel, allow = { app.smradio.ui.openInstallSettings(this) }, close = updates::close),
+            app.smradio.ui.UpdateFacts(updates.version, remember(info) { updates.file(info).size }, language, metered = remember(update.stage) { !updates.unmetered() }, plays = sounds, notes = notesAllowed),
+            app.smradio.ui.UpdateActions(updates::go, updates::later, updates::cancel, allow = { app.smradio.ui.openInstallSettings(this) }, close = updates::close, allowNotes = { app.smradio.ui.openNoteSettings(this) }),
         )
     }
 
@@ -343,6 +346,7 @@ class RadioActivity : ComponentActivity() {
         super.onStart()
         SpectrumBus.appForeground = true
         (application as App).container.visibility.set(true)
+        app.smradio.update.UpdateNotes.opened(this)
         // it rings, and with the notifications forbidden nothing else leads to its buttons
         if (AlarmRing.now.value != null) startActivity(android.content.Intent(this, AlarmActivity::class.java))
     }
@@ -351,6 +355,8 @@ class RadioActivity : ComponentActivity() {
         super.onResume()
         // back from the settings of the phone, where the install is allowed
         (application as App).container.updates.back()
+        // or where the notifications are
+        notesAllowed = app.smradio.update.UpdateNotes.allowed(this)
     }
 
     override fun onStop() {

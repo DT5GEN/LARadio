@@ -55,6 +55,9 @@
     <string name="update_sub" formatted="true">у вас %1$s · %2$d МБ</string>
     <string name="update_metered" formatted="true">Мережа мобільна або з лімітом: завантажиться %1$d МБ.</string>
     <string name="update_music">На час встановлення музика перерветься.</string>
+    <string name="update_closes">Програма закриється й повернеться за кілька секунд. Якщо не відкриється сама, прийде сповіщення.</string>
+    <string name="update_closes_silent">Програма закриється на кілька секунд. Сповіщення заборонено: якщо не відкриється сама, відкрийте її значком.</string>
+    <string name="update_allow_notes">ДОЗВОЛИТИ СПОВІЩЕННЯ</string>
     <string name="update_get">ОНОВИТИ</string>
     <string name="update_go_on">ПРОДОВЖИТИ</string>
     <string name="update_later">ПІЗНІШЕ</string>
@@ -65,9 +68,9 @@
     <string name="update_checking">Перевіряю файл…</string>
     <string name="update_permission">Телефон просить дозволити застосунку ставити оновлення: увімкніть це в налаштуваннях і поверніться.</string>
     <string name="update_settings">ВІДКРИТИ НАЛАШТУВАННЯ</string>
-    <string name="update_ready">Файл завантажено й перевірено. Застосунок закриється на хвилину.</string>
+    <string name="update_ready">Файл завантажено й перевірено.</string>
     <string name="update_install">ВСТАНОВИТИ</string>
-    <string name="update_installing">Встановлюю… Застосунок закриється, відкрити його знову можна зі сповіщення.</string>
+    <string name="update_installing">Установлюю… Програма закриється й повернеться за кілька секунд. Якщо не відкриється сама, прийде сповіщення.</string>
     <string name="update_bad_net" formatted="true">Зв’язок перервався, завантажено %1$d %%. Продовжиться з цього місця.</string>
     <string name="update_bad_metered">Wi-Fi зник. Продовжити мобільною мережею?</string>
     <string name="update_bad_server">Файлу зараз немає на сторінці випусків. Спробуйте пізніше.</string>
@@ -89,6 +92,7 @@
     <string name="update_no_answer">Сторінка випусків не відповідає. Спробуйте пізніше.</string>
     <string name="update_off_debug">У пробній збірці вимкнено.</string>
     <string name="update_channel">Оновлення застосунку</string>
+    <string name="update_channel_done">Програму оновлено</string>
     <string name="update_note_ready">Оновлення завантажено</string>
     <string name="update_note_stopped">Оновлення не завантажилося</string>
     <string name="update_note_press">Натисніть, щоб відкрити застосунок</string>

@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
 import app.smradio.R
 import app.smradio.debug.DebugLog
+import app.smradio.update.UpdateInfo
 import app.smradio.update.UpdateProblem
 import app.smradio.update.UpdateStage
 import app.smradio.update.UpdateState
@@ -37,9 +38,9 @@ internal class Updates(val updater: Updater, val fake: HiddenSwitch?)
 internal val LocalUpdates = staticCompositionLocalOf<Updates?> { null }
 
 /** What the window of an update has to know of the phone; [bytes]: the size of the file. */
-internal class UpdateFacts(val installed: String, val bytes: Long, val language: String, val metered: Boolean, val plays: Boolean)
+internal class UpdateFacts(val installed: String, val bytes: Long, val language: String, val metered: Boolean, val plays: Boolean, /** may it say that it is over */ val notes: Boolean = true)
 
-internal class UpdateActions(val go: () -> Unit, val later: () -> Unit, val cancel: () -> Unit, val allow: () -> Unit, val close: () -> Unit)
+internal class UpdateActions(val go: () -> Unit, val later: () -> Unit, val cancel: () -> Unit, val allow: () -> Unit, val close: () -> Unit, val allowNotes: () -> Unit = {})
 
 /** "A newer version is out": what is new, and the way from the download to the install. Nothing begins without a press. */
 @Composable
@@ -54,12 +55,11 @@ internal fun UpdateWindow(ui: UpdateState, facts: UpdateFacts, act: UpdateAction
                 Said(stringResource(R.string.update_sub, facts.installed, size))
                 when (ui.stage) {
                     UpdateStage.OFFER -> {
-                        if (ui.problem == null) Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            for (line in info.news(facts.language)) Text("• $line", color = TextMain, fontSize = 15.sp, lineHeight = 20.sp)
-                        }
+                        if (ui.problem == null) News(info, facts.language)
                         ui.problem?.let { Said(words(it, ui.percent), warn = true) }
                         if (facts.metered && ui.problem != UpdateProblem.METERED) Said(stringResource(R.string.update_metered, size), warn = true)
                         if (facts.plays && ui.problem == null) Said(stringResource(R.string.update_music))
+                        if (ui.problem == null) Closes(facts, act)
                         val begun = ui.problem == UpdateProblem.NET || ui.problem == UpdateProblem.METERED
                         WindowButton(stringResource(if (begun) R.string.update_go_on else R.string.update_get), true, act.go)
                         WindowButton(stringResource(R.string.update_later), false, act.later)
@@ -82,6 +82,7 @@ internal fun UpdateWindow(ui: UpdateState, facts: UpdateFacts, act: UpdateAction
                     UpdateStage.READY -> {
                         ui.problem?.let { Said(words(it, ui.percent), warn = true) } ?: Said(stringResource(R.string.update_ready))
                         if (facts.plays) Said(stringResource(R.string.update_music), warn = true)
+                        Closes(facts, act)
                         WindowButton(stringResource(R.string.update_install), true, act.go)
                         WindowButton(stringResource(R.string.update_later), false, act.later)
                         Said(stringResource(R.string.update_stay))
@@ -93,6 +94,27 @@ internal fun UpdateWindow(ui: UpdateState, facts: UpdateFacts, act: UpdateAction
         confirmButton = { if (ui.stage != UpdateStage.OFFER && ui.stage != UpdateStage.READY && ui.stage != UpdateStage.PERMISSION) WindowWord(stringResource(R.string.close), act.close) },
     )
 }
+
+@Composable
+private fun News(info: UpdateInfo, language: String) = Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    for (line in info.news(language)) Text("• $line", color = TextMain, fontSize = 15.sp, lineHeight = 20.sp)
+}
+
+/** What will be seen while it is installed, before the button is pressed. */
+@Composable
+private fun Closes(facts: UpdateFacts, act: UpdateActions) {
+    Said(stringResource(if (facts.notes) R.string.update_closes else R.string.update_closes_silent))
+    if (!facts.notes) WindowWord(stringResource(R.string.update_allow_notes), act.allowNotes)
+}
+
+/** Once, when the app is opened for the first time after an update. */
+@Composable
+internal fun UpdatedWindow(fresh: UpdateInfo, language: String, onRead: () -> Unit) = RetroDialog(
+    onDismissRequest = onRead,
+    title = { Text(stringResource(R.string.update_done, fresh.version), color = TextMain, fontSize = 18.sp) },
+    text = { Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) { News(fresh, language) } },
+    confirmButton = { WindowWord(stringResource(R.string.got_it), onRead) },
+)
 
 @Composable
 private fun words(problem: UpdateProblem, percent: Int): String = when (problem) {
@@ -108,6 +130,15 @@ private fun words(problem: UpdateProblem, percent: Int): String = when (problem)
     UpdateProblem.ALARM_SOON -> stringResource(R.string.update_wait_alarm)
     UpdateProblem.REFUSED -> stringResource(R.string.update_refused)
     UpdateProblem.FAILED -> stringResource(R.string.update_failed)
+}
+
+/** The page of the phone where the notifications of this app are switched on. */
+internal fun openNoteSettings(context: Context) {
+    try {
+        context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
+    } catch (e: Exception) {
+        DebugLog.e("Update", "страница уведомлений не открылась: ${e.message}")
+    }
 }
 
 /** The page of the phone where this app is allowed to install. */

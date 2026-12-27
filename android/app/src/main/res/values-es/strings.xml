@@ -55,6 +55,9 @@
     <string name="update_sub" formatted="true">tienes la %1$s · %2$d MB</string>
     <string name="update_metered" formatted="true">Red móvil o con límite: se descargarán %1$d MB.</string>
     <string name="update_music">La música se detendrá durante la instalación.</string>
+    <string name="update_closes">La aplicación se cerrará y volverá en unos segundos. Si no se abre sola, llegará una notificación.</string>
+    <string name="update_closes_silent">La aplicación se cerrará unos segundos. Las notificaciones están desactivadas: si no se abre sola, ábrela con su icono.</string>
+    <string name="update_allow_notes">PERMITIR NOTIFICACIONES</string>
     <string name="update_get">ACTUALIZAR</string>
     <string name="update_go_on">CONTINUAR</string>
     <string name="update_later">MÁS TARDE</string>
@@ -65,9 +68,9 @@
     <string name="update_checking">Comprobando el archivo…</string>
     <string name="update_permission">El teléfono pide permiso para que la app instale actualizaciones: actívalo en los ajustes y vuelve.</string>
     <string name="update_settings">ABRIR AJUSTES</string>
-    <string name="update_ready">El archivo está descargado y comprobado. La app se cerrará un minuto.</string>
+    <string name="update_ready">El archivo está descargado y comprobado.</string>
     <string name="update_install">INSTALAR</string>
-    <string name="update_installing">Instalando… La app se cerrará; ábrela de nuevo desde la notificación.</string>
+    <string name="update_installing">Instalando… La aplicación se cerrará y volverá en unos segundos. Si no se abre sola, llegará una notificación.</string>
     <string name="update_bad_net" formatted="true">Se cortó la conexión, descargado el %1$d %%. Seguirá desde ahí.</string>
     <string name="update_bad_metered">Se perdió el Wi-Fi. ¿Seguir por la red móvil?</string>
     <string name="update_bad_server">El archivo no está ahora en la página de versiones. Inténtalo más tarde.</string>
@@ -89,6 +92,7 @@
     <string name="update_no_answer">La página de versiones no responde. Inténtalo más tarde.</string>
     <string name="update_off_debug">Desactivado en la versión de prueba.</string>
     <string name="update_channel">Actualizaciones de la app</string>
+    <string name="update_channel_done">La aplicación está actualizada</string>
     <string name="update_note_ready">La actualización está descargada</string>
     <string name="update_note_stopped">La actualización no se descargó</string>
     <string name="update_note_press">Toca para abrir la app</string>
