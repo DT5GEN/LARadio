@@ -1,0 +1,32 @@
+{
+  "en": [
+    "Update right from the app: no file to download in a browser",
+    "Settings open with your language in sight",
+    "Weather glass: the tilt sensor goes off together with the glass"
+  ],
+  "ru": [
+    "Обновление прямо из приложения: файл в браузере скачивать не нужно",
+    "В «Настройках» выбранный язык сразу виден",
+    "«Стекло по погоде»: датчик наклона выключается вместе со стеклом"
+  ],
+  "es": [
+    "Actualiza desde la propia app: sin descargar el archivo en el navegador",
+    "En «Ajustes» el idioma elegido se ve enseguida",
+    "Cristal del tiempo: el sensor de inclinación se apaga junto con el cristal"
+  ],
+  "pt": [
+    "Atualize pelo próprio app: sem baixar o arquivo no navegador",
+    "Em «Ajustes» o idioma escolhido aparece logo",
+    "Vidro do tempo: o sensor de inclinação desliga junto com o vidro"
+  ],
+  "uk": [
+    "Оновлення просто із застосунку: файл у браузері завантажувати не потрібно",
+    "У «Налаштуваннях» вибрану мову видно одразу",
+    "«Скло погоди»: датчик нахилу вимикається разом зі склом"
+  ],
+  "kk": [
+    "Қолданбаның өзінен жаңарту: файлды браузерден жүктеудің қажеті жоқ",
+    "«Баптауларда» таңдалған тіл бірден көрінеді",
+    "«Ауа райы әйнегі»: еңкею датчигі әйнекпен бірге өшеді"
+  ]
+}
