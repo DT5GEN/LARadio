@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -32,8 +33,10 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -41,6 +44,7 @@ import androidx.compose.ui.unit.sp
 import app.smradio.playback.rec.RecState
 import app.smradio.text.asString
 import app.smradio.ui.nav.Destination
+import kotlin.math.roundToInt
 
 @Composable
 internal fun LandscapeShell(
@@ -152,15 +156,15 @@ internal fun BigClock(
         Column(if (onPress == null) Modifier else Modifier.pressClock(onPress), horizontalAlignment = Alignment.CenterHorizontally) {
             ClockDigits(now, high, wide)
             Box(Modifier.padding(top = 4.dp).height(CLOCK_INFO_HEIGHT), contentAlignment = Alignment.Center) {
-                BatterySign(now, 16.dp, 8.dp, 17.sp)
+                BatterySign(now, BATTERY_HIGH, 8.dp, 17.sp)
             }
         }
     }
 }
 
 /**
- * On every page with "back" the time stays in sight: over the button, in what room is left there; on a low screen,
- * where that is too little to read, beside it. The buttons below never shrink for it.
+ * On every page with "back" the time and the battery stay in sight: over the button, in what room is left there; on a low
+ * screen, where that is too little to read, beside it. The buttons below never shrink for them.
  */
 @Composable
 private fun ClockWithBack(onBack: () -> Unit) {
@@ -177,7 +181,7 @@ private fun ClockWithBack(onBack: () -> Unit) {
         val isOver = over >= CLOCK_OVER_BACK_LEAST.roundToPx()
         val back = button.measure(if (isOver) loose else loose.copy(maxWidth = half))
         val high = minOf(back.height, if (isOver) over else room.maxHeight).toDp()
-        val digits = subcompose("clock") { Box(Modifier.pressClock(press)) { ClockDigits(now, high, (if (isOver) room.maxWidth else half).toDp()) } }.first().measure(loose)
+        val digits = subcompose("clock") { ClockRow(now, high, (if (isOver) room.maxWidth else half).toDp(), Modifier.pressClock(press)) }.first().measure(loose)
         layout(room.maxWidth, room.maxHeight) {
             back.place(0, room.maxHeight - back.height)
             if (isOver) digits.place((room.maxWidth - digits.width) / 2, (over - digits.height) / 2)
@@ -186,13 +190,77 @@ private fun ClockWithBack(onBack: () -> Unit) {
     }
 }
 
+/** What stands in one line with the time: the percent gives way first, then the battery. */
+internal enum class ClockRowFit {
+    TIME, BATTERY, PERCENT;
+
+    companion object {
+        /** [gap]: before the battery, [near]: before the percent */
+        fun of(wide: Dp, time: Dp, battery: Dp, percent: Dp, gap: Dp, near: Dp): ClockRowFit =
+            if (time + gap + battery + near + percent <= wide) PERCENT else if (time + gap + battery <= wide) BATTERY else TIME
+    }
+}
+
+/** The time, the battery and the percent in one line, no wider than [wide]; the battery is lower than the digits, as under [BigClock]. */
+@Composable
+internal fun ClockRow(now: ClockAndBattery, high: Dp, wide: Dp, modifier: Modifier = Modifier) {
+    val d = LocalDensity.current
+    val sign = minOf(BATTERY_HIGH, high * 0.55f)
+    val gap = high * 0.5f
+    val near = sign * 0.4f
+    // it goes with the digits, which do not grow with the letters of the system
+    val percent = with(d) { (sign * PERCENT_TO_SIGN).toSp() }
+    val measurer = rememberTextMeasurer()
+    val font = LocalTextStyle.current.merge(TextStyle(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = percent))
+    val fit = now.battery?.let { charge ->
+        val glyph = Glyph.battery(3)
+        // whole pixels for each dot, as in [Dots]
+        val battery = with(d) { ((sign.toPx() / glyph.size).roundToInt().coerceAtLeast(1) * glyph[0].length).toDp() }
+        val letters = with(d) { measurer.measure("$charge%", font, maxLines = 1, softWrap = false).size.width.toDp() }
+        ClockRowFit.of(wide, timeWide(high, wide), battery, letters, gap, near)
+    } ?: ClockRowFit.TIME
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        ClockDigits(now, high, wide)
+        if (fit != ClockRowFit.TIME) BatterySign(now, sign, near, percent.takeIf { fit == ClockRowFit.PERCENT }, Modifier.padding(start = gap))
+    }
+}
+
+/** The same line at the right of the top line of a screen on its side that has no panel with a clock ([ClockPlace.inHeader]). */
+@Composable
+internal fun HeaderClock(modifier: Modifier = Modifier) =
+    ClockRow(clockAndBattery(), HEADER_CLOCK_HEIGHT, HEADER_CLOCK_WIDTH, modifier.pressClock(LocalClockPlace.current.press))
+
+/** [end] of a top line with [HeaderClock] after it, where the screen needs it. */
+@Composable
+internal fun endWithClock(end: (@Composable () -> Unit)?): (@Composable () -> Unit)? {
+    if (!LocalClockPlace.current.inHeader) return end
+    return {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            end?.invoke()
+            HeaderClock()
+        }
+    }
+}
+
+/** The height of "88:88" in the font of the digits: 1 em in the segment one, 0.73 em in the monospace one; and its width. */
+private const val SEGMENTS_WIDE = 3.5f
+private const val MONO_WIDE = 3.05f
+private const val MONO_HIGH = 0.73f
+
+private fun timeEm(high: Dp, wide: Dp, segments: Boolean): Dp =
+    if (segments) minOf(high, wide / SEGMENTS_WIDE) else minOf(high / MONO_HIGH, wide / MONO_WIDE)
+
+@Composable
+private fun timeWide(high: Dp, wide: Dp): Dp {
+    val segments = LocalSegments.current != SegmentStyle.OFF
+    return timeEm(high, wide, segments) * if (segments) SEGMENTS_WIDE else MONO_WIDE
+}
+
 /** The time, [high] or lower when [wide] is too little for it. */
 @Composable
 private fun ClockDigits(now: ClockAndBattery, high: Dp, wide: Dp) {
     val segments = LocalSegments.current != SegmentStyle.OFF
-    // "88:88" takes 3.5 em in the segment font, whose digits are 1 em high, and 3.05 em in the monospace one (0.73 em)
-    val em = if (segments) minOf(high, wide / 3.5f) else minOf(high / 0.73f, wide / 3.05f)
-    val size = with(LocalDensity.current) { em.toSp() }
+    val size = with(LocalDensity.current) { timeEm(high, wide, segments).toSp() }
     Box(Modifier.height(high).testTag("landscape-clock"), contentAlignment = Alignment.Center) {
         SegmentNumber(now.time, size, big = true) {
             Text(
@@ -210,6 +278,11 @@ private val CLOCK_HEIGHT = 52.dp
 private val CLOCK_INFO_HEIGHT = 24.dp
 private val CLOCK_LEAST_HEIGHT = 20.dp
 private val CLOCK_OVER_BACK_LEAST = 20.dp
+/** the battery beside or under the time and its percent */
+private val BATTERY_HIGH = 16.dp
+private const val PERCENT_TO_SIGN = 17f / 16
+internal val HEADER_CLOCK_HEIGHT = 24.dp
+private val HEADER_CLOCK_WIDTH = 220.dp
 
 @Composable
 internal fun SideButton(label: String, onClick: () -> Unit, active: Boolean = false, danger: Boolean = false, open: Boolean = false) {

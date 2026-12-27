@@ -170,6 +170,7 @@ fun RecordingsScreen(
                 Text(chosen, color = TextMain, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
                 chosenActions()
                 FilterChip("✕", false, Muted) { selected = emptySet() }
+                endWithClock(null)?.invoke()
             }
             // the keyboard leaves little room in landscape: it all goes to what is found
             searching -> Unit
@@ -186,7 +187,10 @@ fun RecordingsScreen(
                     Text("${shown.size}", color = Muted, fontFamily = FontFamily.Monospace, fontSize = 14.sp, modifier = Modifier.padding(bottom = 4.dp))
                 }
                 // when the title leaves too little room the buttons go whole to the next line instead of being squeezed
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { listActions() }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    listActions()
+                    endWithClock(null)?.let { clock -> Box(Modifier.padding(start = 10.dp, top = 8.dp)) { clock() } }
+                }
             }
         }
 

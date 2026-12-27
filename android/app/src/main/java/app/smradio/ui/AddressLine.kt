@@ -118,6 +118,7 @@ internal object PathFit {
 @Composable
 internal fun AddressLine(path: ScreenPath, title: String, color: Color, modifier: Modifier = Modifier, within: Crumb.Screen? = null, end: (@Composable () -> Unit)? = null) {
     val crumbs = path.crumbs + listOfNotNull(within)
+    val atEnd = endWithClock(end)
     val measurer = rememberTextMeasurer()
     val font = LocalTextStyle.current
     val small = font.merge(CRUMB)
@@ -134,8 +135,8 @@ internal fun AddressLine(path: ScreenPath, title: String, color: Color, modifier
             mark + 2 * CRUMB_PAD.roundToPx() + (if (c.region.id == "la") LA_FLAG.roundToPx() else wide(c.region.flag, small)) + FLAG_GAP.roundToPx() + wide(countryName(c, short), small)
         val home = subcompose("home") { HomePart(path.onHome) }.map { it.measure(free) }
         val startW = SIDE.roundToPx() + home.maxOf { it.width }
-        val right = if (end == null) emptyList() else {
-            subcompose("end") { Box(Modifier.heightIn(min = LINE).padding(start = MARK_PAD, end = SIDE_END), contentAlignment = Alignment.Center) { end() } }.map { it.measure(free) }
+        val right = if (atEnd == null) emptyList() else {
+            subcompose("end") { Box(Modifier.heightIn(min = LINE).padding(start = MARK_PAD, end = SIDE_END), contentAlignment = Alignment.Center) { atEnd() } }.map { it.measure(free) }
         }
         val last = crumbs.lastOrNull()
         val fit = PathFit.fit(

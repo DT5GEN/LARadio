@@ -176,10 +176,12 @@ internal fun GlobeScreen(
         ) {
             // the favourites hide from the keyboard and on a very low screen
             val fav = !typing && maxHeight >= MINE_NEEDS
-            val fit = GlobeFit.of(maxHeight.value - if (fav) MINE.value else 0f, typing, landscape)
+            // on its side there is no line of the clock over the screen: it stands over the favourites
+            val clock = landscape && maxHeight >= CLOCK_NEEDS
+            val fit = GlobeFit.of(maxHeight.value - (if (fav) MINE.value else 0f) - if (clock) CLOCK.value else 0f, typing, landscape)
             val rows = Modifier.heightIn(max = (GlobeFit.ROW * fit.rows).dp)
             val gap = Arrangement.spacedBy(10.dp)
-            if (landscape) OnItsSide(fit, { Column(verticalArrangement = gap) { if (fav) favourites(); search() } }, buttons, { list(rows) }, globe = { globe(Modifier.fillMaxSize()) })
+            if (landscape) OnItsSide(fit, { Column(verticalArrangement = gap) { if (clock) HeaderClock(Modifier.align(Alignment.CenterHorizontally)); if (fav) favourites(); search() } }, buttons, { list(rows) }, globe = { globe(Modifier.fillMaxSize()) })
             else Column(Modifier.fillMaxSize(), gap) {
                 if (fav) favourites()
                 if (fit.globe) globe(Modifier.weight(1f).fillMaxWidth()) else Spacer(Modifier.weight(0.001f))
@@ -405,6 +407,9 @@ private fun ToolsDialog(ids: List<String>, work: CountryWork, tools: StationTool
 private val STAR = 56.dp
 /** the row of the favourites with the gap under it */
 private val MINE = 54.dp
+/** the clock with the gap under it, and the least height with room for it, the search and the buttons */
+private val CLOCK = HEADER_CLOCK_HEIGHT + 10.dp
+private val CLOCK_NEEDS = 150.dp
 /** a lower screen shows them no more: the globe, the drum and the buttons need it */
 private val MINE_NEEDS = 300.dp
 

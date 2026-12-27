@@ -186,7 +186,8 @@ internal fun AppRoot(
 
     val deleteRecording: (Recording) -> Unit = { vm.leaveIfPlaying(it); recordingsVm.delete(it) }
 
-    if (nav.inCar && nav.top == Destination.Forecast) {
+    val frame = frameOf(nav)
+    if (frame == Frame.BARE && nav.top == Destination.Forecast) {
         ForecastScreen(weather, onBack = back)
         return
     }
@@ -204,7 +205,7 @@ internal fun AppRoot(
         NowPlaying.position(playingRec, vm.recPlay.value, vm::radioSong, placed = playingRec != null && playingRec.id in m.listen.offsets.value)
     }
     val songPlaying: () -> Boolean = { NowPlaying.playing(playingRec, vm.recPlay.value, vm.ui.value) }
-    if (nav.inCar) {
+    if (frame == Frame.CAR) {
         CarScreen(
             lyrics = carLyrics(m, playingRec, songPosition, songPlaying),
             catalog = region.catalog, favorites = favorites, ui = ui,

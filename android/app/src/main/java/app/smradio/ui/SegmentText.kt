@@ -30,6 +30,9 @@ val LocalSegments = compositionLocalOf { SegmentStyle.OFF }
 /** DSEG7 Classic Bold by keshikan (SIL Open Font License 1.1, assets/licenses/DSEG-LICENSE.txt) */
 internal val Dseg7 = FontFamily(Font(R.font.dseg7_classic_bold))
 
+/** The green light under the digits: a part of the digits, the same whatever the effect of the screen is. */
+private fun lightUnder() = phosphor()
+
 /**
  * [text] on the segment display — the unlit "8"s faintly behind, the lit segments glowing — when the style is on
  * and the text is a number; otherwise [fallback] (the usual text).
@@ -51,9 +54,9 @@ fun SegmentNumber(
     val color = Color(style.argb)
     val light = SegmentStyle.light(big)
     Box(modifier) {
-        // Meant so, not to be "put right": the unlit text has the line height and the green glow of the theme, the lit one
+        // Meant so, not to be "put right": the unlit text has the line height of the theme and the green light, the lit one
         // has not. That is why it stands lower, and the digits look lit from below in green.
-        Text(SegmentStyle.ghost(text), color = color.copy(alpha = light.ghost), fontFamily = Dseg7, fontSize = size, maxLines = 1)
+        Text(SegmentStyle.ghost(text), color = color.copy(alpha = light.ghost), fontFamily = Dseg7, fontSize = size, maxLines = 1, style = LocalTextStyle.current.copy(shadow = lightUnder()))
         Text(
             SegmentStyle.digits(text), color = color, fontFamily = Dseg7, fontSize = size, maxLines = 1,
             style = TextStyle(shadow = Shadow(color.copy(alpha = light.glow), Offset.Zero, 10f)),
@@ -63,7 +66,7 @@ fun SegmentNumber(
 
 /**
  * The look of [SegmentNumber] where the place of the digits is exact: the top line, the drums, the alarm. The lit digits
- * (one em high) fill the box from top to bottom; the unlit ones, with the green glow of the theme, hang under them by
+ * (one em high) fill the box from top to bottom; the unlit ones, with the green light, hang under them by
  * [under] of their height, out of the box.
  */
 @Composable
@@ -73,7 +76,7 @@ internal fun Segments(text: String, size: TextUnit, color: Color, light: Segment
         lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),
     )
     if (light.ghost > 0) Text(
-        SegmentStyle.ghost(text), style = LocalTextStyle.current.merge(exact).copy(color = color.copy(alpha = light.ghost)), maxLines = 1, softWrap = false,
+        SegmentStyle.ghost(text), style = LocalTextStyle.current.merge(exact).copy(color = color.copy(alpha = light.ghost), shadow = lightUnder()), maxLines = 1, softWrap = false,
         modifier = Modifier.matchParentSize().wrapContentSize(Alignment.TopStart, unbounded = true).offset { IntOffset(0, (size.toPx() * under).roundToInt()) }.clearAndSetSemantics {},
     )
     val glow = if (light.glow > 0) Shadow(color.copy(alpha = light.glow), Offset.Zero, 10f) else null
