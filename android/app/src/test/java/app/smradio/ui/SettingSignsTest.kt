@@ -45,6 +45,7 @@ class SettingSignsTest {
             settings = Settings(crt = 3), sleepEnd = null, onQuality = {}, onBuffer = {}, onSleep = {}, onCrt = {}, onRecMode = {}, scan = ScanState(),
             onHealthScan = {}, onHideDead = {}, onScanNow = {}, onStopScan = {}, onDebug = {}, onOpenLog = {}, onShareLog = {}, onCountries = {},
             onAdmin = {}, onBack = {}, otherAudio = OtherAudio.Mode.PAUSE, looks = { LookSettings(InterfaceLook()) },
+            copy = { CopySettings(CopyButtons({}, {}, null)) },
             updates = { UpdateSettings(true, null as LookAnswer?, {}, {}) },
         )
     }
@@ -57,7 +58,7 @@ class SettingSignsTest {
         assertEquals(
             listOf(
                 "LANGUAGE", "PALETTE", "DIAL", "HEART", "DIGITS", "TV", "PHOTO", "CLOUD", "NOTE", "BOOMBOX", "GLOBE",
-                "BARS", "BUFFER", "SPEAKER", "REC", "MOON", "BELL", "GLOBE", "LENS", "STAR", "CONSOLE", "DISK",
+                "BARS", "BUFFER", "SPEAKER", "REC", "MOON", "BELL", "GLOBE", "LENS", "STAR", "CONSOLE", "FOLDER", "DISK",
             ),
             signs(),
         )
