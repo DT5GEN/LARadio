@@ -121,6 +121,24 @@
     <string name="crash_text">Send the report to the developer (Telegram, email): it has the cause and the latest events.</string>
     <string name="send_report">SEND REPORT</string>
     <string name="close">CLOSE</string>
+    <string name="station_hold">Share or add to favorites</string>
+    <string name="share_station">SHARE STATION</string>
+    <string name="share_own_station">You added this station yourself: a link would not find it on another phone.</string>
+    <string name="favorite_add">♥ ADD TO FAVORITES</string>
+    <string name="favorite_remove">REMOVE FROM FAVORITES</string>
+    <string name="shared_title">A station was shared with you</string>
+    <string name="shared_play">PLAY</string>
+    <string name="shared_later">NOT NOW</string>
+    <string name="shared_retry">TRY AGAIN</string>
+    <string name="shared_plays_now" formatted="true">Now playing: %1$s</string>
+    <string name="shared_plays_already">It is already playing.</string>
+    <string name="shared_rec_song">The song being recorded will be finished in the background and saved.</string>
+    <string name="shared_rec_air">The recording of the broadcast will go on in the background for up to 5 minutes, then stop and be saved.</string>
+    <string name="shared_rec_saved">The recording will stop and be saved.</string>
+    <string name="shared_searching">Looking for the station…</string>
+    <string name="shared_missing">This station was not found: it may have closed or changed.</string>
+    <string name="shared_no_network">No connection: the station could not be looked up.</string>
+    <string name="shared_bad_link">The link is damaged: ask for it to be sent again.</string>
     <string name="rec_button">● REC</string>
     <string name="rec_stop">■ STOP</string>
     <string name="rec_now">● NOW</string>

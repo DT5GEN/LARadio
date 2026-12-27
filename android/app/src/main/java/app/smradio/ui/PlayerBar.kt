@@ -135,7 +135,7 @@ internal fun MiniPlayer(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     MarqueeText(
                         ui.stationName ?: "", color = TextMain, fontWeight = FontWeight.Bold, fontSize = 16.sp,
-                        modifier = Modifier.weight(1f, fill = false), sequence = lines, slot = 0,
+                        modifier = Modifier.weight(1f, fill = false).holdStation(ui.stationId.takeIf { !ui.fromRecording }), sequence = lines, slot = 0,
                     )
                     LiveTag(ui)
                 }

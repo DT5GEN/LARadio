@@ -614,6 +614,10 @@ class TrackRecorder(
 
     private fun clockNow(): String = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
 
+    override fun switched(): RecPress.Switched? = synchronized(lock) {
+        active?.let { RecPress.switched(it.kind, background != null, SystemClock.elapsedRealtime() - it.startedAt, ownConnection = streamUrl != null && !hlsMode) }
+    }
+
     /**
      * The listener switched away while recording (another station or a saved recording). The song is finished on a
      * connection of its own, so it does not end in the middle; at most one such recording runs at a time.

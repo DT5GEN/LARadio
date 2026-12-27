@@ -32,6 +32,9 @@ class CatalogRepository(private val context: Context, private val http: OkHttpCl
     /** stations added by hand or imported from m3u / pls / xspf / json files */
     private val userStore = UserStationStore(context)
     @Volatile private var user: List<Station> = userStore.load()
+    /** stations that came by a link and are in no list of ours (D-228) */
+    private val sharedStore = UserStationStore(context, "shared-stations.json")
+    @Volatile private var shared: List<Station> = sharedStore.load()
     val checker = StreamChecker(http)
 
     // availability checks (HealthScanner): stations that failed the last checks can be hidden from the lists
@@ -92,7 +95,7 @@ class CatalogRepository(private val context: Context, private val http: OkHttpCl
         val b = base
         val s = synced
         val u = user
-        if (s.isEmpty() && u.isEmpty()) return b
+        if (s.isEmpty() && u.isEmpty() && shared.isEmpty()) return b
         val seen = HashSet<String>()
         b.stations.forEach { st -> st.streams.forEach { seen.add(urlKey(it.url)) } }
         val extra = ArrayList<Station>()
@@ -108,7 +111,10 @@ class CatalogRepository(private val context: Context, private val http: OkHttpCl
             seen.addAll(keys)
             extra += st
         }
-        val regions = b.regions + (s.keys + u.map { it.region }).distinct().filter { id -> b.regions.none { it.id == id } }.mapNotNull { regionOf(it) }
+        // the last: once the list of the country has such a station, that one counts
+        val ids = (b.stations + extra).mapTo(HashSet()) { it.id }
+        for (st in shared) if (ids.add(st.id)) extra += st
+        val regions = b.regions + (s.keys + (u + shared).map { it.region }).distinct().filter { id -> b.regions.none { it.id == id } }.mapNotNull { regionOf(it) }
         val genres = b.genres + DEFAULT_GENRES.filter { g -> b.genres.none { it.id == g.id } && extra.any { g.id in it.genres } }
         return b.copy(regions = regions, genres = genres, stations = b.stations + extra)
     }
@@ -137,6 +143,17 @@ class CatalogRepository(private val context: Context, private val http: OkHttpCl
         fresh.size
     }
 
+    /** A station found by a link stays: it can be played and be a favourite like the others. */
+    suspend fun keepShared(station: Station): Unit = withContext(Dispatchers.IO) {
+        if (full.stations.any { it.id == station.id }) return@withContext
+        shared = shared.filter { it.id != station.id } + station
+        sharedStore.save(shared)
+        rebuild()
+    }
+
+    /** The station of Radio Browser with this name whose number begins with [uuidStart]; null: there is none. Throws without the network. */
+    suspend fun search(country: String, name: String, uuidStart: String): Station? = countrySync.search(country, name, uuidStart, genreIds())
+
     /** Imports a file's text: Radio Browser JSON, m3u, pls or xspf. Returns the number of new stations. */
     suspend fun importText(code: String, text: String): Int {
         val t = text.trimStart('\uFEFF', ' ', '\n', '\r', '\t')
@@ -162,22 +179,27 @@ class CatalogRepository(private val context: Context, private val http: OkHttpCl
         return if (cached != null && cached.generatedAt > bundled.generatedAt) cached else bundled
     }
 
-    override suspend fun refresh(): Unit = withContext(Dispatchers.IO) {
+    override suspend fun refresh() { update() }
+
+    /** False: no new catalog came. */
+    suspend fun update(): Boolean = withContext(Dispatchers.IO) {
         try {
             val request = Request.Builder().url(CATALOG_URL).header("User-Agent", "SantaMonicaRadio/0.1").build()
             http.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) {
                     Log.w(TAG, "catalog refresh: HTTP ${response.code}")
-                    return@withContext
+                    return@withContext false
                 }
-                val text = response.body?.string() ?: return@withContext
-                val parsed = parse(text) ?: return@withContext
+                val text = response.body?.string() ?: return@withContext false
+                val parsed = parse(text) ?: return@withContext false
                 cacheFile.writeText(text)
                 base = parsed
                 rebuild()
             }
+            true
         } catch (e: Exception) {
             Log.w(TAG, "catalog refresh failed: ${e.message}")
+            false
         }
     }
 

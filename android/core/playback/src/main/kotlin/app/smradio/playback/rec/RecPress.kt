@@ -83,6 +83,16 @@ object RecPress {
         return if (kind == Kind.AIR) minOf(left, AIR_AFTER_SWITCH_MS) else left
     }
 
+    /** What becomes of the recording when the listener switches to another station. */
+    enum class Switched { SAVED_NOW, AIR_GOES_ON, SONG_GOES_ON }
+
+    /** [ownConnection]: the stream can be read a second time (not HLS). */
+    fun switched(kind: Kind, backgroundBusy: Boolean, elapsedMs: Long, ownConnection: Boolean): Switched = when {
+        !ownConnection || afterSwitch(kind, backgroundBusy, elapsedMs) == null -> Switched.SAVED_NOW
+        kind == Kind.AIR -> Switched.AIR_GOES_ON
+        else -> Switched.SONG_GOES_ON
+    }
+
     /** Does a title on the background connection end the recording? Its [first] title is the song still playing. */
     fun backgroundStops(kind: Kind, music: Boolean, first: Boolean, sameTitle: Boolean): Boolean {
         if (first && sameTitle) return false

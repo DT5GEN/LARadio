@@ -121,6 +121,24 @@
     <string name="crash_text">Envie o relatório ao autor (Telegram, e-mail): tem a causa e os últimos acontecimentos.</string>
     <string name="send_report">ENVIAR RELATÓRIO</string>
     <string name="close">FECHAR</string>
+    <string name="station_hold">Compartilhar ou adicionar aos favoritos</string>
+    <string name="share_station">COMPARTILHAR ESTAÇÃO</string>
+    <string name="share_own_station">Você adicionou esta estação: um link não a encontraria em outro telefone.</string>
+    <string name="favorite_add">♥ AOS FAVORITOS</string>
+    <string name="favorite_remove">REMOVER DOS FAVORITOS</string>
+    <string name="shared_title">Compartilharam uma estação com você</string>
+    <string name="shared_play">OUVIR</string>
+    <string name="shared_later">AGORA NÃO</string>
+    <string name="shared_retry">TENTAR DE NOVO</string>
+    <string name="shared_plays_now" formatted="true">Agora toca %1$s</string>
+    <string name="shared_plays_already">Já está tocando.</string>
+    <string name="shared_rec_song">A música que está sendo gravada será concluída em segundo plano e salva.</string>
+    <string name="shared_rec_air">A gravação da transmissão continuará em segundo plano por até 5 minutos, depois vai parar e será salva.</string>
+    <string name="shared_rec_saved">A gravação vai parar e será salva.</string>
+    <string name="shared_searching">Procurando a estação…</string>
+    <string name="shared_missing">Esta estação não foi encontrada: pode ter fechado ou mudado.</string>
+    <string name="shared_no_network">Sem conexão: não foi possível procurar a estação.</string>
+    <string name="shared_bad_link">O link está danificado: peça que o enviem de novo.</string>
     <string name="rec_button">● REC</string>
     <string name="rec_stop">■ PARAR</string>
     <string name="rec_now">● JÁ</string>

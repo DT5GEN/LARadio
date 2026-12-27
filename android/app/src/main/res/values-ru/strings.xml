@@ -121,6 +121,24 @@
     <string name="crash_text">Отправьте отчёт разработчику (Telegram, почта): в нём причина и последние события.</string>
     <string name="send_report">ОТПРАВИТЬ ОТЧЁТ</string>
     <string name="close">ЗАКРЫТЬ</string>
+    <string name="station_hold">Поделиться или добавить в избранное</string>
+    <string name="share_station">ПОДЕЛИТЬСЯ СТАНЦИЕЙ</string>
+    <string name="share_own_station">Эту станцию вы добавили сами: на другом телефоне ссылка её не найдёт.</string>
+    <string name="favorite_add">♥ В ИЗБРАННОЕ</string>
+    <string name="favorite_remove">УБРАТЬ ИЗ ИЗБРАННОГО</string>
+    <string name="shared_title">С вами поделились станцией</string>
+    <string name="shared_play">ВКЛЮЧИТЬ</string>
+    <string name="shared_later">НЕ СЕЙЧАС</string>
+    <string name="shared_retry">ПОВТОРИТЬ</string>
+    <string name="shared_plays_now" formatted="true">Сейчас играет %1$s</string>
+    <string name="shared_plays_already">Она уже играет.</string>
+    <string name="shared_rec_song">Песня, которую вы записываете, допишется в фоне и сохранится.</string>
+    <string name="shared_rec_air">Запись эфира продлится в фоне ещё не больше 5 минут, потом остановится и сохранится.</string>
+    <string name="shared_rec_saved">Запись остановится и сохранится.</string>
+    <string name="shared_searching">Ищу станцию…</string>
+    <string name="shared_missing">Такая станция не нашлась: возможно, она закрылась или изменилась.</string>
+    <string name="shared_no_network">Нет связи: найти станцию не получилось.</string>
+    <string name="shared_bad_link">Ссылка испорчена: попросите прислать её ещё раз.</string>
     <string name="rec_button">● REC</string>
     <string name="rec_stop">■ СТОП</string>
     <string name="rec_now">● СЕЙЧАС</string>

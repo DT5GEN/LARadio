@@ -121,6 +121,24 @@
     <string name="crash_text">Есепті әзірлеушіге жіберіңіз (Telegram, пошта): онда себебі мен соңғы оқиғалар бар.</string>
     <string name="send_report">ЕСЕПТІ ЖІБЕРУ</string>
     <string name="close">ЖАБУ</string>
+    <string name="station_hold">Бөлісу немесе таңдаулыға қосу</string>
+    <string name="share_station">СТАНЦИЯМЕН БӨЛІСУ</string>
+    <string name="share_own_station">Бұл станцияны өзіңіз қостыңыз: басқа телефонда сілтеме оны таппайды.</string>
+    <string name="favorite_add">♥ ТАҢДАУЛЫҒА</string>
+    <string name="favorite_remove">ТАҢДАУЛЫДАН АЛУ</string>
+    <string name="shared_title">Сізбен станциямен бөлісті</string>
+    <string name="shared_play">ҚОСУ</string>
+    <string name="shared_later">ҚАЗІР ЕМЕС</string>
+    <string name="shared_retry">ҚАЙТАЛАУ</string>
+    <string name="shared_plays_now" formatted="true">Қазір ойнап тұр: %1$s</string>
+    <string name="shared_plays_already">Ол қазірдің өзінде ойнап тұр.</string>
+    <string name="shared_rec_song">Жазылып жатқан ән фонда аяғына дейін жазылып, сақталады.</string>
+    <string name="shared_rec_air">Эфир жазбасы фонда тағы 5 минуттан аспай жалғасады, содан кейін тоқтап, сақталады.</string>
+    <string name="shared_rec_saved">Жазба тоқтап, сақталады.</string>
+    <string name="shared_searching">Станция ізделуде…</string>
+    <string name="shared_missing">Мұндай станция табылмады: ол жабылған немесе өзгерген болуы мүмкін.</string>
+    <string name="shared_no_network">Байланыс жоқ: станцияны іздеу мүмкін болмады.</string>
+    <string name="shared_bad_link">Сілтеме бүлінген: қайта жіберуін сұраңыз.</string>
     <string name="rec_button">● REC</string>
     <string name="rec_stop">■ СТОП</string>
     <string name="rec_now">● ҚАЗІР</string>

@@ -109,7 +109,7 @@ internal fun LandscapeShell(
                     val lines = rememberMarqueeSequence(2)
                     NameAndSong(
                         Modifier.weight(1f),
-                        name = { MarqueeText(ui.stationName ?: "", color = TextMain, fontWeight = FontWeight.Bold, fontSize = 14.sp, sequence = lines, slot = 0) },
+                        name = { MarqueeText(ui.stationName ?: "", modifier = Modifier.holdStation(ui.stationId.takeIf { !ui.fromRecording }), color = TextMain, fontWeight = FontWeight.Bold, fontSize = 14.sp, sequence = lines, slot = 0) },
                         tags = {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 LiveTag(ui)

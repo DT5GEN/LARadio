@@ -1,5 +1,6 @@
 package app.smradio.ui
 
+import app.smradio.playback.rec.RecPress
 import app.smradio.text.SearchWords
 import android.content.Context
 import androidx.core.content.edit
@@ -174,9 +175,20 @@ class PlayerViewModel(
             if (query.isBlank() && !_ui.value.isPlaying) togglePlay()
             return
         }
-        val genre = station.genres.firstOrNull()
-        play(station, all.filter { it.playable && (genre == null || genre in it.genres) && it.region == station.region })
+        playInGenre(station)
     }
+
+    /** Among the stations of its genre in its country, so ⏮ ⏭ have where to go. */
+    fun playInGenre(station: Station) {
+        val genre = station.genres.firstOrNull()
+        play(station, stations.full.stations.filter { it.playable && (genre == null || genre in it.genres) && it.region == station.region })
+    }
+
+    /** hidden ones too */
+    fun station(id: String?): Station? = stations.full.stations.find { it.id == id }
+
+    /** What a switch to another station would do to the recording that runs now. */
+    fun recWhenSwitched(): RecPress.Switched? = recorder.switched()
 
     fun togglePlay() {
         val a = actions ?: return

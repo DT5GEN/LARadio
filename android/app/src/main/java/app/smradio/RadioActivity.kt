@@ -64,6 +64,7 @@ class RadioActivity : ComponentActivity() {
     private val weatherViewModel: WeatherViewModel by viewModels { WeatherViewModel.factory((application as App).container, application) }
     private val alarmViewModel: AlarmViewModel by viewModels { AlarmViewModel.factory(application as App) }
     private val navViewModel: app.smradio.ui.nav.NavViewModel by viewModels()
+    private val sharedStationViewModel: app.smradio.ui.SharedStationViewModel by viewModels { app.smradio.ui.SharedStationViewModel.factory((application as App).container) }
     private val headerSkinViewModel: app.smradio.ui.HeaderSkinViewModel by viewModels { app.smradio.ui.HeaderSkinViewModel.factory((application as App).container) }
 
     /** keeps the screen on while playing on the charger or in landscape, brighter on the charger (D-125) */
@@ -202,6 +203,7 @@ class RadioActivity : ComponentActivity() {
                                 app.smradio.ui.PhotoVideo(video, (application as App).container.header.videoPlayers, onPlaying)
                             }
                         }
+                        SharedStation()
                         // the weather glass lies over every screen, the settings and the weather test included
                         val weather by weatherViewModel.state.collectAsState()
                         WeatherGlass(weather, weatherViewModel::stopWiping, breathMic, behind, weatherViewModel.glass)
@@ -211,6 +213,7 @@ class RadioActivity : ComponentActivity() {
         }
         applySystemBars()
         handleVoiceSearch(intent)
+        handleLink(intent, restored = savedInstanceState != null)
         screenKeeper.start()
     }
 
@@ -222,6 +225,33 @@ class RadioActivity : ComponentActivity() {
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
         handleVoiceSearch(intent)
+        handleLink(intent, restored = false)
+    }
+
+    /** A link of a shared station (D-228). */
+    private fun handleLink(intent: android.content.Intent?, restored: Boolean) {
+        app.smradio.ui.SharedStationViewModel.addressOf(intent, restored)?.let(sharedStationViewModel::open)
+    }
+
+    /** The window of a shared station, over any screen, the car included; it waits while the alarm rings. */
+    @androidx.compose.runtime.Composable
+    private fun SharedStation() {
+        val shared by sharedStationViewModel.state.collectAsState()
+        val ring by AlarmRing.now.collectAsState()
+        val ui = shared?.takeIf { ring == null } ?: return
+        val playing by viewModel.ui.collectAsState()
+        val rec by viewModel.rec.collectAsState()
+        val favorites by viewModel.favorites.collectAsState(emptySet())
+        val tabs by viewModel.selectedRegions.collectAsState(emptyList())
+        val sounds = playing.isPlaying || playing.buffering
+        app.smradio.ui.SharedStationWindow(
+            ui,
+            now = app.smradio.ui.SoundsNow(playing.stationName.takeIf { sounds }, playing.stationId.takeIf { sounds }, remember(rec) { viewModel.recWhenSwitched() }),
+            favorite = ui.station?.id in favorites, mine = ui.station?.region in tabs,
+            onPlay = { sharedStationViewModel.take { DebugLog.i("Share", "включить ${it.id}"); viewModel.playInGenre(it); sharedStationViewModel.close() } },
+            onFavorite = { sharedStationViewModel.take { viewModel.toggleFavorite(it.id) } },
+            onRetry = sharedStationViewModel::retry, onClose = sharedStationViewModel::close,
+        )
     }
 
     /** "Play Power 106" from the voice assistant (MEDIA_PLAY_FROM_SEARCH). */

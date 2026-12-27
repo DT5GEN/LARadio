@@ -1,5 +1,6 @@
 package app.smradio.ui
 
+import androidx.compose.runtime.setValue
 import app.smradio.text.Language
 import android.content.Intent
 import android.content.res.Configuration
@@ -135,6 +136,15 @@ internal fun AppRoot(
     val lyricsSynced = lyricsState.lyrics?.lines?.isNotEmpty() == true
     // the previous run crashed: offer to send the report
     CrashDialog()
+    // a station held long: share it, make it a favourite
+    var heldStation by rememberTurnSaved<String?>("station.held") { null }
+    vm.station(heldStation)?.let { station ->
+        val shareFrom = LocalContext.current
+        StationWindow(
+            station, station.id in favorites, onShare = { heldStation = null; shareStation(shareFrom, station) },
+            onFavorite = { vm.toggleFavorite(station.id) }, onClose = { heldStation = null },
+        )
+    }
     val settings by settingsVm.settings.collectAsState()
     val context = LocalContext.current
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
@@ -282,6 +292,7 @@ internal fun AppRoot(
         if (Destination.Lyrics !in nav.entries) lyricsVm.load(songNow())
         navVm.toggle(Destination.Lyrics)
     })
+    CompositionLocalProvider(LocalStationHold provides { id -> DebugLog.i("UI", "удержание станции $id"); heldStation = id }) {
     if (landscape) {
         LandscapeFrame(
             m = m, ui = shownUi, controls = controls, canBack = nav.canGoBack, lyrics = lyricsButton, onCar = openCar,
@@ -292,5 +303,6 @@ internal fun AppRoot(
             m = m, ui = shownUi, controls = controls, recPlay = recPlay, debug = settings.debug, lyrics = lyricsButton,
             onOfficial = { openOfficial(ui.stationId) }, corner = weatherOf(WeatherSize.SMALL), panel = !typingSearch, content = body,
         )
+    }
     }
 }

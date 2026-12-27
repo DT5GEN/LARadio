@@ -49,6 +49,23 @@
                 <action android:name="android.media.action.MEDIA_PLAY_FROM_SEARCH" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
+            <!-- a shared station (D-228): the button of the page, and the address of the page where the listener lets the
+                 app open it. Not verified: that needs a file at the root of the site, which is not ours -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="smradio" android:host="station" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:host="dt5gen.github.io" />
+                <data android:path="/LARadio/s" />
+                <data android:pathPrefix="/LARadio/s/" />
+            </intent-filter>
         </activity>
 
         <!-- the ring of the alarm, also on a phone that has not been unlocked since its start -->
