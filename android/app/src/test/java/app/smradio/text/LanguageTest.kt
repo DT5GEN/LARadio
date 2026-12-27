@@ -78,7 +78,7 @@ class LanguageTest {
         assertEquals(Language.EN, choice.chosen)
     }
 
-    @Config(sdk = [31]) @Test fun `an older phone is told by the app itself`() {
+    @Config(sdk = [32]) @Test fun `an older phone is told by the app itself`() {
         choice.start(unlocked = true)
         choice.choose(Language.EN)
         assertEquals("Settings", app.getString(R.string.settings_title))
