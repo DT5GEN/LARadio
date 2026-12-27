@@ -84,7 +84,7 @@
 santa-monica-radio-pwa/
 ├── AGENTS.md, README.md
 ├── docs/            CONCEPT.md, PROGRESS.md, RELEASE.md, REVIEW.md, screenshots/
-├── android/         Gradle-проект: app, core/{playback,lyrics,ai,weather,io,skins}, xray
+├── android/         Gradle-проект: app, core/{playback,lyrics,ai,weather,io,skins,update}, xray
 ├── catalog/         сборка и проверка каталога станций (Node.js + TypeScript), dist/stations.json
 ├── design/          tokens.json — цвета, полосы EQ, параметры визуализатора
 ├── legacy/          старые прототипы PWA — только для справки
@@ -95,7 +95,7 @@ santa-monica-radio-pwa/
 
 | Что | Команда |
 |-----|---------|
-| Тесты Android | `cd android && ./gradlew testDebugUnitTest :core:weather:test :core:lyrics:test :core:ai:test :core:playback:test :core:io:test :core:skins:test` (в PowerShell: `cd E:\santa-monica-radio-pwa\android`, затем `.\gradlew.bat …`) |
+| Тесты Android | `cd android && ./gradlew testDebugUnitTest :core:weather:test :core:lyrics:test :core:ai:test :core:playback:test :core:io:test :core:skins:test :core:update:test` (в PowerShell: `cd E:\santa-monica-radio-pwa\android`, затем `.\gradlew.bat …`) |
 | Lint | `cd android && ./gradlew lintDebug` |
 | Покрытие | `cd android && ./gradlew koverHtmlReportCoverage` → `build/reports/kover/htmlCoverage/index.html`; `koverLogCoverage` — цифры в консоли; `koverVerifyCoverage` — проверка порогов |
 | Debug-APK | `cd android && ./gradlew assembleDebug` или Run в Android Studio |
