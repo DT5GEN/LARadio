@@ -6,7 +6,7 @@ const LINE_MOST = 120;
 export interface Asset { name: string; size: number; digest?: string | null; browser_download_url: string }
 export interface Release { tag_name: string; draft: boolean; published_at: string | null; assets: Asset[] }
 
-/** `/releases/latest` leaves the prereleases out, and all our 0.x are prereleases. */
+/** The last release that is not a trial: a tag like v0.9.0-beta is not offered. The mark of GitHub is not asked: up to v0.7.0 all had it. */
 export const latest = (list: any[]): Release | undefined =>
   list.filter(r => !r.draft && r.published_at && /^v\d+(\.\d+)+$/.test(r.tag_name)).sort((a, b) => b.published_at.localeCompare(a.published_at))[0];
 

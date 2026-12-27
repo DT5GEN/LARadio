@@ -11,6 +11,11 @@ const release = (over: object = {}) => ({
 });
 const sums = `${sum("a")}  SantaMonicaRadio-0.8.0-900-old-phones.apk\n${sum("b")} *SantaMonicaRadio-0.8.0-900.apk\n`;
 
+test("a trial with a hyphen in its tag is not offered, the mark of GitHub does not matter", () => {
+  const list = [release({ tag_name: "v0.9.0-beta", published_at: "2027-01-01T00:00:00Z" }), release({ prerelease: false }), release({ tag_name: "v0.7.0", published_at: "2026-12-28T10:00:00Z" })];
+  assert.equal(latest(list)?.tag_name, "v0.8.0");
+});
+
 test("the last release that is no draft, betas count", () => {
   const list = [release({ tag_name: "v0.9.0", draft: true, published_at: null }), release({ tag_name: "v0.7.0", published_at: "2026-12-28T10:00:00Z" }), release(), release({ tag_name: "other", published_at: "2027-01-01T00:00:00Z" })];
   assert.equal(latest(list)?.tag_name, "v0.8.0");
