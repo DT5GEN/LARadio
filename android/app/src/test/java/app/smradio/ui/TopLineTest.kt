@@ -44,6 +44,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import java.util.Calendar
 import kotlin.math.abs
 
 /**
@@ -62,6 +63,8 @@ class TopLineTest {
     private var brand by mutableStateOf(true)
     private var home by mutableStateOf(false)
     private var level = 0
+    /** 20:08: a digit with every edge. On a segment display "1", "4" and "7" have no segment at the bottom, and at 17:11 the whole clock is two pixels shorter. */
+    private val evening = Calendar.getInstance().apply { set(2026, Calendar.DECEMBER, 27, 20, 8, 0) }.timeInMillis
     private val said = mutableListOf<String>()
 
     // no scan lines and no glow of the theme over the pixels that are measured
@@ -73,7 +76,7 @@ class TopLineTest {
         if (home) brand = false
         compose.setContent {
             CompositionLocalProvider(
-                LocalDensity provides Density(LocalDensity.current.density, fontScale), LocalSegments provides style, LocalCameraRects provides listOfNotNull(cut), LocalPhoneState provides phone,
+                LocalDensity provides Density(LocalDensity.current.density, fontScale), LocalSegments provides style, LocalCameraRects provides listOfNotNull(cut), LocalPhoneState provides phone, LocalNow provides { evening },
             ) {
                 RetroTheme { Box(Modifier.fillMaxSize().background(Bg).testTag("all")) { WithClock(shown = true, brand = brand, onBrand = { said += "home" }) { if (this@TopLineTest.home) HomeHeader({}, {}, {}) } } }
             }
@@ -289,7 +292,7 @@ class TopLineTest {
     }
 
     @androidx.compose.runtime.Composable private fun WithClockAlone() =
-        CompositionLocalProvider(LocalPhoneState provides PhoneState(null, net = Net.NONE), LocalCameraRects provides emptyList()) {
+        CompositionLocalProvider(LocalPhoneState provides PhoneState(null, net = Net.NONE), LocalCameraRects provides emptyList(), LocalNow provides { evening }) {
             // at the left half of the picture
             Box(Modifier.width(150.dp)) { WithClock(shown = true) {} }
         }

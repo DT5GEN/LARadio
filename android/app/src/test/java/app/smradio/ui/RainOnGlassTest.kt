@@ -45,6 +45,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowSensor
 import org.robolectric.util.ReflectionHelpers
+import java.util.Random
 
 /** Rain and snow in the app: they begin and end with the weather, the finger wipes them and still presses the buttons. */
 @RunWith(RobolectricTestRunner::class)
@@ -56,7 +57,7 @@ class RainOnGlassTest {
     private fun pass(ms: Long) { compose.mainClock.advanceTimeBy(ms); compose.waitForIdle() }
 
     @Test fun `it rains only while the weather says so, and only on screen`() {
-        val keeper = GlassKeeper()
+        val keeper = GlassKeeper { Random(1) }
         val glass = mutableStateOf(Glass(0f, 0f))
         val visible = MutableStateFlow(true)
         compose.mainClock.autoAdvance = false
@@ -77,7 +78,7 @@ class RainOnGlassTest {
     }
 
     @Test fun `a finger wipes the drops and the button under them is pressed`() {
-        val keeper = GlassKeeper()
+        val keeper = GlassKeeper { Random(1) }
         var pressed = 0
         compose.mainClock.autoAdvance = false
         compose.setContent {
@@ -166,7 +167,7 @@ class RainOnGlassTest {
         fun scale(x: Float) = ReflectionHelpers.callStaticMethod<Unit>(android.animation.ValueAnimator::class.java, "setDurationScale", ReflectionHelpers.ClassParameter.from(Float::class.java, x))
         scale(0f)
         try {
-            val keeper = GlassKeeper()
+            val keeper = GlassKeeper { Random(1) }
             compose.mainClock.autoAdvance = false
             compose.setContent { GlassOverlay(Glass(0.4f, 0f, Fall(1f, 1f)), FrostStyle.AUTO, keeper = keeper) }
             pass(500)

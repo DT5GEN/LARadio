@@ -24,6 +24,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.SensorEventBuilder
 import org.robolectric.shadows.ShadowSensor
+import java.util.Random
 
 /** The water outlives the screen, and the sensor works only while there is water to move. */
 @RunWith(RobolectricTestRunner::class)
@@ -35,7 +36,7 @@ class WaterTurnTest {
     private val gravity: Sensor = ShadowSensor.newInstance(Sensor.TYPE_GRAVITY)
 
     @Test fun `the same water in all four turns, a new glass in a window of another size`() {
-        val keeper = GlassKeeper()
+        val keeper = GlassKeeper { Random(1) }
         val live = keeper.liveOf(GlassTurn.of(0, 384f, 832f))
         live.drops.put(LiveDrops.Drop(100f, 200f, 3f))
         for (r in 1..3) assertSame(live, keeper.liveOf(if (r % 2 == 0) GlassTurn.of(r, 384f, 832f) else GlassTurn.of(r, 832f, 384f)))
@@ -45,7 +46,7 @@ class WaterTurnTest {
     }
 
     @Test fun `the ice stays scraped off after a turn`() {
-        val keeper = GlassKeeper()
+        val keeper = GlassKeeper { Random(1) }
         keeper.iceOf(GlassTurn.of(0, 384f, 832f)).scrape(40f, 100f, 40f, 160f)
         val side = GlassTurn.of(1, 832f, 384f)
         assertEquals(1f, keeper.iceOf(side).clearAt(side.screenX(40f, 130f), side.screenY(40f, 130f)), 0.01f)
@@ -54,7 +55,7 @@ class WaterTurnTest {
 
     @Test fun `the sensor works on screen while there is water, and no longer`() {
         shadowOf(manager).addSensor(gravity)
-        val live = GlassKeeper().liveOf(GlassTurn.of(0, 360f, 640f))
+        val live = GlassKeeper { Random(1) }.liveOf(GlassTurn.of(0, 360f, 640f))
         live.drops.put(LiveDrops.Drop(200f, 200f, 12f))
         val visible = MutableStateFlow(true)
         var shown by mutableStateOf(true)
@@ -79,9 +80,30 @@ class WaterTurnTest {
         repeat(5) { wait(300) }
         assertEquals(1, listeners())
         compose.runOnIdle { shown = false }
-        // a busy computer composes a few frames later
-        var steps = 0
-        while (listeners() > 0 && steps++ < 20) wait(50)
+        wait(100)
         assertEquals("the glass is off", 0, listeners())
+    }
+
+    @Test fun `the sensor stops with the glass even while a drop runs`() {
+        shadowOf(manager).addSensor(gravity)
+        val live = GlassKeeper { Random(1) }.liveOf(GlassTurn.of(0, 360f, 640f))
+        var shown by mutableStateOf(true)
+        val fog = mutableFloatStateOf(0f)
+        fun wait(ms: Long) { compose.mainClock.advanceTimeBy(ms); compose.waitForIdle() }
+        compose.mainClock.autoAdvance = false
+        compose.setContent { LiveGlassFrames(live, shown, 0f, fog) }
+        for (again in 1..5) {
+            live.drops.put(LiveDrops.Drop(200f, 200f, 12f))
+            // the loop looks for water once a second while it is dry
+            wait(1_200)
+            assertEquals("$again", 1, shadowOf(manager).listeners.size)
+            shadowOf(manager).sendSensorEventToListeners(SensorEventBuilder.newBuilder().setSensor(gravity).setValues(floatArrayOf(if (again % 2 == 0) 9.81f else -9.81f, 0f, 0f)).build())
+            wait(64L + again * 16)
+            assertTrue("it runs, $again", live.drops.drops.any { it.running })
+            compose.runOnIdle { shown = false }
+            wait(100)
+            assertEquals("off, $again", 0, shadowOf(manager).listeners.size)
+            compose.runOnIdle { shown = true }
+        }
     }
 }
