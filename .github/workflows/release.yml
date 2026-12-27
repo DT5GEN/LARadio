@@ -106,6 +106,24 @@ jobs:
           cp app/build/outputs/apk/release/app-universal-release*.apk "out/SantaMonicaRadio-$built-old-phones.apk"
           (cd out && sha256sum *.apk | tee SHA256SUMS.txt)
 
+      # Compiler errors and failed tests become annotations on the run page, readable without opening the raw log.
+      - name: Summarize failures
+        if: failure()
+        shell: bash
+        run: python3 ../.github/scripts/failures.py build.log .
+
+      - name: Test and lint reports
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reports
+          path: |
+            android/app/build/reports/
+            android/app/build/test-results/
+            android/core/*/build/reports/
+            android/core/*/build/test-results/
+          if-no-files-found: ignore
+
       # Updates install only over the same key: a wrong one in the secrets would cut everybody off from them.
       - name: Check the signature
         if: hashFiles('android/keystore.properties') != ''
