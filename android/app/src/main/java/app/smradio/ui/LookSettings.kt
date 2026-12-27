@@ -3,6 +3,7 @@ package app.smradio.ui
 import app.smradio.text.Language
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -10,9 +11,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
@@ -41,10 +49,22 @@ internal data class InterfaceLook(
 internal fun LookSettings(look: InterfaceLook) = Column(Modifier.fillMaxWidth()) {
     // in two languages: found also by who has opened the app in a strange one
     Text(stringResource(R.string.language_section), color = Muted, fontFamily = FontFamily.Monospace, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 8.dp))
-    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    val scroll = rememberScrollState()
+    /** where the chosen one stands in the row, in pixels */
+    var chosen by remember { mutableStateOf(IntRange.EMPTY) }
+    LaunchedEffect(chosen) {
+        val wide = scroll.viewportSize
+        // what is seen whole already stays where it is, under the finger
+        if (!chosen.isEmpty() && (chosen.first < scroll.value || chosen.last > scroll.value + wide)) scroll.scrollTo((chosen.first + chosen.last - wide) / 2)
+    }
+    Row(Modifier.horizontalScroll(scroll), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         val names = languageNames()
-        FilterChip(stringResource(R.string.language_phone), look.language == null, Lit) { look.onLanguage(null) }
-        for (l in Language.entries) FilterChip(names.getValue(l.tag).second, look.language == l, Lit) { look.onLanguage(l) }
+        for (l in listOf(null) + Language.entries) {
+            val here = look.language == l
+            Box(if (here) Modifier.onPlaced { at -> at.positionInParent().x.toInt().let { x -> chosen = x..x + at.size.width } } else Modifier) {
+                FilterChip(if (l == null) stringResource(R.string.language_phone) else names.getValue(l.tag).second, here, Lit) { look.onLanguage(l) }
+            }
+        }
     }
     Text(
         stringResource(R.string.language_hint),
