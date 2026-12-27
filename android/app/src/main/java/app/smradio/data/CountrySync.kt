@@ -88,7 +88,9 @@ class CountrySync(private val context: Context, private val http: OkHttpClient) 
     suspend fun search(code: String, name: String, uuidStart: String, genreIds: Set<String>): Station? = withContext(Dispatchers.IO) {
         val cc = code.uppercase()
         val query = java.net.URLEncoder.encode(name, "UTF-8").replace("+", "%20")
-        val raw = fetch(cc, "json/stations/search?name=$query&countrycode=$cc&hidebroken=true&order=clickcount&reverse=true&limit=500")
+        val path = "json/stations/search?name=$query&countrycode=$cc&hidebroken=true&order=clickcount&reverse=true&limit=500"
+        // the listener waits: the address that names the servers may take half a minute (log 27.12), these answer in a second
+        val raw = try { fetch(cc, path, QUICK_HOSTS, quick) } catch (_: UserError) { fetch(cc, path) }
         convert(raw.filter { it.stationuuid.startsWith(uuidStart) }, cc, genreIds, 1).firstOrNull()
     }
 
@@ -126,9 +128,10 @@ class CountrySync(private val context: Context, private val http: OkHttpClient) 
         return (live + fallback).distinct()
     }
 
-    private fun fetch(cc: String, path: String): List<RbStation> {
+    private val quick: OkHttpClient by lazy { client.newBuilder().callTimeout(5, TimeUnit.SECONDS).build() }
+
+    private fun fetch(cc: String, path: String, hosts: List<String> = servers(), client: OkHttpClient = this.client): List<RbStation> {
         val errors = LinkedHashMap<String, String>()
-        val hosts = servers()
         DebugLog.i("Sync", "серверы Radio Browser: ${hosts.joinToString { it.substringBefore('.') }}")
         for (host in hosts) {
             val t0 = System.currentTimeMillis()
@@ -258,6 +261,7 @@ class CountrySync(private val context: Context, private val http: OkHttpClient) 
 
     private companion object {
         const val TAG = "CountrySync"
+        val QUICK_HOSTS = listOf("de1", "fi1", "de2").map { "$it.api.radio-browser.info" }
         const val MAX_PER_COUNTRY = 300
         const val IMPORT_MAX = 500
     }

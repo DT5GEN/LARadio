@@ -18,7 +18,7 @@
   /* the lines of the tube, as in the app */
   body::before {
     content: ""; position: fixed; inset: 0; pointer-events: none;
-    background: repeating-linear-gradient(to bottom, rgba(0,0,0,0) 0 2px, rgba(0,0,0,.28) 2px 4px);
+    background: repeating-linear-gradient(to bottom, rgba(0,0,0,0) 0 2px, rgba(0,0,0,.16) 2px 4px);
   }
   main { width: 100%; max-width: 430px; padding: 26px 20px; border: 1px solid var(--line); border-radius: 18px; background: var(--panel); text-align: center; }
   .mono { font-family: ui-monospace, Consolas, "Roboto Mono", monospace; }
@@ -26,7 +26,7 @@
   .bars { display: flex; justify-content: center; align-items: flex-end; gap: 5px; height: 44px; margin: 18px 0 20px; }
   .bars i { width: 13px; background: repeating-linear-gradient(to top, var(--lit) 0 4px, transparent 4px 6px); opacity: .85; }
   .said { color: var(--muted); font-size: 15px; margin: 0 0 12px; }
-  .flag { font-size: 40px; line-height: 1.2; }
+  .flag { font-size: 40px; line-height: 1.2; color: var(--sand); }
   h1 { font-size: 27px; line-height: 1.2; margin: 4px 0 6px; overflow-wrap: anywhere; }
   .country { color: var(--sand); font-size: 15px; margin: 0 0 22px; }
   a.button { display: block; margin-top: 12px; padding: 16px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel2); color: var(--sand); font-weight: 700; font-size: 15px; text-decoration: none; }

@@ -15,8 +15,8 @@ interface StationFinder {
 }
 
 /**
- * The station of a link by its id (D-228): in the catalog, else in the list of its country, else in Radio Browser by the
- * name. The address of the stream comes from there, never from the link; the three countries of the listener stay.
+ * The station of a link by its id (D-228): in the catalog, else in Radio Browser by the name, else in the list of its
+ * country (it may have another name by now). The address of the stream comes from there, never from the link; the three countries of the listener stay.
  */
 class SharedStations(private val catalog: CatalogRepository) : StationFinder {
     override fun known(link: StationLink): Station? = catalog.full.stations.find { it.id == link.id }
@@ -28,20 +28,26 @@ class SharedStations(private val catalog: CatalogRepository) : StationFinder {
             if (!catalog.update()) throw UserError(app.smradio.text.UiText.res(app.smradio.R.string.shared_no_network), "каталог не загрузился")
             return known(link)
         }
+        // one station is asked for in a second, the whole list of a country may take a minute
         var trouble: Exception? = null
+        if (link.name.isNotBlank()) try {
+            catalog.search(link.country, link.name, start)?.let { return it }
+            DebugLog.i("Share", "по названию нет ${link.id} — загружаю список страны ${link.country}")
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            trouble = e
+        }
         try {
             catalog.syncCountry(link.country)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            trouble = e
             DebugLog.w("Share", "список страны ${link.country} не загрузился: ${e.message}")
+            // the search did answer: what it said stands
+            if (trouble != null || link.name.isBlank()) throw e
         }
-        known(link)?.let { return it }
-        // nothing to search by: what the list said stands
-        if (link.name.isBlank()) { trouble?.let { throw it }; return null }
-        DebugLog.i("Share", "в списке ${link.country} нет ${link.id} — ищу в базе по названию")
-        return catalog.search(link.country, link.name, start)
+        return known(link)
     }
 
     override suspend fun keep(station: Station) = catalog.keepShared(station)
