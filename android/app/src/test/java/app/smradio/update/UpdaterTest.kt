@@ -172,6 +172,16 @@ class UpdaterTest {
         assertNull(u.state.value.info)
     }
 
+    @Test fun `a made-up update leaves nothing when it is switched off`() = runTest {
+        val u = offered()
+        u.forget()
+        assertFalse(u.state.value.sign)
+        assertFalse(u.state.value.open)
+        assertNull(store.known)
+        store.known = json()
+        assertNull("nor does a debug build show what an earlier one knew", updater(enabled = false).state.value.info)
+    }
+
     @Test fun `the button opens the window at once, LATER closes it and stills the sign for a day`() = runTest {
         val u = offered()
         assertTrue(u.state.value.open)
