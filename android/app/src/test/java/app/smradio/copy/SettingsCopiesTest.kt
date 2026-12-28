@@ -22,6 +22,7 @@ import app.smradio.text.LanguageChoice
 import app.smradio.ui.UiPalette
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -62,6 +63,11 @@ class SettingsCopiesTest {
         ScheduleStore(app).replace(listOf(plan))
         alarms.replace(listOf(alarm))
         texts.save(text("starred")); texts.save(text("recorded", auto = true))
+    }
+
+    /** The settings on the disk are one for all tests of the process ([app.smradio.data.PrefsTest]). */
+    @After fun aNewPhone() = runBlocking {
+        Prefs(app).put(SettingsCopy.KEYS.filter { it.store == CopyStore.SETTINGS }, SettingsCopy("", 0, emptyMap()))
     }
 
     /** Everything else than what the copy has. */
