@@ -65,6 +65,8 @@ class RadioActivity : ComponentActivity() {
     private val alarmViewModel: AlarmViewModel by viewModels { AlarmViewModel.factory(application as App) }
     private val navViewModel: app.smradio.ui.nav.NavViewModel by viewModels()
     private val sharedStationViewModel: app.smradio.ui.SharedStationViewModel by viewModels { app.smradio.ui.SharedStationViewModel.factory((application as App).container) }
+    private val openedFilesViewModel: app.smradio.ui.OpenedFilesViewModel by viewModels { app.smradio.ui.OpenedFilesViewModel.factory((application as App).container) }
+    private val settingsCopyViewModel: app.smradio.ui.SettingsCopyViewModel by viewModels { app.smradio.ui.SettingsCopyViewModel.factory(application as App) }
     private val headerSkinViewModel: app.smradio.ui.HeaderSkinViewModel by viewModels { app.smradio.ui.HeaderSkinViewModel.factory((application as App).container) }
 
     /** keeps the screen on while playing on the charger or in landscape, brighter on the charger (D-125) */
@@ -117,7 +119,9 @@ class RadioActivity : ComponentActivity() {
                 val updateStore = (application as App).container.updateStore
                 var fakeUpdate by remember { mutableStateOf(updateStore.fake) }
                 val updateTools = app.smradio.ui.Updates(updates, if (!BuildConfig.DEBUG) null else app.smradio.ui.HiddenSwitch(fakeUpdate) { fakeUpdate = it; updateStore.fake = it; if (it) updates.lookNow() else updates.forget() })
-                CompositionLocalProvider(app.smradio.ui.LocalUpdates provides updateTools, LocalSegments provides segments, app.smradio.ui.LocalDialLight provides dial, app.smradio.ui.LocalHearts provides hearts, app.smradio.ui.LocalOnScreen provides (application as App).container.visibility.visible, app.smradio.ui.LocalBackdrop provides remember { app.smradio.ui.Backdrop() }) {
+                val canUndoCopy by settingsCopyViewModel.canUndo.collectAsState()
+                val copyButtons = app.smradio.ui.rememberCopyButtons(settingsCopyViewModel, canUndoCopy, ::startAnew)
+                CompositionLocalProvider(app.smradio.ui.LocalCopyButtons provides copyButtons, app.smradio.ui.LocalUpdates provides updateTools, LocalSegments provides segments, app.smradio.ui.LocalDialLight provides dial, app.smradio.ui.LocalHearts provides hearts, app.smradio.ui.LocalOnScreen provides (application as App).container.visibility.visible, app.smradio.ui.LocalBackdrop provides remember { app.smradio.ui.Backdrop() }) {
                     Box(Modifier.fillMaxSize()) {
                         val behind = remember { app.smradio.ui.BehindGlass() }
                         val backdrop = app.smradio.ui.LocalBackdrop.current
@@ -129,7 +133,9 @@ class RadioActivity : ComponentActivity() {
                                 val turned = app.smradio.ui.isLandscape()
                                 val update by updates.state.collectAsState()
                                 val sign = if (update.sign && app.smradio.ui.updateSignShown(nav)) remember(update.moves) { app.smradio.ui.UpdateSign(update.moves, updates::open) } else null
-                                CompositionLocalProvider(app.smradio.ui.LocalUpdateSign provides sign) { app.smradio.ui.WithClock(app.smradio.ui.clockShown(turned), brand = app.smradio.ui.brandShown(turned, nav), onBrand = navViewModel::home, pressed = !nav.carScreen, board = clockBoard, inHeader = app.smradio.ui.headerClockShown(turned, nav), alarm = app.smradio.ui.BoardAlarm(alarmViewModel.shownTime(), openAlarm)) { AppRoot(viewModel, settingsViewModel, routingViewModel, recordingsViewModel, countriesViewModel, lyricsViewModel, savedLyricsViewModel, translationViewModel, listenViewModel, songNotesViewModel, aiServicesViewModel, weatherViewModel, navViewModel, diagnosticsViewModel, alarmViewModel,
+                                val rings = alarmViewModel.shownTime()
+                                val bell = if (rings != null && app.smradio.ui.updateSignShown(nav)) remember(rings) { app.smradio.ui.BellSign(rings, openAlarm) } else null
+                                CompositionLocalProvider(app.smradio.ui.LocalUpdateSign provides sign, app.smradio.ui.LocalBellSign provides bell) { app.smradio.ui.WithClock(app.smradio.ui.clockShown(turned), brand = app.smradio.ui.brandShown(turned, nav), onBrand = navViewModel::home, pressed = !nav.carScreen, board = clockBoard, inHeader = app.smradio.ui.headerClockShown(turned, nav), alarm = app.smradio.ui.BoardAlarm(rings, openAlarm)) { AppRoot(viewModel, settingsViewModel, routingViewModel, recordingsViewModel, countriesViewModel, lyricsViewModel, savedLyricsViewModel, translationViewModel, listenViewModel, songNotesViewModel, aiServicesViewModel, weatherViewModel, navViewModel, diagnosticsViewModel, alarmViewModel,
                                     isVisible = { (application as App).container.visibility.visible.value },
                                     segments = segments,
                                     onSegments = {
@@ -210,6 +216,8 @@ class RadioActivity : ComponentActivity() {
                             }
                         }
                         SharedStation()
+                        FilesProblem()
+                        SettingsCopy()
                         UpdateOffer()
                         // the weather glass lies over every screen, the settings and the weather test included
                         val weather by weatherViewModel.state.collectAsState()
@@ -221,6 +229,7 @@ class RadioActivity : ComponentActivity() {
         applySystemBars()
         handleVoiceSearch(intent)
         handleLink(intent, restored = savedInstanceState != null)
+        handleFiles(intent, restored = savedInstanceState != null)
         handleUpdate(intent, restored = savedInstanceState != null)
         screenKeeper.start()
     }
@@ -234,12 +243,36 @@ class RadioActivity : ComponentActivity() {
         super.onNewIntent(intent)
         handleVoiceSearch(intent)
         handleLink(intent, restored = false)
+        handleFiles(intent, restored = false)
         handleUpdate(intent, restored = false)
     }
 
     /** A link of a shared station (D-228). */
     private fun handleLink(intent: android.content.Intent?, restored: Boolean) {
         app.smradio.ui.SharedStationViewModel.addressOf(intent, restored)?.let(sharedStationViewModel::open)
+    }
+
+    /** "Open with" and "Share" of another app: its audio files (D-237). */
+    private fun handleFiles(intent: android.content.Intent?, restored: Boolean) {
+        app.smradio.playback.OpenedFiles.asked(intent, restored, packageName)?.let { openedFilesViewModel.open(it, viewModel::playOpened) }
+    }
+
+    private fun startAnew() = app.smradio.ui.startAnew(this)
+
+    /** The window of the copy of the settings; it waits while the alarm rings. */
+    @androidx.compose.runtime.Composable
+    private fun SettingsCopy() {
+        val copy by settingsCopyViewModel.state.collectAsState()
+        val ring by AlarmRing.now.collectAsState()
+        copy?.takeIf { ring == null }?.let { app.smradio.ui.CopyWindow(it, { settingsCopyViewModel.restore(::startAnew) }, { settingsCopyViewModel.undo(::startAnew) }, settingsCopyViewModel::close) }
+    }
+
+    /** Why a file does not play; it waits while the alarm rings. */
+    @androidx.compose.runtime.Composable
+    private fun FilesProblem() {
+        val problem by openedFilesViewModel.problem.collectAsState()
+        val ring by AlarmRing.now.collectAsState()
+        problem?.takeIf { ring == null }?.let { app.smradio.ui.OpenedFilesWindow(it, openedFilesViewModel::close) }
     }
 
     /** The notification of a download leads to the window of the update. */
@@ -249,19 +282,22 @@ class RadioActivity : ComponentActivity() {
         if (!restored) (application as App).container.updates.open()
     }
 
+    private var notesAllowed by mutableStateOf(true)
+
     /** The window of an update; it waits while the alarm rings. */
     @androidx.compose.runtime.Composable
     private fun UpdateOffer() {
         val updates = (application as App).container.updates
         val update by updates.state.collectAsState()
         val ring by AlarmRing.now.collectAsState()
+        val language = app.smradio.text.language().tag
+        update.fresh?.takeIf { ring == null }?.let { app.smradio.ui.UpdatedWindow(it, language, updates::read) }
         val info = update.info?.takeIf { update.open && ring == null } ?: return
         val sounds by (application as App).container.sounds.collectAsState()
-        val language = app.smradio.text.language().tag
         app.smradio.ui.UpdateWindow(
             update,
-            app.smradio.ui.UpdateFacts(updates.version, remember(info) { updates.file(info).size }, language, metered = remember(update.stage) { !updates.unmetered() }, plays = sounds),
-            app.smradio.ui.UpdateActions(updates::go, updates::later, updates::cancel, allow = { app.smradio.ui.openInstallSettings(this) }, close = updates::close),
+            app.smradio.ui.UpdateFacts(updates.version, remember(info) { updates.file(info).size }, language, metered = remember(update.stage) { !updates.unmetered() }, plays = sounds, notes = notesAllowed),
+            app.smradio.ui.UpdateActions(updates::go, updates::later, updates::cancel, allow = { app.smradio.ui.openInstallSettings(this) }, close = updates::close, allowNotes = { app.smradio.ui.openNoteSettings(this) }),
         )
     }
 
@@ -310,6 +346,7 @@ class RadioActivity : ComponentActivity() {
         super.onStart()
         SpectrumBus.appForeground = true
         (application as App).container.visibility.set(true)
+        app.smradio.update.UpdateNotes.opened(this)
         // it rings, and with the notifications forbidden nothing else leads to its buttons
         if (AlarmRing.now.value != null) startActivity(android.content.Intent(this, AlarmActivity::class.java))
     }
@@ -318,6 +355,8 @@ class RadioActivity : ComponentActivity() {
         super.onResume()
         // back from the settings of the phone, where the install is allowed
         (application as App).container.updates.back()
+        // or where the notifications are
+        notesAllowed = app.smradio.update.UpdateNotes.allowed(this)
     }
 
     override fun onStop() {

@@ -61,6 +61,15 @@ class AlarmStore(dir: File, private val bell: AlarmBell) : AlarmBook {
         DebugLog.i(TAG, if (at == null) "выключен: ${describe(alarm)}" else "поставлен на ${fmt(at)}: ${describe(alarm)}")
     }
 
+    /** Other alarms instead of these (the settings of a copy); [restore] sets them. */
+    @Synchronized
+    fun replace(alarms: List<Alarm>) {
+        _items.value.forEach { bell.cancel(it.id) }
+        file.writeTextAtomically(json.encodeToString(serializer, alarms))
+        _items.value = alarms
+        DebugLog.i(TAG, "будильники из копии: ${alarms.size}")
+    }
+
     private fun keep(alarm: Alarm) {
         val rest = _items.value
         // the one of "ten minutes more" is needed only while it waits

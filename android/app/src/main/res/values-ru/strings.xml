@@ -55,6 +55,9 @@
     <string name="update_sub" formatted="true">у вас %1$s · %2$d МБ</string>
     <string name="update_metered" formatted="true">Сеть мобильная или с лимитом: скачается %1$d МБ.</string>
     <string name="update_music">На время установки музыка прервётся.</string>
+    <string name="update_closes">Приложение закроется и вернётся через несколько секунд. Если не откроется само, придёт уведомление.</string>
+    <string name="update_closes_silent">Приложение закроется на несколько секунд. Уведомления запрещены: если не откроется само, откройте его значком.</string>
+    <string name="update_allow_notes">РАЗРЕШИТЬ УВЕДОМЛЕНИЯ</string>
     <string name="update_get">ОБНОВИТЬ</string>
     <string name="update_go_on">ПРОДОЛЖИТЬ</string>
     <string name="update_later">ПОЗЖЕ</string>
@@ -65,9 +68,9 @@
     <string name="update_checking">Проверяю файл…</string>
     <string name="update_permission">Телефон просит разрешить приложению ставить обновления: включите это в настройках и вернитесь назад.</string>
     <string name="update_settings">ОТКРЫТЬ НАСТРОЙКИ</string>
-    <string name="update_ready">Файл скачан и проверен. Приложение закроется на минуту.</string>
+    <string name="update_ready">Файл скачан и проверен.</string>
     <string name="update_install">УСТАНОВИТЬ</string>
-    <string name="update_installing">Устанавливаю… Приложение закроется, открыть его снова можно из уведомления.</string>
+    <string name="update_installing">Устанавливаю… Приложение закроется и вернётся через несколько секунд. Если не откроется само, придёт уведомление.</string>
     <string name="update_bad_net" formatted="true">Связь прервалась, скачано %1$d %%. Продолжится с этого места.</string>
     <string name="update_bad_metered">Wi-Fi пропал. Продолжить по мобильной сети?</string>
     <string name="update_bad_server">Файла сейчас нет на странице выпусков. Попробуйте позже.</string>
@@ -89,11 +92,38 @@
     <string name="update_no_answer">Страница выпусков не отвечает. Попробуйте позже.</string>
     <string name="update_off_debug">В пробной сборке выключено.</string>
     <string name="update_channel">Обновления приложения</string>
+    <string name="update_channel_done">Приложение обновлено</string>
     <string name="update_note_ready">Обновление скачано</string>
     <string name="update_note_stopped">Обновление не скачалось</string>
     <string name="update_note_press">Нажмите, чтобы открыть приложение</string>
     <string name="update_done" formatted="true">Обновлено до %1$s</string>
     <string name="update_done_open">Нажмите, чтобы открыть радио</string>
+    <string name="got_it">ПОНЯТНО</string>
+    <string name="copy_section">КОПИЯ НАСТРОЕК</string>
+    <string name="copy_save">СОХРАНИТЬ</string>
+    <string name="copy_restore">ВОССТАНОВИТЬ</string>
+    <string name="copy_undo">ОТМЕНИТЬ ВОССТАНОВЛЕНИЕ</string>
+    <string name="copy_hint">Один файл для нового телефона: настройки и вид, избранное, страны, свои станции, эквалайзер, будильник, расписание, сохранённые тексты и отмеченные фото. Записей в нём нет, ключей ИИ-сервисов тоже.</string>
+    <string name="copy_from" formatted="true">%1$s · версия %2$s</string>
+    <string name="copy_look">Настройки и вид, страны, эквалайзер</string>
+    <string name="copy_favorites" formatted="true">Избранное: %1$d</string>
+    <string name="copy_stations" formatted="true">Свои станции: %1$d</string>
+    <string name="copy_alarms" formatted="true">Включённые будильники: %1$d</string>
+    <string name="copy_plans" formatted="true">Записи по расписанию: %1$d</string>
+    <string name="copy_texts" formatted="true">Сохранённые тексты: %1$d</string>
+    <string name="copy_photos" formatted="true">Отмеченные фото: %1$d</string>
+    <string name="copy_replaces">Это заменит нынешние настройки, приложение перезапустится. Замену можно будет отменить.</string>
+    <string name="copy_saved">Копия сохранена.</string>
+    <string name="copy_not_saved">Не вышло: телефон не смог записать файл. Ничего не изменилось. Попробуйте другое место.</string>
+    <string name="copy_not_opened">Файл не открылся. Ничего не изменилось.</string>
+    <string name="copy_recording">Идёт запись, а приложению нужно перезапуститься. Сделайте это, когда запись закончится.</string>
+    <string name="copy_alien">Это не копия настроек этого приложения. Ничего не изменилось.</string>
+    <string name="copy_damaged">Файл испорчен. Ничего не изменилось.</string>
+    <string name="copy_newer">Файл из более новой версии приложения. Сначала обновите приложение. Ничего не изменилось.</string>
+    <string name="copy_too_big">Файл слишком большой для копии настроек. Ничего не изменилось.</string>
+    <string name="copy_restored">Настройки восстановлены. Будильник и расписание поставлены.</string>
+    <string name="copy_undone">Прежние настройки вернулись.</string>
+    <string name="copy_failed">Восстановить настройки не вышло. Прежние на месте.</string>
     <string name="fake_update_section">ПОДСТАВНОЕ ОБНОВЛЕНИЕ</string>
     <string name="fake_update_hint">Показывает значок и окно обновления. Установить ничего нельзя.</string>
     <string name="alarm_title">Будильник</string>
@@ -162,6 +192,11 @@
     <string name="empty_country_loading">Загружаю станции этой страны… Обычно это несколько секунд.</string>
     <string name="empty_country_failed">Станции не загрузились. Проверьте интернет и нажмите «ОБНОВИТЬ».</string>
     <string name="rec_source_name">● ЗАПИСЬ</string>
+    <string name="file_source">● ВАШ ФАЙЛ</string>
+    <string name="file_info">ФАЙЛ</string>
+    <string name="file_lost">Доступа к файлу больше нет. Откройте его ещё раз из той же программы.</string>
+    <string name="file_unread">Это не звук, или телефон не знает такого формата.</string>
+    <string name="file_some" formatted="true">Не открылось файлов: %1$d. Остальные играют.</string>
     <string name="rec_info">ЗАПИСЬ</string>
     <string name="crash_title">Прошлый запуск закончился аварийно</string>
     <string name="crash_text">Отправьте отчёт разработчику (Telegram, почта): в нём причина и последние события.</string>

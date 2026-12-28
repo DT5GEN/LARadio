@@ -70,6 +70,18 @@
                 <data android:path="/LARadio/s" />
                 <data android:pathPrefix="/LARadio/s/" />
             </intent-filter>
+            <!-- an audio file of the listener's own, from a file manager or a messenger (D-237): one of the apps to choose -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" android:mimeType="audio/*" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="audio/*" />
+            </intent-filter>
         </activity>
 
         <!-- the ring of the alarm, also on a phone that has not been unlocked since its start -->

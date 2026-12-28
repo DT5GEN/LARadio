@@ -4,8 +4,8 @@
 80s monitor. Records songs from the air, shows lyrics with a translation, wakes you with your station, has a car mode and
 Android Auto. No ads, no account. The app speaks English, Spanish, Portuguese, Ukrainian, Kazakh and Russian.
 
-How to install: open [Releases](https://github.com/DT5GEN/LARadio/releases), take the top version and download
-`SantaMonicaRadio-….apk` under **Assets** (for old phones, `…-old-phones.apk`). Open the file on the phone and allow the
+How to install: open the [latest version](https://github.com/DT5GEN/LARadio/releases/latest) and press “⬇ СКАЧАТЬ ДЛЯ ANDROID”
+(download for Android) at the top; the file for old phones is next to it. Open the file on the phone and allow the
 installation from this source. Android 8 or newer is needed. The language follows the phone; to change it, open Settings, the
 first line is “ЯЗЫК / LANGUAGE”.
 
@@ -19,12 +19,11 @@ first line is “ЯЗЫК / LANGUAGE”.
 
 ## Скачать
 
-**[Последняя версия — на странице Releases](https://github.com/DT5GEN/LARadio/releases)** (бета). Нужен Android 8 или новее.
+**[Открыть страницу последней версии](https://github.com/DT5GEN/LARadio/releases/latest)**. Нужен Android 8 или новее.
 
-1. На странице выберите верхнюю версию и нажмите «⬇ СКАЧАТЬ ДЛЯ ANDROID» (рядом есть файл для старых телефонов)
-   или возьмите `SantaMonicaRadio-….apk` в разделе **Assets**.
+1. Вверху страницы нажмите «⬇ СКАЧАТЬ ДЛЯ ANDROID». Рядом есть файл для старых телефонов.
 2. Откройте его на телефоне и разрешите установку из этого источника.
-3. Новая версия ставится поверх старой, избранное и записи сохраняются.
+3. Дальше приложение само скажет, когда выйдет новая версия, и обновится по нажатию. Избранное и записи сохраняются.
 
 > **Как собрать.** Откройте в Android Studio папку **`android`**, а не корень репозитория. Нужна
 > **Android Studio Rabbit 2 (2026.2.2) или новее**: проект на AGP 9.5.3, более старые версии Studio (Quail и раньше,
@@ -105,6 +104,8 @@ first line is “ЯЗЫК / LANGUAGE”.
 - **Нет сети:** через полминуты тишины приложение предлагает включить свои записи, а когда связь есть — вернуться к радио.
 - **Вежливо к другим приложениям:** видео — радио тише или на паузе, голосовое сообщение — пауза и продолжение после.
 - **Обновление из приложения:** вышла новая версия — рядом с часами дискета; скачивается и ставится только после нажатия.
+- **Свои mp3:** открыть файл из «Файлов» или мессенджера этим приложением — с эквалайзером и текстом.
+- **Копия настроек** одним файлом для нового телефона: избранное, страны, вид, будильник, расписание, тексты; без записей.
 - **Экран не гаснет на зарядке**, пока играет.
 - **Журнал событий** и отчёт о падении — отправляются в пару нажатий.
 

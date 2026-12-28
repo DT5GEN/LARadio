@@ -118,7 +118,7 @@ internal class AppScreens {
                 SettingsScreen(
                     settings = Settings(), sleepEnd = null, onQuality = {}, onBuffer = {}, onSleep = {}, onCrt = {}, onRecMode = {}, scan = ScanState(),
                     onHealthScan = {}, onHideDead = {}, onScanNow = {}, onStopScan = {}, onDebug = {}, onOpenLog = {}, onShareLog = {}, onCountries = {},
-                    onAdmin = {}, onBack = {}, weather = { WeatherSettings(weather, {}, {}, {}, {}, onGlass = {}) }, looks = { LookSettings(InterfaceLook()) },
+                    onAdmin = {}, onBack = {}, weather = { WeatherSettings(weather, {}, {}, {}, {}, onGlass = {}) }, looks = { LookSettings(InterfaceLook()) }, copy = { CopySettings(CopyButtons({}, {}, {})) },
                 )
             }
         },

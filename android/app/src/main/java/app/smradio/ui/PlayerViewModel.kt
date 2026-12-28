@@ -89,6 +89,8 @@ class PlayerViewModel(
     housekeeping: suspend () -> Unit = {},
     /** the words of a request by voice; asked for only when there is one */
     private val words: () -> StationSearch.Words = { StationSearch.Words() },
+    /** files of the listener's own, played as recordings (D-237) */
+    val opened: StateFlow<List<Recording>> = MutableStateFlow(emptyList()),
 ) : ViewModel() {
     /** a yes/no kept between launches */
     interface Flag {
@@ -130,7 +132,7 @@ class PlayerViewModel(
         session.connect(
             onChange = ::sync,
             onExtras = { extras = it; sync() },
-            onReady = { a -> actions = a; sync(); restoreLastStation() },
+            onReady = { a -> actions = a; sync(); waiting?.let { waiting = null; playOpened(it) }; restoreLastStation() },
         )
     }
 
@@ -272,6 +274,18 @@ class PlayerViewModel(
         a.playList(list.map { MediaIds.recording(it.id) }, MediaIds.recording(r.id), startMs = 0L, shuffle = _recShuffle.value)
     }
 
+    /** files to play as soon as the player is there: the app was opened by them */
+    private var waiting: List<Recording>? = null
+
+    /** Files handed over by another app, one after another in their own order. */
+    fun playOpened(files: List<Recording>) {
+        val a = actions ?: run { waiting = files; return }
+        val ids = files.map { MediaIds.recording(it.id) }
+        DebugLog.i("Open", "играю свои файлы: ${files.size}, первый ${files.firstOrNull()?.fileName}")
+        clearError()
+        if (ids.isNotEmpty()) a.playList(ids, ids.first(), startMs = 0L)
+    }
+
     /** The button of [PlayerUi.offer]. The switch "shuffle" of the recordings stays as it is: the order itself is random. */
     fun acceptOffer() {
         val a = actions ?: return
@@ -343,6 +357,7 @@ class PlayerViewModel(
                     container.visibility.visible,
                     housekeeping = { container.recording.store.prune(); container.recording.store.audit() },
                     words = { SearchWords.of(context) },
+                    opened = container.recording.opened.items,
                 )
             }
         }

@@ -55,6 +55,15 @@ class FileSavedLyricsLibraryTest {
         assertEquals(100L, again.first().savedAt)
     }
 
+    @Test fun `texts of a copy replace the own ones, those of the recordings stay`() {
+        val library = FileSavedLyricsLibrary(file)
+        library.save(saved("Umbrella", 100))
+        library.keepRecorded(listOf(saved("Work", 500), saved("Diamonds", 500)).map { it.copy(auto = true) })
+        library.replaceOwn(listOf(saved("Diamonds", 300), saved("Stay", 200)))
+        val again = FileSavedLyricsLibrary(file).items.value.associate { it.title to it.auto }
+        assertEquals(mapOf("Diamonds" to false, "Stay" to false, "Work" to true), again)
+    }
+
     @Test fun `a library that knows only save and remove treats texts of recordings the same way`() {
         val library = object : SavedLyricsLibrary {
             override val items = kotlinx.coroutines.flow.MutableStateFlow<List<SavedLyrics>>(emptyList())

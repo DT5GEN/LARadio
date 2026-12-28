@@ -4,9 +4,11 @@ import android.app.AlarmManager
 import android.app.NotificationManager
 import android.content.Intent
 import android.content.pm.PackageInstaller
+import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
 import app.smradio.App
 import app.smradio.BuildConfig
+import app.smradio.RadioActivity
 import app.smradio.alarm.Alarm
 import app.smradio.alarm.AlarmBootReceiver
 import app.smradio.schedule.RecPlan
@@ -20,6 +22,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import java.io.File
+import java.util.concurrent.TimeUnit
 
 /** The app has just been updated: an update takes its alarms away from the system. */
 @RunWith(RobolectricTestRunner::class)
@@ -53,13 +56,38 @@ class AfterUpdateTest {
         val file = File(app.noBackupFilesDir, "update/${BuildConfig.VERSION_CODE}.apk").apply { parentFile!!.mkdirs(); writeText("x") }
         app.container.updateStore.installing = BuildConfig.VERSION_CODE.toLong()
         UpdateDoneReceiver().onReceive(app, replaced)
-        assertEquals("Обновлено до ${BuildConfig.VERSION_NAME.substringBefore('-')}", shadowOf(notes.allNotifications.single()).contentTitle)
+        assertEquals("it tries to open itself", RadioActivity::class.java.name, shadowOf(app).nextStartedActivity.component!!.className)
+        assertTrue("nothing is said before it is seen that it did not", notes.allNotifications.isEmpty())
+        idle()
+        val note = notes.allNotifications.single()
+        assertEquals("Обновлено до ${BuildConfig.VERSION_NAME.substringBefore('-')}", shadowOf(note).contentTitle)
+        assertEquals("it pops up", NotificationManager.IMPORTANCE_HIGH, app.getSystemService(NotificationManager::class.java).getNotificationChannel(note.channelId).importance)
         assertTrue(!file.exists())
         notes.setNotificationsEnabled(true)
-        app.getSystemService(NotificationManager::class.java).cancelAll()
+        UpdateNotes.opened(app)
+        assertTrue("the app is opened by its icon", notes.allNotifications.isEmpty())
         UpdateDoneReceiver().onReceive(app, replaced)
+        idle()
         assertTrue("another install, by cable", notes.allNotifications.isEmpty())
     }
+
+    @Test fun `opened by itself it does not say so`() {
+        app.container.updateStore.installing = BuildConfig.VERSION_CODE.toLong()
+        UpdateDoneReceiver().onReceive(app, replaced)
+        app.container.visibility.set(true)
+        idle()
+        assertTrue(notes.allNotifications.isEmpty())
+    }
+
+    @Test fun `the download stays quiet`() {
+        UpdateNotes.waiting(app, UpdateState(stage = UpdateStage.READY))
+        val channel = notes.allNotifications.single().channelId
+        assertEquals(NotificationManager.IMPORTANCE_LOW, app.getSystemService(NotificationManager::class.java).getNotificationChannel(channel).importance)
+        UpdateNotes.opened(app)
+        assertEquals("it still waits for the press", 1, notes.allNotifications.size)
+    }
+
+    private fun idle() = shadowOf(Looper.getMainLooper()).idleFor(UpdateDoneReceiver.LOOK_MS + 100, TimeUnit.MILLISECONDS)
 
     @Test fun `what the system answers`() {
         assertNull(InstallAnswerReceiver.answerOf(PackageInstaller.STATUS_SUCCESS))

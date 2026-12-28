@@ -219,5 +219,40 @@
   {"name": "Fitz Roy", "categories": ["Mount Fitz Roy", "Cerro Torre"]},
   {"name": "Buenos Aires", "categories": ["Puente de la Mujer"]},
   {"name": "Bariloche", "categories": ["Nahuel Huapi Lake", "Nahuel Huapi National Park"]}
+ ],
+ "ge": [
+  {"name": "Tbilisi", "quality": "Narikala"},
+  {"name": "Mtskheta", "quality": "Jvari Monastery"},
+  {"name": "Vardzia", "quality": "Vardzia"},
+  {"name": "Svaneti", "categories": ["Ushguli", "Ushba", "Mestia", "Upper Svaneti"]},
+  {"name": "Kazbegi", "categories": ["Gergeti Trinity Church", "Mount Kazbek", "Kazbek", "Stepantsminda"]},
+  {"name": "Tusheti", "quality": "Tusheti"}
+ ],
+ "am": [
+  {"name": "Khor Virap", "quality": "Khor Virap"},
+  {"name": "Tatev", "quality": "Tatev Monastery"},
+  {"name": "Garni", "quality": "Garni Temple"},
+  {"name": "Noravank", "categories": ["Noravank", "Noravank Monastery"]},
+  {"name": "Geghard", "quality": "Geghard"}
+ ],
+ "uz": [
+  {"name": "Samarkand", "quality": "Registan"},
+  {"name": "Khiva", "quality": "Itchan Kala"},
+  {"name": "Bukhara", "quality": "Po-i-Kalyan"},
+  {"name": "Shah-i-Zinda", "quality": "Shah-i-Zinda"},
+  {"name": "Chimgan", "categories": ["Chimgan", "Greater Chimgan", "Charvak Reservoir", "Charvak"]}
+ ],
+ "kg": [
+  {"name": "Issyk-Kul", "quality": "Issyk-Kul"},
+  {"name": "Song-Köl", "categories": ["Song Kol", "Song-Köl", "Son-Kul", "Song Köl"]},
+  {"name": "Ala-Kul", "categories": ["Ala-Kul", "Ala-Köl", "Karakol Valley", "Altyn Arashan"]},
+  {"name": "Tash Rabat", "categories": ["Tash Rabat"]},
+  {"name": "Burana Tower", "categories": ["Burana Tower"]}
+ ],
+ "at": [
+  {"name": "Salzburg", "quality": "Festung Hohensalzburg"},
+  {"name": "Grossglockner", "quality": "Großglockner"},
+  {"name": "Achensee", "quality": "Achensee"},
+  {"name": "Dürnstein", "quality": "Dürnstein"}
  ]
 }

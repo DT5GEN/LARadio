@@ -55,6 +55,9 @@
     <string name="update_sub" formatted="true">you have %1$s · %2$d MB</string>
     <string name="update_metered" formatted="true">Mobile or limited network: %1$d MB will be downloaded.</string>
     <string name="update_music">The music will stop while it is being installed.</string>
+    <string name="update_closes">The app will close and come back in a few seconds. If it does not open by itself, a notification will come.</string>
+    <string name="update_closes_silent">The app will close for a few seconds. Notifications are off: if it does not open by itself, open it by its icon.</string>
+    <string name="update_allow_notes">ALLOW NOTIFICATIONS</string>
     <string name="update_get">UPDATE</string>
     <string name="update_go_on">CONTINUE</string>
     <string name="update_later">LATER</string>
@@ -65,9 +68,9 @@
     <string name="update_checking">Checking the file…</string>
     <string name="update_permission">The phone asks for your permission to install updates of this app: switch it on in the settings and come back.</string>
     <string name="update_settings">OPEN SETTINGS</string>
-    <string name="update_ready">The file is downloaded and checked. The app will close for a minute.</string>
+    <string name="update_ready">The file is downloaded and checked.</string>
     <string name="update_install">INSTALL</string>
-    <string name="update_installing">Installing… The app will close; the notification opens it again.</string>
+    <string name="update_installing">Installing… The app will close and come back in a few seconds. If it does not open by itself, a notification will come.</string>
     <string name="update_bad_net" formatted="true">The connection broke off, %1$d %% is downloaded. It will go on from there.</string>
     <string name="update_bad_metered">Wi-Fi is gone. Go on over the mobile network?</string>
     <string name="update_bad_server">The file is not on the page of releases now. Try again later.</string>
@@ -89,11 +92,38 @@
     <string name="update_no_answer">The page of releases does not answer. Try again later.</string>
     <string name="update_off_debug">Off in a test build.</string>
     <string name="update_channel">Updates of the app</string>
+    <string name="update_channel_done">The app is updated</string>
     <string name="update_note_ready">The update is downloaded</string>
     <string name="update_note_stopped">The update was not downloaded</string>
     <string name="update_note_press">Tap to open the app</string>
     <string name="update_done" formatted="true">Updated to %1$s</string>
     <string name="update_done_open">Tap to open the radio</string>
+    <string name="got_it">GOT IT</string>
+    <string name="copy_section">SETTINGS COPY</string>
+    <string name="copy_save">SAVE</string>
+    <string name="copy_restore">RESTORE</string>
+    <string name="copy_undo">UNDO THE RESTORE</string>
+    <string name="copy_hint">One file for a new phone: settings and look, favorites, countries, your own stations, equalizer, alarm, schedule, saved lyrics and liked photos. Recordings are not in it, and neither are the keys of AI services.</string>
+    <string name="copy_from" formatted="true">%1$s · version %2$s</string>
+    <string name="copy_look">Settings and look, countries, equalizer</string>
+    <string name="copy_favorites" formatted="true">Favorites: %1$d</string>
+    <string name="copy_stations" formatted="true">Your own stations: %1$d</string>
+    <string name="copy_alarms" formatted="true">Alarms that are on: %1$d</string>
+    <string name="copy_plans" formatted="true">Scheduled recordings: %1$d</string>
+    <string name="copy_texts" formatted="true">Saved lyrics: %1$d</string>
+    <string name="copy_photos" formatted="true">Liked photos: %1$d</string>
+    <string name="copy_replaces">This will take the place of your present settings, and the app will start anew. You will be able to undo it.</string>
+    <string name="copy_saved">The copy is saved.</string>
+    <string name="copy_not_saved">It did not work: the phone could not write the file. Nothing has changed. Try another place.</string>
+    <string name="copy_not_opened">The file could not be opened. Nothing has changed.</string>
+    <string name="copy_recording">A recording is going on, and the app has to start anew. Do it when the recording is over.</string>
+    <string name="copy_alien">This is not a copy of the settings of this app. Nothing has changed.</string>
+    <string name="copy_damaged">The file is damaged. Nothing has changed.</string>
+    <string name="copy_newer">The file is from a newer version of the app. Update the app first. Nothing has changed.</string>
+    <string name="copy_too_big">The file is too big for a copy of the settings. Nothing has changed.</string>
+    <string name="copy_restored">The settings are restored. The alarm and the schedule are set.</string>
+    <string name="copy_undone">Your previous settings are back.</string>
+    <string name="copy_failed">The settings could not be restored. The previous ones are in place.</string>
     <string name="fake_update_section">MADE-UP UPDATE</string>
     <string name="fake_update_hint">Shows the sign and the window of an update. Nothing can be installed.</string>
     <string name="alarm_title">Alarm</string>
@@ -162,6 +192,11 @@
     <string name="empty_country_loading">Loading the stations of this country… Usually a few seconds.</string>
     <string name="empty_country_failed">The stations did not load. Check the internet and tap “UPDATE”.</string>
     <string name="rec_source_name">● TAPE</string>
+    <string name="file_source">● YOUR FILE</string>
+    <string name="file_info">FILE</string>
+    <string name="file_lost">This file can no longer be read. Open it again from the same app.</string>
+    <string name="file_unread">This is not audio, or the phone does not know its format.</string>
+    <string name="file_some" formatted="true">Files that could not be opened: %1$d. The others are playing.</string>
     <string name="rec_info">TAPE</string>
     <string name="crash_title">The app crashed last time</string>
     <string name="crash_text">Send the report to the developer (Telegram, email): it has the cause and the latest events.</string>

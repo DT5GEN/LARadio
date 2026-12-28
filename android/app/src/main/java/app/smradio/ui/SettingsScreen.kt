@@ -100,6 +100,8 @@ fun SettingsScreen(
     onBack: () -> Unit,
     /** the colour of the interface and the style of the digits ([LookSettings]) */
     looks: @Composable () -> Unit = {},
+    /** the copy of the settings in a file ([CopySettings]) */
+    copy: (@Composable () -> Unit)? = null,
     /** the updates of the app, at the line of the version */
     updates: (@Composable () -> Unit)? = null,
     /** the WEATHER section (its own view model) */
@@ -139,7 +141,7 @@ fun SettingsScreen(
         looks()
         Spacer(Modifier.height(22.dp))
 
-        Section(stringResource(R.string.settings_section_crt))
+        SettingHeading(stringResource(R.string.settings_section_crt), SettingSign.TV)
         Chips(listOf(stringResource(R.string.settings_off) to 0, stringResource(R.string.settings_crt_light) to 1, stringResource(R.string.settings_crt_full) to 2, stringResource(R.string.settings_crt_hardcore) to 3), settings.crt, onCrt)
         Hint(
             when (settings.crt) {
@@ -158,35 +160,35 @@ fun SettingsScreen(
         CrtPreview()
         Spacer(Modifier.height(22.dp))
 
-        Section(stringResource(R.string.settings_section_header))
+        SettingHeading(stringResource(R.string.settings_section_header), SettingSign.PHOTO)
         header()
         Spacer(Modifier.height(22.dp))
 
-        Section(stringResource(R.string.settings_section_weather))
+        SettingHeading(stringResource(R.string.settings_section_weather), SettingSign.CLOUD)
         weather()
         Spacer(Modifier.height(22.dp))
 
-        Section(stringResource(R.string.settings_section_lyrics))
+        SettingHeading(stringResource(R.string.settings_section_lyrics), SettingSign.NOTE)
         Chips(listOf(stringResource(R.string.settings_lyrics_usual) to false, stringResource(R.string.settings_lyrics_big) to true), settings.bigLyrics, onBigLyrics)
         Hint(stringResource(R.string.settings_lyrics_hint))
         Spacer(Modifier.height(22.dp))
 
-        Section(stringResource(R.string.settings_section_icon))
+        SettingHeading(stringResource(R.string.settings_section_icon), SettingSign.BOOMBOX)
         Chips(listOf(stringResource(R.string.settings_icon_sunset) to AppIcon.SUNSET, stringResource(R.string.settings_icon_night) to AppIcon.NIGHT), icon, onIcon)
         Hint(stringResource(R.string.settings_icon_hint))
         Spacer(Modifier.height(22.dp))
 
-        Section(stringResource(R.string.settings_countries_button))
+        SettingHeading(stringResource(R.string.settings_countries_button), SettingSign.GLOBE)
         Chips(listOf(stringResource(R.string.settings_countries_button_show) to true, stringResource(R.string.settings_countries_button_hide) to false), settings.countriesButton, onCountriesButton)
         Spacer(Modifier.height(34.dp))
 
         Group(stringResource(R.string.settings_group_sound))
-        Section(stringResource(R.string.settings_section_quality))
+        SettingHeading(stringResource(R.string.settings_section_quality), SettingSign.BARS)
         Chips(labels(QUALITY_OPTIONS), settings.quality, onQuality)
         Hint(stringResource(QUALITY_HINT.getValue(settings.quality)))
         Spacer(Modifier.height(22.dp))
 
-        Section(stringResource(R.string.settings_section_buffer))
+        SettingHeading(stringResource(R.string.settings_section_buffer), SettingSign.BUFFER)
         Chips(labels(BUFFER_OPTIONS), settings.buffer, onBuffer)
         Hint(stringResource(BUFFER_HINT.getValue(settings.buffer)))
         Hint(
@@ -195,7 +197,7 @@ fun SettingsScreen(
         )
         Spacer(Modifier.height(22.dp))
 
-        Section(stringResource(R.string.other_audio_section))
+        SettingHeading(stringResource(R.string.other_audio_section), SettingSign.SPEAKER)
         // in two lines: four in one do not fit on a narrow phone
         Chips(listOf(stringResource(R.string.other_audio_pause) to OtherAudio.Mode.PAUSE, stringResource(R.string.other_audio_duck) to OtherAudio.Mode.DUCK), otherAudio, onOtherAudio)
         Spacer(Modifier.height(8.dp))
@@ -208,7 +210,7 @@ fun SettingsScreen(
         Hint(stringResource(R.string.other_audio_hint))
         Spacer(Modifier.height(22.dp))
 
-        Section(stringResource(R.string.settings_section_rec))
+        SettingHeading(stringResource(R.string.settings_section_rec), SettingSign.REC)
         Chips(listOf(stringResource(R.string.settings_rec_whole) to 2, stringResource(R.string.settings_rec_track) to 0, stringResource(R.string.settings_rec_air) to 1), settings.recMode, onRecMode)
         Hint(
             if (settings.recMode == 0)
@@ -220,13 +222,13 @@ fun SettingsScreen(
         )
         Spacer(Modifier.height(22.dp))
 
-        Section(stringResource(R.string.settings_section_sleep))
+        SettingHeading(stringResource(R.string.settings_section_sleep), SettingSign.MOON)
         Chips(labels(SLEEP_OPTIONS), if (sleepEnd == null) 0 else -1, onSleep)
         if (sleepEnd != null) SleepLeft(sleepEnd)
         Hint(stringResource(R.string.settings_sleep_fade), dim = true)
         Spacer(Modifier.height(22.dp))
 
-        Section(stringResource(R.string.alarm_caps))
+        SettingHeading(stringResource(R.string.alarm_caps), SettingSign.BELL)
         Text(
             (alarm ?: stringResource(R.string.alarm_is_off)) + " ›", color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 14.sp,
             modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Panel2).clickable(onClick = onAlarm).padding(14.dp).testTag("settings-alarm"),
@@ -235,14 +237,14 @@ fun SettingsScreen(
         Spacer(Modifier.height(34.dp))
 
         Group(stringResource(R.string.settings_group_stations))
-        Section(stringResource(R.string.settings_section_countries))
+        SettingHeading(stringResource(R.string.settings_section_countries), SettingSign.GLOBE)
         Text(
             stringResource(R.string.settings_countries_open), color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 14.sp,
             modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Panel2).clickable(onClick = onCountries).padding(14.dp),
         )
         Spacer(Modifier.height(22.dp))
 
-        Section(stringResource(R.string.settings_section_scan))
+        SettingHeading(stringResource(R.string.settings_section_scan), SettingSign.LENS)
         Chips(listOf(stringResource(R.string.settings_on) to true, stringResource(R.string.settings_off) to false), settings.healthScan, onHealthScan)
         Hint(
             stringResource(R.string.settings_scan_hint)
@@ -264,7 +266,7 @@ fun SettingsScreen(
         Spacer(Modifier.height(34.dp))
 
         Group(stringResource(R.string.settings_group_rest))
-        Section(stringResource(R.string.ai_section))
+        SettingHeading(stringResource(R.string.ai_section), SettingSign.STAR)
         Text(
             stringResource(R.string.ai_open) + if (aiCount > 0) "   ✦ $aiCount" else "", color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 14.sp,
             modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Panel2).clickable(onClick = onAi).padding(14.dp),
@@ -272,7 +274,7 @@ fun SettingsScreen(
         Hint(stringResource(R.string.ai_open_hint))
         Spacer(Modifier.height(22.dp))
 
-        Section(stringResource(R.string.settings_section_debug))
+        SettingHeading(stringResource(R.string.settings_section_debug), SettingSign.CONSOLE)
         Chips(listOf(stringResource(R.string.settings_off) to false, stringResource(R.string.settings_on) to true), settings.debug, onDebug)
         Hint(
             stringResource(R.string.settings_debug_hint)
@@ -286,6 +288,7 @@ fun SettingsScreen(
         Chips(listOf(stringResource(R.string.settings_log_3) to 3, stringResource(R.string.settings_log_5) to 5, stringResource(R.string.settings_log_15) to 15), -1, onShareLog)
         Spacer(Modifier.height(34.dp))
 
+        copy?.let { it(); Spacer(Modifier.height(22.dp)) }
         updates?.invoke()
 
         // seven taps open the hidden administrator screen
@@ -350,7 +353,7 @@ private fun Group(text: String) {
 /** "Check for updates": by itself once a day, and by hand; the answer stands under the button. */
 @Composable
 internal fun UpdateSettings(on: Boolean, answer: LookAnswer?, onSwitch: (Boolean) -> Unit, onLook: () -> Unit) {
-    Section(stringResource(R.string.update_section))
+    SettingHeading(stringResource(R.string.update_section), SettingSign.DISK)
     Chips(listOf(stringResource(R.string.settings_on) to true, stringResource(R.string.settings_off) to false), on, onSwitch, tag = { "updates-$it" })
     Hint(stringResource(R.string.update_section_hint))
     Text(
@@ -368,6 +371,7 @@ internal fun UpdateSettings(on: Boolean, answer: LookAnswer?, onSwitch: (Boolean
     if (words != null) Text(stringResource(words), color = Lit, fontSize = 14.sp, lineHeight = 19.sp, modifier = Modifier.padding(top = 10.dp))
 }
 
+/** The name of a choice inside a setting: neither a sign nor a line, they belong to the setting itself. */
 @Composable
 private fun Section(text: String) {
     Text(text, color = Muted, fontFamily = FontFamily.Monospace, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 8.dp))

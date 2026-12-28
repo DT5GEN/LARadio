@@ -55,6 +55,9 @@
     <string name="update_sub" formatted="true">сізде %1$s · %2$d МБ</string>
     <string name="update_metered" formatted="true">Желі мобильді не шектеулі: %1$d МБ жүктеледі.</string>
     <string name="update_music">Орнату кезінде музыка тоқтайды.</string>
+    <string name="update_closes">Қолданба жабылып, бірнеше секундтан кейін қайтады. Өзі ашылмаса, хабарландыру келеді.</string>
+    <string name="update_closes_silent">Қолданба бірнеше секундқа жабылады. Хабарландыруларға тыйым салынған: өзі ашылмаса, белгішесінен ашыңыз.</string>
+    <string name="update_allow_notes">ХАБАРЛАНДЫРУҒА РҰҚСАТ ЕТУ</string>
     <string name="update_get">ЖАҢАРТУ</string>
     <string name="update_go_on">ЖАЛҒАСТЫРУ</string>
     <string name="update_later">КЕЙІН</string>
@@ -65,9 +68,9 @@
     <string name="update_checking">Файл тексерілуде…</string>
     <string name="update_permission">Телефон қолданбаға жаңарту орнатуға рұқсат сұрайды: оны баптауларда қосып, қайта келіңіз.</string>
     <string name="update_settings">БАПТАУЛАРДЫ АШУ</string>
-    <string name="update_ready">Файл жүктеліп, тексерілді. Қолданба бір минутқа жабылады.</string>
+    <string name="update_ready">Файл жүктеліп, тексерілді.</string>
     <string name="update_install">ОРНАТУ</string>
-    <string name="update_installing">Орнатылуда… Қолданба жабылады, оны хабарландырудан қайта ашуға болады.</string>
+    <string name="update_installing">Орнатып жатырмын… Қолданба жабылып, бірнеше секундтан кейін қайтады. Өзі ашылмаса, хабарландыру келеді.</string>
     <string name="update_bad_net" formatted="true">Байланыс үзілді, %1$d %% жүктелді. Осы жерден жалғасады.</string>
     <string name="update_bad_metered">Wi-Fi жоғалды. Мобильді желімен жалғастыру керек пе?</string>
     <string name="update_bad_server">Файл қазір шығарылымдар бетінде жоқ. Кейінірек көріңіз.</string>
@@ -89,11 +92,38 @@
     <string name="update_no_answer">Шығарылымдар беті жауап бермейді. Кейінірек көріңіз.</string>
     <string name="update_off_debug">Сынақ нұсқасында өшірулі.</string>
     <string name="update_channel">Қолданба жаңартулары</string>
+    <string name="update_channel_done">Қолданба жаңартылды</string>
     <string name="update_note_ready">Жаңарту жүктелді</string>
     <string name="update_note_stopped">Жаңарту жүктелмеді</string>
     <string name="update_note_press">Қолданбаны ашу үшін басыңыз</string>
     <string name="update_done" formatted="true">%1$s нұсқасына жаңартылды</string>
     <string name="update_done_open">Радионы ашу үшін басыңыз</string>
+    <string name="got_it">ТҮСІНІКТІ</string>
+    <string name="copy_section">БАПТАУЛАР КӨШІРМЕСІ</string>
+    <string name="copy_save">САҚТАУ</string>
+    <string name="copy_restore">ҚАЛПЫНА КЕЛТІРУ</string>
+    <string name="copy_undo">ҚАЛПЫНА КЕЛТІРУДІ БОЛДЫРМАУ</string>
+    <string name="copy_hint">Жаңа телефонға арналған бір файл: баптаулар мен көрініс, таңдаулылар, елдер, өз станцияларыңыз, эквалайзер, оятқыш, кесте, сақталған мәтіндер және белгіленген фотолар. Онда жазбалар да, ЖИ қызметтерінің кілттері де жоқ.</string>
+    <string name="copy_from" formatted="true">%1$s · %2$s нұсқасы</string>
+    <string name="copy_look">Баптаулар мен көрініс, елдер, эквалайзер</string>
+    <string name="copy_favorites" formatted="true">Таңдаулылар: %1$d</string>
+    <string name="copy_stations" formatted="true">Өз станцияларыңыз: %1$d</string>
+    <string name="copy_alarms" formatted="true">Қосулы оятқыштар: %1$d</string>
+    <string name="copy_plans" formatted="true">Кесте бойынша жазбалар: %1$d</string>
+    <string name="copy_texts" formatted="true">Сақталған мәтіндер: %1$d</string>
+    <string name="copy_photos" formatted="true">Белгіленген фотолар: %1$d</string>
+    <string name="copy_replaces">Бұл қазіргі баптауларды алмастырады, қолданба қайта іске қосылады. Мұны кейін болдырмауға болады.</string>
+    <string name="copy_saved">Көшірме сақталды.</string>
+    <string name="copy_not_saved">Болмады: телефон файлды жаза алмады. Ештеңе өзгерген жоқ. Басқа орынды таңдап көріңіз.</string>
+    <string name="copy_not_opened">Файл ашылмады. Ештеңе өзгерген жоқ.</string>
+    <string name="copy_recording">Жазу жүріп жатыр, ал қолданба қайта іске қосылуы керек. Мұны жазу біткен соң жасаңыз.</string>
+    <string name="copy_alien">Бұл осы қолданба баптауларының көшірмесі емес. Ештеңе өзгерген жоқ.</string>
+    <string name="copy_damaged">Файл бүлінген. Ештеңе өзгерген жоқ.</string>
+    <string name="copy_newer">Файл қолданбаның жаңарақ нұсқасынан. Алдымен қолданбаны жаңартыңыз. Ештеңе өзгерген жоқ.</string>
+    <string name="copy_too_big">Файл баптаулар көшірмесі үшін тым үлкен. Ештеңе өзгерген жоқ.</string>
+    <string name="copy_restored">Баптаулар қалпына келтірілді. Оятқыш пен кесте қойылды.</string>
+    <string name="copy_undone">Бұрынғы баптаулар қайтарылды.</string>
+    <string name="copy_failed">Баптауларды қалпына келтіру болмады. Бұрынғылары орнында.</string>
     <string name="fake_update_section">ОЙДАН ШЫҒАРЫЛҒАН ЖАҢАРТУ</string>
     <string name="fake_update_hint">Жаңарту белгісі мен терезесін көрсетеді. Ештеңе орнатылмайды.</string>
     <string name="alarm_title">Оятқыш</string>
@@ -162,6 +192,11 @@
     <string name="empty_country_loading">Бұл елдің станциялары жүктелуде… Әдетте бірнеше секунд.</string>
     <string name="empty_country_failed">Станциялар жүктелмеді. Интернетті тексеріп, «ЖАҢАРТУ» түймесін басыңыз.</string>
     <string name="rec_source_name">● ЖАЗБА</string>
+    <string name="file_source">● СІЗДІҢ ФАЙЛ</string>
+    <string name="file_info">ФАЙЛ</string>
+    <string name="file_lost">Файлға енді қол жетпейді. Оны сол қолданбадан қайта ашыңыз.</string>
+    <string name="file_unread">Бұл дыбыс емес немесе телефон мұндай пішімді білмейді.</string>
+    <string name="file_some" formatted="true">Ашылмаған файлдар: %1$d. Қалғандары ойнап тұр.</string>
     <string name="rec_info">ЖАЗБА</string>
     <string name="crash_title">Өткен жолы қолданба қатемен жабылды</string>
     <string name="crash_text">Есепті әзірлеушіге жіберіңіз (Telegram, пошта): онда себебі мен соңғы оқиғалар бар.</string>

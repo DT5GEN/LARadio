@@ -55,6 +55,9 @@
     <string name="update_sub" formatted="true">у вас %1$s · %2$d МБ</string>
     <string name="update_metered" formatted="true">Мережа мобільна або з лімітом: завантажиться %1$d МБ.</string>
     <string name="update_music">На час встановлення музика перерветься.</string>
+    <string name="update_closes">Програма закриється й повернеться за кілька секунд. Якщо не відкриється сама, прийде сповіщення.</string>
+    <string name="update_closes_silent">Програма закриється на кілька секунд. Сповіщення заборонено: якщо не відкриється сама, відкрийте її значком.</string>
+    <string name="update_allow_notes">ДОЗВОЛИТИ СПОВІЩЕННЯ</string>
     <string name="update_get">ОНОВИТИ</string>
     <string name="update_go_on">ПРОДОВЖИТИ</string>
     <string name="update_later">ПІЗНІШЕ</string>
@@ -65,9 +68,9 @@
     <string name="update_checking">Перевіряю файл…</string>
     <string name="update_permission">Телефон просить дозволити застосунку ставити оновлення: увімкніть це в налаштуваннях і поверніться.</string>
     <string name="update_settings">ВІДКРИТИ НАЛАШТУВАННЯ</string>
-    <string name="update_ready">Файл завантажено й перевірено. Застосунок закриється на хвилину.</string>
+    <string name="update_ready">Файл завантажено й перевірено.</string>
     <string name="update_install">ВСТАНОВИТИ</string>
-    <string name="update_installing">Встановлюю… Застосунок закриється, відкрити його знову можна зі сповіщення.</string>
+    <string name="update_installing">Установлюю… Програма закриється й повернеться за кілька секунд. Якщо не відкриється сама, прийде сповіщення.</string>
     <string name="update_bad_net" formatted="true">Зв’язок перервався, завантажено %1$d %%. Продовжиться з цього місця.</string>
     <string name="update_bad_metered">Wi-Fi зник. Продовжити мобільною мережею?</string>
     <string name="update_bad_server">Файлу зараз немає на сторінці випусків. Спробуйте пізніше.</string>
@@ -89,11 +92,38 @@
     <string name="update_no_answer">Сторінка випусків не відповідає. Спробуйте пізніше.</string>
     <string name="update_off_debug">У пробній збірці вимкнено.</string>
     <string name="update_channel">Оновлення застосунку</string>
+    <string name="update_channel_done">Програму оновлено</string>
     <string name="update_note_ready">Оновлення завантажено</string>
     <string name="update_note_stopped">Оновлення не завантажилося</string>
     <string name="update_note_press">Натисніть, щоб відкрити застосунок</string>
     <string name="update_done" formatted="true">Оновлено до %1$s</string>
     <string name="update_done_open">Натисніть, щоб відкрити радіо</string>
+    <string name="got_it">ЗРОЗУМІЛО</string>
+    <string name="copy_section">КОПІЯ НАЛАШТУВАНЬ</string>
+    <string name="copy_save">ЗБЕРЕГТИ</string>
+    <string name="copy_restore">ВІДНОВИТИ</string>
+    <string name="copy_undo">СКАСУВАТИ ВІДНОВЛЕННЯ</string>
+    <string name="copy_hint">Один файл для нового телефону: налаштування й вигляд, обране, країни, власні станції, еквалайзер, будильник, розклад, збережені тексти й позначені фото. Записів у ньому немає, ключів ШІ-сервісів теж.</string>
+    <string name="copy_from" formatted="true">%1$s · версія %2$s</string>
+    <string name="copy_look">Налаштування й вигляд, країни, еквалайзер</string>
+    <string name="copy_favorites" formatted="true">Обране: %1$d</string>
+    <string name="copy_stations" formatted="true">Власні станції: %1$d</string>
+    <string name="copy_alarms" formatted="true">Увімкнені будильники: %1$d</string>
+    <string name="copy_plans" formatted="true">Записи за розкладом: %1$d</string>
+    <string name="copy_texts" formatted="true">Збережені тексти: %1$d</string>
+    <string name="copy_photos" formatted="true">Позначені фото: %1$d</string>
+    <string name="copy_replaces">Це замінить теперішні налаштування, програма перезапуститься. Заміну можна буде скасувати.</string>
+    <string name="copy_saved">Копію збережено.</string>
+    <string name="copy_not_saved">Не вийшло: телефон не зміг записати файл. Нічого не змінилося. Спробуйте інше місце.</string>
+    <string name="copy_not_opened">Файл не відкрився. Нічого не змінилося.</string>
+    <string name="copy_recording">Триває запис, а програмі потрібно перезапуститися. Зробіть це, коли запис закінчиться.</string>
+    <string name="copy_alien">Це не копія налаштувань цієї програми. Нічого не змінилося.</string>
+    <string name="copy_damaged">Файл пошкоджено. Нічого не змінилося.</string>
+    <string name="copy_newer">Файл із новішої версії програми. Спершу оновіть програму. Нічого не змінилося.</string>
+    <string name="copy_too_big">Файл завеликий для копії налаштувань. Нічого не змінилося.</string>
+    <string name="copy_restored">Налаштування відновлено. Будильник і розклад поставлено.</string>
+    <string name="copy_undone">Попередні налаштування повернулися.</string>
+    <string name="copy_failed">Відновити налаштування не вийшло. Попередні на місці.</string>
     <string name="fake_update_section">ВИГАДАНЕ ОНОВЛЕННЯ</string>
     <string name="fake_update_hint">Показує значок і вікно оновлення. Встановити нічого не можна.</string>
     <string name="alarm_title">Будильник</string>
@@ -162,6 +192,11 @@
     <string name="empty_country_loading">Завантажую станції цієї країни… Зазвичай кілька секунд.</string>
     <string name="empty_country_failed">Станції не завантажилися. Перевірте інтернет і натисніть «ОНОВИТИ».</string>
     <string name="rec_source_name">● ЗАПИС</string>
+    <string name="file_source">● ВАШ ФАЙЛ</string>
+    <string name="file_info">ФАЙЛ</string>
+    <string name="file_lost">Доступу до файлу більше немає. Відкрийте його ще раз із тієї ж програми.</string>
+    <string name="file_unread">Це не звук, або телефон не знає такого формату.</string>
+    <string name="file_some" formatted="true">Не відкрилося файлів: %1$d. Решта грає.</string>
     <string name="rec_info">ЗАПИС</string>
     <string name="crash_title">Минулого разу застосунок аварійно завершився</string>
     <string name="crash_text">Надішліть звіт розробнику (Telegram, пошта): у ньому причина та останні події.</string>

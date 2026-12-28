@@ -176,8 +176,9 @@ jobs:
         with:
           name: Santa Monica Radio ${{ github.ref_name }}
           body_path: android/body.md
-          # versions 0.x are betas
-          prerelease: ${{ startsWith(github.ref_name, 'v0.') }}
+          # v0.9.0-beta is a trial; any other one is the last release, the one /releases/latest leads to
+          prerelease: ${{ contains(github.ref_name, '-') }}
+          make_latest: ${{ !contains(github.ref_name, '-') }}
           fail_on_unmatched_files: true
           files: |
             android/out/*.apk

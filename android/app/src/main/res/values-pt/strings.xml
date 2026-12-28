@@ -55,6 +55,9 @@
     <string name="update_sub" formatted="true">você tem a %1$s · %2$d MB</string>
     <string name="update_metered" formatted="true">Rede móvel ou limitada: serão baixados %1$d MB.</string>
     <string name="update_music">A música vai parar durante a instalação.</string>
+    <string name="update_closes">O aplicativo vai fechar e voltar em alguns segundos. Se não abrir sozinho, virá uma notificação.</string>
+    <string name="update_closes_silent">O aplicativo vai fechar por alguns segundos. As notificações estão desativadas: se não abrir sozinho, abra pelo ícone.</string>
+    <string name="update_allow_notes">PERMITIR NOTIFICAÇÕES</string>
     <string name="update_get">ATUALIZAR</string>
     <string name="update_go_on">CONTINUAR</string>
     <string name="update_later">MAIS TARDE</string>
@@ -65,9 +68,9 @@
     <string name="update_checking">Verificando o arquivo…</string>
     <string name="update_permission">O telefone pede permissão para o app instalar atualizações: ative nas configurações e volte.</string>
     <string name="update_settings">ABRIR CONFIGURAÇÕES</string>
-    <string name="update_ready">O arquivo foi baixado e verificado. O app vai fechar por um minuto.</string>
+    <string name="update_ready">O arquivo foi baixado e verificado.</string>
     <string name="update_install">INSTALAR</string>
-    <string name="update_installing">Instalando… O app vai fechar; abra de novo pela notificação.</string>
+    <string name="update_installing">Instalando… O aplicativo vai fechar e voltar em alguns segundos. Se não abrir sozinho, virá uma notificação.</string>
     <string name="update_bad_net" formatted="true">A conexão caiu, %1$d %% baixado. Vai continuar daí.</string>
     <string name="update_bad_metered">O Wi-Fi caiu. Continuar pela rede móvel?</string>
     <string name="update_bad_server">O arquivo não está agora na página de versões. Tente mais tarde.</string>
@@ -89,11 +92,38 @@
     <string name="update_no_answer">A página de versões não responde. Tente mais tarde.</string>
     <string name="update_off_debug">Desligado na versão de teste.</string>
     <string name="update_channel">Atualizações do app</string>
+    <string name="update_channel_done">O aplicativo foi atualizado</string>
     <string name="update_note_ready">Atualização baixada</string>
     <string name="update_note_stopped">A atualização não foi baixada</string>
     <string name="update_note_press">Toque para abrir o app</string>
     <string name="update_done" formatted="true">Atualizado para a %1$s</string>
     <string name="update_done_open">Toque para abrir o rádio</string>
+    <string name="got_it">ENTENDI</string>
+    <string name="copy_section">CÓPIA DOS AJUSTES</string>
+    <string name="copy_save">SALVAR</string>
+    <string name="copy_restore">RESTAURAR</string>
+    <string name="copy_undo">DESFAZER A RESTAURAÇÃO</string>
+    <string name="copy_hint">Um arquivo para um telefone novo: ajustes e aparência, favoritas, países, rádios próprias, equalizador, despertador, agenda, letras salvas e fotos marcadas. Não contém gravações nem chaves de serviços de IA.</string>
+    <string name="copy_from" formatted="true">%1$s · versão %2$s</string>
+    <string name="copy_look">Ajustes e aparência, países, equalizador</string>
+    <string name="copy_favorites" formatted="true">Favoritas: %1$d</string>
+    <string name="copy_stations" formatted="true">Rádios próprias: %1$d</string>
+    <string name="copy_alarms" formatted="true">Despertadores ligados: %1$d</string>
+    <string name="copy_plans" formatted="true">Gravações agendadas: %1$d</string>
+    <string name="copy_texts" formatted="true">Letras salvas: %1$d</string>
+    <string name="copy_photos" formatted="true">Fotos marcadas: %1$d</string>
+    <string name="copy_replaces">Isto substituirá os ajustes atuais e o aplicativo será reiniciado. Você poderá desfazer.</string>
+    <string name="copy_saved">A cópia foi salva.</string>
+    <string name="copy_not_saved">Não deu certo: o telefone não conseguiu gravar o arquivo. Nada mudou. Tente outro lugar.</string>
+    <string name="copy_not_opened">Não foi possível abrir o arquivo. Nada mudou.</string>
+    <string name="copy_recording">Há uma gravação em andamento e o aplicativo precisa reiniciar. Faça isso quando ela terminar.</string>
+    <string name="copy_alien">Isto não é uma cópia dos ajustes deste aplicativo. Nada mudou.</string>
+    <string name="copy_damaged">O arquivo está danificado. Nada mudou.</string>
+    <string name="copy_newer">O arquivo é de uma versão mais nova. Atualize primeiro o aplicativo. Nada mudou.</string>
+    <string name="copy_too_big">O arquivo é grande demais para uma cópia dos ajustes. Nada mudou.</string>
+    <string name="copy_restored">Os ajustes foram restaurados. O despertador e a agenda estão ativos.</string>
+    <string name="copy_undone">Seus ajustes anteriores voltaram.</string>
+    <string name="copy_failed">Não foi possível restaurar os ajustes. Os anteriores continuam.</string>
     <string name="fake_update_section">ATUALIZAÇÃO INVENTADA</string>
     <string name="fake_update_hint">Mostra o ícone e a janela de atualização. Nada pode ser instalado.</string>
     <string name="alarm_title">Alarme</string>
@@ -162,6 +192,11 @@
     <string name="empty_country_loading">A carregar as estações deste país… Costuma demorar alguns segundos.</string>
     <string name="empty_country_failed">As estações não carregaram. Verifique a internet e toque em “ATUALIZAR”.</string>
     <string name="rec_source_name">● FITA</string>
+    <string name="file_source">● SEU ARQUIVO</string>
+    <string name="file_info">ARQUIVO</string>
+    <string name="file_lost">Não é mais possível ler este arquivo. Abra-o de novo no mesmo aplicativo.</string>
+    <string name="file_unread">Isto não é áudio, ou o telefone não conhece o formato.</string>
+    <string name="file_some" formatted="true">Arquivos que não abriram: %1$d. Os outros estão tocando.</string>
     <string name="rec_info">FITA</string>
     <string name="crash_title">Da última vez a app fechou com erro</string>
     <string name="crash_text">Envie o relatório ao autor (Telegram, e-mail): tem a causa e os últimos acontecimentos.</string>

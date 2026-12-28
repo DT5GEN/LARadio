@@ -55,6 +55,9 @@
     <string name="update_sub" formatted="true">tienes la %1$s · %2$d MB</string>
     <string name="update_metered" formatted="true">Red móvil o con límite: se descargarán %1$d MB.</string>
     <string name="update_music">La música se detendrá durante la instalación.</string>
+    <string name="update_closes">La aplicación se cerrará y volverá en unos segundos. Si no se abre sola, llegará una notificación.</string>
+    <string name="update_closes_silent">La aplicación se cerrará unos segundos. Las notificaciones están desactivadas: si no se abre sola, ábrela con su icono.</string>
+    <string name="update_allow_notes">PERMITIR NOTIFICACIONES</string>
     <string name="update_get">ACTUALIZAR</string>
     <string name="update_go_on">CONTINUAR</string>
     <string name="update_later">MÁS TARDE</string>
@@ -65,9 +68,9 @@
     <string name="update_checking">Comprobando el archivo…</string>
     <string name="update_permission">El teléfono pide permiso para que la app instale actualizaciones: actívalo en los ajustes y vuelve.</string>
     <string name="update_settings">ABRIR AJUSTES</string>
-    <string name="update_ready">El archivo está descargado y comprobado. La app se cerrará un minuto.</string>
+    <string name="update_ready">El archivo está descargado y comprobado.</string>
     <string name="update_install">INSTALAR</string>
-    <string name="update_installing">Instalando… La app se cerrará; ábrela de nuevo desde la notificación.</string>
+    <string name="update_installing">Instalando… La aplicación se cerrará y volverá en unos segundos. Si no se abre sola, llegará una notificación.</string>
     <string name="update_bad_net" formatted="true">Se cortó la conexión, descargado el %1$d %%. Seguirá desde ahí.</string>
     <string name="update_bad_metered">Se perdió el Wi-Fi. ¿Seguir por la red móvil?</string>
     <string name="update_bad_server">El archivo no está ahora en la página de versiones. Inténtalo más tarde.</string>
@@ -89,11 +92,38 @@
     <string name="update_no_answer">La página de versiones no responde. Inténtalo más tarde.</string>
     <string name="update_off_debug">Desactivado en la versión de prueba.</string>
     <string name="update_channel">Actualizaciones de la app</string>
+    <string name="update_channel_done">La aplicación está actualizada</string>
     <string name="update_note_ready">La actualización está descargada</string>
     <string name="update_note_stopped">La actualización no se descargó</string>
     <string name="update_note_press">Toca para abrir la app</string>
     <string name="update_done" formatted="true">Actualizado a la %1$s</string>
     <string name="update_done_open">Toca para abrir la radio</string>
+    <string name="got_it">ENTENDIDO</string>
+    <string name="copy_section">COPIA DE LOS AJUSTES</string>
+    <string name="copy_save">GUARDAR</string>
+    <string name="copy_restore">RESTAURAR</string>
+    <string name="copy_undo">DESHACER LA RESTAURACIÓN</string>
+    <string name="copy_hint">Un archivo para un teléfono nuevo: ajustes y aspecto, favoritas, países, emisoras propias, ecualizador, alarma, programación, letras guardadas y fotos marcadas. No contiene grabaciones ni claves de servicios de IA.</string>
+    <string name="copy_from" formatted="true">%1$s · versión %2$s</string>
+    <string name="copy_look">Ajustes y aspecto, países, ecualizador</string>
+    <string name="copy_favorites" formatted="true">Favoritas: %1$d</string>
+    <string name="copy_stations" formatted="true">Emisoras propias: %1$d</string>
+    <string name="copy_alarms" formatted="true">Alarmas activadas: %1$d</string>
+    <string name="copy_plans" formatted="true">Grabaciones programadas: %1$d</string>
+    <string name="copy_texts" formatted="true">Letras guardadas: %1$d</string>
+    <string name="copy_photos" formatted="true">Fotos marcadas: %1$d</string>
+    <string name="copy_replaces">Esto sustituirá los ajustes actuales y la aplicación se reiniciará. Podrás deshacerlo.</string>
+    <string name="copy_saved">La copia está guardada.</string>
+    <string name="copy_not_saved">No se pudo: el teléfono no pudo escribir el archivo. Nada ha cambiado. Prueba otro lugar.</string>
+    <string name="copy_not_opened">No se pudo abrir el archivo. Nada ha cambiado.</string>
+    <string name="copy_recording">Hay una grabación en curso y la aplicación debe reiniciarse. Hazlo cuando termine.</string>
+    <string name="copy_alien">No es una copia de los ajustes de esta aplicación. Nada ha cambiado.</string>
+    <string name="copy_damaged">El archivo está dañado. Nada ha cambiado.</string>
+    <string name="copy_newer">El archivo es de una versión más nueva. Actualiza primero la aplicación. Nada ha cambiado.</string>
+    <string name="copy_too_big">El archivo es demasiado grande para una copia de ajustes. Nada ha cambiado.</string>
+    <string name="copy_restored">Los ajustes están restaurados. La alarma y la programación están puestas.</string>
+    <string name="copy_undone">Han vuelto tus ajustes anteriores.</string>
+    <string name="copy_failed">No se pudieron restaurar los ajustes. Siguen los anteriores.</string>
     <string name="fake_update_section">ACTUALIZACIÓN INVENTADA</string>
     <string name="fake_update_hint">Muestra el icono y la ventana de actualización. No se puede instalar nada.</string>
     <string name="alarm_title">Alarma</string>
@@ -162,6 +192,11 @@
     <string name="empty_country_loading">Cargando las emisoras de este país… Suele tardar unos segundos.</string>
     <string name="empty_country_failed">No se cargaron las emisoras. Compruebe internet y toque “ACTUALIZAR”.</string>
     <string name="rec_source_name">● CINTA</string>
+    <string name="file_source">● TU ARCHIVO</string>
+    <string name="file_info">ARCHIVO</string>
+    <string name="file_lost">Ya no se puede leer este archivo. Ábrelo otra vez desde la misma aplicación.</string>
+    <string name="file_unread">Esto no es audio, o el teléfono no conoce su formato.</string>
+    <string name="file_some" formatted="true">Archivos que no se abrieron: %1$d. Los demás suenan.</string>
     <string name="rec_info">CINTA</string>
     <string name="crash_title">La app se cerró por un fallo la última vez</string>
     <string name="crash_text">Envíe el informe al desarrollador (Telegram, correo): contiene la causa y los últimos sucesos.</string>

@@ -18,9 +18,12 @@ internal object PlayerUiMap {
             playing = s.isPlaying,
             posMs = s.positionMs.coerceAtLeast(0).toInt(),
             durMs = s.durationMs?.coerceAtLeast(0)?.toInt() ?: 0,
-            error = s.error?.let { UiText.res(R.string.rec_play_error, it) },
+            error = s.error?.let { if (MediaIds.isOpened(s.mediaId)) UiText.res(fileError(it)) else UiText.res(R.string.rec_play_error, it) },
         )
     }
+
+    /** The other app has taken its file back, or the phone does not know such a sound. */
+    private fun fileError(code: String): Int = if ("_IO_" in code) R.string.file_lost else R.string.file_unread
 
     fun ui(s: SessionSnapshot, x: SessionExtras, off: Boolean, behindSec: Int, missedSec: Int): PlayerUi {
         val recording = MediaIds.recordingId(s.mediaId) != null

@@ -551,6 +551,31 @@ class PlayerViewModelTest {
         assertEquals(RecPlayState(), vm.recPlay.value)
     }
 
+    @Test fun `files of the listener's own play in their order, though the recordings are shuffled`() {
+        val vm = vm()
+        vm.setRecShuffle(true)
+        vm.playOpened(listOf(r2.copy(id = "open-1"), r1.copy(id = "open-2")))
+        assertEquals("set rec:open-1,rec:open-2 @0", session.player.calls.first())
+        assertFalse(session.player.shuffled)
+        assertTrue("play" in session.player.calls)
+    }
+
+    @Test fun `a file that has opened the app plays when the player is there`() {
+        val late = object : PlayerSession {
+            val player = FakePlayer()
+            var ready: ((PlaybackActions) -> Unit)? = null
+            override fun connect(onChange: () -> Unit, onExtras: (SessionExtras) -> Unit, onReady: (PlaybackActions) -> Unit) { ready = onReady }
+            override fun snapshot(): SessionSnapshot? = null
+            override fun release() {}
+        }
+        val vm = PlayerViewModel(late, catalog, prefs, recorder, eq, settings, library, flag, MutableStateFlow(true), io = dispatcher)
+        vm.playOpened(listOf(r1.copy(id = "open-1")))
+        assertTrue(late.player.calls.isEmpty())
+        late.ready!!(PlaybackActions(late.player))
+        assertEquals("set rec:open-1 @0", late.player.calls.first())
+        assertEquals("the last station does not take its place", "rec:open-1", late.player.currentId)
+    }
+
     // ---- no network (D-229)
 
     @Test fun `the recordings that are offered play in an order of their own, the shuffle switch stays`() {

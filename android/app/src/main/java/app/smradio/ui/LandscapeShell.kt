@@ -161,6 +161,7 @@ internal fun BigClock(
             Box(Modifier.padding(top = 4.dp).height(CLOCK_INFO_HEIGHT), contentAlignment = Alignment.Center) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     UpdateInRow(BATTERY_HIGH, Modifier.padding(end = 10.dp))
+                    BellInRow(BATTERY_HIGH, Modifier.padding(end = 10.dp))
                     BatterySign(now, BATTERY_HIGH, 8.dp, 17.sp)
                 }
             }
@@ -228,7 +229,12 @@ internal fun ClockRow(now: ClockAndBattery, high: Dp, wide: Dp, modifier: Modifi
     } ?: ClockRowFit.TIME
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         // the clock and the battery are more important
-        if (used + gap + with(d) { updateSignWide(sign.roundToPx()).toDp() } <= wide) UpdateInRow(sign, Modifier.padding(end = gap))
+        val update = with(d) { updateSignWide(sign.roundToPx()).toDp() } + gap
+        if (used + update <= wide) {
+            UpdateInRow(sign, Modifier.padding(end = gap))
+            if (LocalUpdateSign.current != null) used += update
+        }
+        if (used + gap + with(d) { bellWide(sign.roundToPx()).toDp() } <= wide) BellInRow(sign, Modifier.padding(end = gap))
         ClockDigits(now, high, wide)
         if (fit != ClockRowFit.TIME) BatterySign(now, sign, near, percent.takeIf { fit == ClockRowFit.PERCENT }, Modifier.padding(start = gap))
     }
