@@ -343,7 +343,7 @@ class SendViewModel(private val tools: SendTools, private val io: CoroutineDispa
         private const val TICK_MS = 80L
         /** the finger stands so long before the piece is heard */
         const val REST_MS = 400L
-        private const val READ_MS = 150L
+        private const val READ_MS = 60L
 
         fun factory(app: App): ViewModelProvider.Factory = viewModelFactory {
             initializer {

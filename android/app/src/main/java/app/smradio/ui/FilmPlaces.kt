@@ -27,7 +27,7 @@ internal class FilmPlaces(
         /** the cross that closes the screen, in the right top corner */
         private const val CROSS = 57f
         /** the way of the knob ends so far from both ends of the column: the note and the per cents stand there */
-        const val EDGE = 30f
+        const val EDGE = 34f
         /** a shorter way is hard to lead */
         const val WAY = 200f
         private const val GAP = 8f

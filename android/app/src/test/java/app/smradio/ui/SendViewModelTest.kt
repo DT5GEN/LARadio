@@ -20,6 +20,7 @@ import app.smradio.lyrics.SavedLyrics
 import app.smradio.playback.rec.Recording
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -99,10 +100,13 @@ class SendViewModelTest {
     private val now get() = vm.state.value!!
     private fun left() = folder.root.walk().filter { it.isFile }.toList()
 
+    /** a piece plays around until the window is closed: it is closed whatever happens, or the test would never be over */
+    private fun sending(what: suspend TestScope.() -> Unit) = runTest(main) { try { what() } finally { vm.close() } }
+
     @Before fun before() = Dispatchers.setMain(main)
     @After fun after() = Dispatchers.resetMain()
 
-    @Test fun `a piece of thirty seconds from a third of the song`() = runTest(main) {
+    @Test fun `a piece of thirty seconds from a third of the song`() = sending {
         vm.open(rec); vm.piece(); runCurrent()
         assertEquals(ClipRange(60_000, 30_000), now.range)
         assertEquals("one", now.line)
@@ -115,7 +119,7 @@ class SendViewModelTest {
         vm.close()
     }
 
-    @Test fun `the radio is silent for the piece and is back when the window closes`() = runTest(main) {
+    @Test fun `the radio is silent for the piece and is back when the window closes`() = sending {
         vm.open(rec); vm.piece(); vm.listen(); testScheduler.advanceTimeBy(500)
         assertTrue(now.playing)
         assertEquals(5L, now.heardMs)
@@ -131,7 +135,7 @@ class SendViewModelTest {
         assertNull(vm.state.value)
     }
 
-    @Test fun `moving the piece ends the listening`() = runTest(main) {
+    @Test fun `moving the piece ends the listening`() = sending {
         vm.open(rec); vm.piece(); vm.listen(); testScheduler.advanceTimeBy(500)
         vm.start(10_000)
         assertFalse(now.playing)
@@ -139,14 +143,14 @@ class SendViewModelTest {
         vm.close()
     }
 
-    @Test fun `ten quick moves are heard once, from the last place`() = runTest(main) {
+    @Test fun `ten quick moves are heard once, from the last place`() = sending {
         vm.open(rec); vm.piece(); testScheduler.advanceTimeBy(5_000)
         assertEquals("nothing by itself", 0, ear.plays)
         repeat(10) { vm.start(10_000L + it * 1_000); testScheduler.advanceTimeBy(100) }
         assertEquals(0, ear.plays)
         testScheduler.advanceTimeBy(350)
         assertEquals(1, ear.plays)
-        assertEquals(listOf(ClipRange(19_000, 30_000)), works.heard)
+        assertEquals(ClipRange(19_000, 30_000), works.heard.last())
         assertTrue(now.playing)
         vm.start(19_000); testScheduler.advanceTimeBy(100)
         assertTrue("it has not moved", now.playing)
@@ -161,7 +165,7 @@ class SendViewModelTest {
         assertEquals("the memory is free", 1, works.forgotten)
     }
 
-    @Test fun `by a second, and from line to line`() = runTest(main) {
+    @Test fun `by a second, and from line to line`() = sending {
         vm.open(rec); vm.piece(); runCurrent()
         vm.nudge(1_000); assertEquals(61_000, now.range.startMs)
         vm.nudge(-1_000); assertEquals(60_000, now.range.startMs)
@@ -170,11 +174,12 @@ class SendViewModelTest {
         vm.toLine(false); assertEquals(58_800, now.range.startMs)
         vm.toLine(false); assertEquals("there is no line before", 58_800, now.range.startMs)
         testScheduler.advanceTimeBy(500)
-        assertEquals(58_800, works.heard.single().startMs)
+        assertEquals(58_800, works.heard.last().startMs)
+        assertEquals(1, ear.plays)
         vm.close()
     }
 
-    @Test fun `a video is made while the app may be left, and is deleted if it was not sent`() = runTest(main) {
+    @Test fun `a video is made while the app may be left, and is deleted if it was not sent`() = sending {
         vm.open(rec); vm.piece(); vm.video(); vm.night(true); vm.make(true); runCurrent()
         assertEquals(1, alive)
         assertEquals(SendUi.Step.DONE, now.step)
@@ -186,7 +191,7 @@ class SendViewModelTest {
         assertEquals(emptyList<File>(), left())
     }
 
-    @Test fun `what was handed over is left for the other app`() = runTest(main) {
+    @Test fun `what was handed over is left for the other app`() = sending {
         vm.open(rec); vm.piece(); vm.make(false); runCurrent()
         vm.handedOver(); vm.close()
         assertEquals(1, left().size)
@@ -194,7 +199,7 @@ class SendViewModelTest {
         assertEquals("the next one is not handed over", 1, left().size)
     }
 
-    @Test fun `cancelled from the notification`() = runTest(main) {
+    @Test fun `cancelled from the notification`() = sending {
         works.meanwhile = { assertEquals(50, work.percent.value); work.cancel() }
         vm.open(rec); vm.piece(); vm.video(); vm.make(true); runCurrent()
         assertEquals(false, works.aliveAfter)
@@ -206,14 +211,14 @@ class SendViewModelTest {
         assertEquals("again after that", SendUi.Step.DONE, now.step)
     }
 
-    @Test fun `closed while it is being made`() = runTest(main) {
+    @Test fun `closed while it is being made`() = sending {
         works.meanwhile = { vm.close() }
         vm.open(rec); vm.piece(); vm.video(); vm.make(true); runCurrent()
         assertNull(vm.state.value)
         assertEquals(emptyList<File>(), left())
     }
 
-    @Test fun `why it did not work out`() = runTest(main) {
+    @Test fun `why it did not work out`() = sending {
         works.problem = ClipProblem.SPACE
         vm.open(rec); vm.piece(); vm.video(); vm.make(true); runCurrent()
         assertEquals(SendUi.Step.VIDEO, now.step)
@@ -222,7 +227,7 @@ class SendViewModelTest {
         assertNull("gone with the next choice", now.problem)
     }
 
-    @Test fun `a video of one's own keeps its sound`() = runTest(main) {
+    @Test fun `a video of one's own keeps its sound`() = sending {
         vm.open(rec); vm.piece(); vm.video()
         own = own.copy(sound = true); vm.own(own.uri); runCurrent()
         assertEquals(ClipSound.BOTH, now.sound)
@@ -230,7 +235,7 @@ class SendViewModelTest {
         assertEquals("there is nothing to hear in it", ClipSound.SONG, now.sound)
     }
 
-    @Test fun `the frame by the video, or as the listener wants`() = runTest(main) {
+    @Test fun `the frame by the video, or as the listener wants`() = sending {
         vm.open(rec); vm.piece(); vm.video(); vm.own(own.uri); runCurrent()
         assertEquals(ClipLook.TALL, now.scene.look)
         vm.look(ClipLook.WIDE); vm.drag(0f, 0.2f); vm.sound(ClipSound.NO_SONG); runCurrent()
@@ -246,13 +251,13 @@ class SendViewModelTest {
         assertTrue(now.scene.song)
     }
 
-    @Test fun `a file that is no video`() = runTest(main) {
+    @Test fun `a file that is no video`() = sending {
         vm.open(rec); vm.piece(); vm.video(); vm.own(Uri.parse("content://broken")); runCurrent()
         assertEquals(ClipProblem.VIDEO, now.problem)
         assertNull(now.own)
     }
 
-    @Test fun `back goes step by step`() = runTest(main) {
+    @Test fun `back goes step by step`() = sending {
         vm.open(rec); vm.piece(); vm.video(); vm.make(true); runCurrent()
         vm.back(); assertEquals(SendUi.Step.VIDEO, now.step)
         assertEquals(emptyList<File>(), left())

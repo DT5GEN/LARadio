@@ -45,7 +45,7 @@ internal class PcmReader(private val context: Context, private val uri: Uri) {
             val early = ((range.startMs * 1000 - us) * r / 1_000_000).toInt()
             val skip = if (filled == 0 && early > 0) early * channels else 0
             if (skip < count) filled += Pcm.stereo(if (skip == 0) samples else samples.copyOfRange(skip, count), count - skip, channels, to.samples, filled)
-            if (!begun && filled >= minOf(r * 2 * FIRST_SEC, to.samples.size)) { begun = true; to.fadeIn(); begin(to) }
+            if (!begun && filled >= minOf(r * 2 * FIRST_MS / 1000, to.samples.size)) { begun = true; to.fadeIn(); begin(to) }
             filled < to.samples.size
         }
         val all = pcm ?: return false
@@ -158,7 +158,7 @@ internal class PcmReader(private val context: Context, private val uri: Uri) {
     companion object {
         /** every video and piece has this rate, whatever the station sends */
         const val RATE = 44_100
-        private const val FIRST_SEC = 1
+        private const val FIRST_MS = 400
         private const val WHOLE_MS = 12 * 60_000L
         private const val WAIT_US = 5_000L
         private const val IDLE_MOST = 1_000

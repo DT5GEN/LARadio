@@ -194,7 +194,7 @@ class FilmViewModel(private val ask: FilmAsk, private val tools: FilmTools, priv
             if (mic) { val old = micJob; micJob = launch(io) { old?.join(); tools.mic.start() } }
             tools.gear.pulse(FilmPulse(motion, { tools.ear.heardMs }) { _state.value.level })
             tools.gear.film(file, ask.range.lengthMs, tools.ear::songUs) { got -> viewModelScope.launch { filmed(file, got, mic, hears) } }
-            tools.ear.play(s, null, LEAD_MS, { _state.value.level }) { tools.gear.cut() }
+            tools.ear.play(s, null, if (hears == Hears.BLUETOOTH) LEAD_BLUETOOTH_MS else LEAD_MS, { _state.value.level }) { tools.gear.cut() }
             DebugLog.i(ClipMaker.TAG, "съёмка: ${ask.range.lengthMs / 1000} с, ${_state.value.look}, ${if (_state.value.front) "передняя" else "задняя"} камера, микрофон ${if (mic) "включён" else "выключен"}, звук: $hears")
             while (true) {
                 delay(TICK_MS)
@@ -435,8 +435,9 @@ class FilmViewModel(private val ask: FilmAsk, private val tools: FilmTools, priv
 
     companion object {
         const val WITH_VOICE = 0.3f
-        /** with the way of the sound out of the phone it is a second */
+        /** with the way of the sound out of the phone it is a second; to the headphones it is longer */
         const val LEAD_MS = 850
+        const val LEAD_BLUETOOTH_MS = 680
         val TIMERS = listOf(0, 3, 10)
         private const val SHAKE_MS = 200L
         private const val SHORTEST_MS = 1_000L
