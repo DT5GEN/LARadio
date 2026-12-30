@@ -420,6 +420,8 @@
     <string name="clip_cost" formatted="true">≈ %1$d MB, takes about %2$s</string>
     <string name="clip_long">Instagram shows videos longer than 3 minutes mostly to followers.</string>
     <string name="send_start">Where the piece begins</string>
+    <string name="send_end">Where the piece ends</string>
+    <string name="send_frame">The whole piece</string>
     <string name="send_begins" formatted="true">Begins with: “%1$s”</string>
     <string name="send_second_back">One second earlier</string>
     <string name="send_second_on">One second later</string>

@@ -420,6 +420,8 @@
     <string name="clip_cost" formatted="true">≈ %1$d МБ, жинау шамамен %2$s</string>
     <string name="clip_long">Instagram 3 минуттан ұзын роликтерді көбіне жазылушыларға көрсетеді.</string>
     <string name="send_start">Үзіндінің басы</string>
+    <string name="send_end">Үзіндінің соңы</string>
+    <string name="send_frame">Бүкіл үзінді</string>
     <string name="send_begins" formatted="true">Мына сөздерден басталады: «%1$s»</string>
     <string name="send_second_back">Бір секунд ерте</string>
     <string name="send_second_on">Бір секунд кеш</string>

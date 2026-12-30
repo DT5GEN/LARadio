@@ -420,6 +420,8 @@
     <string name="clip_cost" formatted="true">≈ %1$d МБ, збирання близько %2$s</string>
     <string name="clip_long">Ролики, довші за 3 хвилини, Instagram показує переважно підписникам.</string>
     <string name="send_start">Початок уривка</string>
+    <string name="send_end">Кінець уривка</string>
+    <string name="send_frame">Увесь уривок</string>
     <string name="send_begins" formatted="true">Починається зі слів: «%1$s»</string>
     <string name="send_second_back">На секунду раніше</string>
     <string name="send_second_on">На секунду пізніше</string>

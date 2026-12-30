@@ -420,6 +420,8 @@
     <string name="clip_cost" formatted="true">≈ %1$d MB, demora cerca de %2$s</string>
     <string name="clip_long">O Instagram mostra os vídeos com mais de 3 minutos sobretudo aos seguidores.</string>
     <string name="send_start">Início do trecho</string>
+    <string name="send_end">Fim do trecho</string>
+    <string name="send_frame">O trecho inteiro</string>
     <string name="send_begins" formatted="true">Começa com: “%1$s”</string>
     <string name="send_second_back">Um segundo antes</string>
     <string name="send_second_on">Um segundo depois</string>
