@@ -42,6 +42,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
@@ -321,7 +322,7 @@ private fun Still(ui: SendUi, vm: SendViewModel) {
 private fun Done(ui: SendUi, vm: SendViewModel) {
     val context = LocalContext.current
     val file = ui.file ?: return
-    Said(stringResource(R.string.clip_ready, String.format(Locale.getDefault(), "%.1f", file.length() / 1_000_000f)))
+    Said(stringResource(R.string.clip_ready, "%.1f".format(LocalConfiguration.current.locales[0], file.length() / 1_000_000f)))
     WindowButton(stringResource(R.string.recs_share), true) {
         val error = SendViewModel.send(context, file)
         if (error == null) vm.handedOver() else Toast.makeText(context, error, Toast.LENGTH_LONG).show()
