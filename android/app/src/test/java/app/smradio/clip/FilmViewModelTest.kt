@@ -406,6 +406,14 @@ class FilmViewModelTest {
         assertEquals(1, ear.soft)
     }
 
+    @Test fun `a shout into the microphone, the song in the headphones stays as loud`() = filming {
+        fun shout(what: String) { val vm = model(); vm.mic(true); vm.press(); testScheduler.advanceTimeBy(5_000); runCurrent(); mic.onEdge(); assertEquals(what, 0, ear.soft); vm.over() }
+        shout("headphones")
+        hears = Hears.BLUETOOTH; shout("bluetooth")
+        hears = Hears.SPEAKER; aloud = false; shout("not aloud")
+        aloud = true; full = true; shout("nothing is taken out of it")
+    }
+
     @Test fun `no place for what is played, it is told that the song is in the voice`() = filming {
         hears = Hears.SPEAKER; full = true
         mic.hears = echo(9, FilmViewModel.LEAD_MS)
