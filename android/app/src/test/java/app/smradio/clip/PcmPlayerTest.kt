@@ -66,7 +66,8 @@ class PcmPlayerTest {
             val song = Pcm(rate, ShortArray(rate) { (kotlin.math.sin(2 * Math.PI * hz * (it / 2) / rate) * 10_000).toInt().toShort() })
             val keep = java.nio.ShortBuffer.allocate(rate)
             val over = CountDownLatch(1)
-            player.play(song, null, 0, { ms -> if (ms == 0L) repeat(times) { player.softer() }; 1f }, keep) { over.countDown() }
+            var told = false
+            player.play(song, null, 0, { ms -> if (ms > 0 && !told) { told = true; repeat(times) { player.softer() } }; 1f }, keep) { over.countDown() }
             assertTrue(over.await(10, TimeUnit.SECONDS))
             return (rate / 4 until rate / 2 - 100).maxOf { kotlin.math.abs(keep.get(it).toInt()) } / 10_000.0
         }

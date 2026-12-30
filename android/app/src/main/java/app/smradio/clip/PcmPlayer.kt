@@ -51,10 +51,16 @@ internal class PcmPlayer(context: Context, private val out: AudioDeviceInfo? = n
         private set
     private val stamp = AudioTimestamp()
     @Volatile private var down = 1f
+    /** 1: without the highs */
+    @Volatile private var dull = 0f
     override var muted = false
         @Synchronized set(value) { field = value; try { now?.track?.setVolume(if (value) 0f else 1f) } catch (_: IllegalStateException) {} }
 
-    override fun softer() { down = (down * 0.8f).coerceAtLeast(0.3f) }
+    /**
+     * It is the highs of the loudspeaker that drown the microphone beside it, and a phone may bring up by itself what is
+     * played softer: so they go first. The video has the song from the file, with all of them.
+     */
+    override fun softer() { if (dull < 1) dull = 1f else down = (down * 0.8f).coerceAtLeast(0.3f) }
 
 
     override fun play(song: Pcm, voice: Pcm?, leadMs: Int, level: (Long) -> Float, keep: ShortBuffer?, onEnd: () -> Unit) {
@@ -62,6 +68,7 @@ internal class PcmPlayer(context: Context, private val out: AudioDeviceInfo? = n
         val mine = ++turn
         taken = false
         down = 1f
+        dull = 0f
         val sound = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build()
         if (focus()) asked = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT).setAudioAttributes(sound)
             .setOnAudioFocusChangeListener { if (it < 0 && it != AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK && turn == mine) { taken = true; stop(); onEnd() } }
@@ -82,6 +89,10 @@ internal class PcmPlayer(context: Context, private val out: AudioDeviceInfo? = n
             val said = ShortArray(CHUNK * 2)
             val one = ShortArray(CHUNK)
             val glide = ClipMix.Glide(song.rate, level(0))
+            val soft = 1 - kotlin.math.exp(-2 * Math.PI.toFloat() * HIGHS_HZ / song.rate)
+            var once = 0f
+            var twice = 0f
+            var off = 0f
             var at = -lead
             val end = song.frames + song.rate * TAIL_MS / 1000
             try {
@@ -92,7 +103,14 @@ internal class PcmPlayer(context: Context, private val out: AudioDeviceInfo? = n
                     voice?.read(at, said, n)
                     for (f in 0 until n) {
                         val g = glide.next()
-                        if (keep != null) { val both = ((piece[f * 2] + piece[f * 2 + 1]) / 2).toShort(); piece[f * 2] = both; piece[f * 2 + 1] = both }
+                        if (keep != null) {
+                            val both = (piece[f * 2] + piece[f * 2 + 1]) / 2f
+                            once += (both - once) * soft
+                            twice += (once - twice) * soft
+                            off += (dull - off) * GLIDE
+                            val out = (both + (twice - both) * off).toInt().toShort()
+                            piece[f * 2] = out; piece[f * 2 + 1] = out
+                        }
                         for (ch in 0..1) {
                             val i = f * 2 + ch
                             piece[i] = (piece[i] * g + said[i]).toInt().coerceIn(-32_768, 32_767).toShort()
@@ -141,5 +159,8 @@ internal class PcmPlayer(context: Context, private val out: AudioDeviceInfo? = n
     private companion object {
         const val CHUNK = 441
         const val TAIL_MS = 400
+        const val HIGHS_HZ = 3_000f
+        /** in some 20 ms, without a click */
+        const val GLIDE = 0.001f
     }
 }
