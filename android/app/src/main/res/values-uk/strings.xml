@@ -425,6 +425,11 @@
     <string name="send_second_on">На секунду пізніше</string>
     <string name="send_line_back">Попередній рядок</string>
     <string name="send_line_on">Наступний рядок</string>
+    <string name="send_sync">СИНХРОНІЗУВАТИ ТЕКСТ</string>
+    <string name="send_words_off">Слова не збігаються? Синхронізуй</string>
+    <string name="send_no_times">У цьому тексті немає часу рядків</string>
+    <string name="send_find_text">ЗНАЙТИ ТЕКСТ</string>
+    <string name="send_back_to_video">‹ НАЗАД ДО ВІДЕО</string>
     <string name="send_listen">▶ ПОСЛУХАТИ</string>
     <string name="send_stop">■ СТОП</string>
     <string name="send_rec_goes">Триває ● REC: запис не перерветься, радіо лише замовкне, доки грає уривок.</string>

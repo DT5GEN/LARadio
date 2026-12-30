@@ -425,6 +425,11 @@
     <string name="send_second_on">One second later</string>
     <string name="send_line_back">Line before</string>
     <string name="send_line_on">Next line</string>
+    <string name="send_sync">SYNC THE LYRICS</string>
+    <string name="send_words_off">Do the words not match? Sync them</string>
+    <string name="send_no_times">These lyrics have no line times</string>
+    <string name="send_find_text">FIND THE LYRICS</string>
+    <string name="send_back_to_video">‹ BACK TO THE VIDEO</string>
     <string name="send_listen">▶ LISTEN</string>
     <string name="send_stop">■ STOP</string>
     <string name="send_rec_goes">● REC is on: the recording goes on, the radio is only silent while the piece plays.</string>

@@ -425,6 +425,11 @@
     <string name="send_second_on">Бір секунд кеш</string>
     <string name="send_line_back">Алдыңғы жол</string>
     <string name="send_line_on">Келесі жол</string>
+    <string name="send_sync">МӘТІНДІ СӘЙКЕСТЕНДІРУ</string>
+    <string name="send_words_off">Сөздер сәйкес келмей ме? Сәйкестендіріңіз</string>
+    <string name="send_no_times">Бұл мәтінде жолдардың уақыты жоқ</string>
+    <string name="send_find_text">МӘТІНДІ ТАБУ</string>
+    <string name="send_back_to_video">‹ ВИДЕОҒА ОРАЛУ</string>
     <string name="send_listen">▶ ТЫҢДАУ</string>
     <string name="send_stop">■ ТОҚТАТУ</string>
     <string name="send_rec_goes">● REC жүріп жатыр: жазба үзілмейді, үзінді ойнағанда радио тек үнсіз болады.</string>

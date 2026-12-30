@@ -98,6 +98,8 @@ internal fun SendWindow(ui: SendUi, vm: SendViewModel, recording: Boolean) = Ret
                     }
                 }
                 SendUi.Step.DONE -> Done(ui, vm)
+                // a page of its own ([SendPages])
+                SendUi.Step.SYNC, SendUi.Step.FIND -> Unit
             }
             ui.problem?.let { Said(stringResource(wordsOf(it)), warn = true) }
         }
@@ -142,10 +144,24 @@ private fun Piece(ui: SendUi, vm: SendViewModel, recording: Boolean) {
     if (ui.lines.isNotEmpty()) Sides(stringResource(R.string.send_line_back), stringResource(R.string.send_line_on), { vm.toLine(false) }, { vm.toLine(true) }) {
         Said(ui.line?.let { stringResource(R.string.send_begins, it) } ?: "…")
     }
+    Words(ui.words, vm)
     if (recording) Said(stringResource(R.string.send_rec_goes), warn = true)
     WindowButton(stringResource(if (ui.playing) R.string.send_stop else R.string.send_listen), false, vm::listen)
     WindowButton(stringResource(R.string.send_sound), true) { vm.make(video = false) }
     WindowButton(stringResource(R.string.send_video), true, vm::video)
+}
+
+/** The way to put the text right along this recording, or to find one. */
+@Composable
+private fun Words(words: RecText?, vm: SendViewModel) = when {
+    words == null -> Unit
+    words.timed -> {
+        if (words.offsetMs == null) Text(stringResource(R.string.send_words_off), color = Muted, fontSize = 12.sp, textAlign = TextAlign.Center)
+        FilterChip(stringResource(R.string.send_sync), false, Sand, vm::sync)
+    }
+    words.lyrics != null -> Said(stringResource(R.string.send_no_times))
+    words.song != null -> FilterChip(stringResource(R.string.send_find_text), false, Sand, vm::findText)
+    else -> Unit
 }
 
 /** As long as the listener's own video. */
@@ -356,7 +372,7 @@ private fun spanOf(ms: Long): String {
     }
 }
 
-private fun timeOf(ms: Long) = "%d:%02d".format(Locale.ROOT, ms / 60_000, ms / 1000 % 60)
+internal fun timeOf(ms: Long) = "%d:%02d".format(Locale.ROOT, ms / 60_000, ms / 1000 % 60)
 
 internal fun wordsOf(p: ClipProblem) = when (p) {
     ClipProblem.SPACE -> R.string.clip_no_space

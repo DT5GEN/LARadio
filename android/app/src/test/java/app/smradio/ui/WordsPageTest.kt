@@ -37,7 +37,7 @@ class WordsPageTest {
     }
     private val listen = ListenViewModel(store)
     private val second = Recording(id = "2", uri = "content://x/2", fileName = "b.m4a", title = "Song", artist = "Somebody", stationName = "KJLH", timeMs = 0, durationSec = 180, sizeBytes = 1)
-    private val ui = SendUi(second, step = SendUi.Step.SYNC, playing = true, words = RecText(Song("Somebody", "Song"), Lyrics(List(8) { LrcLine(it * 5_000L, "Line $it") }, null, false), null))
+    private var ui = SendUi(second, step = SendUi.Step.SYNC, playing = true, words = RecText(Song("Somebody", "Song"), Lyrics(List(8) { LrcLine(it * 5_000L, "Line $it") }, null, false), null))
     private val done = mutableListOf<String>()
 
     private fun open() = compose.setContent {
@@ -46,6 +46,8 @@ class WordsPageTest {
     }
 
     @Test fun `the buttons and the sung line move this recording only`() {
+        // stopped: a clock that goes on would add its own milliseconds
+        ui = ui.copy(playing = false)
         open()
         compose.onNodeWithText("KJLH", substring = true).assertIsDisplayed()
         compose.onNodeWithText("+0,5", substring = true).performClick()

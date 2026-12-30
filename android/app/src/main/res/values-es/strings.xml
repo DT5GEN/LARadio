@@ -425,6 +425,11 @@
     <string name="send_second_on">Un segundo después</string>
     <string name="send_line_back">Verso anterior</string>
     <string name="send_line_on">Verso siguiente</string>
+    <string name="send_sync">SINCRONIZAR LA LETRA</string>
+    <string name="send_words_off">¿Las palabras no coinciden? Sincronícelas</string>
+    <string name="send_no_times">Esta letra no tiene los tiempos de los versos</string>
+    <string name="send_find_text">BUSCAR LA LETRA</string>
+    <string name="send_back_to_video">‹ VOLVER AL VÍDEO</string>
     <string name="send_listen">▶ ESCUCHAR</string>
     <string name="send_stop">■ PARAR</string>
     <string name="send_rec_goes">● REC está activo: la grabación sigue, la radio solo calla mientras suena el fragmento.</string>

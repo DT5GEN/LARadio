@@ -53,14 +53,17 @@ fun SavedLyricsScreen(
     /** the star at a found text: this very one is wanted */
     onChoose: (Song, Lyrics) -> Unit,
     onBack: () -> Unit,
+    /** a text is looked for at once by these words */
+    wanted: String? = null,
 ) {
-    var tab by rememberTurnSaved("texts.tab") { if (saved.isEmpty()) TAB_SEARCH else TAB_SAVED }
+    val name = if (wanted == null) "texts" else "texts.wanted"
+    var tab by rememberTurnSaved("$name.tab") { if (saved.isEmpty() || wanted != null) TAB_SEARCH else TAB_SAVED }
     var chosen by rememberTurnSaved("texts.whose") { SavedLyrics.Whose.OWN }
     val own = saved.count { !it.auto }
     val recorded = saved.size - own
     // the choice is there only when there is something to choose from
     val whose = if (own == 0 || recorded == 0) SavedLyrics.Whose.ALL else chosen
-    val typed = rememberTurnSavedObject("texts.search", TextFieldState.Saver) { TextFieldState() }
+    val typed = rememberTurnSavedObject("$name.search", TextFieldState.Saver) { TextFieldState(wanted.orEmpty()) }
     val query = typed.text.toString()
     // the database is asked when the user stops typing
     LaunchedEffect(query, tab) {
