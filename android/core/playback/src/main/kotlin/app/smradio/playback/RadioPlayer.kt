@@ -34,4 +34,6 @@ interface RadioPlayer {
     fun goLive()
     /** Saved songs in a random order (the radio never shuffles) — D-126. */
     fun setShuffle(on: Boolean)
+    /** 0..1, of the player itself, not of the phone */
+    fun setVolume(v: Float)
 }
