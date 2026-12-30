@@ -7,7 +7,10 @@ import android.content.pm.PackageManager
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.AudioTimestamp
+import android.media.AudioManager
 import android.media.MediaRecorder
+import android.media.audiofx.AutomaticGainControl
+import android.media.audiofx.NoiseSuppressor
 import androidx.core.content.ContextCompat
 import app.smradio.debug.DebugLog
 import app.smradio.playback.OwnMic
@@ -21,13 +24,13 @@ class Said(val samples: ShortBuffer, val firstNanos: Long, val lastNanos: Long)
 /** The microphone while a video is filmed. */
 interface ClipMic {
     val allowed: Boolean
-    /** For [mostMs] at most. */
-    fun start(mostMs: Long)
+    /** For [mostMs] at most. [raw]: the phone must not make it louder, quieter or cleaner by itself, the song is to be taken out of it. */
+    fun start(mostMs: Long, raw: Boolean = false)
     /** Null: nothing was taken. */
     fun stop(): Said?
 }
 
-internal class MicTake(private val context: Context, private val room: SoundRoom) : ClipMic {
+internal class MicTake(private val context: Context, private val room: SoundRoom, private val source: (raw: Boolean) -> Int = { sourceFor(context, it) }) : ClipMic {
     @Volatile private var on = false
     private var thread: Thread? = null
     private var said: Said? = null
@@ -35,17 +38,22 @@ internal class MicTake(private val context: Context, private val room: SoundRoom
     override val allowed: Boolean get() = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
 
     @SuppressLint("MissingPermission")   // checked just below
-    override fun start(mostMs: Long) {
+    override fun start(mostMs: Long, raw: Boolean) {
         stop()
         if (!allowed) return
         val rate = PcmReader.RATE
         val all = try { room.take((rate * mostMs / 1000).toInt()) } catch (e: IOException) { return DebugLog.w(ClipMaker.TAG, "голос некуда писать: ${e.message}") }
         val rec = try {
-            AudioRecord(MediaRecorder.AudioSource.CAMCORDER, rate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, maxOf(AudioRecord.getMinBufferSize(rate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT) * 4, rate / 2))
+            AudioRecord(source(raw), rate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, maxOf(AudioRecord.getMinBufferSize(rate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT) * 4, rate / 2))
         } catch (e: Exception) {
             return DebugLog.w(ClipMaker.TAG, "микрофон не открылся: ${e.message}")
         }
         if (rec.state != AudioRecord.STATE_INITIALIZED) { rec.release(); return DebugLog.w(ClipMaker.TAG, "микрофон не готов") }
+        if (raw) {
+            // some phones put them on by themselves
+            try { if (AutomaticGainControl.isAvailable()) AutomaticGainControl.create(rec.audioSessionId)?.apply { enabled = false }?.release() } catch (_: RuntimeException) {}
+            try { if (NoiseSuppressor.isAvailable()) NoiseSuppressor.create(rec.audioSessionId)?.apply { enabled = false }?.release() } catch (_: RuntimeException) {}
+        }
         said = null
         on = true
         OwnMic.active = true
@@ -91,5 +99,13 @@ internal class MicTake(private val context: Context, private val room: SoundRoom
         thread?.join(1_000)
         thread = null
         return said.also { said = null }
+    }
+
+    private companion object {
+        fun sourceFor(context: Context, raw: Boolean): Int = when {
+            !raw -> MediaRecorder.AudioSource.CAMCORDER
+            context.getSystemService(AudioManager::class.java).getProperty(AudioManager.PROPERTY_SUPPORT_AUDIO_SOURCE_UNPROCESSED) == "true" -> MediaRecorder.AudioSource.UNPROCESSED
+            else -> MediaRecorder.AudioSource.VOICE_RECOGNITION
+        }
     }
 }

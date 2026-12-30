@@ -2,6 +2,7 @@ package app.smradio.clip
 
 import android.content.Context
 import android.media.AudioAttributes
+import android.media.AudioDeviceInfo
 import android.media.AudioFocusRequest
 import android.media.AudioFormat
 import android.media.AudioManager
@@ -9,18 +10,20 @@ import android.media.AudioTimestamp
 import android.media.AudioTrack
 import android.os.SystemClock
 import app.smradio.playback.OwnSound
+import java.nio.ShortBuffer
 import kotlin.math.min
 
 /** Plays a piece of a song. */
 interface ClipEar {
     /** From the beginning; [onEnd] comes from another thread when it is over by itself or another app has taken the sound. */
-    fun play(pcm: Pcm, onEnd: () -> Unit) = play(pcm, null, 0, { 1f }, onEnd)
+    fun play(pcm: Pcm, onEnd: () -> Unit) = play(pcm, null, 0, { 1f }, null, onEnd)
 
     /**
      * The song with a slider that is moved while it plays, [voice] over it as it is. [level] is asked for a place of the
-     * song, in milliseconds; [leadMs]: so much silence before it.
+     * song, in milliseconds; [leadMs]: so much silence before it. [keep]: what is really played is written there from the
+     * silence on, one channel, and both loudspeakers play the same: so there is one way to the microphone.
      */
-    fun play(song: Pcm, voice: Pcm?, leadMs: Int, level: (Long) -> Float, onEnd: () -> Unit)
+    fun play(song: Pcm, voice: Pcm?, leadMs: Int, level: (Long) -> Float, keep: ShortBuffer?, onEnd: () -> Unit)
     fun stop()
     /** Another app has taken the sound: it must not be played around. */
     val taken: Boolean get() = false
@@ -30,8 +33,8 @@ interface ClipEar {
     fun songUs(nanos: Long): Long?
 }
 
-/** [focus] false: a song is being recorded from the air, the radio must not lose the sound. */
-internal class PcmPlayer(context: Context, private val focus: () -> Boolean) : ClipEar {
+/** [out]: not where the phone would play it by itself. [focus] false: a song is being recorded from the air, the radio must not lose the sound. */
+internal class PcmPlayer(context: Context, private val out: AudioDeviceInfo? = null, private val focus: () -> Boolean) : ClipEar {
     private class Playing(val track: AudioTrack, val clock: FilmClock, val leadMs: Int)
 
     private val audio = context.getSystemService(AudioManager::class.java)
@@ -44,7 +47,7 @@ internal class PcmPlayer(context: Context, private val focus: () -> Boolean) : C
         private set
     private val stamp = AudioTimestamp()
 
-    override fun play(song: Pcm, voice: Pcm?, leadMs: Int, level: (Long) -> Float, onEnd: () -> Unit) {
+    override fun play(song: Pcm, voice: Pcm?, leadMs: Int, level: (Long) -> Float, keep: ShortBuffer?, onEnd: () -> Unit) {
         stop()
         val mine = ++turn
         taken = false
@@ -56,6 +59,7 @@ internal class PcmPlayer(context: Context, private val focus: () -> Boolean) : C
         val t = AudioTrack.Builder().setAudioAttributes(sound)
             .setAudioFormat(AudioFormat.Builder().setSampleRate(song.rate).setChannelMask(AudioFormat.CHANNEL_OUT_STEREO).setEncoding(AudioFormat.ENCODING_PCM_16BIT).build())
             .setBufferSizeInBytes(room).setTransferMode(AudioTrack.MODE_STREAM).build()
+        out?.let(t::setPreferredDevice)
         OwnSound.active = true
         now = Playing(t, FilmClock(song.rate, leadMs.toLong()).also { clock = it }, leadMs)
         t.play()
@@ -64,6 +68,7 @@ internal class PcmPlayer(context: Context, private val focus: () -> Boolean) : C
             val lead = song.rate * leadMs / 1000
             val piece = ShortArray(CHUNK * 2)
             val said = ShortArray(CHUNK * 2)
+            val one = ShortArray(CHUNK)
             val glide = ClipMix.Glide(song.rate, level(0))
             var at = -lead
             val end = song.frames + song.rate * TAIL_MS / 1000
@@ -75,11 +80,13 @@ internal class PcmPlayer(context: Context, private val focus: () -> Boolean) : C
                     voice?.read(at, said, n)
                     for (f in 0 until n) {
                         val g = glide.next()
+                        if (keep != null) { val both = ((piece[f * 2] + piece[f * 2 + 1]) / 2).toShort(); piece[f * 2] = both; piece[f * 2 + 1] = both }
                         for (ch in 0..1) {
                             val i = f * 2 + ch
                             piece[i] = (piece[i] * g + said[i]).toInt().coerceIn(-32_768, 32_767).toShort()
                         }
                     }
+                    if (keep != null) { for (f in 0 until n) one[f] = piece[f * 2]; keep.lay(at + lead, one, min(n, keep.limit() - at - lead).coerceAtLeast(0)) }
                     if (t.write(piece, 0, n * 2) <= 0) break
                     at += n
                 }

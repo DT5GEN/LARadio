@@ -198,7 +198,7 @@ class FilmViewModel(private val ask: FilmAsk, private val tools: FilmTools, priv
             if (mic) { val old = micJob; micJob = launch(io) { old?.join(); tools.mic.start(ask.range.lengthMs + MIC_MORE_MS) } }
             tools.gear.pulse(FilmPulse({ motion }, { tools.ear.heardMs }) { _state.value.level })
             tools.gear.film(file, ask.range.lengthMs, tools.ear::songUs) { got -> viewModelScope.launch { filmed(file, got, mic, hears) } }
-            tools.ear.play(s, null, if (hears == Hears.BLUETOOTH) LEAD_BLUETOOTH_MS else LEAD_MS, { _state.value.level }) { tools.gear.cut() }
+            tools.ear.play(s, null, if (hears == Hears.BLUETOOTH) LEAD_BLUETOOTH_MS else LEAD_MS, { _state.value.level }, null) { tools.gear.cut() }
             DebugLog.i(ClipMaker.TAG, "съёмка: ${ask.range.lengthMs / 1000} с, ${_state.value.look}, ${if (_state.value.front) "передняя" else "задняя"} камера, микрофон ${if (mic) "включён" else "выключен"}, звук: $hears")
             while (true) {
                 delay(TICK_MS)
@@ -291,7 +291,7 @@ class FilmViewModel(private val ask: FilmAsk, private val tools: FilmTools, priv
         tools.gear.pulse(FilmPulse({ motion }, { tools.ear.heardMs }) { _state.value.level })
         job = viewModelScope.launch {
             val piece = withContext(io) { whole.fitted((range.lengthMs * PcmReader.RATE / 1000).toInt(), around = false).faded() }
-            play { end -> tools.ear.play(piece, voice, 0, { _state.value.level }, end) }
+            play { end -> tools.ear.play(piece, voice, 0, { _state.value.level }, null, end) }
             drawn()
         }
     }
