@@ -4,17 +4,36 @@ import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.random.Random
 
 class PcmTest {
-    @Test fun `soft edges in its place, also when the end came early`() {
-        val pcm = Pcm(1000, ShortArray(2000) { 1000 })
-        pcm.fadeIn(100); pcm.fadeOut(800, 100)
-        assertEquals(0, pcm.samples[0].toInt())
-        assertEquals(500, pcm.samples[50 * 2].toInt())
-        assertEquals(1000, pcm.samples[400 * 2].toInt())
-        assertEquals(500, pcm.samples[749 * 2].toInt())
-        assertEquals(0, pcm.samples[799 * 2 + 1].toInt())
-        pcm.fadeOut(5, 100)
+    @Test fun `soft at its real end, also when silence follows`() {
+        val p = flat(800, 1_000).fitted(1_000, around = false).faded(100)
+        assertEquals(1_000, p.frames)
+        assertEquals(500, p.samples[50 * 2].toInt())
+        assertEquals(1000, p.samples[400 * 2].toInt())
+        assertEquals(500, p.samples[749 * 2].toInt())
+        assertEquals(0, p.samples[799 * 2 + 1].toInt())
+    }
+
+    @Test fun `a piece of it is read anywhere, outside it is silent`() {
+        val p = Pcm(1_000, ShortArray(200) { (it / 2).toShort() }).part(10, 20)
+        val out = ShortArray(8) { 9 }
+        p.read(18, out, 4)
+        assertArrayEquals(shortArrayOf(28, 28, 29, 29, 0, 0, 0, 0), out)
+        p.read(-2, out, 4)
+        assertArrayEquals(shortArrayOf(0, 0, 0, 0, 10, 10, 11, 11), out)
+    }
+
+    @Test fun `in small bites it is the same as whole`() {
+        val r = Random(3)
+        val raw = Pcm(32_000, ShortArray(20_000) { r.nextInt(-20_000, 20_000).toShort() })
+        val p = raw.at(44_100).fitted(9_000, around = false).fitted(30_000, around = true).faded(40)
+        val whole = p.samples
+        val bites = ShortArray(whole.size)
+        var at = 0
+        while (at < p.frames) { val n = minOf(1 + r.nextInt(700), p.frames - at); val b = ShortArray(n * 2); p.read(at, b, n); b.copyInto(bites, at * 2); at += n }
+        assertArrayEquals(whole, bites)
     }
 
     private fun flat(frames: Int, value: Int, rate: Int = 1_000) = Pcm(rate, ShortArray(frames * 2) { value.toShort() })
@@ -60,6 +79,5 @@ class PcmTest {
     @Test fun `silence`() {
         assertEquals(500, Pcm.silence(44_100, 500).ms)
         assertEquals(0f, Pcm.silence(44_100, 500).peak())
-        assertEquals(0f, Pcm.silence(44_100, 500).mono(-1))
     }
 }

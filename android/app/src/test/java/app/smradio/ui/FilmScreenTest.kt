@@ -75,7 +75,7 @@ class FilmScreenTest {
     }
     private object Nothing : ClipMic, FilmGear, ClipWorks {
         override val allowed = true
-        override fun start() = Unit
+        override fun start(mostMs: Long) = Unit
         override fun stop(): Said? = null
         override fun style(style: ClipStyle, words: ClipWords) = Unit
         override fun pulse(pulse: FilmPulse?) = Unit

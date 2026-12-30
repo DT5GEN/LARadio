@@ -100,4 +100,16 @@ class VolumeLineTest {
         assertTrue(motion.bars(55).max() < motion.bars(20).max() * 0.3f)
         assertEquals("silent", 0f, SoundMotion.of(song, 60).along(VolumeLine.flat(0f)).bass(20), 0f)
     }
+
+    @Test fun `played in bites, and again from the beginning, it is the same`() {
+        val song = tone(1_500, 0.9f)
+        val out = ClipMix.of(song, VolumeLine(listOf(VolumeLine.Point(0, 1f), VolumeLine.Point(1_000, 0.4f))), tone(700, 0.8f))
+        val whole = out.samples
+        for (bite in listOf(441, 1_000)) {
+            val got = ShortArray(whole.size)
+            var at = 0
+            while (at < out.frames) { val n = minOf(bite, out.frames - at); val b = ShortArray(n * 2); out.read(at, b, n); b.copyInto(got, at * 2); at += n }
+            assertTrue(whole.contentEquals(got))
+        }
+    }
 }

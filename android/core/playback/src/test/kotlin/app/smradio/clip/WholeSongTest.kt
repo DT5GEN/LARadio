@@ -39,9 +39,19 @@ class WholeSongTest {
         assertNotNull(song.piece(ClipRange(4_000, 1_000)))
     }
 
-    @Test fun `a long broadcast is not kept, nor a song without room`() {
-        assertTrue(WholeSong.fits(300_000, 44_100, 512_000_000))
-        assertFalse(WholeSong.fits(300_000, 44_100, 64_000_000))
-        assertFalse(WholeSong.fits(3_600_000, 44_100, 4_000_000_000))
+    @Test fun `a long broadcast is not kept`() {
+        assertTrue(WholeSong.fits(600_000))
+        assertFalse(WholeSong.fits(3_600_000))
+    }
+
+    @Test fun `packets go one after another though their times are rounded, a real gap stays`() {
+        val rate = 44_100
+        val laid = LaidSound(rate, rate * 2, 0)
+        for (n in 0 until 20) laid.put(ShortArray(1024) { (n * 1024 + it + 1).toShort() }, 1024, 1, n * 1024L * 1_000_000 / rate)
+        val got = laid.pcm.part(0, rate).samples
+        for (f in 0 until 20 * 1024) assertEquals((f + 1).toShort(), got[f * 2])
+        laid.put(ShortArray(10) { 7 }, 10, 1, 1_500_000)
+        assertEquals(7, laid.pcm.samples[rate * 3 / 2 * 2].toInt())
+        assertEquals(0, laid.pcm.samples[rate * 2].toInt())
     }
 }

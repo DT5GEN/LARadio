@@ -2,6 +2,7 @@ package app.smradio.clip
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ClipRangeTest {
@@ -11,13 +12,13 @@ class ClipRangeTest {
     }
 
     @Test fun `the piece is always whole and inside the song`() {
-        assertEquals(ClipRange(180_000, 60_000), ClipRange.at(240_000, 60, 239_000))
-        assertEquals(ClipRange(0, 15_000), ClipRange.at(240_000, 15, -5))
+        assertEquals(ClipRange(180_000, 60_000), ClipRange.at(240_000, 60_000, 239_000))
+        assertEquals(ClipRange(0, 15_000), ClipRange.at(240_000, 15_000, -5))
         assertEquals("a third would leave too little", ClipRange(10_000, 30_000), ClipRange.first(40_000))
     }
 
     @Test fun `a song shorter than the piece goes entire`() {
-        assertEquals(ClipRange(0, 20_000), ClipRange.at(20_000, 30, 12_000))
+        assertEquals(ClipRange(0, 20_000), ClipRange.at(20_000, 30_000, 12_000))
         assertEquals(ClipRange(0, 0), ClipRange.first(0))
     }
 
@@ -47,5 +48,54 @@ class ClipRangeTest {
 
     @Test fun `a recording from the middle of a song looks further in the text`() {
         assertEquals("three", ClipRange.lineAt(ClipRange(1_000, 15_000), lines, shiftMs = 30_000))
+    }
+
+    @Test fun `each edge is moved by itself`() {
+        val r = ClipRange(60_000, 30_000)
+        assertEquals(ClipRange(40_000, 50_000), r.from(40_000, 180_000))
+        assertEquals("never shorter than five seconds", ClipRange(85_000, 5_000), r.from(120_000, 180_000))
+        assertEquals(ClipRange(0, 90_000), r.from(-7, 180_000))
+        assertEquals(ClipRange(60_000, 106_000), r.until(166_000, 180_000))
+        assertEquals(ClipRange(60_000, 5_000), r.until(10_000, 180_000))
+        assertEquals("not over the end of the song", ClipRange(60_000, 120_000), r.until(999_000, 180_000))
+        assertEquals("a song shorter than that stays whole", ClipRange(0, 3_000), ClipRange(0, 3_000).until(1_000, 3_000))
+    }
+
+    @Test fun `ten minutes of a broadcast of hours, the edge just stops`() {
+        val hour = 3_600_000L
+        assertEquals(ClipRange(0, 600_000), ClipRange.whole(hour))
+        assertEquals(ClipRange(0, 200_000), ClipRange.whole(200_000))
+        val r = ClipRange(1_000_000, 500_000)
+        assertEquals(ClipRange(900_000, 600_000), r.from(0, hour))
+        assertEquals(ClipRange(1_000_000, 600_000), r.until(hour, hour))
+    }
+
+    @Test fun `as long as the video`() {
+        assertEquals(ClipRange(60_000, 90_000), ClipRange.at(180_000, 90_000, 60_000))
+        assertEquals("moved earlier to be whole", ClipRange(30_000, 150_000), ClipRange.at(180_000, 150_000, 60_000))
+        assertEquals("a video longer than the song ends with it", ClipRange(0, 180_000), ClipRange.at(180_000, 240_000, 60_000))
+    }
+
+    @Test fun `what the finger has taken hold of`() {
+        fun at(x: Float, from: Float, to: Float) = ClipGrip.of(x, from, to, 300f)
+        assertEquals(ClipGrip.START, at(100f, 100f, 200f))
+        assertEquals(ClipGrip.END, at(205f, 100f, 200f))
+        assertEquals(ClipGrip.MIDDLE, at(150f, 100f, 200f))
+        assertEquals(ClipGrip.NOTHING, at(30f, 100f, 200f))
+        for ((from, to) in listOf(100f to 200f, 100f to 126f, 0f to 26f, 274f to 300f, 0f to 300f, 140f to 146f)) {
+            val hold = (-20..320).map { at(it.toFloat(), from, to) }
+            assertTrue("$from $to: the start is wide enough for a finger", hold.count { it == ClipGrip.START } >= 40)
+            assertTrue("$from $to: and the end", hold.count { it == ClipGrip.END } >= 40)
+            assertTrue("$from $to: and the middle", hold.count { it == ClipGrip.MIDDLE } >= 24)
+        }
+    }
+
+    @Test fun `how big and how long it will be`() {
+        assertEquals(4_000_000, ClipCost.bits(60_000, own = false))
+        assertEquals(2_500_000, ClipCost.bits(61_000, own = false))
+        assertEquals(5_000_000, ClipCost.bits(180_000, own = true))
+        val mb = ClipCost.bytes(180_000, own = true) / 1_000_000
+        assertTrue("$mb", mb in 112..125)
+        assertTrue("the raw one needs more", ClipCost.filming(180_000) > ClipCost.bytes(180_000, own = true) * 2)
     }
 }

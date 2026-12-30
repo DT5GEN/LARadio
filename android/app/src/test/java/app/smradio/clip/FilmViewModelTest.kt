@@ -24,6 +24,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.io.File
+import java.nio.ShortBuffer
 
 /** Filming along with a song: the count, the slider, what stays when it is broken off (D-244, D-245). */
 @RunWith(RobolectricTestRunner::class)
@@ -64,8 +65,9 @@ class FilmViewModelTest {
         /** what it hears; null: it did not open */
         var hears: ShortArray? = ShortArray(rate * 3) { 5_000 }
         var since = 0L
-        override fun start() { on = true; since = main.scheduler.currentTime * 1_000_000 }
-        override fun stop(): Said? = if (!on) null else { on = false; hears?.let { Said(it, since) } }
+        var most = 0L
+        override fun start(mostMs: Long) { on = true; most = mostMs; since = main.scheduler.currentTime * 1_000_000 }
+        override fun stop(): Said? = if (!on) null else { on = false; hears?.let { Said(ShortBuffer.wrap(it), since, since + it.size * 1_000_000_000L / rate) } }
     }
 
     private inner class Gear : FilmGear {
@@ -90,7 +92,8 @@ class FilmViewModelTest {
         override fun video(order: ClipOrder, alive: () -> Boolean, onPart: (Float) -> Unit): File { orders += order; return files.done("a.mp4").apply { writeText("x") } }
     }
 
-    private val files by lazy { ClipFiles(folder.root) { 1_000_000_000 } }
+    private val files by lazy { ClipFiles(folder.root) { free } }
+    private var free = 1_000_000_000L
     private val ear = Ear()
     private val mic = Mic()
     private val gear = Gear()
@@ -382,5 +385,25 @@ class FilmViewModelTest {
         assertEquals(Hears.SPEAKER, FilmViewModel.hears(listOf(AudioDeviceInfo.TYPE_BUILTIN_SPEAKER, AudioDeviceInfo.TYPE_BUILTIN_EARPIECE)))
         assertEquals(Hears.WIRE, FilmViewModel.hears(listOf(AudioDeviceInfo.TYPE_BUILTIN_SPEAKER, AudioDeviceInfo.TYPE_USB_HEADSET)))
         assertEquals(Hears.BLUETOOTH, FilmViewModel.hears(listOf(AudioDeviceInfo.TYPE_BLUETOOTH_A2DP)))
+    }
+
+    @Test fun `no room is told before anything is filmed`() = filming {
+        free = 60_000_000
+        val vm = model(); runCurrent()
+        vm.press(); pass(5_000)
+        assertEquals(FilmUi.Step.READY, vm.state.value.step)
+        assertEquals(ClipProblem.SPACE, vm.state.value.problem)
+        assertNull(gear.filming)
+        free = 1_000_000_000
+        vm.press(); pass(5_000)
+        assertEquals(FilmUi.Step.FILM, vm.state.value.step)
+        assertNull(vm.state.value.problem)
+    }
+
+    @Test fun `the microphone hears as long as it is filmed`() = filming {
+        chosen = true
+        val vm = model(); runCurrent()
+        vm.press(); pass(5_000)
+        assertTrue("${mic.most}", mic.most > 11_000)
     }
 }

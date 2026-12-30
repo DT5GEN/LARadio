@@ -111,10 +111,10 @@ class SendViewModelTest {
         assertEquals(ClipRange(60_000, 30_000), now.range)
         assertEquals("one", now.line)
         assertEquals(0.5f, now.loud[3])
-        vm.length(60); vm.start(170_000); runCurrent()
+        vm.length(60_000); vm.start(170_000); runCurrent()
         assertEquals("the end of the song is the end of the piece", ClipRange(120_000, 60_000), now.range)
         assertEquals("three", now.line)
-        vm.length(15); runCurrent()
+        vm.length(15_000); runCurrent()
         assertEquals(ClipRange(120_000, 15_000), now.range)
         vm.close()
     }
@@ -154,7 +154,7 @@ class SendViewModelTest {
         assertTrue(now.playing)
         vm.start(19_000); testScheduler.advanceTimeBy(100)
         assertTrue("it has not moved", now.playing)
-        vm.length(15); testScheduler.advanceTimeBy(500)
+        vm.length(15_000); testScheduler.advanceTimeBy(500)
         assertEquals(ClipRange(19_000, 15_000), works.heard.last())
         vm.listen()
         assertFalse(now.playing)
@@ -280,5 +280,53 @@ class SendViewModelTest {
         files.tidy()
         assertEquals(listOf(fresh), left())
         assertFalse(files.room(990_000_000))
+    }
+
+    @Test fun `each edge by itself, the end is heard by its last seconds and once`() = sending {
+        vm.open(rec); vm.piece(); runCurrent()
+        vm.edge(first = false, 166_000); testScheduler.advanceTimeBy(500)
+        assertEquals(ClipRange(60_000, 106_000), now.range)
+        assertEquals(ClipRange(163_000, 3_000), works.heard.last())
+        assertEquals("the mark stands near the end", 103_005L, now.heardMs)
+        ear.end!!(); testScheduler.advanceTimeBy(500)
+        assertFalse("not around", now.playing)
+        vm.edge(first = true, 50_000); testScheduler.advanceTimeBy(500)
+        assertEquals(ClipRange(50_000, 116_000), works.heard.last())
+        vm.start(100_000)
+        assertEquals("moved it stays as long", ClipRange(64_000, 116_000), now.range)
+    }
+
+    @Test fun `all of it, but not hours`() = sending {
+        vm.open(rec); vm.piece(); vm.whole()
+        assertEquals(ClipRange(0, 180_000), now.range)
+        assertTrue(now.whole); assertFalse(now.most)
+        vm.open(rec.copy(durationSec = 7_200)); vm.whole()
+        assertEquals(ClipRange(0, 600_000), now.range)
+        assertTrue("it is told why", now.most)
+        vm.edge(first = false, 900_000)
+        assertEquals("the edge just stops", ClipRange(0, 600_000), now.range)
+    }
+
+    @Test fun `as long as the video, or as the song allows`() = sending {
+        vm.open(rec); vm.piece(); vm.video(); own = own.copy(durationMs = 150_000); vm.own(own.uri); runCurrent()
+        vm.byVideo(); testScheduler.advanceTimeBy(1_000)
+        assertEquals("moved earlier", ClipRange(30_000, 150_000), now.range)
+        assertEquals("here nothing plays by itself", 0, ear.plays)
+        assertFalse(now.cut)
+        own = own.copy(durationMs = 240_000); vm.own(own.uri); runCurrent()
+        vm.byVideo()
+        assertEquals(ClipRange(0, 180_000), now.range)
+        assertTrue("told that the end of the video is missing", now.cut)
+        vm.sound(ClipSound.NO_SONG); vm.make(true); runCurrent()
+        assertEquals("without the song the video goes to its end", 240_000L, works.orders.single().range.lengthMs)
+        assertFalse(now.cut)
+        vm.withoutOwn()
+        assertNull(now.byVideo)
+    }
+
+    @Test fun `how long it takes, by what was measured`() = sending {
+        vm.open(rec); vm.whole()
+        assertEquals(40, vm.workSec(now))
+        assertEquals(listOf(4, 10, 40, 50), listOf(4, 10, 40, 41).map(::aboutSec))
     }
 }
