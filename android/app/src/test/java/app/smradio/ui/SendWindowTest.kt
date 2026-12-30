@@ -11,6 +11,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -36,6 +37,7 @@ import app.smradio.playback.rec.Recording
 import kotlinx.coroutines.Dispatchers
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -96,49 +98,91 @@ class SendWindowTest {
     private fun seen(id: Int, vararg with: Any) { compose.onNodeWithText(text(id, *with)).performScrollTo().assertIsDisplayed() }
     private fun gone(id: Int) = assertTrue(compose.onAllNodes(hasText(text(id))).fetchSemanticsNodes().isEmpty())
 
-    /** A finger on the bar goes from one place of the song to another one. */
-    private fun drag(from: Long, to: Long) {
-        compose.onNodeWithContentDescription(text(R.string.send_start)).performTouchInput {
+    /** A finger goes from one place of the song to another one, on the track or on the line under it; [lift]: and leaves it upwards. */
+    private fun drag(from: Long, to: Long, on: String = SEND_TRACK, lift: Boolean = false) {
+        compose.onNodeWithTag(on).performScrollTo().performTouchInput {
             fun x(ms: Long) = ClipGrip.AROUND + (width - 2 * ClipGrip.AROUND) * ms / now.songMs
-            down(Offset(x(from), centerY))
-            for (i in 1..10) moveTo(Offset(x(from) + (x(to) - x(from)) * i / 10, centerY))
+            val a = x(from); val b = x(to)
+            down(Offset(a, centerY))
+            if (from != to) for (i in 1..10) moveTo(Offset(a + (b - a) * i / 10, if (lift) centerY - i * 8 else centerY))
             up()
         }
         compose.waitForIdle()
     }
     private fun near(a: Long, b: Long) = assertTrue("$a and $b", abs(a - b) < 6_000)
 
-    @Test fun `the edges and the middle of the piece go with the finger`() {
+    @Test fun `the track moves the nearer edge only, wherever it is touched`() {
         open(); press(R.string.send_piece)
         assertEquals(ClipRange(100_000, 30_000), now.range)
         press(R.string.send_seconds, 60)
-        drag(160_000, 220_000)
-        assertEquals("the beginning stays", 100_000, now.range.startMs)
+        drag(140_000, 200_000)
+        assertEquals("inside, right of the middle: the beginning stays", 100_000, now.range.startMs)
         near(220_000, now.range.endMs)
+        assertTrue("a length of its own", now.free)
         val end = now.range.endMs
-        drag(100_000, 40_000)
-        near(40_000, now.range.startMs)
-        assertEquals("the end stays", end, now.range.endMs)
-        val length = now.range.lengthMs
-        drag(130_000, 160_000)
-        near(70_000, now.range.startMs)
-        assertEquals("moved it stays as long", length, now.range.lengthMs)
-        compose.onNodeWithContentDescription(text(R.string.send_start)).performSemanticsAction(SemanticsActions.SetProgress) { it(10_000f) }
-        assertEquals(10_000, now.range.startMs)
+        drag(30_000, 10_000)
+        assertEquals("outside, left of it: the end stays", end, now.range.endMs)
+        near(80_000, now.range.startMs)
+        drag(290_000, 100_000)
+        assertEquals("five seconds are left", 5_000, now.range.lengthMs)
+    }
+
+    @Test fun `the line moves the whole piece, as long as it was`() {
+        open(); press(R.string.send_piece)
+        drag(115_000, 155_000, SEND_LINE)
+        near(140_000, now.range.startMs)
+        assertEquals(30_000, now.range.lengthMs)
+        assertFalse("the button of its length stays lit", now.free)
+        drag(10_000, 50_000, SEND_LINE)
+        near(180_000, now.range.startMs)
+        val was = now.range.startMs
+        drag(200_000, 150_000, SEND_LINE, lift = true)
+        near(was - 50_000, now.range.startMs)
+        assertEquals("the finger has gone up to the track, it still holds the piece", 30_000, now.range.lengthMs)
+        drag(150_000, 299_000, SEND_LINE); drag(10_000, 299_000, SEND_LINE)
+        assertEquals(ClipRange(270_000, 30_000), now.range)
+        drag(299_000, 1_000, SEND_LINE)
+        assertEquals("nor is it squeezed at the beginning", ClipRange(0, 30_000), now.range)
+    }
+
+    @Test fun `a touch that does not move changes nothing`() {
+        open(); press(R.string.send_piece)
+        for (on in listOf(SEND_TRACK, SEND_LINE)) for (ms in listOf(0L, 101_000L, 129_000L, 250_000L)) drag(ms, ms, on)
+        assertEquals(ClipRange(100_000, 30_000), now.range)
+        assertFalse(now.free)
+    }
+
+    @Test fun `five seconds of ten minutes go along the whole line`() {
+        open(rec.copy(durationSec = 600)); press(R.string.send_piece)
+        vm.edge(false, 0); compose.waitForIdle()
+        assertEquals(5_000, now.range.lengthMs)
+        drag(400_000, 300_000, SEND_LINE)
+        assertTrue("${now.range}", abs(now.range.startMs - 100_000) < 12_000)
+        assertEquals(5_000, now.range.lengthMs)
+    }
+
+    @Test fun `all of the song, there is nowhere to move it`() {
+        open(); press(R.string.send_piece); press(R.string.send_all)
+        drag(150_000, 200_000, SEND_LINE)
+        assertEquals(ClipRange(0, 300_000), now.range)
+        assertFalse(now.free)
+    }
+
+    @Test fun `three things for the one who does not see them`() {
+        open(); press(R.string.send_piece)
+        fun set(id: Int, ms: Float) { compose.onNodeWithContentDescription(text(id)).performSemanticsAction(SemanticsActions.SetProgress) { it(ms) }; compose.waitForIdle() }
+        set(R.string.send_frame, 10_000f)
+        assertEquals(ClipRange(10_000, 30_000), now.range)
+        set(R.string.send_start, 20_000f)
+        assertEquals(ClipRange(20_000, 20_000), now.range)
+        set(R.string.send_end, 50_000f)
+        assertEquals(ClipRange(20_000, 30_000), now.range)
         compose.onNodeWithContentDescription(text(R.string.send_second_on)).performClick()
-        assertEquals(11_000, now.range.startMs)
+        assertEquals(21_000, now.range.startMs)
         compose.onNodeWithContentDescription(text(R.string.send_line_on)).performClick()
         assertEquals(100_800, now.range.startMs)
         seen(R.string.send_begins, "one")
         seen(R.string.send_rec_goes)
-    }
-
-    @Test fun `a short piece at the very beginning, its end is taken by the knob`() {
-        open(); press(R.string.send_piece)
-        vm.start(0); compose.waitForIdle()
-        drag(32_000, 120_000)
-        assertEquals("the beginning stays", 0, now.range.startMs)
-        near(118_000, now.range.endMs)
     }
 
     @Test fun `all of a long broadcast, the limit is told`() {

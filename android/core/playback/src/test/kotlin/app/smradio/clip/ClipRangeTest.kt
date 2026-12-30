@@ -1,6 +1,7 @@
 package app.smradio.clip
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -76,25 +77,34 @@ class ClipRangeTest {
         assertEquals("a video longer than the song ends with it", ClipRange(0, 180_000), ClipRange.at(180_000, 240_000, 60_000))
     }
 
-    @Test fun `what the finger has taken hold of`() {
-        fun at(x: Float, from: Float, to: Float) = ClipGrip.of(x, from, to, 300f)
-        assertEquals(ClipGrip.START, at(100f, 100f, 200f))
-        assertEquals(ClipGrip.END, at(205f, 100f, 200f))
-        assertEquals(ClipGrip.MIDDLE, at(150f, 100f, 200f))
-        assertEquals(ClipGrip.NOTHING, at(30f, 100f, 200f))
-        for ((from, to) in listOf(100f to 200f, 100f to 126f, 0f to 36f, 0f to 26f, 274f to 300f, 0f to 300f, 140f to 146f, 0f to 6f)) {
-            val hold = (-28..328).associateWith { at(it.toFloat(), from, to) }
-            // the knob is drawn outside the piece, and the finger comes down on it
-            for (d in 0..12) {
-                assertEquals("$from $to: $d before the start", ClipGrip.START, at(from - d, from, to))
-                assertEquals("$from $to: $d after the end", ClipGrip.END, at(to + d, from, to))
-            }
-            // a tiny piece at the very end of the song has no more room beside it
-            val wide = if (to - from < 20) 28 else 40
-            assertTrue("$from $to: the start is wide enough for a finger", hold.count { it.value == ClipGrip.START } >= wide)
-            assertTrue("$from $to: and the end", hold.count { it.value == ClipGrip.END } >= wide)
-            assertTrue("$from $to: something is left to move it by", hold.count { it.value == ClipGrip.MIDDLE } >= 5)
-        }
+    @Test fun `on the track the nearer edge is taken, outside the piece as well`() {
+        fun at(x: Float) = ClipGrip.of(x, 100f, 200f)
+        for (x in listOf(-28f, 30f, 100f, 149f)) assertEquals("$x", ClipGrip.START, at(x))
+        for (x in listOf(151f, 200f, 290f, 328f)) assertEquals("$x", ClipGrip.END, at(x))
+        assertEquals("a tiny piece as well", ClipGrip.END, ClipGrip.of(3.1f, 0f, 6f))
+    }
+
+    @Test fun `what is taken goes as far as the finger, and no further than it may`() {
+        val piece = ClipRange(100_000, 30_000)
+        assertEquals(ClipRange(90_000, 40_000), ClipGrip.START.moved(piece, 300_000, -10_000))
+        assertEquals("the other edge stays, five seconds are left", ClipRange(125_000, 5_000), ClipGrip.START.moved(piece, 300_000, 60_000))
+        assertEquals(ClipRange(100_000, 40_000), ClipGrip.END.moved(piece, 300_000, 10_000))
+        assertEquals("the end of the song", ClipRange(100_000, 200_000), ClipGrip.END.moved(piece, 300_000, 900_000))
+        assertEquals("ten minutes", ClipRange(100_000, 600_000), ClipGrip.END.moved(piece, 3_600_000, 900_000))
+        for (by in listOf(-900_000L, -3_333L, 7_777L, 900_000L)) assertEquals("as long as it was", 30_000L, ClipGrip.ALL.moved(piece, 300_000, by).lengthMs)
+        assertEquals(0L, ClipGrip.ALL.moved(piece, 300_000, -900_000).startMs)
+        assertEquals(300_000L, ClipGrip.ALL.moved(piece, 300_000, 900_000).endMs)
+        assertEquals("five seconds of ten minutes", ClipRange(300_000, 5_000), ClipGrip.ALL.moved(ClipRange(595_000, 5_000), 600_000, -295_000))
+        assertTrue(ClipGrip.ALL.stuck(piece, 300_000, 900_000)); assertFalse(ClipGrip.ALL.stuck(piece, 300_000, 9_000))
+        assertTrue(ClipGrip.START.stuck(piece, 300_000, 26_000)); assertTrue(ClipGrip.END.stuck(piece, 300_000, -26_000))
+    }
+
+    @Test fun `the handle of the whole piece is big enough and stays on the screen`() {
+        assertEquals("in the middle", 150f, ClipGrip.handle(100f, 200f, 300f))
+        assertEquals("not beyond the beginning", ClipGrip.HANDLE / 2 - ClipGrip.AROUND, ClipGrip.handle(-20f, -14f, 300f))
+        assertEquals("nor the end", 300 + ClipGrip.AROUND - ClipGrip.HANDLE / 2, ClipGrip.handle(318f, 324f, 300f))
+        assertTrue(ClipGrip.arrows(100f, 200f)); assertFalse(ClipGrip.arrows(100f, 106f))
+        assertTrue(ClipGrip.HANDLE >= 40)
     }
 
     @Test fun `how big and how long it will be`() {
