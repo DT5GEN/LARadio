@@ -240,7 +240,9 @@ class FilmViewModel(private val ask: FilmAsk, private val tools: FilmTools, priv
             // the last second is the silence before the song: everything finds its pace in it, and the shake and the click of the key are over
             val keep = if (catches) withContext(io) { try { tools.room.take(s.frames + s.rate * (lead + PLAYED_MORE_MS) / 1000) } catch (e: IOException) { DebugLog.w(ClipMaker.TAG, "что играет, писать некуда: ${e.message}"); null } } else null
             played = keep
-            if (mic) { val old = micJob; micJob = launch(io) { old?.join(); tools.mic.start(ask.range.lengthMs + MIC_MORE_MS, raw = keep != null && hears == Hears.SPEAKER) { DebugLog.i(ClipMaker.TAG, "микрофон перегружен, играю тише"); tools.ear.softer() } } }
+            // only the loudspeaker drowns the microphone; a shout must not touch the song in the headphones
+            val beside = aloud && keep != null
+            if (mic) { val old = micJob; micJob = launch(io) { old?.join(); tools.mic.start(ask.range.lengthMs + MIC_MORE_MS, raw = beside) { if (beside) { DebugLog.i(ClipMaker.TAG, "микрофон перегружен, играю тише"); tools.ear.softer() } } } }
             tools.ear.muted = silent
             tools.gear.pulse(FilmPulse({ motion }, { tools.ear.heardMs }) { _state.value.level })
             tools.gear.film(file, ask.range.lengthMs, tools.ear::songUs) { got -> viewModelScope.launch { filmed(file, got, mic, hears, aloud) } }
