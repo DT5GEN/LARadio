@@ -217,6 +217,8 @@ class FilmViewModel(private val ask: FilmAsk, private val tools: FilmTools, priv
         val mic = _state.value.mic
         val hears = tools.hears()
         val silent = _state.value.let { it.mic && hears == Hears.SPEAKER && !it.aloud }
+        // the song is in the room and in the microphone
+        val aloud = mic && !silent && hears == Hears.SPEAKER
         // a Bluetooth loudspeaker cannot be told from headphones: what the microphone has heard will tell
         val catches = mic && !silent && hears != Hears.WIRE
         val lead = if (hears == Hears.BLUETOOTH) LEAD_BLUETOOTH_MS else LEAD_MS
@@ -241,7 +243,7 @@ class FilmViewModel(private val ask: FilmAsk, private val tools: FilmTools, priv
             if (mic) { val old = micJob; micJob = launch(io) { old?.join(); tools.mic.start(ask.range.lengthMs + MIC_MORE_MS, raw = keep != null && hears == Hears.SPEAKER) { DebugLog.i(ClipMaker.TAG, "микрофон перегружен, играю тише"); tools.ear.softer() } } }
             tools.ear.muted = silent
             tools.gear.pulse(FilmPulse({ motion }, { tools.ear.heardMs }) { _state.value.level })
-            tools.gear.film(file, ask.range.lengthMs, tools.ear::songUs) { got -> viewModelScope.launch { filmed(file, got, mic, hears) } }
+            tools.gear.film(file, ask.range.lengthMs, tools.ear::songUs) { got -> viewModelScope.launch { filmed(file, got, mic, hears, aloud) } }
             tools.ear.play(s, null, lead, { _state.value.level }, keep) { tools.gear.cut() }
             DebugLog.i(ClipMaker.TAG, "съёмка: ${ask.range.lengthMs / 1000} с, ${_state.value.look}, ${if (_state.value.front) "передняя" else "задняя"} камера, микрофон ${if (mic) "включён" else "выключен"}, звук: $hears${if (silent) ", не вслух" else ""}")
             while (true) {
@@ -252,7 +254,7 @@ class FilmViewModel(private val ask: FilmAsk, private val tools: FilmTools, priv
         }
     }
 
-    private suspend fun filmed(file: File, got: OwnMedia?, mic: Boolean, hears: Hears) {
+    private suspend fun filmed(file: File, got: OwnMedia?, mic: Boolean, hears: Hears, aloud: Boolean) {
         if (file != raw) { file.delete(); return }
         job?.cancel()
         // the place of the first word is asked while the song still has its clock
@@ -285,7 +287,11 @@ class FilmViewModel(private val ask: FilmAsk, private val tools: FilmTools, priv
         else if (said != null && firstUs != null && lastUs != null) {
             DebugLog.i(ClipMaker.TAG, "голос: ${said.samples.limit() / PcmReader.RATE} с, начат за ${-firstUs / 1000} мс до песни, часы разошлись на ${(lastUs - firstUs) / 1000 - said.samples.limit() * 1000L / PcmReader.RATE} мс")
             val sounded = played
-            if (sounded == null) lay(said.samples, firstUs, lastUs) else {
+            if (sounded == null) {
+                lay(said.samples, firstUs, lastUs)
+                // there was no place for what was played: the song stays in it, and there is nothing to take it out with
+                if (aloud) _state.update { it.copy(dirty = Dirty.BADLY) }
+            } else {
                 heard = Heard(sounded, said, firstUs, lastUs, if (hears == Hears.BLUETOOTH) LEAD_BLUETOOTH_MS else LEAD_MS, hears)
                 clean()
                 if (file != raw) return
