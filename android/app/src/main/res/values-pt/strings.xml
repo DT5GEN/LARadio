@@ -467,7 +467,14 @@
     <string name="film_timer_on" formatted="true">TEMPORIZADOR %1$d</string>
     <string name="film_start">Começar a filmar</string>
     <string name="film_stop">Parar de filmar</string>
-    <string name="film_headphones">Põe auscultadores, senão a música grava-se duas vezes</string>
+    <string name="film_aloud">A música toca em voz alta e nós tiramo-la da tua voz. Com auscultadores fica ainda mais limpo</string>
+    <string name="film_silent">A música estará no vídeo, mas não toca: assim a voz fica limpa. Para a ouvir, põe auscultadores</string>
+    <string name="film_aloud_yes">EM VOZ ALTA: SIM</string>
+    <string name="film_aloud_no">EM VOZ ALTA: NÃO</string>
+    <string name="film_cleaning" formatted="true">A LIMPAR A VOZ… %1$d%%</string>
+    <string name="film_voice">VOZ</string>
+    <string name="film_dirty">A música ouve-se na voz. Grava com auscultadores ou tira a voz</string>
+    <string name="film_clean">TIRAR A MÚSICA DA VOZ</string>
     <string name="film_bluetooth">Os auscultadores Bluetooth podem atrasar-se: a música pode não bater certo com os lábios</string>
     <string name="film_no_camera">Não há acesso à câmara. Podes permiti-lo nas definições do telefone; o resto funciona sem ela.</string>
     <string name="film_no_mic">Não há acesso ao microfone: no vídeo só haverá a música</string>

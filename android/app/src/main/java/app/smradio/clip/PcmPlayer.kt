@@ -27,6 +27,10 @@ interface ClipEar {
     fun stop()
     /** Another app has taken the sound: it must not be played around. */
     val taken: Boolean get() = false
+    /** It goes on with its clock, but nobody hears it: the song is in the video, the room stays quiet. */
+    var muted: Boolean
+    /** The microphone is about to be drowned in it. */
+    fun softer() = Unit
     /** how much of it has been heard; less than 0: still the silence before it */
     val heardMs: Long
     /** Which place of the song was heard at the moment [nanos] of System.nanoTime, also after it is over: the last word of the voice is laid by it. Null: not known. */
@@ -46,11 +50,18 @@ internal class PcmPlayer(context: Context, private val out: AudioDeviceInfo? = n
     @Volatile override var taken = false
         private set
     private val stamp = AudioTimestamp()
+    @Volatile private var down = 1f
+    override var muted = false
+        @Synchronized set(value) { field = value; try { now?.track?.setVolume(if (value) 0f else 1f) } catch (_: IllegalStateException) {} }
+
+    override fun softer() { down = (down * 0.8f).coerceAtLeast(0.3f) }
+
 
     override fun play(song: Pcm, voice: Pcm?, leadMs: Int, level: (Long) -> Float, keep: ShortBuffer?, onEnd: () -> Unit) {
         stop()
         val mine = ++turn
         taken = false
+        down = 1f
         val sound = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build()
         if (focus()) asked = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT).setAudioAttributes(sound)
             .setOnAudioFocusChangeListener { if (it < 0 && it != AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK && turn == mine) { taken = true; stop(); onEnd() } }
@@ -62,6 +73,7 @@ internal class PcmPlayer(context: Context, private val out: AudioDeviceInfo? = n
         out?.let(t::setPreferredDevice)
         OwnSound.active = true
         now = Playing(t, FilmClock(song.rate, leadMs.toLong()).also { clock = it }, leadMs)
+        if (muted) t.setVolume(0f)
         t.play()
         Thread({
             android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_AUDIO)
@@ -75,7 +87,7 @@ internal class PcmPlayer(context: Context, private val out: AudioDeviceInfo? = n
             try {
                 while (turn == mine && at < end) {
                     val n = min(CHUNK, end - at)
-                    glide.to(level(at.coerceAtLeast(0) * 1000L / song.rate))
+                    glide.to(level(at.coerceAtLeast(0) * 1000L / song.rate) * down)
                     song.read(at, piece, n)
                     voice?.read(at, said, n)
                     for (f in 0 until n) {

@@ -467,7 +467,14 @@
     <string name="film_timer_on" formatted="true">ТАЙМЕР %1$d</string>
     <string name="film_start">Начать съёмку</string>
     <string name="film_stop">Закончить съёмку</string>
-    <string name="film_headphones">Надень наушники, иначе песня запишется дважды</string>
+    <string name="film_aloud">Песня играет вслух, из голоса мы её уберём. В наушниках ещё чище</string>
+    <string name="film_silent">Песня будет в видео, но не вслух: так голос чистый. Хочешь её слышать — надень наушники</string>
+    <string name="film_aloud_yes">ВСЛУХ: ДА</string>
+    <string name="film_aloud_no">ВСЛУХ: НЕТ</string>
+    <string name="film_cleaning" formatted="true">ЧИЩУ ГОЛОС… %1$d %%</string>
+    <string name="film_voice">ГОЛОС</string>
+    <string name="film_dirty">Песня слышна в голосе. Сними в наушниках или убери голос</string>
+    <string name="film_clean">УБРАТЬ ПЕСНЮ ИЗ ГОЛОСА</string>
     <string name="film_bluetooth">Bluetooth-наушники могут запаздывать: песня может чуть разойтись с губами</string>
     <string name="film_no_camera">Нет доступа к камере. Его можно дать в настройках телефона, остальное работает и без него.</string>
     <string name="film_no_mic">Нет доступа к микрофону: в видео будет только песня</string>

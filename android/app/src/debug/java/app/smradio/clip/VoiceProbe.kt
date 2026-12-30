@@ -61,7 +61,7 @@ class VoiceProbe : BroadcastReceiver() {
                 // the song has certainly begun and is not over yet
                 val a = (guess + rate * (lead / 1000.0 + 2)).toInt().coerceIn(0, size); val b = (a + rate * (seconds - 4)).coerceAtMost(size)
                 val less = 10 * log10(power(said.samples, a, b) / power(clean.samples, a, b))
-                DebugLog.i(ClipMaker.TAG, "замер $name: источник ${intent.getStringExtra("source")}, песня слабее на %.1f дБ (сама считает %.1f), в микрофоне %.1f дБ, пик $top, у предела $edge; ход %.2f млн⁻¹ (Android %.2f), сдвиг %.1f (Android %.1f), окон ${p?.used}/${p?.of}, расчёт $took мс на ${size / rate} с".format(
+                DebugLog.i(ClipMaker.TAG, "замер $name «${rec.title.take(30)}»: источник ${intent.getStringExtra("source")}, песня слабее на %.1f дБ (сама считает %.1f), в микрофоне %.1f дБ, пик $top, у предела $edge; ход %.2f млн⁻¹ (Android %.2f), сдвиг %.1f (Android %.1f), окон ${p?.used}/${p?.of}, расчёт $took мс на ${size / rate} с".format(
                     less, clean.lessDb, 10 * log10(power(said.samples, a, b)) - 90.3, (p?.pace ?: 0.0) * 1e6, androidPpm, p?.delay ?: 0.0, guess))
                 val dir = File(app.getExternalFilesDir(null), "aec").apply { mkdirs() }
                 wav(File(dir, "$name-played.wav"), played, piece.frames + rate * lead / 1000, rate)

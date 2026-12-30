@@ -467,7 +467,14 @@
     <string name="film_timer_on" formatted="true">TIMER %1$d</string>
     <string name="film_start">Start filming</string>
     <string name="film_stop">Stop filming</string>
-    <string name="film_headphones">Put on headphones, or the song will be recorded twice</string>
+    <string name="film_aloud">The song plays aloud, we take it out of your voice. With headphones it is cleaner still</string>
+    <string name="film_silent">The song will be in the video, but not aloud: so the voice is clean. To hear it, put on headphones</string>
+    <string name="film_aloud_yes">ALOUD: YES</string>
+    <string name="film_aloud_no">ALOUD: NO</string>
+    <string name="film_cleaning" formatted="true">CLEANING THE VOICE… %1$d%%</string>
+    <string name="film_voice">VOICE</string>
+    <string name="film_dirty">The song is heard in the voice. Film with headphones or take the voice away</string>
+    <string name="film_clean">TAKE THE SONG OUT</string>
     <string name="film_bluetooth">Bluetooth headphones may be a little late: the song may not match the lips exactly</string>
     <string name="film_no_camera">There is no access to the camera. It can be allowed in the settings of the phone; everything else works without it.</string>
     <string name="film_no_mic">There is no access to the microphone: only the song will be in the video</string>

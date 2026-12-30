@@ -307,7 +307,7 @@ class SendViewModel(private val tools: SendTools, private val io: CoroutineDispa
         val s = _state.value ?: return null
         silence()
         hush()
-        return FilmAsk(s.rec, s.range, s.night, tools.words(s.rec), recording, s.own, s.shift, if (s.own == null) ClipLook.TALL else s.scene.look)
+        return FilmAsk(s.rec, s.range, s.night, tools.words(s.rec), recording, s.own, s.shift, if (s.own == null) ClipLook.TALL else s.scene.look, s.lines)
     }
 
     fun make(video: Boolean) {

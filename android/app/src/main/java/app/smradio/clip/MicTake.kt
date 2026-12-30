@@ -24,8 +24,8 @@ class Said(val samples: ShortBuffer, val firstNanos: Long, val lastNanos: Long)
 /** The microphone while a video is filmed. */
 interface ClipMic {
     val allowed: Boolean
-    /** For [mostMs] at most. [raw]: the phone must not make it louder, quieter or cleaner by itself, the song is to be taken out of it. */
-    fun start(mostMs: Long, raw: Boolean = false)
+    /** For [mostMs] at most. [raw]: the phone must not make it louder, quieter or cleaner by itself, the song is to be taken out of it. [onEdge]: it is so loud that the sound is cut off. */
+    fun start(mostMs: Long, raw: Boolean = false, onEdge: () -> Unit = {})
     /** Null: nothing was taken. */
     fun stop(): Said?
 }
@@ -38,7 +38,7 @@ internal class MicTake(private val context: Context, private val room: SoundRoom
     override val allowed: Boolean get() = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
 
     @SuppressLint("MissingPermission")   // checked just below
-    override fun start(mostMs: Long, raw: Boolean) {
+    override fun start(mostMs: Long, raw: Boolean, onEdge: () -> Unit) {
         stop()
         if (!allowed) return
         val rate = PcmReader.RATE
@@ -61,6 +61,8 @@ internal class MicTake(private val context: Context, private val room: SoundRoom
         thread = Thread({
             val bite = ShortArray(rate / 50)
             var n = 0
+            var cut = 0
+            var since = 0
             val stamp = AudioTimestamp()
             /** where the sample 0 and the end would be by the clock of the microphone: at first, and the last word */
             var early: Pair<Long, Long>? = null
@@ -71,6 +73,8 @@ internal class MicTake(private val context: Context, private val room: SoundRoom
                     if (r <= 0) break
                     all.lay(n, bite, r)
                     n += r
+                    for (i in 0 until r) if (bite[i] >= 32_700 || bite[i] <= -32_700) cut++
+                    if (n - since > rate / 2) { if (cut > EDGE) onEdge(); cut = 0; since = n }
                     if (rec.getTimestamp(stamp, AudioTimestamp.TIMEBASE_MONOTONIC) == AudioRecord.SUCCESS) {
                         last = stamp.framePosition to stamp.nanoTime
                         // the clock of the microphone settles after a moment
@@ -102,6 +106,8 @@ internal class MicTake(private val context: Context, private val room: SoundRoom
     }
 
     private companion object {
+        /** so many samples cut off in half a second are heard */
+        const val EDGE = 20
         fun sourceFor(context: Context, raw: Boolean): Int = when {
             !raw -> MediaRecorder.AudioSource.CAMCORDER
             context.getSystemService(AudioManager::class.java).getProperty(AudioManager.PROPERTY_SUPPORT_AUDIO_SOURCE_UNPROCESSED) == "true" -> MediaRecorder.AudioSource.UNPROCESSED

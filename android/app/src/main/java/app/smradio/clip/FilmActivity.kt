@@ -1,8 +1,10 @@
 package app.smradio.clip
 
 import android.Manifest
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.content.res.Configuration
@@ -81,6 +83,8 @@ class FilmActivity : ComponentActivity() {
             // turned over while the phone asks: it asks still
             if (missing.isNotEmpty() && savedInstanceState == null) askAll.launch(missing.toTypedArray())
         }
+        ContextCompat.registerReceiver(this, unplugged, IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY), ContextCompat.RECEIVER_NOT_EXPORTED)
+        listens = true
         setContent {
             RetroTheme {
                 val ui by model.state.collectAsState()
@@ -98,6 +102,15 @@ class FilmActivity : ComponentActivity() {
             }
         }
         turned()
+    }
+
+    /** headphones are pulled out */
+    private val unplugged = object : BroadcastReceiver() { override fun onReceive(context: Context, intent: Intent) = model.unplugged() }
+    private var listens = false
+
+    override fun onDestroy() {
+        if (listens) unregisterReceiver(unplugged)
+        super.onDestroy()
     }
 
     private fun may(what: String) = ContextCompat.checkSelfPermission(this, what) == PackageManager.PERMISSION_GRANTED

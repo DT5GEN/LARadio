@@ -18,6 +18,8 @@ class ClipParts(context: Context) {
     /** a video that is filmed is expected to have a sound */
     fun wantsMic(): Boolean = prefs.getBoolean("mic", true)
     fun keepMic(on: Boolean) = prefs.edit { putBoolean("mic", on) }
+    fun aloud(): Boolean = prefs.getBoolean("aloud", true)
+    fun keepAloud(on: Boolean) = prefs.edit { putBoolean("aloud", on) }
     fun timer(): Int = prefs.getInt("timer", 0).takeIf { it in FilmViewModel.TIMERS } ?: 0
     fun keepTimer(seconds: Int) = prefs.edit { putInt("timer", seconds) }
 
