@@ -53,6 +53,7 @@ class CleanVoiceTest {
         assertTrue("in the pauses ${s.pauses(c)}", s.pauses(c) >= 20)
         assertTrue("it knows that itself: ${c.lessDb}", c.lessDb >= 15)
         assertEquals("the voice is as loud as before", 0.0, s.voiceKept(c), 1.0)
+        assertEquals("every fiftieth of a second it is known how loud the song was", 18 * 50, c.left!!.size)
         assertTrue("and clean, the dirt is far below: ${s.dirt(c)}", s.dirt(c) >= 10)
     }
 
@@ -68,6 +69,20 @@ class CleanVoiceTest {
         val c = s.clean()
         assertTrue("in the pauses ${s.pauses(c)}", s.pauses(c) >= 18)
         assertEquals(0.0, s.voiceKept(c), 1.0)
+    }
+
+    @Test fun `after the silence before the song it is learnt as well`() {
+        val random = Random(5)
+        val lead = rate * 85 / 100
+        val played = ShortArray(rate * 9) { if (it < lead) 0 else (random.nextGaussian() * 4_000).toInt().toShort() }
+        // the quieter the room, the surer it was of the very first sound
+        for (room in listOf(0, 20)) {
+            val mic = ShortArray(rate * 9) { ((if (it < 500) 0 else played[it - 500] / 2) + if (room > 0) random.nextInt(-room, room) else 0).toShort() }
+            val c = CleanVoice.of(ShortBuffer.wrap(played), ShortBuffer.wrap(mic), rate, 0.0)!!
+            var a = 1.0; var b = 1.0
+            for (i in lead + rate / 2 until rate * 3) { val m = mic[i].toDouble(); a += m * m; val o = c.samples.get(i).toDouble(); b += o * o }
+            assertTrue("room $room: ${10 * log10(a / b)} at the beginning, ${c.lessDb} in all", 10 * log10(a / b) >= 25 && c.lessDb >= 25)
+        }
     }
 
     @Test fun `a voice without the song is not touched`() {
