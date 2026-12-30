@@ -1,0 +1,256 @@
+package app.smradio.clip
+
+import android.media.AudioDeviceInfo
+import android.net.Uri
+import app.smradio.playback.rec.Recording
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import java.io.File
+
+/** Filming along with a song: the count, the slider, what stays when it is broken off (D-244, D-245). */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], application = android.app.Application::class)
+class FilmViewModelTest {
+    @get:Rule val folder = TemporaryFolder()
+    private val main = StandardTestDispatcher()
+    private val rec = Recording(id = "1", uri = "content://x/1", fileName = "a.mp3", title = "Song", timeMs = 0, durationSec = 180, sizeBytes = 1)
+    private val rate = PcmReader.RATE
+
+    /** plays by the clock of the test */
+    private inner class Ear : ClipEar {
+        var begun = 0L
+        var length = 0L
+        var lead = 0
+        var playing = false
+        var plays = 0
+        var end: () -> Unit = {}
+        var level: (Long) -> Float = { 1f }
+        override fun play(song: Pcm, voice: Pcm?, leadMs: Int, level: (Long) -> Float, onEnd: () -> Unit) {
+            begun = main.scheduler.currentTime; length = song.ms; lead = leadMs; playing = true; end = onEnd; this.level = level; plays++
+        }
+        override fun stop() { playing = false }
+        override val heardMs: Long get() {
+            if (!playing) return 0
+            val ms = main.scheduler.currentTime - begun - lead
+            if (ms >= length) { playing = false; end() }
+            return ms
+        }
+        override fun songUs(nanos: Long) = if (playing) heardMs * 1000 else null
+    }
+
+    private inner class Mic : ClipMic {
+        override var allowed = true
+        var on = false
+        override fun start() { on = true }
+        override fun stop(): Said? = if (!on) null else { on = false; Said(ShortArray(rate) { 5_000 }, 0) }
+    }
+
+    private inner class Gear : FilmGear {
+        val looks = mutableListOf<ClipLook>()
+        var shown: OwnMedia? = null
+        var filming: Pair<File, (OwnMedia?) -> Unit>? = null
+        var released = false
+        override fun style(style: ClipStyle, words: ClipWords) { looks += style.scene.look }
+        override fun pulse(pulse: FilmPulse?) = Unit
+        override fun film(file: File, lengthMs: Long, songUs: (Long) -> Long?, onEnd: (OwnMedia?) -> Unit) { file.writeText("x"); filming = file to onEnd }
+        override fun cut() { val (file, end) = filming ?: return; filming = null; val ms = ear.heardMs; end(if (ms > 0) OwnMedia(Uri.fromFile(file), false, 720, 1248, durationMs = ms) else null) }
+        override fun show(own: OwnMedia?, shift: Shift) { shown = own }
+        override fun release() { released = true }
+    }
+
+    private inner class Works : ClipWorks {
+        val orders = mutableListOf<ClipOrder>()
+        override fun loudness(rec: Recording, columns: Int, alive: () -> Boolean, onPart: (FloatArray) -> Unit) = FloatArray(columns)
+        override fun piece(rec: Recording, range: ClipRange, alive: () -> Boolean) = Pcm(rate, ShortArray((range.lengthMs * rate / 1000).toInt() * 2) { 1_000 })
+        override fun sound(rec: Recording, range: ClipRange, alive: () -> Boolean): File? = null
+        override fun voice(own: OwnMedia, ms: Long, alive: () -> Boolean) = Pcm.silence(rate, ms)
+        override fun video(order: ClipOrder, alive: () -> Boolean, onPart: (Float) -> Unit): File { orders += order; return files.done("a.mp4").apply { writeText("x") } }
+    }
+
+    private val files by lazy { ClipFiles(folder.root) { 1_000_000_000 } }
+    private val ear = Ear()
+    private val mic = Mic()
+    private val gear = Gear()
+    private val works = Works()
+    private var hears = Hears.WIRE
+    private val sent = mutableListOf<File>()
+
+    private fun model(own: OwnMedia? = null) = FilmViewModel(
+        FilmAsk(rec, ClipRange(60_000, 10_000), night = false, ClipWords("Song", null, null, "KJLH", "air"), recording = false, own = own),
+        FilmTools(works, files, ear, mic, gear, ClipWork(), { hears }, { true }, {}), main,
+    ).apply { onFile = { sent += it }; models += this }
+
+    /** whatever happens the models come to their end: they play around without one, and the test would never be over */
+    private val models = mutableListOf<FilmViewModel>()
+    private fun filming(what: suspend TestScope.() -> Unit) = runTest(main) { try { what() } finally { models.forEach { it.over() } } }
+
+    private fun TestScope.pass(ms: Long) { testScheduler.advanceTimeBy(ms); runCurrent() }
+    private fun left() = folder.root.walk().filter { it.isFile }.toList()
+    /** a view model at the end of its life */
+    private fun FilmViewModel.over() = FilmViewModel::class.java.getDeclaredMethod("onCleared").apply { isAccessible = true }.invoke(this)
+
+    @Before fun before() = Dispatchers.setMain(main)
+    @After fun after() = Dispatchers.resetMain()
+
+    @Test fun `three seconds of counting, then the song, then what came of it`() = filming {
+        val vm = model(); runCurrent()
+        assertEquals(FilmUi.Step.READY, vm.state.value.step)
+        vm.press(); runCurrent()
+        assertEquals(3, vm.state.value.count)
+        pass(2_050)
+        assertEquals(1, vm.state.value.count)
+        assertNotNull("everything is on before the first sound", gear.filming)
+        pass(1_100)
+        assertEquals(FilmUi.Step.FILM, vm.state.value.step)
+        pass(4_000)
+        vm.press(); pass(100)
+        assertEquals(FilmUi.Step.REVIEW, vm.state.value.step)
+        assertTrue("${vm.state.value.lengthMs}", vm.state.value.lengthMs in 4_000..4_300)
+        assertNotNull(gear.shown)
+        assertTrue("it plays by itself", ear.playing)
+        vm.over()
+        assertTrue(gear.released)
+        assertEquals("nothing stays behind", emptyList<File>(), left())
+    }
+
+    @Test fun `pressed while it counts, nothing was filmed`() = filming {
+        val vm = model(); runCurrent()
+        vm.press(); pass(2_500)
+        vm.press(); pass(3_000)
+        assertEquals(FilmUi.Step.READY, vm.state.value.step)
+        assertFalse(ear.playing)
+        assertEquals(emptyList<File>(), left())
+        vm.over()
+    }
+
+    @Test fun `the slider while filming goes into the video`() = filming {
+        val vm = model(); runCurrent()
+        vm.mic(true)
+        assertEquals("with a voice the song begins quieter", 0.3f, vm.state.value.level)
+        vm.level(0.5f)
+        vm.press(); pass(3_000)
+        assertTrue(mic.on)
+        pass(2_000); vm.level(1f); assertEquals(1f, ear.level(0))
+        pass(3_000); vm.press(); pass(100)
+        val line = vm.state.value.line
+        assertEquals(0.5f, line.at(1_000), 0.01f)
+        assertEquals(1f, line.at(3_000), 0.01f)
+        vm.send(); pass(100)
+        val order = works.orders.single()
+        assertEquals(line, order.line)
+        assertNotNull("the voice goes along", order.voice)
+        assertEquals(1, sent.size)
+        vm.over()
+        assertEquals("only what was handed over is left", sent, left())
+    }
+
+    @Test fun `quieter under the words only with headphones`() = filming {
+        for ((h, offered) in listOf(Hears.WIRE to true, Hears.BLUETOOTH to true, Hears.SPEAKER to false)) {
+            hears = h
+            val vm = model(); runCurrent()
+            vm.mic(true); vm.press(); pass(6_000); vm.press(); pass(100)
+            assertEquals("$h", if (offered) false else null, vm.state.value.quieter)
+            vm.over()
+        }
+    }
+
+    @Test fun `a call or another app, what is filmed stays`() = filming {
+        val vm = model(); runCurrent()
+        vm.press(); pass(7_000)
+        vm.leave(); pass(100)
+        assertEquals(FilmUi.Step.REVIEW, vm.state.value.step)
+        assertEquals(1, left().size)
+        vm.leave(); vm.back(); pass(100)
+        assertTrue(ear.playing)
+        vm.over()
+    }
+
+    @Test fun `the line is drawn anew and given back`() = filming {
+        val vm = model(); runCurrent()
+        vm.press(); pass(9_000); vm.press(); pass(100)
+        vm.draw(); runCurrent()
+        assertTrue(vm.state.value.drawing)
+        pass(2_000); vm.level(0.2f)
+        pass(1_000); vm.level(0.6f)
+        pass(10_000)
+        assertFalse("over with the video", vm.state.value.drawing)
+        val line = vm.state.value.line
+        assertEquals("not touched yet", 1f, line.at(1_500), 0.01f)
+        assertEquals(0.2f, line.at(2_500), 0.05f)
+        assertEquals(0.6f, line.at(4_000), 0.01f)
+        assertTrue(vm.state.value.canReturn)
+        vm.giveBack(); pass(100)
+        assertEquals(1f, vm.state.value.line.at(4_000), 0.01f)
+        assertFalse(vm.state.value.canReturn)
+        vm.over()
+    }
+
+    @Test fun `a ready file is not made twice, a changed line makes it anew`() = filming {
+        val vm = model(); runCurrent()
+        vm.press(); pass(9_000); vm.press(); pass(100)
+        vm.toGallery(); pass(100)
+        assertEquals(true, vm.state.value.saved)
+        vm.send(); pass(100)
+        assertEquals(1, works.orders.size)
+        vm.draw(); pass(500); vm.level(0f); pass(12_000)
+        assertNull(vm.state.value.saved)
+        vm.send(); pass(100)
+        assertEquals(2, works.orders.size)
+        vm.over()
+    }
+
+    @Test fun `filmed again, the first one is gone`() = filming {
+        val vm = model(); runCurrent()
+        vm.press(); pass(9_000); vm.press(); pass(100)
+        vm.again(); pass(100)
+        assertEquals(FilmUi.Step.READY, vm.state.value.step)
+        assertNull(gear.shown)
+        assertEquals(emptyList<File>(), left())
+        vm.over()
+    }
+
+    @Test fun `on its side the wide frame, but not in the middle of filming`() = filming {
+        val vm = model(); runCurrent()
+        vm.look(ClipLook.WIDE)
+        assertEquals(ClipLook.WIDE, gear.looks.last())
+        vm.press(); pass(4_000)
+        vm.look(ClipLook.TALL)
+        assertEquals(ClipLook.WIDE, vm.state.value.look)
+        vm.over()
+    }
+
+    @Test fun `the volume in a video of the listener's own`() = filming {
+        val vm = model(OwnMedia(Uri.parse("content://v"), false, 1080, 1920, durationMs = 5_000, sound = true)); pass(100)
+        assertEquals(FilmUi.Step.REVIEW, vm.state.value.step)
+        assertEquals(ClipSound.BOTH.level, vm.state.value.line.at(0))
+        vm.draw(); pass(500); vm.level(0.1f); pass(12_000)
+        vm.send(); pass(100)
+        assertEquals(ClipSound.BOTH, works.orders.single().sound)
+        assertEquals(0.1f, works.orders.single().line.at(5_000), 0.01f)
+        vm.over()
+    }
+
+    @Test fun `what is on the head`() {
+        assertEquals(Hears.SPEAKER, FilmViewModel.hears(listOf(AudioDeviceInfo.TYPE_BUILTIN_SPEAKER, AudioDeviceInfo.TYPE_BUILTIN_EARPIECE)))
+        assertEquals(Hears.WIRE, FilmViewModel.hears(listOf(AudioDeviceInfo.TYPE_BUILTIN_SPEAKER, AudioDeviceInfo.TYPE_USB_HEADSET)))
+        assertEquals(Hears.BLUETOOTH, FilmViewModel.hears(listOf(AudioDeviceInfo.TYPE_BLUETOOTH_A2DP)))
+    }
+}

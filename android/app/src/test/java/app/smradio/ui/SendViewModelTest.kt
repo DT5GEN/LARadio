@@ -55,6 +55,7 @@ class SendViewModelTest {
         override fun loudness(rec: Recording, columns: Int, alive: () -> Boolean, onPart: (FloatArray) -> Unit) = FloatArray(columns) { 0.5f }
         override fun piece(rec: Recording, range: ClipRange, alive: () -> Boolean) = Pcm.silence(100, range.lengthMs)
         override fun sound(rec: Recording, range: ClipRange, alive: () -> Boolean) = files.done("song.m4a").apply { writeText("x") }
+        override fun voice(own: OwnMedia, ms: Long, alive: () -> Boolean): Pcm? = null
         override fun video(order: ClipOrder, alive: () -> Boolean, onPart: (Float) -> Unit): File? {
             orders += order
             problem?.let { throw ClipException(it) }
@@ -67,7 +68,8 @@ class SendViewModelTest {
 
     private class Ear : ClipEar {
         var end: (() -> Unit)? = null
-        override fun play(pcm: Pcm, onEnd: () -> Unit) { end = onEnd }
+        override fun play(song: Pcm, voice: Pcm?, leadMs: Int, level: (Long) -> Float, onEnd: () -> Unit) { end = onEnd }
+        override fun songUs(nanos: Long): Long? = null
         override fun stop() { end = null }
         override val heardMs = 5L
     }
