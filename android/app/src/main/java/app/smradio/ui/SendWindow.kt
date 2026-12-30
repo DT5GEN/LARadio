@@ -93,7 +93,8 @@ internal fun SendWindow(ui: SendUi, vm: SendViewModel, recording: Boolean) = Ret
     onDismissRequest = vm::back,
     title = { Text(listOf(ui.rec.artist, ui.rec.title).filterNot { it.isNullOrBlank() }.joinToString(" — "), color = TextMain, fontSize = 16.sp, lineHeight = 21.sp, maxLines = 2, overflow = TextOverflow.Ellipsis) },
     text = {
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
             when (ui.step) {
                 SendUi.Step.CHOICE -> Choice(ui, vm)
                 SendUi.Step.PIECE -> Piece(ui, vm, recording)
@@ -110,6 +111,12 @@ internal fun SendWindow(ui: SendUi, vm: SendViewModel, recording: Boolean) = Ret
                 SendUi.Step.SYNC, SendUi.Step.FIND -> Unit
             }
             ui.problem?.let { Said(stringResource(wordsOf(it)), warn = true) }
+        }
+        // what the window is for is seen on a low screen and with big letters too
+        if (ui.step == SendUi.Step.PIECE) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box(Modifier.weight(1f)) { WindowButton(stringResource(R.string.send_sound), true) { vm.make(video = false) } }
+            Box(Modifier.weight(1f)) { WindowButton(stringResource(R.string.send_video), true, vm::video) }
+        }
         }
     },
     confirmButton = {
@@ -155,8 +162,6 @@ private fun Piece(ui: SendUi, vm: SendViewModel, recording: Boolean) {
     Words(ui.words, vm)
     if (recording) Said(stringResource(R.string.send_rec_goes), warn = true)
     WindowButton(stringResource(if (ui.playing) R.string.send_stop else R.string.send_listen), false, vm::listen)
-    WindowButton(stringResource(R.string.send_sound), true) { vm.make(video = false) }
-    WindowButton(stringResource(R.string.send_video), true, vm::video)
 }
 
 /** The way to put the text right along this recording, or to find one. */
