@@ -20,6 +20,7 @@ import org.junit.Test
 /** The song out of the loudspeaker is taken out of what the microphone heard (D-251): made up sounds, the same every time. */
 class CleanVoiceTest {
     private val rate = 44_100
+    private val BANDS = listOf(40..150, 150..500, 500..2_000, 2_000..6_000, 6_000..14_000)
 
     @Test fun `there and back again, and the same as counted by hand`() {
         val random = Random(3)
@@ -55,6 +56,25 @@ class CleanVoiceTest {
         assertEquals("the voice is as loud as before", 0.0, s.voiceKept(c), 1.0)
         assertEquals("every fiftieth of a second it is known how loud the song was", 18 * 50, c.left!!.size)
         assertTrue("and clean, the dirt is far below: ${s.dirt(c)}", s.dirt(c) >= 10)
+    }
+
+    @Test fun `under the words the song keeps its lows and highs, the voice has none of its own`() {
+        // filmed with the slider at a third, and the loudspeaker is not a good one
+        val slider = VolumeLine.gain(0.3f).toDouble()
+        val s = Scene(18, 20.0, voiceDb = -3.0, bent = 0.6, hiss = 0.0, slider = { slider })
+        val c = s.clean()
+        val rate = this.rate
+        fun placed(of: ShortBuffer, left: FloatArray?) = VoiceTake.placed(of, rate, 0, 18_000_000, 18 * rate, left)
+        val voice = placed(c.samples, c.left)
+        val worst = s.underWords(voice).map { (dirt, song) -> dirt - song }
+        // quieter while I speak: by 4, 9 and 15 decibels
+        for (under in listOf(0.75f, 0.55f, 0.35f)) {
+            val by = worst.map { it - 20 * log10(VolumeLine.gain(under).toDouble()) }
+            assertTrue("$under: the lows and the highs are those of the song: $by", by[0] <= -10 && by[4] <= -10)
+            // close to the tones of the voice itself nothing can be taken away, there the voice covers it
+            if (under >= 0.55f) assertTrue("$under: nowhere more of it than of the song: $by", by.all { it <= 0 })
+        }
+        assertEquals("the voice is as loud as before", 0.0, s.voiceKept(c), 1.0)
     }
 
     @Test fun `a loudspeaker that distorts`() {
@@ -148,7 +168,7 @@ class CleanVoiceTest {
      * A made up song from a loudspeaker in a room, and a voice over it. [ppm]: the microphone counts so many millionths
      * faster along the song. [voiceDb]: the voice beside the song.
      */
-    private inner class Scene(val seconds: Int, ppm: Double, voiceDb: Double, bent: Double = 0.0, echo: Double = 0.3, speaks: Boolean = true, slider: (Double) -> Double = { 1.0 }) {
+    private inner class Scene(val seconds: Int, ppm: Double, voiceDb: Double, bent: Double = 0.0, echo: Double = 0.3, speaks: Boolean = true, private val hiss: Double = 0.05, slider: (Double) -> Double = { 1.0 }) {
         private val n = seconds * rate
         val delay = 1_234.0
         val played: ShortBuffer
@@ -212,6 +232,31 @@ class CleanVoiceTest {
             return 10 * log10(a / b)
         }
 
+        /** By [BANDS], in decibels, only while somebody speaks and only where the voice has nothing: how loud [placed] is there, and how loud the song. */
+        fun underWords(placed: Pcm): List<Pair<Double, Double>> {
+            val x = DoubleArray(n)
+            var filled = 0
+            placed.bites { b, count -> for (i in 0 until count) x[filled + i] = b[i * 2] / 32768.0; filled += count }
+            val size = 4_096
+            val waves = Waves(size)
+            val f = size / 2 + 1
+            val dirt = DoubleArray(BANDS.size) { 1e-12 }; val clean = DoubleArray(BANDS.size) { 1e-12 }
+            val a = DoubleArray(size)
+            fun look(at: Int, of: (Int) -> Double): DoubleArray {
+                val re = DoubleArray(f); val im = DoubleArray(f)
+                for (i in 0 until size) a[i] = of(at + i) * (0.5 - 0.5 * kotlin.math.cos(2 * PI * i / size))
+                waves.forward(a, re, im)
+                return DoubleArray(f) { re[it] * re[it] + im[it] * im[it] }
+            }
+            for (at in rate until n - rate step size / 2) {
+                if ((at until at + size step 256).any { quietAt(it) } || (at until at + size).sumOf { voice[it] * voice[it] } < size * 1e-5) continue
+                val v = look(at) { voice[it] }; val o = look(at) { x[it] }; val s = look(at) { played.get(it) / 32768.0 }
+                val top = v.max() * 1e-4
+                for ((b, band) in BANDS.withIndex()) for (k in band.first * size / rate until band.last * size / rate) if (v[k] < top) { dirt[b] += o[k]; clean[b] += s[k] }
+            }
+            return BANDS.indices.map { 10 * log10(dirt[it]) to 10 * log10(clean[it]) }
+        }
+
         private fun quietAt(i: Int) = i / (rate / 2) % 6 >= 4
 
         private fun power(x: DoubleArray) = sqrt(x.sumOf { it * it } / x.size)
@@ -261,7 +306,7 @@ class CleanVoiceTest {
                 var back = 0.0
                 var now = sin(2 * PI * turn)
                 for (h in 1..24) { v += now * shape[h]; val next = twice * now - back; back = now; now = next }
-                voice[i] = (v + random.nextGaussian() * 0.05) * syllable
+                voice[i] = (v + random.nextGaussian() * hiss) * syllable
             }
         }
     }
