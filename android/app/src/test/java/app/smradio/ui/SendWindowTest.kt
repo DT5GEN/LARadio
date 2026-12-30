@@ -168,6 +168,14 @@ class SendWindowTest {
         assertFalse(now.free)
     }
 
+    @Config(qualifiers = "w800dp-h360dp-land-mdpi", fontScale = 1.5f)
+    @Test fun `on a low screen with big letters the buttons are seen without scrolling`() {
+        open(); press(R.string.send_piece)
+        for (id in listOf(R.string.send_sound, R.string.send_video, R.string.close)) compose.onNodeWithText(text(id)).assertIsDisplayed()
+        press(R.string.send_seconds, 15)
+        assertEquals(15_000, now.range.lengthMs)
+    }
+
     @Test fun `three things for the one who does not see them`() {
         open(); press(R.string.send_piece)
         fun set(id: Int, ms: Float) { compose.onNodeWithContentDescription(text(id)).performSemanticsAction(SemanticsActions.SetProgress) { it(ms) }; compose.waitForIdle() }
@@ -189,13 +197,13 @@ class SendWindowTest {
         open(rec.copy(durationSec = 3_600)); press(R.string.send_piece); press(R.string.send_all)
         assertEquals(600_000, now.range.lengthMs)
         seen(R.string.send_most)
-        press(R.string.send_video)
+        press(R.string.send_video, foot = true)
         seen(R.string.clip_long)
         seen(R.string.clip_cost, 201, text(R.string.span_min_sec, 2, 20))
     }
 
     @Test fun `one's own video, its length and its sound`() {
-        open(); press(R.string.send_piece); press(R.string.send_video)
+        open(); press(R.string.send_piece); press(R.string.send_video, foot = true)
         gone(R.string.clip_by_video)
         press(R.string.clip_night)
         vm.own(own.uri); compose.waitForIdle()
@@ -215,7 +223,7 @@ class SendWindowTest {
     }
 
     @Test fun `made, saved and closed`() {
-        open(); press(R.string.send_piece); press(R.string.send_video); press(R.string.clip_make)
+        open(); press(R.string.send_piece); press(R.string.send_video, foot = true); press(R.string.clip_make)
         seen(R.string.clip_ready, "0.0")
         press(R.string.clip_gallery)
         seen(R.string.clip_saved)
@@ -224,7 +232,7 @@ class SendWindowTest {
         problem = ClipProblem.CODEC
         press(R.string.clip_make)
         seen(R.string.clip_no_codec)
-        press(R.string.back_caps, foot = true); press(R.string.send_sound)
+        press(R.string.back_caps, foot = true); press(R.string.send_sound, foot = true)
         assertEquals(SendUi.Step.DONE, now.step)
         compose.onNodeWithText(text(R.string.close)).performClick()
         assertNull(vm.state.value)
