@@ -282,18 +282,33 @@ class SendViewModelTest {
         assertFalse(files.room(990_000_000))
     }
 
-    @Test fun `each edge by itself, the end is heard by its last seconds and once`() = sending {
+    @Test fun `the end moved, its last six seconds are heard once, then it is silent`() = sending {
         vm.open(rec); vm.piece(); runCurrent()
         vm.edge(first = false, 166_000); testScheduler.advanceTimeBy(500)
         assertEquals(ClipRange(60_000, 106_000), now.range)
-        assertEquals(ClipRange(163_000, 3_000), works.heard.last())
-        assertEquals("the mark stands near the end", 103_005L, now.heardMs)
-        ear.end!!(); testScheduler.advanceTimeBy(500)
-        assertFalse("not around", now.playing)
+        assertEquals(ClipRange(160_000, 6_000), works.heard.last())
+        assertEquals("the mark stands where it is heard", 100_005L, now.heardMs)
+        ear.end!!(); testScheduler.advanceTimeBy(5_000)
+        assertFalse("neither around nor from the beginning", now.playing)
+        assertEquals(1, ear.plays)
+        vm.edge(first = false, 120_000); testScheduler.advanceTimeBy(500)
+        assertEquals("moved again, the new end", ClipRange(114_000, 6_000), works.heard.last())
+        vm.listen(); vm.listen(); testScheduler.advanceTimeBy(500)
+        assertEquals("the button plays all of it", ClipRange(60_000, 60_000), works.heard.last())
+        vm.edge(first = false, 65_500); testScheduler.advanceTimeBy(500)
+        assertEquals("a piece shorter than that is heard whole", ClipRange(60_000, 5_500), works.heard.last())
+        ear.end!!(); testScheduler.advanceTimeBy(5_000)
+        assertFalse(now.playing)
+    }
+
+    @Test fun `the beginning or the middle moved, it is heard from the beginning, around`() = sending {
+        vm.open(rec); vm.piece(); runCurrent()
         vm.edge(first = true, 50_000); testScheduler.advanceTimeBy(500)
-        assertEquals(ClipRange(50_000, 116_000), works.heard.last())
-        vm.start(100_000)
-        assertEquals("moved it stays as long", ClipRange(64_000, 116_000), now.range)
+        assertEquals(ClipRange(50_000, 40_000), works.heard.last())
+        vm.start(160_000); testScheduler.advanceTimeBy(500)
+        assertEquals("moved it stays as long", ClipRange(140_000, 40_000), works.heard.last())
+        ear.end!!(); testScheduler.advanceTimeBy(500)
+        assertTrue(now.playing)
     }
 
     @Test fun `all of it, but not hours`() = sending {
