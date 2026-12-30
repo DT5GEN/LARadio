@@ -71,6 +71,7 @@ class SendViewModelTest {
     }
 
     private class Ear : ClipEar {
+        override var muted = false
         var end: (() -> Unit)? = null
         var plays = 0
         override var taken = false
