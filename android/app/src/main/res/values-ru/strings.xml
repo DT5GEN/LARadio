@@ -411,9 +411,9 @@
     <string name="send_piece_hint">Отрывок любой длины или вся песня: звуком или видео с магнитолой на закате.</string>
     <string name="send_seconds" formatted="true">%1$d С</string>
     <string name="send_all">ВСЯ</string>
-    <string name="span_sec" formatted="true">%1$d с</string>
-    <string name="span_min" formatted="true">%1$d мин</string>
-    <string name="span_min_sec" formatted="true">%1$d мин %2$d с</string>
+    <string name="span_sec" formatted="true">%1$d\u00a0с</string>
+    <string name="span_min" formatted="true">%1$d\u00a0мин</string>
+    <string name="span_min_sec" formatted="true">%1$d\u00a0мин\u00a0%2$d\u00a0с</string>
     <string name="send_most">Не больше десяти минут.</string>
     <string name="clip_by_video">ПО ВИДЕО</string>
     <string name="clip_cut">Видео длиннее песни: оно закончится вместе с ней.</string>

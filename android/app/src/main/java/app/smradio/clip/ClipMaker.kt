@@ -8,6 +8,8 @@ import app.smradio.share.AacToM4a
 import app.smradio.share.Mp4Tags
 import java.io.File
 import java.io.IOException
+import java.util.concurrent.ExecutionException
+import java.util.concurrent.FutureTask
 import kotlin.math.roundToInt
 
 /** What is heard in a video with a picture of the listener's own. */
@@ -82,7 +84,11 @@ internal class ClipMaker(private val context: Context, private val files: ClipFi
     }
 
     override fun listen(rec: Recording, range: ClipRange, alive: () -> Boolean, begin: (Pcm) -> Unit): Boolean = try {
-        val there = kept?.takeIf { it.first == rec.id }?.second?.piece(range)
+        fun kept() = kept?.takeIf { it.first == rec.id }?.second?.let { it.piece(range) ?: it.begun(range) }
+        var there = kept()
+        // the window has just been opened: the beginning of the song is on its way, a second reader would only be slower
+        var waited = 0L
+        while (there == null && range.startMs < NEAR_MS && WholeSong.fits(rec.durationSec * 1000L) && waited < WAIT_MS && alive()) { Thread.sleep(STEP_MS); waited += STEP_MS; there = kept() }
         if (there != null) { begin(there.faded()); true } else reader(rec.uri.toUri()).flow(range, alive, begin)
     } catch (e: Exception) {
         DebugLog.w(TAG, "отрывок не прочитан: ${e.javaClass.simpleName} ${e.message}")
@@ -104,11 +110,14 @@ internal class ClipMaker(private val context: Context, private val files: ClipFi
             val heard = heard(order, alive) ?: return@make null
             if (!alive()) return@make null
             val frames = (order.range.lengthMs * SoundMotion.FPS / 1000).toInt()
+            val silence = Pcm.silence(PcmReader.RATE, order.range.lengthMs)
+            // two things that do not need each other: at the same time
+            val packing = FutureTask { PackedSound.of(heard.song?.let { ClipMix.of(it, order.line, heard.own) } ?: heard.own ?: silence, alive) }.also { Thread(it, "clip-pack").start() }
             // the speakers play the song: a voice beside it does not move them
-            val motion = if (heard.song != null) SoundMotion.of(heard.song, frames).along(order.line) else SoundMotion.of(heard.own ?: Pcm.silence(PcmReader.RATE, order.range.lengthMs), frames)
-            val packed = PackedSound.of(heard.song?.let { ClipMix.of(it, order.line, heard.own) } ?: heard.own ?: Pcm.silence(PcmReader.RATE, order.range.lengthMs), alive)
+            val motion = SoundMotion.of(heard.song ?: heard.own ?: silence, frames) { onPart(it * SOUND_PART); alive() }.let { if (heard.song != null) it.along(order.line) else it }
+            val packed = try { packing.get() } catch (e: ExecutionException) { if (!alive()) return@make null; throw e.cause as? Exception ?: e }
             val sounded = System.currentTimeMillis()
-            draw(order, motion, packed, frames, bits, work, alive, onPart)
+            draw(order, motion, packed, frames, bits, work, alive) { onPart(SOUND_PART + it * (1 - SOUND_PART)) }
             if (!alive()) return@make null
             val ms = System.currentTimeMillis() - begun
             files.done(AacToM4a.nameOf(order.rec, ".mp4")).also {
@@ -200,6 +209,11 @@ internal class ClipMaker(private val context: Context, private val files: ClipFi
 
     companion object {
         const val TAG = "Clip"
+        /** of the whole work */
+        private const val SOUND_PART = 0.12f
+        private const val NEAR_MS = 10_000L
+        private const val WAIT_MS = 300L
+        private const val STEP_MS = 10L
     }
 }
 

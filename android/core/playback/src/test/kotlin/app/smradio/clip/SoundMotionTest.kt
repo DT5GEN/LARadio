@@ -9,6 +9,13 @@ import kotlin.math.sin
 
 /** The bars and the speakers by sounds that are known. */
 class SoundMotionTest {
+    @Test fun `it tells how far it is, and is broken off`() {
+        val told = mutableListOf<Float>()
+        SoundMotion.of(Pcm(1_000, ShortArray(20_000) { 900 })) { told += it; told.size < 2 }
+        assertEquals(2, told.size)
+        assertTrue(told[1] > told[0])
+    }
+
     private val rate = 44_100
     private fun sound(sec: Int, f: (Double) -> Double): Pcm {
         val out = ShortArray(rate * sec * 2)

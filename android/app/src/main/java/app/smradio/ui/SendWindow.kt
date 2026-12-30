@@ -135,7 +135,7 @@ private fun Piece(ui: SendUi, vm: SendViewModel, recording: Boolean) {
     }
     LoudBar(ui, vm::start, vm::edge)
     Sides(stringResource(R.string.send_second_back), stringResource(R.string.send_second_on), { vm.nudge(-1_000) }, { vm.nudge(1_000) }) {
-        Text("${timeOf(ui.range.startMs)} – ${timeOf(ui.range.endMs)} · ${spanOf(ui.range.lengthMs)}", color = Lit, fontFamily = FontFamily.Monospace, fontSize = 15.sp, textAlign = TextAlign.Center)
+        Text("${timeOf(ui.range.startMs)} – ${timeOf(ui.range.endMs)} · ${spanOf(ui.range.lengthMs)}", color = Lit, fontFamily = FontFamily.Monospace, fontSize = 13.sp, textAlign = TextAlign.Center)
     }
     Limits(ui)
     if (ui.lines.isNotEmpty()) Sides(stringResource(R.string.send_line_back), stringResource(R.string.send_line_on), { vm.toLine(false) }, { vm.toLine(true) }) {

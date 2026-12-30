@@ -22,7 +22,15 @@ class WholeSong(private val rate: Int, lengthMs: Long, room: SoundRoom = SoundRo
         return laid.pcm.part(from, minOf(to, there) - from)
     }
 
+    /** The piece to be listened to at once: its beginning is there, the rest comes faster than it is played. Null: not even the beginning. */
+    fun begun(range: ClipRange): Pcm? {
+        val from = (range.startMs * rate / 1000).toInt()
+        val count = (range.lengthMs * rate / 1000).toInt()
+        return if (laid.filled < from + minOf(count, rate * FIRST_MS / 1000)) null else laid.pcm.part(from, count)
+    }
+
     companion object {
+        private const val FIRST_MS = 400
         /** longer than this a recording is read piece by piece */
         fun fits(lengthMs: Long): Boolean = lengthMs <= MOST_MS
         private const val MOST_MS = 12 * 60_000L

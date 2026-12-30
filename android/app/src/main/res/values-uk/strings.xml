@@ -411,9 +411,9 @@
     <string name="send_piece_hint">Уривок будь-якої довжини або вся пісня: звуком або відео з магнітолою на заході сонця.</string>
     <string name="send_seconds" formatted="true">%1$d С</string>
     <string name="send_all">УСЯ</string>
-    <string name="span_sec" formatted="true">%1$d с</string>
-    <string name="span_min" formatted="true">%1$d хв</string>
-    <string name="span_min_sec" formatted="true">%1$d хв %2$d с</string>
+    <string name="span_sec" formatted="true">%1$d\u00a0с</string>
+    <string name="span_min" formatted="true">%1$d\u00a0хв</string>
+    <string name="span_min_sec" formatted="true">%1$d\u00a0хв\u00a0%2$d\u00a0с</string>
     <string name="send_most">Не більше десяти хвилин.</string>
     <string name="clip_by_video">ЯК ВІДЕО</string>
     <string name="clip_cut">Відео довше за пісню: воно закінчиться разом із нею.</string>

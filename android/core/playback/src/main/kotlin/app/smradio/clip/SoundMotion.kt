@@ -50,7 +50,8 @@ class SoundMotion(val fps: Int, private val bars: Array<FloatArray>, private val
             sum / (to - from)
         }
 
-        fun of(pcm: Pcm, frames: Int = (pcm.ms * FPS / 1000).toInt(), fps: Int = FPS): SoundMotion {
+        /** [onPart]: how far it is, 0..1; false from it: it is not wanted any more, what comes back is worth nothing. */
+        fun of(pcm: Pcm, frames: Int = (pcm.ms * FPS / 1000).toInt(), fps: Int = FPS, onPart: (Float) -> Boolean = { true }): SoundMotion {
             val levels = Array(frames) { FloatArray(BARS) }
             val bass = FloatArray(frames)
             val peak = pcm.peak()
@@ -68,6 +69,7 @@ class SoundMotion(val fps: Int, private val bars: Array<FloatArray>, private val
                 return if (n == 0) 0f else sqrt(sum / n).toFloat()
             }
             for (f in 0 until frames) {
+                if (f % 100 == 0 && !onPart(f.toFloat() / frames)) break
                 val middle = (f.toLong() * pcm.rate / fps).toInt()
                 pcm.read(middle - WINDOW / 2, some, WINDOW)
                 fft.magnitudes({ (some[it * 2] + some[it * 2 + 1]) / 2f / Pcm.FULL / peak }, mag)

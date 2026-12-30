@@ -24,6 +24,17 @@ class WholeSongTest {
         assertEquals(2499, piece.samples.last().toInt())
     }
 
+    @Test fun `it is listened to while the rest is still read`() {
+        val song = song()
+        song.second(0)
+        assertNull("not even the beginning", song.begun(ClipRange(800, 3_000)))
+        val piece = song.begun(ClipRange(500, 3_000))!!
+        song.second(1); song.second(2)
+        val late = ShortArray(2)
+        piece.read(2_000, late, 1)
+        assertEquals("it has come meanwhile", 2_500, late[0].toInt())
+    }
+
     @Test fun `the end of the song may come earlier than it was said`() {
         val song = song()
         repeat(4) { song.second(it) }

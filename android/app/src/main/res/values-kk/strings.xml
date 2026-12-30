@@ -411,9 +411,9 @@
     <string name="send_piece_hint">Кез келген ұзындықтағы үзінді немесе бүкіл ән: дыбыс не күн батқандағы магнитоламен видео.</string>
     <string name="send_seconds" formatted="true">%1$d С</string>
     <string name="send_all">ТОЛЫҚ</string>
-    <string name="span_sec" formatted="true">%1$d с</string>
-    <string name="span_min" formatted="true">%1$d мин</string>
-    <string name="span_min_sec" formatted="true">%1$d мин %2$d с</string>
+    <string name="span_sec" formatted="true">%1$d\u00a0с</string>
+    <string name="span_min" formatted="true">%1$d\u00a0мин</string>
+    <string name="span_min_sec" formatted="true">%1$d\u00a0мин\u00a0%2$d\u00a0с</string>
     <string name="send_most">Он минуттан аспайды.</string>
     <string name="clip_by_video">ВИДЕО БОЙЫНША</string>
     <string name="clip_cut">Видео әннен ұзын: ол әнмен бірге аяқталады.</string>
