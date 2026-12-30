@@ -247,6 +247,7 @@ class FilmViewModel(private val ask: FilmAsk, private val tools: FilmTools, priv
             tools.gear.pulse(FilmPulse({ motion }, { tools.ear.heardMs }) { _state.value.level })
             tools.gear.film(file, ask.range.lengthMs, tools.ear::songUs) { got -> viewModelScope.launch { filmed(file, got, mic, hears, aloud) } }
             tools.ear.play(s, null, lead, { _state.value.level }, keep) { tools.gear.cut() }
+            if (beside && tools.loud()) tools.ear.softer()
             DebugLog.i(ClipMaker.TAG, "съёмка: ${ask.range.lengthMs / 1000} с, ${_state.value.look}, ${if (_state.value.front) "передняя" else "задняя"} камера, микрофон ${if (mic) "включён" else "выключен"}, звук: $hears${if (silent) ", не вслух" else ""}")
             while (true) {
                 delay(TICK_MS)
@@ -596,11 +597,14 @@ class FilmViewModel(private val ask: FilmAsk, private val tools: FilmTools, priv
                         c.clip.works, c.clip.files, PcmPlayer(app) { !ask.recording }, MicTake(app, DiskRoom(c.clip.files)), stage(), c.clip.work,
                         hears = { hears(app.getSystemService(AudioManager::class.java).getDevices(AudioManager.GET_DEVICES_OUTPUTS).map { it.type }) },
                         gallery = { ClipGallery.save(app, it) }, stayAlive = { ClipService.start(app) },
-                        wantsMic = c.clip::wantsMic, keepMic = c.clip::keepMic, timer = c.clip::timer, keepTimer = c.clip::keepTimer, click = RecClick(app)::play, aloud = c.clip::aloud, keepAloud = c.clip::keepAloud, room = DiskRoom(c.clip.files),
+                        wantsMic = c.clip::wantsMic, keepMic = c.clip::keepMic, timer = c.clip::timer, keepTimer = c.clip::keepTimer, click = RecClick(app)::play, aloud = c.clip::aloud, keepAloud = c.clip::keepAloud, room = DiskRoom(c.clip.files), loud = { loud(app) },
                     ),
                 )
             }
         }
+
+        /** from here on the first notes of a song drown the microphone, by what was measured (D-251) */
+        internal fun loud(context: android.content.Context): Boolean = context.getSystemService(AudioManager::class.java).let { it.getStreamVolume(AudioManager.STREAM_MUSIC) >= it.getStreamMaxVolume(AudioManager.STREAM_MUSIC) * 0.7f }
 
         fun hears(types: List<Int>): Hears = when {
             types.any { it in listOf(AudioDeviceInfo.TYPE_WIRED_HEADPHONES, AudioDeviceInfo.TYPE_WIRED_HEADSET, AudioDeviceInfo.TYPE_USB_HEADSET) } -> Hears.WIRE

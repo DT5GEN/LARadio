@@ -46,6 +46,7 @@ class VoiceProbe : BroadcastReceiver() {
                 mic.start(seconds * 1000L + 5_000, raw = source != MediaRecorder.AudioSource.CAMCORDER) { softer++; player.softer() }
                 var over = false
                 player.play(piece, null, lead, { level }, played) { over = true }
+                if (FilmViewModel.loud(app)) player.softer()
                 while (!over) Thread.sleep(50)
                 val said = mic.stop() ?: error("no microphone")
                 val first = player.songUs(said.firstNanos) ?: error("no clock")

@@ -62,7 +62,6 @@ internal class PcmPlayer(context: Context, private val out: AudioDeviceInfo? = n
      */
     override fun softer() { if (dull < 1) dull = 1f else down = (down * 0.8f).coerceAtLeast(0.3f) }
 
-
     override fun play(song: Pcm, voice: Pcm?, leadMs: Int, level: (Long) -> Float, keep: ShortBuffer?, onEnd: () -> Unit) {
         stop()
         val mine = ++turn
