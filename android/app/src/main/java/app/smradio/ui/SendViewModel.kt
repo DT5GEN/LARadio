@@ -365,7 +365,7 @@ class SendViewModel(private val tools: SendTools, private val io: CoroutineDispa
         /** the finger stands so long before the piece is heard */
         const val REST_MS = 400L
         /** how it ends is heard from here */
-        private const val END_MS = 3_000L
+        private const val END_MS = 6_000L
         private const val READ_MS = 60L
 
         fun factory(app: App): ViewModelProvider.Factory = viewModelFactory {
