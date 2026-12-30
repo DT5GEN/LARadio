@@ -406,6 +406,28 @@ class FilmViewModelTest {
         assertEquals(1, ear.soft)
     }
 
+    @Test fun `filmed for a second only, the song goes out of the voice or it is told`() = filming {
+        hears = Hears.SPEAKER; timer = 0
+        val other = java.util.Random(9)
+        for ((said, dirty) in listOf(echo(3, FilmViewModel.LEAD_MS).copyOf(rate * 2) to null, ShortArray(rate * 2) { (other.nextGaussian() * 3_000).toInt().toShort() } to Dirty.BADLY)) {
+            mic.hears = said
+            val vm = model(); runCurrent(); vm.mic(true); vm.press(); pass(2_150); vm.press(); pass(100)
+            assertEquals(FilmUi.Step.REVIEW, vm.state.value.step)
+            assertTrue("${vm.state.value.lengthMs}", vm.state.value.lengthMs < 1_500)
+            assertEquals(dirty, vm.state.value.dirty)
+            assertEquals(if (dirty == null) false else null, vm.state.value.quieter)
+            vm.over()
+        }
+    }
+
+    @Test fun `long enough and no song is heard, nothing is told`() = filming {
+        hears = Hears.SPEAKER
+        val other = java.util.Random(9)
+        mic.hears = ShortArray(rate * 9) { (other.nextGaussian() * 3_000).toInt().toShort() }
+        val vm = model(); filmed(vm)
+        assertNull(vm.state.value.dirty)
+    }
+
     @Test fun `a shout into the microphone, the song in the headphones stays as loud`() = filming {
         fun shout(what: String) { val vm = model(); vm.mic(true); vm.press(); testScheduler.advanceTimeBy(5_000); runCurrent(); mic.onEdge(); assertEquals(what, 0, ear.soft); vm.over() }
         shout("headphones")

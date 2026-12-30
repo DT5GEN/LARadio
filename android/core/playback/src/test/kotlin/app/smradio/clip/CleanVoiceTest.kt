@@ -85,6 +85,18 @@ class CleanVoiceTest {
         }
     }
 
+    @Test fun `less than two seconds, and half of them silence`() {
+        val random = Random(5)
+        val lead = rate * 85 / 100
+        val n = rate * 19 / 10
+        val played = ShortArray(n) { if (it < lead) 0 else (random.nextGaussian() * 4_000).toInt().toShort() }
+        val mic = ShortArray(n) { ((if (it < 500) 0 else played[it - 500] / 2) + random.nextInt(-20, 20)).toShort() }
+        val c = CleanVoice.of(ShortBuffer.wrap(played), ShortBuffer.wrap(mic), rate, 0.0)!!
+        assertTrue("found", c.found)
+        assertEquals(500.0, c.paced!!.delay, 3.0)
+        assertTrue("${c.lessDb}", c.lessDb >= 15)
+    }
+
     @Test fun `a voice without the song is not touched`() {
         val s = Scene(12, 0.0, voiceDb = 0.0, echo = 0.0)
         val c = s.clean()
