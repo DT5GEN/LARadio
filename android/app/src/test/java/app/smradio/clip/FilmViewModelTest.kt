@@ -442,7 +442,7 @@ class FilmViewModelTest {
     }
 
     @Test fun `a shout into the microphone, the song in the headphones stays as loud`() = filming {
-        fun shout(what: String) { val vm = model(); vm.mic(true); vm.press(); testScheduler.advanceTimeBy(5_000); runCurrent(); mic.onEdge(); assertEquals(what, 0, ear.soft); vm.over() }
+        fun shout(what: String) { val vm = model(); runCurrent(); vm.mic(true); vm.press(); pass(5_000); mic.onEdge(); assertEquals(what, 0, ear.soft); vm.over() }
         shout("headphones")
         hears = Hears.BLUETOOTH; shout("bluetooth")
         hears = Hears.SPEAKER; aloud = false; shout("not aloud")
