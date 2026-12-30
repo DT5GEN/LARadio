@@ -67,21 +67,28 @@ enum class ClipGrip {
 
     companion object {
         /** so far beyond both ends of the song the bar still feels the finger */
-        const val AROUND = 20f
+        const val AROUND = 28f
         private const val EDGE = 40f
-        private const val LEAST_MIDDLE = 24f
+        private const val INSIDE = 10f
+        private const val LEAST_MIDDLE = 8f
 
-        /** The piece is [from]..[to] on a bar [width] wide. However short it is, each edge has [EDGE] for the finger. */
+        /**
+         * The piece is [from]..[to] on a bar [width] wide. An edge has [EDGE] for the finger, most of it outside the piece,
+         * where its knob is drawn; where the song ends there is less room outside, and it takes more of the inside.
+         */
         fun of(x: Float, from: Float, to: Float, width: Float): ClipGrip {
-            val half = ((to - from) / 2 - EDGE / 2).coerceAtLeast(LEAST_MIDDLE / 2)
-            val center = (from + to) / 2
-            var left = (center - half).coerceAtLeast(EDGE - AROUND)
-            var right = (center + half).coerceAtLeast(left + LEAST_MIDDLE).coerceAtMost(width + AROUND - EDGE)
-            left = left.coerceAtMost(right - LEAST_MIDDLE)
+            val spare = (to - from - LEAST_MIDDLE).coerceAtLeast(0f)
+            // what is wanted inside: more where the outside is short
+            val wantFirst = maxOf(INSIDE, EDGE - from - AROUND)
+            val wantLast = maxOf(INSIDE, EDGE - (width - to) - AROUND)
+            val first = if (wantFirst >= wantLast) minOf(wantFirst, maxOf(spare / 2, spare - wantLast, if (wantFirst > wantLast) spare else 0f)) else minOf(wantFirst, (spare - wantLast).coerceAtLeast(0f))
+            val last = minOf(wantLast, spare - first)
+            val before = minOf(EDGE - first, from + AROUND)
+            val after = minOf(EDGE - last, width + AROUND - to)
             return when {
-                x < minOf(from - EDGE / 2, left - EDGE) || x > maxOf(to + EDGE / 2, right + EDGE) -> NOTHING
-                x < left -> START
-                x > right -> END
+                x < from - before || x > to + after -> NOTHING
+                x <= from + first -> START
+                x >= to - last -> END
                 else -> MIDDLE
             }
         }
