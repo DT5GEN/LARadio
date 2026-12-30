@@ -365,6 +365,8 @@ class RadioActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        // the icon of the app has thrown the filming away from above this screen
+        (application as App).container.clip.takeIf { it.ask != null }?.let { app.smradio.clip.FilmActivity.again(this) }
         // back from the settings of the phone, where the install is allowed
         (application as App).container.updates.back()
         // or where the notifications are

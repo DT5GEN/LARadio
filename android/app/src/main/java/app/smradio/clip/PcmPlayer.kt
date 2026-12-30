@@ -24,7 +24,7 @@ interface ClipEar {
     fun stop()
     /** how much of it has been heard; less than 0: still the silence before it */
     val heardMs: Long
-    /** Which place of the song was heard at the moment [nanos] of System.nanoTime; null: not known. */
+    /** Which place of the song was heard at the moment [nanos] of System.nanoTime, also after it is over: the last word of the voice is laid by it. Null: not known. */
     fun songUs(nanos: Long): Long?
 }
 
@@ -34,6 +34,8 @@ internal class PcmPlayer(context: Context, private val focus: () -> Boolean) : C
 
     private val audio = context.getSystemService(AudioManager::class.java)
     @Volatile private var now: Playing? = null
+    /** of what plays or has played last */
+    private var clock: FilmClock? = null
     @Volatile private var turn = 0
     private var asked: AudioFocusRequest? = null
     private val stamp = AudioTimestamp()
@@ -50,7 +52,7 @@ internal class PcmPlayer(context: Context, private val focus: () -> Boolean) : C
             .setAudioFormat(AudioFormat.Builder().setSampleRate(song.rate).setChannelMask(AudioFormat.CHANNEL_OUT_STEREO).setEncoding(AudioFormat.ENCODING_PCM_16BIT).build())
             .setBufferSizeInBytes(room).setTransferMode(AudioTrack.MODE_STREAM).build()
         OwnSound.active = true
-        now = Playing(t, FilmClock(song.rate, leadMs.toLong()), leadMs)
+        now = Playing(t, FilmClock(song.rate, leadMs.toLong()).also { clock = it }, leadMs)
         t.play()
         Thread({
             android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_AUDIO)
@@ -97,17 +99,18 @@ internal class PcmPlayer(context: Context, private val focus: () -> Boolean) : C
         OwnSound.active = false
     }
 
-    override val heardMs: Long get() = songUs(System.nanoTime())?.let { it / 1000 } ?: now?.let { try { it.track.playbackHeadPosition * 1000L / it.track.sampleRate - it.leadMs } catch (_: IllegalStateException) { 0 } } ?: 0
+    override val heardMs: Long get() = if (now == null) 0 else songUs(System.nanoTime())?.let { it / 1000 } ?: now?.let { try { it.track.playbackHeadPosition * 1000L / it.track.sampleRate - it.leadMs } catch (_: IllegalStateException) { 0 } } ?: 0
 
     @Synchronized
     override fun songUs(nanos: Long): Long? {
-        val p = now ?: return null
-        try {
-            if (p.track.getTimestamp(stamp) && stamp.framePosition > 0) p.clock.heard(stamp.framePosition, stamp.nanoTime)
-        } catch (_: IllegalStateException) {
-            return null
+        now?.let { p ->
+            try {
+                if (p.track.getTimestamp(stamp) && stamp.framePosition > 0) p.clock.heard(stamp.framePosition, stamp.nanoTime)
+            } catch (_: IllegalStateException) {
+                // let go in this very moment: what it said before still holds
+            }
         }
-        return p.clock.songUs(nanos)
+        return clock?.songUs(nanos)
     }
 
     private companion object {

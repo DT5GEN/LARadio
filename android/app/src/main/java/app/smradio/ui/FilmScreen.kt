@@ -59,6 +59,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import app.smradio.R
 import app.smradio.clip.ClipGallery
+import app.smradio.clip.ClipLook
 import app.smradio.clip.ClipScene
 import app.smradio.clip.FilmUi
 import app.smradio.clip.FilmViewModel
@@ -85,10 +86,10 @@ internal fun FilmScreen(ui: FilmUi, vm: FilmViewModel, noCamera: Boolean, onScre
         if (slider) {
             // on the side there is room beside the frame, upright it stands on the sand left of the window
             val at = if (aside) Modifier.align(Alignment.Center).offset(x = -wide / 2 - 56.dp).height(maxHeight * 0.8f)
-            else Modifier.align(Alignment.TopStart).offset(x = left, y = top + unit * 50f).height(unit * 92f)
+            else Modifier.align(Alignment.TopStart).offset(x = left, y = top + unit * (if (ui.look == ClipLook.WIDE) 119f else 50f)).height(unit * (if (ui.look == ClipLook.WIDE) 66f else 92f))
             Slider(ui.level, vm::level, at)
         }
-        val words = if (aside) Modifier.align(Alignment.CenterEnd).width((left - 8.dp).coerceAtLeast(120.dp)).padding(end = 12.dp) else Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+        val words = if (aside) Modifier.align(Alignment.TopEnd).padding(top = 60.dp, end = 12.dp).width((left - 20.dp).coerceAtLeast(120.dp)) else Modifier.align(Alignment.BottomCenter).fillMaxWidth()
         when {
             noCamera -> Panel(words) { Said(stringResource(R.string.film_no_camera), warn = true); WindowButton(stringResource(R.string.close), false, onClose) }
             ui.step == FilmUi.Step.REVIEW || ui.step == FilmUi.Step.WORK -> Panel(words) { Ready(ui, vm) }

@@ -111,11 +111,15 @@ class FilmViewModel(private val ask: FilmAsk, private val tools: FilmTools, priv
 
     /** The phone lies on its side or stands; not while it is filmed. */
     fun look(look: ClipLook) {
+        held = look
         val s = _state.value
         if (ask.own != null || look == s.look || s.step !in listOf(FilmUi.Step.WAIT, FilmUi.Step.READY)) return
         _state.update { it.copy(look = look) }
         style()
     }
+
+    /** how the phone is held now: what is filmed next looks like this */
+    private var held = ask.look
 
     fun turnCamera() = _state.update { if (it.step == FilmUi.Step.READY) it.copy(front = !it.front) else it }
 
@@ -157,7 +161,7 @@ class FilmViewModel(private val ask: FilmAsk, private val tools: FilmTools, priv
             while (true) {
                 delay(TICK_MS)
                 val ms = tools.ear.heardMs
-                if (ms >= 0) _state.update { if (it.step == FilmUi.Step.COUNT || it.step == FilmUi.Step.FILM) it.copy(step = FilmUi.Step.FILM, songMs = ms) else it }
+                if (ms > 0) _state.update { if (it.step == FilmUi.Step.COUNT || it.step == FilmUi.Step.FILM) it.copy(step = FilmUi.Step.FILM, songMs = ms) else it }
             }
         }
     }
@@ -291,7 +295,7 @@ class FilmViewModel(private val ask: FilmAsk, private val tools: FilmTools, priv
         old?.delete()
         changed()
         own = null; voice = null; before = null; writer = null; range = ask.range
-        _state.update { FilmUi(FilmUi.Step.READY, look = it.look, front = it.front, mic = it.mic, level = if (it.mic) WITH_VOICE else 1f, lengthMs = ask.range.lengthMs, recording = it.recording, hears = tools.hears()) }
+        _state.update { FilmUi(FilmUi.Step.READY, look = held, front = it.front, mic = it.mic, level = if (it.mic) WITH_VOICE else 1f, lengthMs = ask.range.lengthMs, recording = it.recording, hears = tools.hears()) }
         style()
     }
 

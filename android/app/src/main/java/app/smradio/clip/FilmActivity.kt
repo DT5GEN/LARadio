@@ -15,7 +15,6 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.activity.viewModels
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.Preview
 import androidx.camera.core.resolutionselector.AspectRatioStrategy
@@ -31,6 +30,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.ViewModelProvider
 import app.smradio.App
 import app.smradio.R
 import app.smradio.text.LanguageChoice
@@ -43,8 +43,9 @@ import java.util.concurrent.Executor
 /** Filming oneself in the frame of the video, over the whole screen (D-244). What is filmed stays on the phone. */
 class FilmActivity : ComponentActivity() {
     private var stage: FilmStage? = null
-    private val model: FilmViewModel by viewModels { FilmViewModel.factory(application as App, ask!!) { FilmStage(applicationContext) } }
-    private val ask: FilmAsk? get() = (application as App).container.clip.ask
+    private val clip get() = (application as App).container.clip
+    private val model: FilmViewModel by lazy { ViewModelProvider(clip.film, FilmViewModel.factory(application as App, ask!!) { FilmStage(applicationContext) })[FilmViewModel::class.java] }
+    private val ask: FilmAsk? get() = clip.ask
     private var allowed by mutableStateOf<Boolean?>(null)
     private var cameras: ProcessCameraProvider? = null
     private val main: Executor by lazy { ContextCompat.getMainExecutor(this) }
@@ -82,11 +83,18 @@ class FilmActivity : ComponentActivity() {
                 FilmScreen(
                     ui, model, noCamera = allowed == false, onScreen = gear::screen,
                     onMic = { if (ui.mic) model.mic(false) else if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) model.mic(true) else askMic.launch(Manifest.permission.RECORD_AUDIO) },
-                    onClose = ::finish,
+                    onClose = ::close,
                 )
             }
         }
         turned()
+    }
+
+    /** By the listener: what is filmed goes away. */
+    private fun close() {
+        stage = null
+        clip.closeFilm()
+        finish()
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
@@ -143,7 +151,12 @@ class FilmActivity : ComponentActivity() {
 
     companion object {
         fun open(context: Context, ask: FilmAsk) {
-            (context.applicationContext as App).container.clip.ask = ask
+            (context.applicationContext as App).container.clip.apply { closeFilm(); this.ask = ask }
+            again(context)
+        }
+
+        /** Back to the filming that was not closed. */
+        fun again(context: Context) {
             context.startActivity(Intent(context, FilmActivity::class.java))
         }
     }
