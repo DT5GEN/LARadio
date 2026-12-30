@@ -311,7 +311,7 @@ private fun Track(ui: SendUi, held: ClipGrip?, modifier: Modifier) = Canvas(modi
         drawRect(if (inside) Lit else Dim, Offset(x + step * 0.15f, (size.height - high) / 2), Size(step * 0.7f, high))
     }
     for ((x, edge) in listOf(from to ClipGrip.START, to to ClipGrip.END)) {
-        val color = if (held == edge || held == ClipGrip.ALL) Star else Lit
+        val color = if (held == edge || held == ClipGrip.ALL) Sand else Lit
         drawRect(color, Offset(x - 1.dp.toPx(), 0f), Size(2.dp.toPx(), size.height))
         // something to take hold of, outside the piece
         val knob = Size(9.dp.toPx(), 26.dp.toPx())
@@ -323,17 +323,20 @@ private fun Track(ui: SendUi, held: ClipGrip?, modifier: Modifier) = Canvas(modi
 /** The arrow under the piece, from its beginning to its end, with a handle in the middle; a short piece has the handle only. */
 @Composable
 private fun WholeLine(ui: SendUi, held: Boolean, moves: Boolean, modifier: Modifier) = Canvas(modifier) {
-    val color = if (!moves) Dim else if (held) Star else Lit
+    val color = if (!moves) Dim else if (held) Sand else Lit
     val around = ClipGrip.AROUND.dp.toPx()
     val wide = size.width - around * 2
     val song = ui.songMs.coerceAtLeast(1).toFloat()
     val from = ui.range.startMs / song * wide
     val to = ui.range.endMs / song * wide
     val y = size.height / 2
+    // where it can go
+    val rail = 3.dp.toPx()
+    drawRoundRect(Dim, Offset(around, y - rail / 2), Size(wide, rail), CornerRadius(rail / 2))
     if (ClipGrip.arrows(from / density, to / density)) {
         drawRect(color, Offset(around + from, y - 1.dp.toPx()), Size(to - from, 2.dp.toPx()))
         for ((x, side) in listOf(around + from to 1, around + to to -1)) drawPath(
-            Path().apply { moveTo(x, y); lineTo(x + side * 10.dp.toPx(), y - 6.dp.toPx()); lineTo(x + side * 10.dp.toPx(), y + 6.dp.toPx()); close() }, color,
+            Path().apply { moveTo(x, y); lineTo(x + side * 8.dp.toPx(), y - 6.dp.toPx()); lineTo(x + side * 8.dp.toPx(), y + 6.dp.toPx()); close() }, color,
         )
     }
     val middle = around + ClipGrip.handle(from / density, to / density, wide / density) * density

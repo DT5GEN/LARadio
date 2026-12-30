@@ -82,7 +82,7 @@ enum class ClipGrip {
         const val AROUND = 28f
         /** how wide the handle of the whole piece is */
         const val HANDLE = 40f
-        private const val ARROW = 12f
+        private const val ARROW = 9f
 
         /** The nearer edge of the piece [from]..[to], outside of it as well. */
         fun of(x: Float, from: Float, to: Float): ClipGrip = if (x < (from + to) / 2) START else END

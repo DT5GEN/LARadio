@@ -26,6 +26,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
@@ -71,6 +72,9 @@ internal fun SendPages(ui: SendUi, vm: SendViewModel, listen: ListenViewModel, t
 /** The usual page of the lyrics for this very recording, which is heard meanwhile. */
 @Composable
 internal fun WordsPage(ui: SendUi, atMs: Long, actions: WordsActions, offsetMs: Long, onShift: (Long) -> Unit, onSetOffset: (Long) -> Unit, landscape: Boolean) = Over(actions.back) {
+    // the search the recording was found by would bring its keyboard back over the text
+    val focus = LocalFocusManager.current
+    LaunchedEffect(Unit) { focus.clearFocus() }
     Box(Modifier.weight(1f)) {
         LyricsScreen(
             state = LyricsState(song = ui.words?.song, lyrics = ui.words?.lyrics, loading = ui.words == null),
