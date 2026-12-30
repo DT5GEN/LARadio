@@ -311,6 +311,30 @@ class SendViewModelTest {
         assertTrue(now.playing)
     }
 
+    @Test fun `a length of a button is heard around, an edge makes the length free until a button is pressed`() = sending {
+        vm.open(rec); vm.piece(); runCurrent()
+        fun around(what: String, press: () -> Unit) {
+            press(); testScheduler.advanceTimeBy(500)
+            assertFalse(what, now.free)
+            assertEquals(what, now.range, works.heard.last())
+            ear.end!!(); testScheduler.advanceTimeBy(500)
+            assertTrue(what, now.playing)
+        }
+        around("sixty") { vm.length(60_000) }
+        around("all") { vm.whole() }
+        vm.length(30_000); vm.start(60_000)
+        vm.edge(first = false, 95_000); vm.edge(first = false, 90_000); testScheduler.advanceTimeBy(500)
+        assertEquals(30_000, now.range.lengthMs)
+        assertTrue("thirty by chance is not the button", now.free)
+        assertEquals(ClipRange(84_000, 6_000), works.heard.last())
+        around("the same length by the button") { vm.length(30_000) }
+        assertEquals("from the same beginning", ClipRange(60_000, 30_000), now.range)
+        vm.edge(first = true, 50_000); vm.start(70_000)
+        assertTrue("moved whole it is still free", now.free)
+        vm.own(own.uri); runCurrent()
+        around("the video") { vm.byVideo() }
+    }
+
     @Test fun `all of it, but not hours`() = sending {
         vm.open(rec); vm.piece(); vm.whole()
         assertEquals(ClipRange(0, 180_000), now.range)
