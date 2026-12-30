@@ -1,38 +1,44 @@
 {
   "en": [
     "A clean voice in the video, even without headphones: the song is taken out of it",
-    "Film aloud or in silence, as you like",
-    "A \"VOICE\" slider in the finished video",
-    "Only your words are louder, not the noise"
+    "Film aloud or in silence; a \"VOICE\" slider in the finished video",
+    "Quieter when you speak: a little, medium or a lot",
+    "Lyrics put right for your recording from the \"SEND\" window",
+    "A piece is easier to move: edges on the track, all of it on the line below"
   ],
   "ru": [
     "Чистый голос в видео даже без наушников: песня из него убирается",
-    "Снимать можно вслух или в тишине",
-    "Ползунок «ГОЛОС» в готовом видео",
-    "Громче становится только речь, а не шум"
+    "Снимать можно вслух или в тишине, в готовом видео — ползунок «ГОЛОС»",
+    "Песня тише, когда говорите: слабо, средне или сильно",
+    "Текст подгоняется под вашу запись прямо в окне «ОТПРАВИТЬ»",
+    "Отрывок двигать проще: края на дорожке, весь — на линии под ней"
   ],
   "es": [
     "Una voz limpia en el vídeo, incluso sin auriculares: la canción se quita de ella",
-    "Graba con la canción en alto o en silencio",
-    "Un control «VOZ» en el vídeo terminado",
-    "Solo suben tus palabras, no el ruido"
+    "Graba con la canción en alto o en silencio; control «VOZ» en el vídeo terminado",
+    "La canción más baja cuando habla: poco, medio o mucho",
+    "La letra se ajusta a su grabación desde la ventana de envío",
+    "Mover el fragmento es más fácil: los bordes en la pista, todo en la línea de abajo"
   ],
   "pt": [
     "Uma voz limpa no vídeo, mesmo sem auscultadores: a música é tirada dela",
-    "Grave com a música em voz alta ou em silêncio",
-    "Um controlo «VOZ» no vídeo pronto",
-    "Só as palavras ficam mais altas, não o ruído"
+    "Grave com a música em voz alta ou em silêncio; controlo «VOZ» no vídeo pronto",
+    "A música mais baixa quando fala: pouco, médio ou muito",
+    "A letra ajusta-se à sua gravação na janela de envio",
+    "Mover o trecho é mais fácil: as pontas na faixa, tudo na linha de baixo"
   ],
   "uk": [
     "Чистий голос у відео навіть без навушників: пісня з нього прибирається",
-    "Знімати можна вголос або в тиші",
-    "Повзунок «ГОЛОС» у готовому відео",
-    "Гучнішою стає лише мова, а не шум"
+    "Знімати можна вголос або в тиші, у готовому відео — повзунок «ГОЛОС»",
+    "Пісня тихіша, коли говорите: слабко, середньо або сильно",
+    "Текст підганяється під ваш запис прямо у вікні надсилання",
+    "Уривок рухати простіше: краї на доріжці, весь — на лінії під нею"
   ],
   "kk": [
     "Құлаққапсыз да видеода таза дауыс: ән одан алынып тасталады",
-    "Әнді дауыстап немесе тыныштықта түсіруге болады",
-    "Дайын видеода «ДАУЫС» жүгірткісі",
-    "Тек сөйлеу қаттырақ шығады, шу емес"
+    "Әнді дауыстап немесе тыныштықта түсіруге болады, дайын видеода «ДАУЫС» жүгірткісі",
+    "Сөйлегенде ән баяуырақ: аздап, орташа немесе қатты",
+    "Мәтін жіберу терезесінде өз жазбаңызға сәйкестендіріледі",
+    "Үзіндіні жылжыту оңай: шеттері жолақта, бүкілі астындағы сызықта"
   ]
 }
