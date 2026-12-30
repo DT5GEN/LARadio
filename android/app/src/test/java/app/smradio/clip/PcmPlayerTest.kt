@@ -60,6 +60,22 @@ class PcmPlayerTest {
         assertTrue(heard.size > rate)
     }
 
+    @Test fun `the microphone is drowned, first the highs go, then all of it is softer`() {
+        val rate = 44_100
+        fun loud(hz: Int, times: Int): Double {
+            val song = Pcm(rate, ShortArray(rate) { (kotlin.math.sin(2 * Math.PI * hz * (it / 2) / rate) * 10_000).toInt().toShort() })
+            val keep = java.nio.ShortBuffer.allocate(rate)
+            val over = CountDownLatch(1)
+            player.play(song, null, 0, { ms -> if (ms == 0L) repeat(times) { player.softer() }; 1f }, keep) { over.countDown() }
+            assertTrue(over.await(10, TimeUnit.SECONDS))
+            return (rate / 4 until rate / 2 - 100).maxOf { kotlin.math.abs(keep.get(it).toInt()) } / 10_000.0
+        }
+        assertEquals("a new song begins as it is", 1.0, loud(10_000, 0), 0.02)
+        assertTrue("the highs", loud(10_000, 1) < 0.2)
+        assertTrue("words and tune stay", loud(300, 1) > 0.9)
+        assertTrue("again: all of it", loud(300, 4) < 0.6)
+    }
+
     @Test fun `stopped by the listener, it is known too`() {
         player.play(Pcm.silence(44_100, 60_000), null, 0, { 1f }, null) {}
         assertEquals(500_000L, player.songUs(TimedTrack.AT))
