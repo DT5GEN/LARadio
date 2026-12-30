@@ -123,12 +123,13 @@ class FilmViewModelTest {
     private var aloud = true
     /** no place on the disk for what is played */
     private var full = false
+    private var force = Quieter.Force.USUAL
     /** the phone is turned up */
     private var loud = false
 
     private fun model(own: OwnMedia? = null) = FilmViewModel(
         FilmAsk(rec, ClipRange(60_000, 10_000), night = false, ClipWords("Song", null, null, "KJLH", "air"), recording = false, own = own, lines = listOf(0L to "long ago", 60_000L to "first words", 63_000L to "second words")),
-        FilmTools(works, files, ear, mic, gear, ClipWork(), { hears }, { true }, {}, wantsMic = { chosen }, keepMic = { chosen = it }, timer = { timer }, keepTimer = { timer = it }, aloud = { aloud }, keepAloud = { aloud = it }, loud = { loud }, room = { n -> if (full) throw java.io.IOException("full") else ShortBuffer.allocate(n) }, click = { told += "click" + if (mic.on) " into the microphone" else "" }), main,
+        FilmTools(works, files, ear, mic, gear, ClipWork(), { hears }, { true }, {}, wantsMic = { chosen }, keepMic = { chosen = it }, timer = { timer }, keepTimer = { timer = it }, aloud = { aloud }, keepAloud = { aloud = it }, loud = { loud }, force = { force }, keepForce = { force = it }, room = { n -> if (full) throw java.io.IOException("full") else ShortBuffer.allocate(n) }, click = { told += "click" + if (mic.on) " into the microphone" else "" }), main,
     ).apply { onFile = { sent += it }; onFeel = { told += "feel $it" }; models += this }
 
     /** whatever happens the models come to their end: they play around without one, and the test would never be over */
@@ -457,6 +458,26 @@ class FilmViewModelTest {
         assertEquals("there is nothing to clean it with", Dirty.BADLY, vm.state.value.dirty)
         assertNull("and it must not lead the song", vm.state.value.quieter)
         assertNotNull(vm.state.value.voice)
+    }
+
+    @Test fun `how much quieter under the words, seen, heard, made and remembered`() = filming {
+        mic.hears = echo(9, FilmViewModel.LEAD_BLUETOOTH_MS).also { a -> for (i in a.indices) if (i / rate.toDouble() % 3 <= 2) a[i] = (i % 5).toShort() }
+        val vm = model(); filmed(vm)
+        assertEquals("nothing goes down until it is asked for", null, vm.state.value.under)
+        vm.quieter(true); pass(100)
+        val word = (0L..8_000 step 20).minBy { vm.state.value.under!!.at(it) }
+        fun part(line: VolumeLine) = line.at(word) / vm.state.value.line.at(word)
+        assertEquals("as before nothing was chosen", 0.55f, part(vm.state.value.under!!), 0.01f)
+        for (f in Quieter.Force.entries) {
+            vm.force(f); pass(100)
+            assertEquals(f, force)
+            assertEquals("$f", f.under, part(vm.state.value.under!!), 0.01f)
+            vm.send(); pass(100)
+            assertEquals("the file is the same", vm.state.value.under, works.orders.last().line)
+        }
+        assertEquals(Quieter.Force.STRONG, model().state.value.force)
+        vm.quieter(false); pass(100)
+        assertNull(vm.state.value.under)
     }
 
     @Test fun `the voice is taken away without filming again`() = filming {

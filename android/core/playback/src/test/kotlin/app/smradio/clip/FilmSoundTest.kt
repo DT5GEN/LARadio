@@ -135,6 +135,17 @@ class FilmSoundTest {
         assertEquals(0.5f, Quieter.under(voice, low).at(1_000), 0.01f)
     }
 
+    @Test fun `three ways to be quieter, counted from what the listener has drawn`() {
+        val sound = ShortArray(rate * 4 * 2) { val t = it / 2 / rate.toFloat(); ((if (t in 1f..3f) sin(2 * PI * 180 * t) * 9_000 else 0.0) + (it / 2 % 7) * 10).toInt().toShort() }
+        val voice = Pcm(rate, sound)
+        for ((force, db) in listOf(Quieter.Force.WEAK to 4.2, Quieter.Force.USUAL to 8.6, Quieter.Force.STRONG to 15.1)) for (drawn in listOf(1f, 0.6f)) {
+            val line = Quieter.under(voice, VolumeLine(listOf(VolumeLine.Point(0, 1f), VolumeLine.Point(1_500, drawn), VolumeLine.Point(4_000, drawn))), force)
+            fun db(level: Float) = -20 * kotlin.math.log10(VolumeLine.gain(level)).toDouble()
+            assertEquals("$force under $drawn", db + db(drawn), db(line.at(2_000)), 0.1)
+            assertEquals("after the words as it was drawn", drawn, line.at(3_900), 0.01f)
+        }
+    }
+
     @Test fun `no words, nothing goes down`() {
         val noise = Pcm(rate, ShortArray(rate * 4) { Random(it / 2).nextInt(-150, 150).toShort() })
         assertEquals(VolumeLine.FULL, Quieter.under(noise, VolumeLine.FULL))
