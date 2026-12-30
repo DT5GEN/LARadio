@@ -306,6 +306,8 @@ class FilmViewModel(private val ask: FilmAsk, private val tools: FilmTools, priv
         val rate = PcmReader.RATE
         val size = h.said.samples.limit()
         cleaning = true
+        // what was filmed is seen meanwhile
+        tools.gear.show(own, ask.shift)
         _state.update { it.copy(step = FilmUi.Step.CLEAN, percent = 0, dirty = null) }
         val began = System.nanoTime()
         val alive = coroutineContext

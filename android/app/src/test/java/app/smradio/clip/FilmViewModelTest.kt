@@ -332,9 +332,11 @@ class FilmViewModelTest {
         hears = Hears.SPEAKER
         mic.hears = echo(9, FilmViewModel.LEAD_MS)
         val vm = model(); runCurrent(); vm.mic(true); vm.press(); pass(9_000)
-        vm.state.onEachStep(FilmUi.Step.CLEAN) { vm.cancel() }
+        var seen: OwnMedia? = null
+        vm.state.onEachStep(FilmUi.Step.CLEAN) { seen = gear.shown; vm.cancel() }
         vm.press(); pass(100)
         assertEquals(FilmUi.Step.REVIEW, vm.state.value.step)
+        assertNotNull("what was filmed is seen meanwhile", seen)
         assertEquals(Dirty.GIVEN_UP, vm.state.value.dirty)
         assertNull(vm.state.value.quieter)
         assertNotNull(vm.state.value.voice)
