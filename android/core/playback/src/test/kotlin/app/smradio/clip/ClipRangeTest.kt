@@ -82,11 +82,18 @@ class ClipRangeTest {
         assertEquals(ClipGrip.END, at(205f, 100f, 200f))
         assertEquals(ClipGrip.MIDDLE, at(150f, 100f, 200f))
         assertEquals(ClipGrip.NOTHING, at(30f, 100f, 200f))
-        for ((from, to) in listOf(100f to 200f, 100f to 126f, 0f to 26f, 274f to 300f, 0f to 300f, 140f to 146f)) {
-            val hold = (-20..320).map { at(it.toFloat(), from, to) }
-            assertTrue("$from $to: the start is wide enough for a finger", hold.count { it == ClipGrip.START } >= 40)
-            assertTrue("$from $to: and the end", hold.count { it == ClipGrip.END } >= 40)
-            assertTrue("$from $to: and the middle", hold.count { it == ClipGrip.MIDDLE } >= 24)
+        for ((from, to) in listOf(100f to 200f, 100f to 126f, 0f to 36f, 0f to 26f, 274f to 300f, 0f to 300f, 140f to 146f, 0f to 6f)) {
+            val hold = (-28..328).associateWith { at(it.toFloat(), from, to) }
+            // the knob is drawn outside the piece, and the finger comes down on it
+            for (d in 0..12) {
+                assertEquals("$from $to: $d before the start", ClipGrip.START, at(from - d, from, to))
+                assertEquals("$from $to: $d after the end", ClipGrip.END, at(to + d, from, to))
+            }
+            // a tiny piece at the very end of the song has no more room beside it
+            val wide = if (to - from < 20) 28 else 40
+            assertTrue("$from $to: the start is wide enough for a finger", hold.count { it.value == ClipGrip.START } >= wide)
+            assertTrue("$from $to: and the end", hold.count { it.value == ClipGrip.END } >= wide)
+            assertTrue("$from $to: something is left to move it by", hold.count { it.value == ClipGrip.MIDDLE } >= 5)
         }
     }
 

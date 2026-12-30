@@ -21,6 +21,7 @@ import app.smradio.R
 import app.smradio.clip.ClipEar
 import app.smradio.clip.ClipException
 import app.smradio.clip.ClipFiles
+import app.smradio.clip.ClipGrip
 import app.smradio.clip.ClipLook
 import app.smradio.clip.ClipOrder
 import app.smradio.clip.ClipProblem
@@ -97,7 +98,7 @@ class SendWindowTest {
     /** A finger on the bar goes from one place of the song to another one. */
     private fun drag(from: Long, to: Long) {
         compose.onNodeWithContentDescription(text(R.string.send_start)).performTouchInput {
-            fun x(ms: Long) = 20f + (width - 40f) * ms / now.songMs
+            fun x(ms: Long) = ClipGrip.AROUND + (width - 2 * ClipGrip.AROUND) * ms / now.songMs
             down(Offset(x(from), centerY))
             for (i in 1..10) moveTo(Offset(x(from) + (x(to) - x(from)) * i / 10, centerY))
             up()
@@ -129,6 +130,14 @@ class SendWindowTest {
         assertEquals(100_800, now.range.startMs)
         seen(R.string.send_begins, "one")
         seen(R.string.send_rec_goes)
+    }
+
+    @Test fun `a short piece at the very beginning, its end is taken by the knob`() {
+        open(); press(R.string.send_piece)
+        vm.start(0); compose.waitForIdle()
+        drag(32_000, 120_000)
+        assertEquals("the beginning stays", 0, now.range.startMs)
+        near(118_000, now.range.endMs)
     }
 
     @Test fun `all of a long broadcast, the limit is told`() {
