@@ -53,7 +53,8 @@ class FilmViewModelTest {
             if (ms >= length) { playing = false; end() }
             return ms
         }
-        override fun songUs(nanos: Long) = if (playing) heardMs * 1000 else null
+        /** known also after the end, as with the real one */
+        override fun songUs(nanos: Long): Long? = if (plays == 0) null else (main.scheduler.currentTime - begun - lead) * 1000
     }
 
     private inner class Mic : ClipMic {
@@ -71,7 +72,7 @@ class FilmViewModelTest {
         override fun style(style: ClipStyle, words: ClipWords) { looks += style.scene.look }
         override fun pulse(pulse: FilmPulse?) = Unit
         override fun film(file: File, lengthMs: Long, songUs: (Long) -> Long?, onEnd: (OwnMedia?) -> Unit) { file.writeText("x"); filming = file to onEnd }
-        override fun cut() { val (file, end) = filming ?: return; filming = null; val ms = ear.heardMs; end(if (ms > 0) OwnMedia(Uri.fromFile(file), false, 720, 1248, durationMs = ms) else null) }
+        override fun cut() { val (file, end) = filming ?: return; filming = null; val ms = (ear.songUs(0) ?: 0) / 1000; end(if (ms > 0) OwnMedia(Uri.fromFile(file), false, 720, 1248, durationMs = ms) else null) }
         override fun show(own: OwnMedia?, shift: Shift) { shown = own }
         override fun release() { released = true }
     }
@@ -162,6 +163,14 @@ class FilmViewModelTest {
         assertEquals("only what was handed over is left", sent, left())
     }
 
+    @Test fun `filmed to the very end of the piece, the voice is not lost`() = filming {
+        val vm = model(); runCurrent()
+        vm.mic(true); vm.press(); pass(14_000)
+        assertEquals(FilmUi.Step.REVIEW, vm.state.value.step)
+        vm.send(); pass(100)
+        assertNotNull(works.orders.single().voice)
+    }
+
     @Test fun `quieter under the words only with headphones`() = filming {
         for ((h, offered) in listOf(Hears.WIRE to true, Hears.BLUETOOTH to true, Hears.SPEAKER to false)) {
             hears = h
@@ -234,6 +243,11 @@ class FilmViewModelTest {
         vm.press(); pass(4_000)
         vm.look(ClipLook.TALL)
         assertEquals(ClipLook.WIDE, vm.state.value.look)
+        pass(3_000); vm.press(); pass(100)
+        assertEquals("what is filmed stays as it was", ClipLook.WIDE, vm.state.value.look)
+        vm.again(); pass(100)
+        assertEquals("the next one as the phone is held now", ClipLook.TALL, vm.state.value.look)
+        assertEquals(ClipLook.TALL, gear.looks.last())
         vm.over()
     }
 
