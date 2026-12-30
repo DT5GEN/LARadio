@@ -10,6 +10,7 @@ import app.smradio.clip.ClipWork
 import app.smradio.clip.ClipWorks
 import app.smradio.clip.FilmAsk
 import app.smradio.clip.FilmViewModel
+import app.smradio.clip.Quieter
 import java.io.File
 
 /** Pieces of songs and videos to send (D-242, D-243). */
@@ -20,6 +21,8 @@ class ClipParts(context: Context) {
     fun keepMic(on: Boolean) = prefs.edit { putBoolean("mic", on) }
     fun aloud(): Boolean = prefs.getBoolean("aloud", true)
     fun keepAloud(on: Boolean) = prefs.edit { putBoolean("aloud", on) }
+    fun force(): Quieter.Force = Quieter.Force.entries.find { it.name == prefs.getString("quieter", null) } ?: Quieter.Force.USUAL
+    fun keepForce(force: Quieter.Force) = prefs.edit { putString("quieter", force.name) }
     fun timer(): Int = prefs.getInt("timer", 0).takeIf { it in FilmViewModel.TIMERS } ?: 0
     fun keepTimer(seconds: Int) = prefs.edit { putInt("timer", seconds) }
 

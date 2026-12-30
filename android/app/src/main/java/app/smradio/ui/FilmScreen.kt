@@ -83,6 +83,7 @@ import app.smradio.clip.Dirty
 import app.smradio.clip.FilmUi
 import app.smradio.clip.FilmViewModel
 import app.smradio.clip.Hears
+import app.smradio.clip.Quieter
 import app.smradio.clip.VoiceLost
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
@@ -285,7 +286,12 @@ private fun Ready(ui: FilmUi, vm: FilmViewModel) {
         Said(stringResource(R.string.film_dirty), warn = true)
         if (it == Dirty.GIVEN_UP) Chip(stringResource(R.string.film_clean), false, vm::cleanAgain)
     }
-    if (ui.quieter != null) Chip((if (ui.quieter) "✓ " else "") + stringResource(R.string.film_quieter), ui.quieter, { vm.quieter(!ui.quieter) })
+    if (ui.quieter != null) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Chip((if (ui.quieter) "✓ " else "") + stringResource(R.string.film_quieter), ui.quieter, { vm.quieter(!ui.quieter) })
+        if (ui.quieter == true) Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            for ((force, name) in FORCES) Chip(stringResource(name), ui.force == force, { vm.force(force) })
+        }
+    }
     ui.voiceLost?.let { Said(stringResource(if (it == VoiceLost.SHUT) R.string.film_voice_shut else R.string.film_voice_lost), warn = true) }
     WindowButton(stringResource(R.string.film_send), true, vm::send)
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -330,12 +336,14 @@ private fun Voice(level: Float, onLevel: (Float) -> Unit) {
 @Composable
 private fun Line(ui: FilmUi) = Canvas(Modifier.fillMaxWidth().height(44.dp)) {
     val length = ui.lengthMs.coerceAtLeast(1)
+    // under the words it is lower than it was drawn
+    val shown = ui.under?.takeIf { !ui.drawing } ?: ui.line
     fun y(level: Float) = size.height - 2.dp.toPx() - level * (size.height - 4.dp.toPx())
     val path = Path()
     val steps = 160
     for (i in 0..steps) {
         val x = size.width * i / steps
-        val level = ui.line.at(length * i / steps)
+        val level = shown.at(length * i / steps)
         if (i == 0) path.moveTo(x, y(level)) else path.lineTo(x, y(level))
     }
     val under = Path().apply { addPath(path); lineTo(size.width, size.height); lineTo(0f, size.height); close() }
@@ -400,6 +408,7 @@ private fun Slider(level: Float, onLevel: (Float) -> Unit, where: Modifier) {
 
 private fun time(ms: Long) = "%d:%02d".format(java.util.Locale.ROOT, ms / 60_000, ms / 1000 % 60)
 
+private val FORCES = listOf(Quieter.Force.WEAK to R.string.film_quieter_weak, Quieter.Force.USUAL to R.string.film_quieter_usual, Quieter.Force.STRONG to R.string.film_quieter_strong)
 private const val PIECES = 22
 private val EDGE = FilmPlaces.EDGE.dp
 /** between the two of the end */

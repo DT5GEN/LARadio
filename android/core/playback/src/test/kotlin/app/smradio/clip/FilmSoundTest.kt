@@ -125,13 +125,13 @@ class FilmSoundTest {
             sound[f * 2] = s; sound[f * 2 + 1] = s
         }
         val voice = Pcm(rate, sound)
-        val line = Quieter.under(voice, VolumeLine.FULL)
+        val line = Quieter.under(voice, VolumeLine.FULL, Quieter.Force.STRONG)
         assertEquals(1f, line.at(1_000), 0.01f)
         assertTrue("already down at the first word", line.at(2_050) < 0.5f)
         assertTrue("a breath between the words is no end", line.at(3_150) < 0.5f)
         assertEquals(1f, line.at(5_500), 0.01f)
         val low = VolumeLine.flat(0.5f)
-        assertTrue("what the listener has drawn stays under it", Quieter.under(voice, low).at(2_500) < 0.25f)
+        assertTrue("what the listener has drawn stays under it", Quieter.under(voice, low, Quieter.Force.STRONG).at(2_500) < 0.25f)
         assertEquals(0.5f, Quieter.under(voice, low).at(1_000), 0.01f)
     }
 

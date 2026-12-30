@@ -489,6 +489,9 @@
     <string name="film_volume_hint">El vídeo suena desde el principio: mueve el control de la derecha</string>
     <string name="film_volume_back">DESHACER</string>
     <string name="film_quieter">MÁS BAJO CUANDO HABLO</string>
+    <string name="film_quieter_weak">POCO</string>
+    <string name="film_quieter_usual">MEDIO</string>
+    <string name="film_quieter_strong">MUCHO</string>
     <string name="recs_selected" formatted="true">Elegidas: %1$s</string>
     <string name="recs_select_all">TODAS</string>
     <string name="recs_share">⇪ ENVIAR</string>

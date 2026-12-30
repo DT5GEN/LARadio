@@ -151,7 +151,11 @@ internal object Words {
 
 /** "Quieter while I speak": the song goes down for the words by itself (D-245). Only for a voice without the song in it: with headphones. */
 object Quieter {
-    fun under(voice: Pcm, line: VolumeLine): VolumeLine {
+    /** How far down, [under]: of what it was, as the slider counts: 4, 9 and 15 decibels (D-254). */
+    enum class Force(val under: Float) { WEAK(0.75f), USUAL(0.55f), STRONG(0.35f) }
+
+    /** Counted from [line]: what the listener has drawn stays. */
+    fun under(voice: Pcm, line: VolumeLine, force: Force = Force.USUAL): VolumeLine {
         val step = voice.rate * STEP_MS / 1000
         val loud = FloatArray(voice.frames / step)
         var i = 0
@@ -162,7 +166,7 @@ object Quieter {
         }
         val words = Words.of(loud, LEAST)
         if (words.isEmpty()) return line
-        fun down(ms: Long): Float = 1 - Words.near(words, ms, BEFORE_MS, AFTER_MS) * (1 - UNDER)
+        fun down(ms: Long): Float = 1 - Words.near(words, ms, BEFORE_MS, AFTER_MS) * (1 - force.under)
         return VolumeLine((0..voice.ms step STEP_MS.toLong()).map { VolumeLine.Point(it, line.at(it) * down(it)) })
     }
 
@@ -170,6 +174,4 @@ object Quieter {
     private const val LEAST = 0.008f
     private const val BEFORE_MS = 150L
     private const val AFTER_MS = 500L
-    /** the song under the words, of what it was */
-    private const val UNDER = 0.35f
 }

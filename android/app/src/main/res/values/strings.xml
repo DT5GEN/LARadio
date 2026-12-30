@@ -489,6 +489,9 @@
     <string name="film_volume_hint">The video plays from the beginning: move the slider on the right</string>
     <string name="film_volume_back">UNDO</string>
     <string name="film_quieter">QUIETER WHEN I SPEAK</string>
+    <string name="film_quieter_weak">A LITTLE</string>
+    <string name="film_quieter_usual">MEDIUM</string>
+    <string name="film_quieter_strong">A LOT</string>
     <string name="recs_selected" formatted="true">Selected: %1$s</string>
     <string name="recs_select_all">ALL</string>
     <string name="recs_share">⇪ SEND</string>

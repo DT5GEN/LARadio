@@ -489,6 +489,9 @@
     <string name="film_volume_hint">Видео играет с начала: двигай ползунок справа</string>
     <string name="film_volume_back">ВЕРНУТЬ</string>
     <string name="film_quieter">ТИШЕ, КОГДА ГОВОРЮ</string>
+    <string name="film_quieter_weak">СЛАБО</string>
+    <string name="film_quieter_usual">СРЕДНЕ</string>
+    <string name="film_quieter_strong">СИЛЬНО</string>
     <string name="recs_selected" formatted="true">Выбрано: %1$s</string>
     <string name="recs_select_all">ВСЕ</string>
     <string name="recs_share">⇪ ОТПРАВИТЬ</string>

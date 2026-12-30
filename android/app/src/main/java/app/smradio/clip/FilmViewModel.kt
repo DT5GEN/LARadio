@@ -62,6 +62,9 @@ data class FilmUi(
     val drawing: Boolean = false,
     /** the song goes down under the words by itself; null: the voice has the song in it, or there is none */
     val quieter: Boolean? = null,
+    val force: Quieter.Force = Quieter.Force.USUAL,
+    /** the [line] with the song down under the words; null: it is not */
+    val under: VolumeLine? = null,
     val hears: Hears = Hears.SPEAKER,
     val recording: Boolean = false,
     /** the video was not filmed here */
@@ -99,6 +102,8 @@ class FilmTools(
     /** aloud or not, as it was chosen last */
     val aloud: () -> Boolean = { true }, val keepAloud: (Boolean) -> Unit = {},
     val room: SoundRoom = SoundRoom.MEMORY,
+    /** how much quieter under the words, as it was chosen last */
+    val force: () -> Quieter.Force = { Quieter.Force.USUAL }, val keepForce: (Quieter.Force) -> Unit = {},
     /** the loudspeaker is turned up so far that it drowns the microphone beside it */
     val loud: () -> Boolean = { false },
 )
@@ -134,6 +139,7 @@ class FilmViewModel(private val ask: FilmAsk, private val tools: FilmTools, priv
 
     init {
         style()
+        _state.update { it.copy(force = tools.force()) }
         if (ask.own == null) { voice(tools.wantsMic()); _state.update { it.copy(timer = tools.timer(), aloud = tools.aloud()) } }
         viewModelScope.launch {
             val alive = coroutineContext
@@ -375,7 +381,7 @@ class FilmViewModel(private val ask: FilmAsk, private val tools: FilmTools, priv
     }
 
     /** What the song's volume is in the end. */
-    private fun line(s: FilmUi) = voice?.takeIf { s.quieter == true && voiceLevel > 0 }?.let { Quieter.under(it, s.line) } ?: s.line
+    private fun line(s: FilmUi) = voice?.takeIf { s.quieter == true && voiceLevel > 0 }?.let { Quieter.under(it, s.line, s.force) } ?: s.line
 
     /** The video goes around with its sound until something is chosen. */
     private fun review() {
@@ -393,6 +399,7 @@ class FilmViewModel(private val ask: FilmAsk, private val tools: FilmTools, priv
             val count = (range.lengthMs * PcmReader.RATE / 1000).toInt()
             val s = _state.value
             val (line, mix) = withContext(io) { line(s).let { it to ClipMix.of(whole.fitted(count, around = false).faded(), it, voice?.led { voiceLevel }) } }
+            _state.update { it.copy(under = line.takeIf { _ -> it.quieter == true }) }
             tools.gear.pulse(FilmPulse({ motion }, { tools.ear.heardMs }, line::at))
             while (alive.isActive) {
                 play { end -> tools.ear.play(mix, end) }
@@ -453,6 +460,15 @@ class FilmViewModel(private val ask: FilmAsk, private val tools: FilmTools, priv
         review()
     }
 
+    /** How much quieter; it is heard at once. */
+    fun force(force: Quieter.Force) {
+        tools.keepForce(force)
+        if (_state.value.force == force) return
+        changed()
+        _state.update { it.copy(force = force) }
+        review()
+    }
+
     /** The slider is under the finger. */
     fun level(level: Float) {
         val s = _state.value
@@ -481,7 +497,7 @@ class FilmViewModel(private val ask: FilmAsk, private val tools: FilmTools, priv
         old?.delete()
         changed()
         own = null; voice = null; heard = null; played = null; voiceLevel = 1f; cleaning = false; before = null; writer = null; range = ask.range
-        _state.update { FilmUi(FilmUi.Step.READY, look = held, front = it.front, mic = it.mic, aloud = it.aloud, timer = it.timer, level = if (it.mic) WITH_VOICE else 1f, lengthMs = ask.range.lengthMs, recording = it.recording, hears = tools.hears()) }
+        _state.update { FilmUi(FilmUi.Step.READY, look = held, front = it.front, mic = it.mic, aloud = it.aloud, timer = it.timer, force = it.force, level = if (it.mic) WITH_VOICE else 1f, lengthMs = ask.range.lengthMs, recording = it.recording, hears = tools.hears()) }
         style()
     }
 
@@ -597,7 +613,7 @@ class FilmViewModel(private val ask: FilmAsk, private val tools: FilmTools, priv
                         c.clip.works, c.clip.files, PcmPlayer(app) { !ask.recording }, MicTake(app, DiskRoom(c.clip.files)), stage(), c.clip.work,
                         hears = { hears(app.getSystemService(AudioManager::class.java).getDevices(AudioManager.GET_DEVICES_OUTPUTS).map { it.type }) },
                         gallery = { ClipGallery.save(app, it) }, stayAlive = { ClipService.start(app) },
-                        wantsMic = c.clip::wantsMic, keepMic = c.clip::keepMic, timer = c.clip::timer, keepTimer = c.clip::keepTimer, click = RecClick(app)::play, aloud = c.clip::aloud, keepAloud = c.clip::keepAloud, room = DiskRoom(c.clip.files), loud = { loud(app) },
+                        wantsMic = c.clip::wantsMic, keepMic = c.clip::keepMic, timer = c.clip::timer, keepTimer = c.clip::keepTimer, click = RecClick(app)::play, aloud = c.clip::aloud, keepAloud = c.clip::keepAloud, force = c.clip::force, keepForce = c.clip::keepForce, room = DiskRoom(c.clip.files), loud = { loud(app) },
                     ),
                 )
             }

@@ -489,6 +489,9 @@
     <string name="film_volume_hint">Видео басынан ойнайды: оң жақтағы жүгірткіні жылжыт</string>
     <string name="film_volume_back">ҚАЙТАРУ</string>
     <string name="film_quieter">СӨЙЛЕГЕНДЕ БАЯУ</string>
+    <string name="film_quieter_weak">АЗДАП</string>
+    <string name="film_quieter_usual">ОРТАША</string>
+    <string name="film_quieter_strong">ҚАТТЫ</string>
     <string name="recs_selected" formatted="true">Таңдалды: %1$s</string>
     <string name="recs_select_all">БӘРІ</string>
     <string name="recs_share">⇪ ЖІБЕРУ</string>
