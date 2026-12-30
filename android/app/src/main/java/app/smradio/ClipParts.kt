@@ -5,6 +5,7 @@ import androidx.core.content.edit
 import androidx.lifecycle.ViewModelStore
 import app.smradio.clip.ClipFiles
 import app.smradio.clip.ClipMaker
+import app.smradio.clip.ClipPace
 import app.smradio.clip.ClipWork
 import app.smradio.clip.ClipWorks
 import app.smradio.clip.FilmAsk
@@ -21,7 +22,10 @@ class ClipParts(context: Context) {
     fun keepTimer(seconds: Int) = prefs.edit { putInt("timer", seconds) }
 
     val files = ClipFiles(File(context.cacheDir, "share"))
-    val works: ClipWorks = ClipMaker(context, files)
+    val works: ClipWorks = ClipMaker(context, files, object : ClipPace {
+        override fun of(own: Boolean) = prefs.getFloat("pace-$own", ClipWorks.USUAL_PACE)
+        override fun keep(own: Boolean, pace: Float) = prefs.edit { putFloat("pace-$own", pace) }
+    })
     val work = ClipWork()
     /** what [app.smradio.clip.FilmActivity] is open for; null: it was closed */
     var ask: FilmAsk? = null

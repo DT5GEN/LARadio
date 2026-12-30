@@ -408,8 +408,17 @@
     <string name="clip_from_air">Grabado de la radio</string>
     <string name="send_whole">LA CANCIÓN ENTERA</string>
     <string name="send_piece">UN FRAGMENTO</string>
-    <string name="send_piece_hint">El fragmento dura 15, 30 o 60 segundos: sonido o vídeo con el radiocasete al atardecer.</string>
+    <string name="send_piece_hint">Un fragmento de cualquier duración o la canción entera: sonido o vídeo con el radiocasete al atardecer.</string>
     <string name="send_seconds" formatted="true">%1$d S</string>
+    <string name="send_all">ENTERA</string>
+    <string name="span_sec" formatted="true">%1$d s</string>
+    <string name="span_min" formatted="true">%1$d min</string>
+    <string name="span_min_sec" formatted="true">%1$d min %2$d s</string>
+    <string name="send_most">Diez minutos como máximo.</string>
+    <string name="clip_by_video">COMO EL VÍDEO</string>
+    <string name="clip_cut">El vídeo es más largo que la canción: termina con ella.</string>
+    <string name="clip_cost" formatted="true">≈ %1$d MB, tarda unos %2$s</string>
+    <string name="clip_long">Instagram muestra los vídeos de más de 3 minutos sobre todo a los seguidores.</string>
     <string name="send_start">Inicio del fragmento</string>
     <string name="send_begins" formatted="true">Empieza con: «%1$s»</string>
     <string name="send_second_back">Un segundo antes</string>

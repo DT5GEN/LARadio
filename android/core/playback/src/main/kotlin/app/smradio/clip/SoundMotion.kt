@@ -58,6 +58,7 @@ class SoundMotion(val fps: Int, private val bars: Array<FloatArray>, private val
             val whole = FloatArray(frames)
             val fft = Fft(WINDOW)
             val mag = FloatArray(WINDOW / 2)
+            val some = ShortArray(WINDOW * 2)
             val hz = pcm.rate.toDouble() / WINDOW
             val edges = DoubleArray(BARS + 1) { LOW_HZ * (HIGH_HZ / LOW_HZ).pow(it.toDouble() / BARS) }
             fun loud(from: Double, to: Double): Float {
@@ -68,7 +69,8 @@ class SoundMotion(val fps: Int, private val bars: Array<FloatArray>, private val
             }
             for (f in 0 until frames) {
                 val middle = (f.toLong() * pcm.rate / fps).toInt()
-                fft.magnitudes({ pcm.mono(middle - WINDOW / 2 + it) / peak }, mag)
+                pcm.read(middle - WINDOW / 2, some, WINDOW)
+                fft.magnitudes({ (some[it * 2] + some[it * 2 + 1]) / 2f / Pcm.FULL / peak }, mag)
                 for (b in 0 until BARS) levels[f][b] = ln(1 + 250 * loud(edges[b], max(edges[b + 1], edges[b] + hz)))
                 bass[f] = loud(30.0, 110.0)
                 whole[f] = mag.max()

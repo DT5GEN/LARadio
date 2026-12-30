@@ -1,8 +1,8 @@
 package app.smradio.clip
 
+import java.nio.ShortBuffer
 import kotlin.math.abs
 import kotlin.math.max
-import kotlin.math.min
 import kotlin.math.sqrt
 
 /**
@@ -13,16 +13,34 @@ import kotlin.math.sqrt
 class FilmClock(private val rate: Int, private val leadMs: Long) {
     private var frame = -1L
     private var nanos = 0L
+    private var firstNanos = 0L
+    /** a moment near the beginning */
+    private var earlyFrame = -1L
+    private var earlyNanos = 0L
 
     /** The player says: its sample [frame] comes out at [nanos]. */
     @Synchronized
-    fun heard(frame: Long, nanos: Long) { this.frame = frame; this.nanos = nanos }
+    fun heard(frame: Long, nanos: Long) {
+        if (this.frame < 0) firstNanos = nanos
+        this.frame = frame; this.nanos = nanos
+        // the first numbers of a player are not to be trusted yet
+        if (earlyFrame < 0 && nanos - firstNanos >= SETTLED_NS) { earlyFrame = frame; earlyNanos = nanos }
+    }
 
     /** Null: nothing has been heard yet. */
     @Synchronized
-    fun songUs(atNanos: Long): Long? = if (frame < 0) null else frame * 1_000_000 / rate + (atNanos - nanos) / 1000 - leadMs * 1000
+    fun songUs(atNanos: Long): Long? {
+        if (frame < 0) return null
+        // no crystal is exact: between what was heard at first and now the player's own pace counts, not the one on paper
+        val far = nanos - earlyNanos
+        val pace = if (earlyFrame >= 0 && far >= FAR_NS && atNanos < nanos) (frame - earlyFrame) * 1e6 / rate / (far / 1e3) else 1.0
+        return frame * 1_000_000 / rate + ((atNanos - nanos) / 1e3 * pace).toLong() - leadMs * 1000
+    }
 
     companion object {
+        private const val SETTLED_NS = 1_000_000_000L
+        private const val FAR_NS = 10_000_000_000L
+
         /** Cameras count by a clock with the sleep of the phone ([bootNow]) or without it ([monoNow]): the picture was taken just now. */
         fun toMono(stamp: Long, monoNow: Long, bootNow: Long): Long =
             if (abs(monoNow - stamp) <= abs(bootNow - stamp)) stamp else stamp - (bootNow - monoNow)
@@ -31,26 +49,40 @@ class FilmClock(private val rate: Int, private val leadMs: Long) {
 
 /** The voice from the microphone. */
 object VoiceTake {
-    /** [said]: one channel, its first sample was heard at [firstUs] of the song; [count] frames as the song has. */
-    fun placed(said: ShortArray, rate: Int, firstUs: Long, count: Int): Pcm {
-        val out = ShortArray(count * 2)
+    /**
+     * [said]: one channel; its first sample was heard at [firstUs] of the song and its end at [lastUs], for a microphone
+     * has a pace of its own. [count] frames as the song has.
+     */
+    fun placed(said: ShortBuffer, rate: Int, firstUs: Long, lastUs: Long, count: Int): Pcm {
+        val size = said.limit()
         val first = (firstUs * rate / 1_000_000).toInt()
+        val real = (lastUs - firstUs) * rate / 1e6
+        // less than this is only the trembling of the clocks, more is a clock that was wrong
+        val step = if (size > 0 && real > 0 && abs(size - real) in rate / 500.0..size / 200.0) size / real else 1.0
+        val until = (first + size / step).toLong().coerceIn(0, count.toLong()).toInt()
         val up = up(said)
-        for (f in max(0, first) until min(count, first + said.size)) {
-            val s = (said[f - first] * up).toInt().coerceIn(-32_768, 32_767).toShort()
-            out[f * 2] = s; out[f * 2 + 1] = s
+        return Pcm(rate, count, until) { f, into, at, n ->
+            val low = ((f - first) * step).toInt().coerceIn(0, size)
+            val high = (((f + n - first) * step).toInt() + 2).coerceIn(low, size)
+            val some = ShortArray(high - low)
+            said.take(low, some, 0, some.size)
+            for (i in 0 until n) {
+                val x = ((f + i - first) * step).toInt()
+                val s = if (f + i < first || x - low >= some.size) 0 else (some[x - low] * up).toInt().coerceIn(-32_768, 32_767).toShort()
+                into[at + i * 2] = s; into[at + i * 2 + 1] = s
+            }
         }
-        return Pcm(rate, out)
     }
 
     /** Nothing but zeros: Android gives them when another app has the microphone or its switch is off. A quiet room is never that quiet. */
-    fun silent(said: ShortArray): Boolean = said.none { abs(it.toInt()) > 1 }
+    fun silent(said: ShortBuffer): Boolean = (0 until said.limit()).none { abs(said.get(it).toInt()) > 1 }
 
     /** A microphone is quiet beside a song that was made in a studio. */
-    private fun up(said: ShortArray): Float {
-        if (said.isEmpty()) return 1f
-        val step = (said.size / 200_000).coerceAtLeast(1)
-        val some = IntArray(said.size / step) { abs(said[it * step].toInt()) }.apply { sort() }
+    private fun up(said: ShortBuffer): Float {
+        val size = said.limit()
+        if (size == 0) return 1f
+        val step = (size / 200_000).coerceAtLeast(1)
+        val some = IntArray(size / step) { abs(said.get(it * step).toInt()) }.apply { sort() }
         val loud = some.getOrElse((some.size * 0.999).toInt()) { 0 }
         return if (loud == 0) 1f else (WANTED / loud).coerceIn(1f, MOST)
     }
@@ -63,18 +95,20 @@ object VoiceTake {
 object Quieter {
     fun under(voice: Pcm, line: VolumeLine): VolumeLine {
         val step = voice.rate * STEP_MS / 1000
-        val loud = FloatArray(voice.frames / step) { i ->
+        val loud = FloatArray(voice.frames / step)
+        var i = 0
+        voice.bites(step) { b, n ->
             var sum = 0.0
-            for (f in i * step until (i + 1) * step) { val s = voice.mono(f); sum += s * s }
-            sqrt(sum / step).toFloat()
+            for (f in 0 until n) { val s = (b[f * 2] + b[f * 2 + 1]) / 2f / Pcm.FULL; sum += s * s }
+            if (i < loud.size) loud[i++] = sqrt(sum / step).toFloat()
         }
         if (loud.isEmpty()) return line
         val sorted = loud.sortedArray()
         // the room is what is heard a fifth of the time, words stand well above it
         val edge = max(max(sorted[sorted.size / 5] * 3, sorted[(sorted.size * 0.98f).toInt().coerceAtMost(sorted.size - 1)] * 0.15f), LEAST)
         val words = ArrayList<LongRange>()
-        for (i in loud.indices) if (loud[i] > edge) {
-            val at = i.toLong() * STEP_MS
+        for (n in loud.indices) if (loud[n] > edge) {
+            val at = n.toLong() * STEP_MS
             val last = words.lastOrNull()
             if (last != null && at - last.last < GAP_MS) words[words.lastIndex] = last.first..at + STEP_MS else words += at..at + STEP_MS
         }

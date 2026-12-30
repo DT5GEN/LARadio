@@ -408,8 +408,17 @@
     <string name="clip_from_air">Эфирден жазылған</string>
     <string name="send_whole">ӘН ТОЛЫҒЫМЕН</string>
     <string name="send_piece">ҮЗІНДІ</string>
-    <string name="send_piece_hint">Үзінді — 15, 30 немесе 60 секунд: дыбыс не күн батқандағы магнитоламен видео.</string>
+    <string name="send_piece_hint">Кез келген ұзындықтағы үзінді немесе бүкіл ән: дыбыс не күн батқандағы магнитоламен видео.</string>
     <string name="send_seconds" formatted="true">%1$d С</string>
+    <string name="send_all">ТОЛЫҚ</string>
+    <string name="span_sec" formatted="true">%1$d с</string>
+    <string name="span_min" formatted="true">%1$d мин</string>
+    <string name="span_min_sec" formatted="true">%1$d мин %2$d с</string>
+    <string name="send_most">Он минуттан аспайды.</string>
+    <string name="clip_by_video">ВИДЕО БОЙЫНША</string>
+    <string name="clip_cut">Видео әннен ұзын: ол әнмен бірге аяқталады.</string>
+    <string name="clip_cost" formatted="true">≈ %1$d МБ, жинау шамамен %2$s</string>
+    <string name="clip_long">Instagram 3 минуттан ұзын роликтерді көбіне жазылушыларға көрсетеді.</string>
     <string name="send_start">Үзіндінің басы</string>
     <string name="send_begins" formatted="true">Мына сөздерден басталады: «%1$s»</string>
     <string name="send_second_back">Бір секунд ерте</string>

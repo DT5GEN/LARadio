@@ -59,9 +59,5 @@ internal class PictureEncoder(private val out: Mp4Writer, bits: Int, width: Int 
     companion object {
         const val WIDTH = 1080
         const val HEIGHT = 1920
-        /** the drawing stands almost still */
-        const val COVER_BITS = 4_000_000
-        /** beside a real video in the frame */
-        const val VIDEO_BITS = 8_000_000
     }
 }

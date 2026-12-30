@@ -44,17 +44,28 @@ interface ClipWorks {
     /** the sound of the listener's own video for [ms], around if it is shorter */
     fun voice(own: OwnMedia, ms: Long, alive: () -> Boolean): Pcm?
     fun video(order: ClipOrder, alive: () -> Boolean, onPart: (Float) -> Unit): File?
+    /** How long a second of a video takes to be made, in seconds, by the last one made on this phone. */
+    fun pace(own: Boolean): Float = USUAL_PACE
     /** The kept song is not needed any more. */
     fun forget() = Unit
+
+    companion object { const val USUAL_PACE = 0.22f }
 }
 
-internal class ClipMaker(private val context: Context, private val files: ClipFiles) : ClipWorks {
+/** Remembers how fast this phone is. */
+interface ClipPace { fun of(own: Boolean): Float; fun keep(own: Boolean, pace: Float) }
+
+internal class ClipMaker(private val context: Context, private val files: ClipFiles, private val pace: ClipPace) : ClipWorks {
+    private val room = DiskRoom(files)
+    private fun reader(uri: android.net.Uri) = PcmReader(context, uri, room)
+    override fun pace(own: Boolean): Float = pace.of(own)
+
     override fun loudness(rec: Recording, columns: Int, alive: () -> Boolean, onPart: (FloatArray) -> Unit): FloatArray {
         forget()
         val ms = rec.durationSec * 1000L
-        return PcmReader(context, rec.uri.toUri()).loudness(ms, columns, alive, { rate ->
-            if (!WholeSong.fits(ms, rate, Runtime.getRuntime().maxMemory())) null
-            else try { WholeSong(rate, ms).also { if (alive()) kept = rec.id to it } } catch (_: OutOfMemoryError) { null }
+        return reader(rec.uri.toUri()).loudness(ms, columns, alive, { rate ->
+            if (!WholeSong.fits(ms)) null
+            else try { WholeSong(rate, ms, room).also { if (alive()) kept = rec.id to it } } catch (e: IOException) { DebugLog.w(TAG, "песня не хранится: ${e.message}"); null }
         }, onPart)
     }
 
@@ -62,7 +73,9 @@ internal class ClipMaker(private val context: Context, private val files: ClipFi
     override fun forget() { kept = null }
 
     override fun piece(rec: Recording, range: ClipRange, alive: () -> Boolean): Pcm? = try {
-        (kept?.takeIf { it.first == rec.id }?.second?.piece(range)?.at(PcmReader.RATE) ?: PcmReader(context, rec.uri.toUri()).read(range, alive))?.takeIf { it.frames > 0 }?.faded()
+        (kept?.takeIf { it.first == rec.id }?.second?.piece(range)?.at(PcmReader.RATE) ?: reader(rec.uri.toUri()).read(range, alive))?.takeIf { it.frames > 0 }?.faded()
+    } catch (e: ClipException) {
+        throw e
     } catch (e: Exception) {
         DebugLog.w(TAG, "отрывок не прочитан: ${e.javaClass.simpleName} ${e.message}")
         null
@@ -70,13 +83,13 @@ internal class ClipMaker(private val context: Context, private val files: ClipFi
 
     override fun listen(rec: Recording, range: ClipRange, alive: () -> Boolean, begin: (Pcm) -> Unit): Boolean = try {
         val there = kept?.takeIf { it.first == rec.id }?.second?.piece(range)
-        if (there != null) { begin(there.faded()); true } else PcmReader(context, rec.uri.toUri()).flow(range, alive, begin)
+        if (there != null) { begin(there.faded()); true } else reader(rec.uri.toUri()).flow(range, alive, begin)
     } catch (e: Exception) {
         DebugLog.w(TAG, "отрывок не прочитан: ${e.javaClass.simpleName} ${e.message}")
         false
     }
 
-    override fun sound(rec: Recording, range: ClipRange, alive: () -> Boolean): File? = make(files.room(SOUND_BYTES), alive) { work ->
+    override fun sound(rec: Recording, range: ClipRange, alive: () -> Boolean): File? = make(files.room(ClipCost.soundBytes(range.lengthMs) * 2), alive) { work ->
         val pcm = piece(rec, range, alive) ?: if (alive()) throw ClipException(ClipProblem.SONG) else return@make null
         Mp4Writer.soundOnly(pcm, work, alive)
         if (!alive()) return@make null
@@ -84,8 +97,9 @@ internal class ClipMaker(private val context: Context, private val files: ClipFi
     }
 
     override fun video(order: ClipOrder, alive: () -> Boolean, onPart: (Float) -> Unit): File? {
-        val bits = if (order.own == null) PictureEncoder.COVER_BITS else PictureEncoder.VIDEO_BITS
-        return make(files.room(order.range.lengthMs / 1000 * bits / 8 * 2), alive) { work ->
+        val moves = order.own != null
+        val bits = ClipCost.bits(order.range.lengthMs, moves)
+        return make(files.room(ClipCost.bytes(order.range.lengthMs, moves)), alive) { work ->
             val begun = System.currentTimeMillis()
             val heard = heard(order, alive) ?: return@make null
             if (!alive()) return@make null
@@ -99,6 +113,7 @@ internal class ClipMaker(private val context: Context, private val files: ClipFi
             val ms = System.currentTimeMillis() - begun
             files.done(AacToM4a.nameOf(order.rec, ".mp4")).also {
                 if (!work.renameTo(it)) throw IOException("not renamed")
+                pace.keep(moves, ms.toFloat() / order.range.lengthMs)
                 DebugLog.i(TAG, "ролик готов: ${order.range.lengthMs / 1000} с, ${order.style.scene.look}, ${it.length() / 1024} КБ, за $ms мс (звук ${sounded - begun} мс), ${(frames * 1000f / ms).roundToInt()} кадров/с")
             }
         }
@@ -118,7 +133,9 @@ internal class ClipMaker(private val context: Context, private val files: ClipFi
     override fun voice(own: OwnMedia, ms: Long, alive: () -> Boolean): Pcm? = try {
         // a shorter video goes around, and its sound with it: so long is one round
         val round = own.durationMs.coerceIn(1, ms)
-        PcmReader(context, own.uri).read(ClipRange(0, round), alive)?.fitted((round * PcmReader.RATE / 1000).toInt(), around = false)?.fitted((ms * PcmReader.RATE / 1000).toInt(), around = true)
+        reader(own.uri).read(ClipRange(0, round), alive)?.fitted((round * PcmReader.RATE / 1000).toInt(), around = false)?.fitted((ms * PcmReader.RATE / 1000).toInt(), around = true)
+    } catch (e: ClipException) {
+        throw e
     } catch (e: Exception) {
         DebugLog.w(TAG, "звук своего видео не прочитан: ${e.message}")
         null
@@ -183,7 +200,6 @@ internal class ClipMaker(private val context: Context, private val files: ClipFi
 
     companion object {
         const val TAG = "Clip"
-        private const val SOUND_BYTES = 6_000_000L
     }
 }
 

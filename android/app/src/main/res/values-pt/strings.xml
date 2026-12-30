@@ -408,8 +408,17 @@
     <string name="clip_from_air">Gravado da rádio</string>
     <string name="send_whole">A MÚSICA INTEIRA</string>
     <string name="send_piece">UM TRECHO</string>
-    <string name="send_piece_hint">O trecho tem 15, 30 ou 60 segundos: som ou vídeo com o rádio gravador ao pôr do sol.</string>
+    <string name="send_piece_hint">Um trecho de qualquer duração ou a música inteira: som ou vídeo com o rádio gravador ao pôr do sol.</string>
     <string name="send_seconds" formatted="true">%1$d S</string>
+    <string name="send_all">INTEIRA</string>
+    <string name="span_sec" formatted="true">%1$d s</string>
+    <string name="span_min" formatted="true">%1$d min</string>
+    <string name="span_min_sec" formatted="true">%1$d min %2$d s</string>
+    <string name="send_most">Dez minutos no máximo.</string>
+    <string name="clip_by_video">COMO O VÍDEO</string>
+    <string name="clip_cut">O vídeo é mais longo do que a música: termina com ela.</string>
+    <string name="clip_cost" formatted="true">≈ %1$d MB, demora cerca de %2$s</string>
+    <string name="clip_long">O Instagram mostra os vídeos com mais de 3 minutos sobretudo aos seguidores.</string>
     <string name="send_start">Início do trecho</string>
     <string name="send_begins" formatted="true">Começa com: “%1$s”</string>
     <string name="send_second_back">Um segundo antes</string>

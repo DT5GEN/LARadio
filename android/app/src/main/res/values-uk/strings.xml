@@ -408,8 +408,17 @@
     <string name="clip_from_air">Запис з ефіру</string>
     <string name="send_whole">ПІСНЯ ПОВНІСТЮ</string>
     <string name="send_piece">УРИВОК</string>
-    <string name="send_piece_hint">Уривок — 15, 30 або 60 секунд: звуком або відео з магнітолою на заході сонця.</string>
+    <string name="send_piece_hint">Уривок будь-якої довжини або вся пісня: звуком або відео з магнітолою на заході сонця.</string>
     <string name="send_seconds" formatted="true">%1$d С</string>
+    <string name="send_all">УСЯ</string>
+    <string name="span_sec" formatted="true">%1$d с</string>
+    <string name="span_min" formatted="true">%1$d хв</string>
+    <string name="span_min_sec" formatted="true">%1$d хв %2$d с</string>
+    <string name="send_most">Не більше десяти хвилин.</string>
+    <string name="clip_by_video">ЯК ВІДЕО</string>
+    <string name="clip_cut">Відео довше за пісню: воно закінчиться разом із нею.</string>
+    <string name="clip_cost" formatted="true">≈ %1$d МБ, збирання близько %2$s</string>
+    <string name="clip_long">Ролики, довші за 3 хвилини, Instagram показує переважно підписникам.</string>
     <string name="send_start">Початок уривка</string>
     <string name="send_begins" formatted="true">Починається зі слів: «%1$s»</string>
     <string name="send_second_back">На секунду раніше</string>

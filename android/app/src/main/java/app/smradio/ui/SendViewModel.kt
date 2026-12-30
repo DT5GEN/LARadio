@@ -56,7 +56,6 @@ import kotlinx.coroutines.withContext
 data class SendUi(
     val rec: Recording,
     val step: Step = Step.CHOICE,
-    val lengthSec: Int = ClipRange.USUAL_SEC,
     val range: ClipRange = ClipRange.first(rec.durationSec * 1000L),
     /** how loud the song is along its length; what is not known yet is 0 */
     val loud: FloatArray = FloatArray(COLUMNS),
@@ -87,6 +86,17 @@ data class SendUi(
     /** the words the piece begins with */
     val line: String? get() = ClipRange.lineAt(range, lines)
     val songMs: Long get() = rec.durationSec * 1000L
+    val whole: Boolean get() = range == ClipRange.whole(songMs)
+    /** the listener's own video, not a photo: it has a length */
+    private val film: OwnMedia? get() = own?.takeIf { !it.photo && it.durationMs > 0 }
+    /** the piece that is as long as the video; null: there is no video */
+    val byVideo: ClipRange? get() = film?.let { ClipRange.at(songMs, it.durationMs.coerceAtLeast(1_000), range.startMs) }
+    /** what is made: without the song only the video says how long it is */
+    val made: ClipRange get() = film?.takeIf { sound == ClipSound.NO_SONG }?.let { ClipRange(range.startMs, it.durationMs.coerceIn(1_000, ClipRange.MOST_MS)) } ?: range
+    /** the video goes on when the song is over */
+    val cut: Boolean get() = sound != ClipSound.NO_SONG && range == byVideo && range.lengthMs == songMs && (film?.durationMs ?: 0) > songMs
+    /** the edge stops here though the song goes on */
+    val most: Boolean get() = made.lengthMs == ClipRange.MOST_MS && (if (made === range) songMs else film?.durationMs ?: 0) > ClipRange.MOST_MS
     val scene: ClipScene get() = if (own == null) ClipScene(ClipLook.COVER) else ClipScene(look ?: VideoFit.lookOf(own.width, own.height), song = sound != ClipSound.NO_SONG)
 
     companion object { const val COLUMNS = 120 }
@@ -177,28 +187,37 @@ class SendViewModel(private val tools: SendTools, private val io: CoroutineDispa
         }
     }
 
-    fun length(sec: Int) = range { ClipRange.at(it.songMs, sec, it.range.startMs) to sec }
-    fun start(ms: Long) = range { ClipRange.at(it.songMs, it.lengthSec, ms) to it.lengthSec }
+    fun length(ms: Long) = range { ClipRange.at(it.songMs, ms, it.range.startMs) }
+    fun whole() = range { ClipRange.whole(it.songMs) }
+    /** As long as the listener's video. */
+    fun byVideo() = range { it.byVideo ?: it.range }
+    fun start(ms: Long) = range { ClipRange.at(it.songMs, it.range.lengthMs, ms) }
+
+    /** One edge of the piece goes to [ms], the other one stays. */
+    fun edge(first: Boolean, ms: Long) = range(end = !first) { if (first) it.range.from(ms, it.songMs) else it.range.until(ms, it.songMs) }
 
     /** A little earlier or later: a finger on the bar is seconds wide. */
-    fun nudge(ms: Long) = range { ClipRange.at(it.songMs, it.lengthSec, it.range.startMs + ms) to it.lengthSec }
+    fun nudge(ms: Long) = range { ClipRange.at(it.songMs, it.range.lengthMs, it.range.startMs + ms) }
     /** To the line of the song before or after. */
-    fun toLine(forward: Boolean) = range { (ClipRange.toLine(it.range, it.songMs, it.lines, forward)?.let { ms -> ClipRange.at(it.songMs, it.lengthSec, ms) } ?: it.range) to it.lengthSec }
+    fun toLine(forward: Boolean) = range { ClipRange.toLine(it.range, it.songMs, it.lines, forward)?.let { ms -> ClipRange.at(it.songMs, it.range.lengthMs, ms) } ?: it.range }
 
-    /** The piece is another one: the old one is not heard any more, the new one is as soon as the finger rests. */
-    private fun range(f: (SendUi) -> Pair<ClipRange, Int>) {
+    /** The piece is another one: the old one is not heard any more, the new one is as soon as the finger rests; [end]: only how it ends. */
+    private fun range(end: Boolean = false, f: (SendUi) -> ClipRange) {
         val s = _state.value ?: return
-        val (r, sec) = f(s)
-        if (r == s.range && sec == s.lengthSec) return
+        val r = f(s)
+        if (r == s.range) return
         silence()
-        set { it.copy(range = r, lengthSec = sec, problem = null) }
-        play(REST_MS)
+        set { it.copy(range = r, problem = null) }
+        if (s.step == SendUi.Step.PIECE) play(REST_MS, end)
     }
+
+    /** About how many seconds the video will be made. */
+    fun workSec(s: SendUi): Int = (s.made.lengthMs / 1000f * tools.works.pace(s.own != null)).toInt() + 1
 
     fun listen() { if (_state.value?.playing == true) silence() else play(0) }
 
     /** After [rest], around and around until something else is chosen. */
-    private fun play(rest: Long) {
+    private fun play(rest: Long, end: Boolean = false) {
         val asked = System.nanoTime()
         earJob?.cancel()
         earJob = viewModelScope.launch {
@@ -207,10 +226,12 @@ class SendViewModel(private val tools: SendTools, private val io: CoroutineDispa
             delay(minOf(rest, READ_MS))
             val s = _state.value ?: return@launch
             val first = CompletableDeferred<Pcm?>()
-            launch(io) { tools.works.listen(s.rec, s.range, { job.isActive }, first::complete); first.complete(null) }
+            val range = if (end && s.range.lengthMs > END_MS) ClipRange(s.range.endMs - END_MS, END_MS) else s.range
+            val before = range.startMs - s.range.startMs
+            launch(io) { tools.works.listen(s.rec, range, { job.isActive }, first::complete); first.complete(null) }
             delay(rest - minOf(rest, READ_MS))
             hush()
-            set { it.copy(playing = true, heardMs = 0) }
+            set { it.copy(playing = true, heardMs = before) }
             val pcm = first.await()
             if (pcm == null) { set { it.copy(playing = false, problem = ClipProblem.SONG) }; return@launch }
             var told = false
@@ -220,10 +241,10 @@ class SendViewModel(private val tools: SendTools, private val io: CoroutineDispa
                 while (!over) {
                     delay(TICK_MS)
                     val heard = tools.ear.heardMs
-                    if (!told && heard > 0) { told = true; DebugLog.i(TAG, "отрывок с ${s.range.startMs} мс: звук через ${(System.nanoTime() - asked) / 1_000_000 - heard} мс после остановки пальца") }
-                    set { it.copy(heardMs = heard) }
+                    if (!told && heard > 0) { told = true; DebugLog.i(TAG, "отрывок с ${range.startMs} мс: звук через ${(System.nanoTime() - asked) / 1_000_000 - heard} мс после остановки пальца") }
+                    set { it.copy(heardMs = before + heard) }
                 }
-            } while (!tools.ear.taken)
+            } while (!tools.ear.taken && !end)
             set { it.copy(playing = false, heardMs = 0) }
         }
     }
@@ -258,7 +279,7 @@ class SendViewModel(private val tools: SendTools, private val io: CoroutineDispa
 
     private fun changed(f: (SendUi) -> SendUi) { set { f(it).copy(problem = null) }; still() }
 
-    fun order(s: SendUi) = ClipOrder(s.rec, s.range, ClipStyle(s.scene, s.night, tools.palette()), tools.words(s.rec), s.own, s.shift, s.sound, s.ownSound)
+    fun order(s: SendUi) = ClipOrder(s.rec, s.made, ClipStyle(s.scene, s.night, tools.palette()), tools.words(s.rec), s.own, s.shift, s.sound, s.ownSound)
 
     /** Drawn anew after every change; while one is being drawn the changes wait, and the last of them counts. */
     private fun still() {
@@ -343,6 +364,8 @@ class SendViewModel(private val tools: SendTools, private val io: CoroutineDispa
         private const val TICK_MS = 80L
         /** the finger stands so long before the piece is heard */
         const val REST_MS = 400L
+        /** how it ends is heard from here */
+        private const val END_MS = 3_000L
         private const val READ_MS = 60L
 
         fun factory(app: App): ViewModelProvider.Factory = viewModelFactory {

@@ -11,49 +11,38 @@ import kotlin.math.abs
 import kotlin.math.max
 
 /** The sound of a file as numbers. Slow work: not on the main thread; [alive] is asked often, false ends it. */
-internal class PcmReader(private val context: Context, private val uri: Uri) {
+internal class PcmReader(private val context: Context, private val uri: Uri, private val room: SoundRoom = SoundRoom.MEMORY) {
     /** The sound of [range], at [RATE]. Null: there is no sound in the file. */
     fun read(range: ClipRange, alive: () -> Boolean = { true }): Pcm? {
-        var out = ShortArray(0)
-        var rate = 0
-        var filled = 0
+        var laid: LaidSound? = null
+        var rate = RATE
         val found = decode(alive, startUs = range.startMs * 1000) { samples, count, r, channels, us ->
-            if (rate == 0) { rate = r; out = ShortArray((range.lengthMs * r / 1000).toInt() * 2) }
-            // the decoder begins a little earlier than it is asked to
-            val early = ((range.startMs * 1000 - us) * r / 1_000_000).toInt()
-            val skip = if (filled == 0 && early > 0) early * channels else 0
-            if (skip < count) {
-                val piece = if (skip == 0) samples else samples.copyOfRange(skip, count)
-                filled += Pcm.stereo(piece, count - skip, channels, out, filled)
-            }
-            filled < out.size
+            val to = laid ?: laid(range, r).also { laid = it; rate = r }
+            to.put(samples, count, channels, us)
+            !to.full
         }
         if (!found) return null
-        return Pcm(rate.takeIf { it > 0 } ?: RATE, out.copyOf(filled)).at(RATE)
+        return laid?.let { it.pcm.part(0, it.filled).at(RATE) } ?: Pcm.silence(rate, 0)
     }
+
+    private fun laid(range: ClipRange, rate: Int) = LaidSound(rate, (range.lengthMs * rate / 1000).toInt(), range.startMs * 1000, room)
 
     /**
      * The same to be listened to at once: [begin] gets the piece when its first moments are there, the rest comes into it
      * faster than it is played. It has the rate of the file. False: there is no sound.
      */
     fun flow(range: ClipRange, alive: () -> Boolean, begin: (Pcm) -> Unit): Boolean {
-        var pcm: Pcm? = null
-        var filled = 0
+        var laid: LaidSound? = null
         var begun = false
         decode(alive, startUs = range.startMs * 1000) { samples, count, r, channels, us ->
-            val to = pcm ?: Pcm(r, ShortArray((range.lengthMs * r / 1000).toInt() * 2)).also { pcm = it }
-            val early = ((range.startMs * 1000 - us) * r / 1_000_000).toInt()
-            val skip = if (filled == 0 && early > 0) early * channels else 0
-            if (skip < count) filled += Pcm.stereo(if (skip == 0) samples else samples.copyOfRange(skip, count), count - skip, channels, to.samples, filled)
-            if (!begun && filled >= minOf(r * 2 * FIRST_MS / 1000, to.samples.size)) { begun = true; to.fadeIn(); begin(to) }
-            filled < to.samples.size
+            val to = laid ?: laid(range, r).also { laid = it }
+            to.put(samples, count, channels, us)
+            if (!begun && (to.full || to.filled >= r * FIRST_MS / 1000)) { begun = true; begin(to.pcm.faded()) }
+            !to.full
         }
-        val all = pcm ?: return false
-        if (!alive() || filled == 0) return filled > 0
-        if (!begun) all.fadeIn()
-        all.fadeOut(filled / 2)
-        if (!begun) begin(all)
-        return true
+        val all = laid ?: return false
+        if (!begun && alive() && all.filled > 0) begin(all.pcm.part(0, all.filled).faded())
+        return all.filled > 0
     }
 
     /**

@@ -408,8 +408,17 @@
     <string name="clip_from_air">From the air</string>
     <string name="send_whole">THE WHOLE SONG</string>
     <string name="send_piece">A PIECE</string>
-    <string name="send_piece_hint">A piece is 15, 30 or 60 seconds: a sound or a video with the boombox at sunset.</string>
+    <string name="send_piece_hint">A piece of any length, or all of it: a sound or a video with the boombox at sunset.</string>
     <string name="send_seconds" formatted="true">%1$d S</string>
+    <string name="send_all">ALL OF IT</string>
+    <string name="span_sec" formatted="true">%1$d s</string>
+    <string name="span_min" formatted="true">%1$d min</string>
+    <string name="span_min_sec" formatted="true">%1$d min %2$d s</string>
+    <string name="send_most">Ten minutes at most.</string>
+    <string name="clip_by_video">AS THE VIDEO</string>
+    <string name="clip_cut">The video is longer than the song: it ends with it.</string>
+    <string name="clip_cost" formatted="true">≈ %1$d MB, takes about %2$s</string>
+    <string name="clip_long">Instagram shows videos longer than 3 minutes mostly to followers.</string>
     <string name="send_start">Where the piece begins</string>
     <string name="send_begins" formatted="true">Begins with: “%1$s”</string>
     <string name="send_second_back">One second earlier</string>

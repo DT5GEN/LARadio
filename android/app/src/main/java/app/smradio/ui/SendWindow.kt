@@ -37,6 +37,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.asImageBitmap
@@ -59,7 +60,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.smradio.R
+import app.smradio.clip.ClipCost
 import app.smradio.clip.ClipGallery
+import app.smradio.clip.ClipGrip
 import app.smradio.clip.ClipLook
 import app.smradio.clip.ClipProblem
 import app.smradio.clip.ClipRange
@@ -125,11 +128,16 @@ private fun Choice(ui: SendUi, vm: SendViewModel) {
 
 @Composable
 private fun Piece(ui: SendUi, vm: SendViewModel, recording: Boolean) {
-    Chips { for (sec in ClipRange.LENGTHS) FilterChip(stringResource(R.string.send_seconds, sec), ui.lengthSec == sec, Lit) { vm.length(sec) } }
-    LoudBar(ui, vm::start)
-    Sides(stringResource(R.string.send_second_back), stringResource(R.string.send_second_on), { vm.nudge(-1_000) }, { vm.nudge(1_000) }) {
-        Text("${timeOf(ui.range.startMs)} – ${timeOf(ui.range.endMs)}", color = Lit, fontFamily = FontFamily.Monospace, fontSize = 15.sp, textAlign = TextAlign.Center)
+    Chips {
+        for (sec in ClipRange.LENGTHS) FilterChip(stringResource(R.string.send_seconds, sec), ui.range.lengthMs == sec * 1000L, Lit) { vm.length(sec * 1000L) }
+        FilterChip(stringResource(R.string.send_all), ui.whole, Lit, vm::whole)
+        ByVideo(ui, vm)
     }
+    LoudBar(ui, vm::start, vm::edge)
+    Sides(stringResource(R.string.send_second_back), stringResource(R.string.send_second_on), { vm.nudge(-1_000) }, { vm.nudge(1_000) }) {
+        Text("${timeOf(ui.range.startMs)} – ${timeOf(ui.range.endMs)} · ${spanOf(ui.range.lengthMs)}", color = Lit, fontFamily = FontFamily.Monospace, fontSize = 15.sp, textAlign = TextAlign.Center)
+    }
+    Limits(ui)
     if (ui.lines.isNotEmpty()) Sides(stringResource(R.string.send_line_back), stringResource(R.string.send_line_on), { vm.toLine(false) }, { vm.toLine(true) }) {
         Said(ui.line?.let { stringResource(R.string.send_begins, it) } ?: "…")
     }
@@ -137,6 +145,17 @@ private fun Piece(ui: SendUi, vm: SendViewModel, recording: Boolean) {
     WindowButton(stringResource(if (ui.playing) R.string.send_stop else R.string.send_listen), false, vm::listen)
     WindowButton(stringResource(R.string.send_sound), true) { vm.make(video = false) }
     WindowButton(stringResource(R.string.send_video), true, vm::video)
+}
+
+/** As long as the listener's own video. */
+@Composable
+private fun ByVideo(ui: SendUi, vm: SendViewModel) { ui.byVideo?.let { FilterChip(stringResource(R.string.clip_by_video), ui.range == it, Lit, vm::byVideo) } }
+
+/** Why it is not longer. */
+@Composable
+private fun Limits(ui: SendUi) {
+    if (ui.most) Said(stringResource(R.string.send_most))
+    if (ui.cut) Said(stringResource(R.string.clip_cut))
 }
 
 /** What is between two buttons that move it back and on; held down they go on by themselves, faster and faster. */
@@ -168,9 +187,9 @@ private fun Side(sign: String, name: String, onStep: () -> Unit) {
 }
 private const val HELD_MS = 450L
 
-/** How loud the song is along its length; the piece is lit, a finger moves its beginning. */
+/** How loud the song is along its length; the piece is lit, a finger moves it or one of its edges. */
 @Composable
-private fun LoudBar(ui: SendUi, onStart: (Long) -> Unit) {
+private fun LoudBar(ui: SendUi, onStart: (Long) -> Unit, onEdge: (first: Boolean, ms: Long) -> Unit) {
     val now by rememberUpdatedState(ui)
     val name = stringResource(R.string.send_start)
     val far = (ui.songMs - ui.range.lengthMs).coerceAtLeast(0).toFloat()
@@ -184,16 +203,33 @@ private fun LoudBar(ui: SendUi, onStart: (Long) -> Unit) {
             .pointerInput(Unit) {
                 awaitEachGesture {
                     val down = awaitFirstDown()
-                    val msAPoint = now.songMs.toFloat() / size.width
-                    val at = down.position.x * msAPoint
+                    val around = ClipGrip.AROUND.dp.toPx()
+                    val wide = size.width - around * 2
+                    val msAPoint = now.songMs / wide
+                    fun ms(x: Float) = (x - around) * msAPoint
+                    val at = ms(down.position.x)
                     val piece = now.range
+                    fun dp(ms: Float) = ms / msAPoint / density
+                    val grip = ClipGrip.of(dp(at), dp(piece.startMs.toFloat()), dp(piece.endMs.toFloat()), wide / density)
+                    if (grip == ClipGrip.START || grip == ClipGrip.END) {
+                        val first = grip == ClipGrip.START
+                        fun edge() = if (first) now.range.startMs else now.range.endMs
+                        val off = at - edge()
+                        down.consume()
+                        horizontalDrag(down.id) {
+                            it.consume()
+                            val to = (ms(it.position.x) - off).toLong()
+                            if (abs(to - edge()) > msAPoint) onEdge(first, to)
+                        }
+                        return@awaitEachGesture
+                    }
                     // taken by the piece it goes along from where it was, elsewhere it jumps under the finger
-                    val hold = if (at >= piece.startMs && at <= piece.endMs) at - piece.startMs else piece.lengthMs / 2f
+                    val hold = if (grip == ClipGrip.MIDDLE) at - piece.startMs else piece.lengthMs / 2f
                     down.consume()
-                    if (at < piece.startMs || at > piece.endMs) onStart((at - hold).toLong())
+                    if (grip == ClipGrip.NOTHING) onStart((at - hold).toLong())
                     horizontalDrag(down.id) {
                         it.consume()
-                        val to = (it.position.x * msAPoint - hold).toLong()
+                        val to = (ms(it.position.x) - hold).toLong()
                         // a finger that rests trembles a little
                         if (abs(to - now.range.startMs) > msAPoint) onStart(to)
                     }
@@ -201,17 +237,24 @@ private fun LoudBar(ui: SendUi, onStart: (Long) -> Unit) {
             },
     ) {
         val song = ui.songMs.coerceAtLeast(1).toFloat()
-        val from = ui.range.startMs / song * size.width
-        val to = ui.range.endMs / song * size.width
+        val around = ClipGrip.AROUND.dp.toPx()
+        val wide = size.width - around * 2
+        val from = around + ui.range.startMs / song * wide
+        val to = around + ui.range.endMs / song * wide
         drawRect(Panel2, Offset(from, 0f), Size(to - from, size.height))
-        val step = size.width / ui.loud.size
+        val step = wide / ui.loud.size
         for ((i, level) in ui.loud.withIndex()) {
-            val x = i * step
+            val x = around + i * step
             val high = (size.height * 0.86f * level).coerceAtLeast(2.dp.toPx())
             val inside = x + step / 2 in from..to
             drawRect(if (inside) Lit else Dim, Offset(x + step * 0.15f, (size.height - high) / 2), Size(step * 0.7f, high))
         }
-        for (x in listOf(from, to)) drawRect(Lit, Offset((x - 1.dp.toPx()).coerceIn(0f, size.width - 2.dp.toPx()), 0f), Size(2.dp.toPx(), size.height))
+        for ((x, side) in listOf(from to -1, to to 1)) {
+            drawRect(Lit, Offset(x - 1.dp.toPx(), 0f), Size(2.dp.toPx(), size.height))
+            // something to take hold of, outside the piece
+            val knob = Size(9.dp.toPx(), 26.dp.toPx())
+            drawRoundRect(Lit, Offset(if (side < 0) x - knob.width else x, (size.height - knob.height) / 2), knob, CornerRadius(4.dp.toPx()))
+        }
         if (ui.playing) drawRect(Sand, Offset(from + (to - from) * (ui.heardMs.toFloat() / ui.range.lengthMs.coerceAtLeast(1)).coerceIn(0f, 1f), 0f), Size(2.dp.toPx(), size.height))
     }
 }
@@ -242,6 +285,11 @@ private fun Video(ui: SendUi, vm: SendViewModel, recording: Boolean) {
             if (ui.own.sound) FilterChip((if (ui.ownSound) "✓ " else "✕ ") + stringResource(R.string.clip_own_sound), ui.ownSound, Lit) { vm.ownSound(!ui.ownSound) }
         }
     }
+    if (ui.sound != ClipSound.NO_SONG) Chips { ByVideo(ui, vm) }
+    Said((if (ui.sound == ClipSound.NO_SONG) "" else "${timeOf(ui.made.startMs)} – ${timeOf(ui.made.endMs)} · ") + spanOf(ui.made.lengthMs))
+    Limits(ui)
+    if (ui.made.lengthMs > LONG_MS) Said(stringResource(R.string.clip_long))
+    Said(stringResource(R.string.clip_cost, (ClipCost.bytes(ui.made.lengthMs, ui.own != null) / 1_000_000).toInt().coerceAtLeast(1), spanOf(aboutSec(vm.workSec(ui)) * 1000L)))
     WindowButton(stringResource(R.string.clip_make), true) { vm.make(video = true) }
     if (ui.own == null) {
         WindowButton(stringResource(R.string.clip_add), false) { pick.launch(PickVisualMediaRequest(PickVisualMedia.ImageAndVideo)) }
@@ -289,6 +337,23 @@ private fun Done(ui: SendUi, vm: SendViewModel) {
 @Composable
 private fun Chips(content: @Composable () -> Unit) =
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(6.dp)) { content() }
+
+/** Instagram shows longer ones mostly to those who follow already. */
+private const val LONG_MS = 180_000L
+
+/** Nobody needs to know it to the second. */
+internal fun aboutSec(sec: Int): Int = if (sec < 10) sec else (sec + 9) / 10 * 10
+
+/** "46 s", "3 min", "1 min 46 s". */
+@Composable
+private fun spanOf(ms: Long): String {
+    val sec = ((ms + 500) / 1000).toInt()
+    return when {
+        sec < 60 -> stringResource(R.string.span_sec, sec)
+        sec % 60 == 0 -> stringResource(R.string.span_min, sec / 60)
+        else -> stringResource(R.string.span_min_sec, sec / 60, sec % 60)
+    }
+}
 
 private fun timeOf(ms: Long) = "%d:%02d".format(Locale.ROOT, ms / 60_000, ms / 1000 % 60)
 

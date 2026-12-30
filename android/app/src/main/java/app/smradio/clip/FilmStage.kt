@@ -12,7 +12,7 @@ import app.smradio.debug.DebugLog
 import java.io.File
 
 /** What moves the picture: asked for every frame. */
-class FilmPulse(val motion: SoundMotion?, /** the place of the song that is heard now, less than 0: it has not begun */ val songMs: () -> Long, /** 0..1 */ val level: (Long) -> Float)
+class FilmPulse(/** null: it is not known yet */ val motion: () -> SoundMotion?, /** the place of the song that is heard now, less than 0: it has not begun */ val songMs: () -> Long, /** 0..1 */ val level: (Long) -> Float)
 
 /** The frame on the screen, alive: with the camera in its window while it is filmed, with the filmed video afterwards. */
 interface FilmGear {
@@ -167,7 +167,7 @@ internal class FilmStage(private val context: Context) : FilmGear {
         val out = Mp4Writer(file, null)
         var encoder: PictureEncoder? = null
         try {
-            val e = PictureEncoder(out, RAW_BITS, w, h).also { encoder = it }
+            val e = PictureEncoder(out, ClipCost.rawBits(lengthMs), w, h).also { encoder = it }
             take = Take(file, lengthMs, songUs, onEnd, out, e, gl!!.surface(e.surface), w, h)
         } catch (e: Exception) {
             encoder?.release()
@@ -217,8 +217,9 @@ internal class FilmStage(private val context: Context) : FilmGear {
         val ms = pulse?.songMs?.invoke() ?: -1
         val frame = (ms * SoundMotion.FPS / 1000).toInt()
         val level = if (ms < 0) 0f else pulse?.level?.invoke(ms) ?: 0f
-        val bars = pulse?.motion?.takeIf { ms >= 0 }?.bars(frame)?.let { b -> FloatArray(b.size) { b[it] * level } } ?: STILL
-        val bass = if (ms < 0) 0f else (pulse?.motion?.bass(frame) ?: 0f) * level
+        val motion = pulse?.motion?.invoke()
+        val bars = motion?.takeIf { ms >= 0 }?.bars(frame)?.let { b -> FloatArray(b.size) { b[it] * level } } ?: STILL
+        val bass = if (ms < 0) 0f else (motion?.bass(frame) ?: 0f) * level
         val window = scene.window
         val mine = own
         val picture = when {
@@ -250,8 +251,6 @@ internal class FilmStage(private val context: Context) : FilmGear {
 
     private companion object {
         const val FRAME_US = 33_333L
-        /** it is encoded once more in the frame: nothing should be lost here */
-        const val RAW_BITS = 14_000_000
         val STILL = FloatArray(SoundMotion.BARS)
     }
 }

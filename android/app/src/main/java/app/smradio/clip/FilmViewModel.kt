@@ -110,12 +110,15 @@ class FilmViewModel(private val ask: FilmAsk, private val tools: FilmTools, priv
         if (ask.own == null) { voice(tools.wantsMic()); _state.update { it.copy(timer = tools.timer()) } }
         viewModelScope.launch {
             val alive = coroutineContext
-            song = withContext(io) { tools.works.piece(ask.rec, ask.range) { alive.isActive } }
-            val s = song ?: return@launch _state.update { it.copy(step = FilmUi.Step.READY, problem = ClipProblem.SONG) }
+            var why = ClipProblem.SONG
+            song = try { withContext(io) { tools.works.piece(ask.rec, ask.range) { alive.isActive } } } catch (e: ClipException) { why = e.problem; null }
+            val s = song ?: return@launch _state.update { it.copy(step = FilmUi.Step.READY, problem = why) }
+            // a whole song takes a while: what moves in the picture may come later than the camera
+            if (ask.own == null) _state.update { it.copy(step = FilmUi.Step.READY) }
             motion = withContext(io) { SoundMotion.of(s) }
-            if (ask.own == null) return@launch _state.update { it.copy(step = FilmUi.Step.READY) }
+            if (ask.own == null) return@launch
             own = ask.own
-            voice = withContext(io) { tools.works.voice(ask.own, ask.range.lengthMs) { alive.isActive } }
+            voice = try { withContext(io) { tools.works.voice(ask.own, ask.range.lengthMs) { alive.isActive } } } catch (e: ClipException) { _state.update { it.copy(problem = e.problem) }; null }
             _state.update { it.copy(line = VolumeLine.flat(ClipSound.BOTH.level), level = ClipSound.BOTH.level) }
             review()
         }
@@ -171,6 +174,7 @@ class FilmViewModel(private val ask: FilmAsk, private val tools: FilmTools, priv
 
     private fun film() {
         val s = song ?: return
+        if (!tools.files.room(ClipCost.filming(ask.range.lengthMs))) return _state.update { it.copy(problem = ClipProblem.SPACE) }
         job?.cancel()
         val file = tools.files.work()
         raw = file
@@ -191,8 +195,8 @@ class FilmViewModel(private val ask: FilmAsk, private val tools: FilmTools, priv
             onFeel(1)
             pressed = System.nanoTime()
             // the last second is the silence before the song: everything finds its pace in it, and the shake and the click of the key are over
-            if (mic) { val old = micJob; micJob = launch(io) { old?.join(); tools.mic.start() } }
-            tools.gear.pulse(FilmPulse(motion, { tools.ear.heardMs }) { _state.value.level })
+            if (mic) { val old = micJob; micJob = launch(io) { old?.join(); tools.mic.start(ask.range.lengthMs + MIC_MORE_MS) } }
+            tools.gear.pulse(FilmPulse({ motion }, { tools.ear.heardMs }) { _state.value.level })
             tools.gear.film(file, ask.range.lengthMs, tools.ear::songUs) { got -> viewModelScope.launch { filmed(file, got, mic, hears) } }
             tools.ear.play(s, null, if (hears == Hears.BLUETOOTH) LEAD_BLUETOOTH_MS else LEAD_MS, { _state.value.level }) { tools.gear.cut() }
             DebugLog.i(ClipMaker.TAG, "съёмка: ${ask.range.lengthMs / 1000} с, ${_state.value.look}, ${if (_state.value.front) "передняя" else "задняя"} камера, микрофон ${if (mic) "включён" else "выключен"}, звук: $hears")
@@ -213,6 +217,8 @@ class FilmViewModel(private val ask: FilmAsk, private val tools: FilmTools, priv
         // nothing hears it any more
         if (!away) { if (!byHand) onFeel(2); tools.click() }
         val firstUs = said?.let { tools.ear.songUs(it.firstNanos) }
+        val lastUs = said?.let { tools.ear.songUs(it.lastNanos) }
+        val shut = said == null || withContext(io) { VoiceTake.silent(said.samples) }
         tools.ear.stop()
         tools.gear.pulse(null)
         if (got == null || got.durationMs < SHORTEST_MS) {
@@ -227,14 +233,14 @@ class FilmViewModel(private val ask: FilmAsk, private val tools: FilmTools, priv
         range = ask.range.copy(lengthMs = end.coerceAtMost(ask.range.lengthMs))
         val lost = when {
             !mic -> null
-            said == null || VoiceTake.silent(said.samples) -> VoiceLost.SHUT
-            firstUs == null || firstUs / 1000 >= range.lengthMs || firstUs / 1000 + said.samples.size * 1000L / PcmReader.RATE <= 0 -> VoiceLost.PLACE
+            shut -> VoiceLost.SHUT
+            firstUs == null || lastUs == null || firstUs / 1000 >= range.lengthMs || lastUs <= 0 -> VoiceLost.PLACE
             else -> null
         }
-        if (lost != null) DebugLog.w(ClipMaker.TAG, "голоса в видео нет: $lost, отсчётов ${said?.samples?.size}, начало ${firstUs?.div(1000)} мс")
-        else if (said != null && firstUs != null) {
-            DebugLog.i(ClipMaker.TAG, "голос: ${said.samples.size / PcmReader.RATE} с, начат за ${-firstUs / 1000} мс до песни")
-            voice = withContext(io) { VoiceTake.placed(said.samples, PcmReader.RATE, firstUs, (range.lengthMs * PcmReader.RATE / 1000).toInt()) }
+        if (lost != null) DebugLog.w(ClipMaker.TAG, "голоса в видео нет: $lost, отсчётов ${said?.samples?.limit()}, начало ${firstUs?.div(1000)} мс")
+        else if (said != null && firstUs != null && lastUs != null) {
+            DebugLog.i(ClipMaker.TAG, "голос: ${said.samples.limit() / PcmReader.RATE} с, начат за ${-firstUs / 1000} мс до песни, часы разошлись на ${(lastUs - firstUs) / 1000 - said.samples.limit() * 1000L / PcmReader.RATE} мс")
+            voice = withContext(io) { VoiceTake.placed(said.samples, PcmReader.RATE, firstUs, lastUs, (range.lengthMs * PcmReader.RATE / 1000).toInt()) }
         }
         val line = writer?.line() ?: VolumeLine.FULL
         writer = null
@@ -258,7 +264,7 @@ class FilmViewModel(private val ask: FilmAsk, private val tools: FilmTools, priv
             val count = (range.lengthMs * PcmReader.RATE / 1000).toInt()
             val s = _state.value
             val (line, mix) = withContext(io) { line(s).let { it to ClipMix.of(whole.fitted(count, around = false).faded(), it, voice) } }
-            tools.gear.pulse(FilmPulse(motion, { tools.ear.heardMs }, line::at))
+            tools.gear.pulse(FilmPulse({ motion }, { tools.ear.heardMs }, line::at))
             while (alive.isActive) {
                 play { end -> tools.ear.play(mix, end) }
                 if (tools.ear.taken) break
@@ -282,7 +288,7 @@ class FilmViewModel(private val ask: FilmAsk, private val tools: FilmTools, priv
         val whole = song ?: return
         job?.cancel()
         _state.update { it.copy(drawing = true, songMs = 0, level = it.line.at(0), saved = null) }
-        tools.gear.pulse(FilmPulse(motion, { tools.ear.heardMs }) { _state.value.level })
+        tools.gear.pulse(FilmPulse({ motion }, { tools.ear.heardMs }) { _state.value.level })
         job = viewModelScope.launch {
             val piece = withContext(io) { whole.fitted((range.lengthMs * PcmReader.RATE / 1000).toInt(), around = false).faded() }
             play { end -> tools.ear.play(piece, voice, 0, { _state.value.level }, end) }
@@ -439,6 +445,8 @@ class FilmViewModel(private val ask: FilmAsk, private val tools: FilmTools, priv
         const val LEAD_MS = 850
         const val LEAD_BLUETOOTH_MS = 680
         val TIMERS = listOf(0, 3, 10)
+        /** the silence before the song and the moment until the microphone is let go */
+        private const val MIC_MORE_MS = 5_000L
         private const val SHAKE_MS = 200L
         private const val SHORTEST_MS = 1_000L
         private const val TICK_MS = 40L
@@ -450,7 +458,7 @@ class FilmViewModel(private val ask: FilmAsk, private val tools: FilmTools, priv
                 FilmViewModel(
                     ask,
                     FilmTools(
-                        c.clip.works, c.clip.files, PcmPlayer(app) { !ask.recording }, MicTake(app), stage(), c.clip.work,
+                        c.clip.works, c.clip.files, PcmPlayer(app) { !ask.recording }, MicTake(app, DiskRoom(c.clip.files)), stage(), c.clip.work,
                         hears = { hears(app.getSystemService(AudioManager::class.java).getDevices(AudioManager.GET_DEVICES_OUTPUTS).map { it.type }) },
                         gallery = { ClipGallery.save(app, it) }, stayAlive = { ClipService.start(app) },
                         wantsMic = c.clip::wantsMic, keepMic = c.clip::keepMic, timer = c.clip::timer, keepTimer = c.clip::keepTimer, click = RecClick(app)::play,

@@ -68,20 +68,12 @@ class VolumeLine(points: List<Point>) {
 
 /** Puts the sound of a video together. */
 object ClipMix {
-    /** [song] by its [line], and [voice] over it as it is; as long as the song. Never over the edge: it is held down softly. */
-    fun of(song: Pcm, line: VolumeLine, voice: Pcm?): Pcm {
-        if (voice == null && line == VolumeLine.FULL) return song
-        val out = FloatArray(song.samples.size)
-        val v = voice?.at(song.rate)?.samples
-        val glide = Glide(song.rate, line.at(0L))
-        for (f in 0 until song.frames) {
-            // the line is looked at a thousand times a second, the volume glides between
-            if (f % LOOK == 0) glide.to(line.at(f * 1000f / song.rate))
-            val g = glide.next()
-            for (i in f * 2..f * 2 + 1) out[i] = song.samples[i] * g + (if (v != null && i < v.size) v[i].toFloat() else 0f)
-        }
-        return Pcm(song.rate, held(out, song.rate))
-    }
+    /**
+     * [song] by its [line], and [voice] over it as it is; as long as the song. Never over the edge: it is held down softly.
+     * It is mixed while it is read, from the beginning on; asked for an earlier place it goes from the beginning again.
+     */
+    fun of(song: Pcm, line: VolumeLine, voice: Pcm?): Pcm =
+        if (voice == null && line == VolumeLine.FULL) song else Pcm(song.rate, song.frames, song.frames, Mixed(song, line, voice?.at(song.rate)))
 
     /** The volume that follows the slider without a click, about 40 ms behind; for the player as well. */
     class Glide(rate: Int, level: Float) {
@@ -94,34 +86,67 @@ object ClipMix {
     }
 
     /** Looks a little ahead: before a loud place the volume is already down, after it comes back slowly. */
-    private fun held(sound: FloatArray, rate: Int): ShortArray {
-        val frames = sound.size / 2
-        val ahead = rate * AHEAD_MS / 1000
-        val need = FloatArray(frames) { f -> val top = max(abs(sound[f * 2]), abs(sound[f * 2 + 1])); if (top > EDGE) EDGE / top else 1f }
-        val out = ShortArray(sound.size)
-        if (need.all { it == 1f }) { for (i in out.indices) out[i] = sound[i].toInt().toShort(); return out }
-        // the smallest of what is needed within the time ahead, from the end to the beginning
-        val least = FloatArray(frames)
-        val queue = IntArray(frames)
-        var head = 0
-        var tail = 0
-        for (f in frames - 1 downTo 0) {
-            while (tail > head && need[queue[tail - 1]] >= need[f]) tail--
-            queue[tail++] = f
-            while (queue[head] > f + ahead) head++
-            least[f] = need[queue[head]]
+    private class Mixed(private val song: Pcm, private val line: VolumeLine, private val voice: Pcm?) : Pcm.Source {
+        private val ahead = song.rate * AHEAD_MS / 1000
+        private val back = 1f / (song.rate * BACK_S)
+        private val size = ahead + 1
+        /** what is mixed and waits for its turn, around and around */
+        private val waits = FloatArray(size * 2)
+        /** the smallest volume that is needed within the time ahead stands first, the ones after it are greater */
+        private val needAt = IntArray(size + 1)
+        private val need = FloatArray(size + 1)
+        private var head = 0
+        private var tail = 0
+        /** the way down is spread over the time ahead */
+        private val levels = FloatArray(size)
+        private var level = 1f
+        private var sum = 0.0
+        private var taken = 0
+        private var given = 0
+        private var glide = Glide(song.rate, line.at(0L))
+        private val s = ShortArray(Pcm.BITE * 2)
+        private val v = ShortArray(Pcm.BITE * 2)
+
+        private fun begin() { head = 0; tail = 0; level = 1f; sum = 0.0; taken = 0; given = 0; glide = Glide(song.rate, line.at(0L)) }
+
+        @Synchronized
+        override fun read(frame: Int, into: ShortArray, at: Int, count: Int) {
+            if (frame < given) begin()
+            while (given < frame) give(null, 0)
+            for (i in 0 until count) give(into, at + i * 2)
         }
-        val back = 1f / (rate * BACK_S)
-        var level = 1f
-        for (f in 0 until frames) { level = min(least[f], level + back); least[f] = level }
-        // the way down is spread over the time ahead
-        var sum = (ahead + 1).toDouble() * least.firstOrNull().let { it ?: 1f }
-        for (f in 0 until frames) {
-            sum += least[f] - least[max(0, f - ahead - 1)]
-            val g = (sum / (ahead + 1)).toFloat()
-            for (i in f * 2..f * 2 + 1) out[i] = (sound[i] * g).toInt().coerceIn(-32_768, 32_767).toShort()
+
+        private fun take() {
+            val f = taken++
+            var n = 1f
+            if (f < song.frames) {
+                val b = f % Pcm.BITE
+                if (b == 0) { song.read(f, s, Pcm.BITE); voice?.read(f, v, Pcm.BITE) }
+                // the line is looked at a thousand times a second, the volume glides between
+                if (f % LOOK == 0) glide.to(line.at(f * 1000f / song.rate))
+                val g = glide.next()
+                val left = s[b * 2] * g + v[b * 2]
+                val right = s[b * 2 + 1] * g + v[b * 2 + 1]
+                val w = f % size * 2
+                waits[w] = left; waits[w + 1] = right
+                val top = max(abs(left), abs(right))
+                if (top > EDGE) n = EDGE / top
+            }
+            while (tail > head && need[(tail - 1) % need.size] >= n) tail--
+            needAt[tail % need.size] = f; need[tail % need.size] = n
+            tail++
         }
-        return out
+
+        private fun give(into: ShortArray?, at: Int) {
+            val f = given++
+            while (taken <= f + ahead) take()
+            while (needAt[head % need.size] < f) head++
+            level = min(need[head % need.size], level + back)
+            if (f == 0) { levels.fill(level); sum = size.toDouble() * level } else { sum += level - levels[f % size]; levels[f % size] = level }
+            if (into == null) return
+            val g = (sum / size).toFloat()
+            for (ch in 0..1) into[at + ch] = (waits[f % size * 2 + ch] * g).toInt().coerceIn(-32_768, 32_767).toShort()
+        }
     }
 
     private const val LOOK = 44

@@ -10,6 +10,7 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
+import android.os.PowerManager
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
@@ -34,6 +35,8 @@ class ClipWork {
 class ClipService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var watched = false
+    /** with the screen off the phone would fall asleep in the middle of a long video */
+    private val awake by lazy { getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "smradio:clip").apply { setReferenceCounted(false) } }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -47,6 +50,7 @@ class ClipService : Service() {
         if (intent?.action == CANCEL) work.cancel()
         if (watched) return START_NOT_STICKY
         watched = true
+        awake.acquire(LONGEST_MS)
         scope.launch {
             work.percent.collect { p ->
                 if (p != null) getSystemService(NotificationManager::class.java).notify(NOTE, note(p))
@@ -67,11 +71,13 @@ class ClipService : Service() {
 
     override fun onDestroy() {
         scope.cancel()
+        if (awake.isHeld) awake.release()
         super.onDestroy()
     }
 
     companion object {
         private const val NOTE = 7601
+        private const val LONGEST_MS = 60 * 60_000L
         private const val CHANNEL = "clip"
         private const val CANCEL = "app.smradio.STOP_CLIP"
 

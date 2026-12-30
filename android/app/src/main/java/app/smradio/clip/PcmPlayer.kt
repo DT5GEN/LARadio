@@ -63,6 +63,7 @@ internal class PcmPlayer(context: Context, private val focus: () -> Boolean) : C
             android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_AUDIO)
             val lead = song.rate * leadMs / 1000
             val piece = ShortArray(CHUNK * 2)
+            val said = ShortArray(CHUNK * 2)
             val glide = ClipMix.Glide(song.rate, level(0))
             var at = -lead
             val end = song.frames + song.rate * TAIL_MS / 1000
@@ -70,13 +71,13 @@ internal class PcmPlayer(context: Context, private val focus: () -> Boolean) : C
                 while (turn == mine && at < end) {
                     val n = min(CHUNK, end - at)
                     glide.to(level(at.coerceAtLeast(0) * 1000L / song.rate))
+                    song.read(at, piece, n)
+                    voice?.read(at, said, n)
                     for (f in 0 until n) {
                         val g = glide.next()
                         for (ch in 0..1) {
-                            val i = (at + f) * 2 + ch
-                            val s = if (i in song.samples.indices) song.samples[i] * g else 0f
-                            val v = if (voice != null && i in voice.samples.indices) voice.samples[i].toFloat() else 0f
-                            piece[f * 2 + ch] = (s + v).toInt().coerceIn(-32_768, 32_767).toShort()
+                            val i = f * 2 + ch
+                            piece[i] = (piece[i] * g + said[i]).toInt().coerceIn(-32_768, 32_767).toShort()
                         }
                     }
                     if (t.write(piece, 0, n * 2) <= 0) break

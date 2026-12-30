@@ -2,7 +2,6 @@ package app.smradio.clip
 
 import android.media.MediaCodec
 import android.media.MediaCodecInfo
-import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.media.MediaMuxer
 import java.io.File
@@ -10,7 +9,7 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.math.min
 
-/** Sound packed as AAC, held in the memory: a minute is about a megabyte. */
+/** Sound packed as AAC, held in the memory: a minute is a megabyte and a half. */
 internal class PackedSound(val format: MediaFormat, private val packets: List<Packet>) {
     class Packet(val bytes: ByteArray, val us: Long, val flags: Int)
 
@@ -43,6 +42,7 @@ internal class PackedSound(val format: MediaFormat, private val packets: List<Pa
                 val packets = ArrayList<Packet>()
                 var format: MediaFormat? = null
                 val info = MediaCodec.BufferInfo()
+                var some = ShortArray(0)
                 var at = 0
                 var ended = false
                 while (alive()) {
@@ -50,10 +50,12 @@ internal class PackedSound(val format: MediaFormat, private val packets: List<Pa
                         val i = codec.dequeueInputBuffer(0)
                         if (i >= 0) {
                             val b = codec.getInputBuffer(i)!!.order(ByteOrder.nativeOrder())
-                            val n = min(b.remaining() / 4 * 2, pcm.samples.size - at)
-                            b.asShortBuffer().put(pcm.samples, at, n)
-                            ended = at + n >= pcm.samples.size
-                            codec.queueInputBuffer(i, 0, n * 2, at / 2 * 1_000_000L / pcm.rate, if (ended) MediaCodec.BUFFER_FLAG_END_OF_STREAM else 0)
+                            val n = min(b.remaining() / 4, pcm.frames - at)
+                            if (some.size < n * 2) some = ShortArray(n * 2)
+                            pcm.read(at, some, n)
+                            b.asShortBuffer().put(some, 0, n * 2)
+                            ended = at + n >= pcm.frames
+                            codec.queueInputBuffer(i, 0, n * 4, at * 1_000_000L / pcm.rate, if (ended) MediaCodec.BUFFER_FLAG_END_OF_STREAM else 0)
                             at += n
                         }
                     }
@@ -110,30 +112,5 @@ internal class Mp4Writer(file: File, private val sound: PackedSound?) {
 
     companion object {
         fun soundOnly(pcm: Pcm, file: File, alive: () -> Boolean) = Mp4Writer(file, PackedSound.of(pcm, alive)).run { begin(null); end() }
-
-        /** The picture of [video] as it is, with another sound. */
-        fun withSound(video: File, pcm: Pcm, into: File) {
-            val from = MediaExtractor()
-            val out = Mp4Writer(into, PackedSound.of(pcm))
-            try {
-                from.setDataSource(video.path)
-                from.selectTrack(0)
-                val format = from.getTrackFormat(0)
-                out.begin(format)
-                val room = ByteBuffer.allocateDirect(if (format.containsKey(MediaFormat.KEY_MAX_INPUT_SIZE)) format.getInteger(MediaFormat.KEY_MAX_INPUT_SIZE) else 4_000_000)
-                val info = MediaCodec.BufferInfo()
-                while (true) {
-                    val n = from.readSampleData(room, 0)
-                    if (n < 0) break
-                    info.set(0, n, from.sampleTime, if (from.sampleFlags and MediaExtractor.SAMPLE_FLAG_SYNC != 0) MediaCodec.BUFFER_FLAG_KEY_FRAME else 0)
-                    out.frame(room, info)
-                    from.advance()
-                }
-                out.end()
-            } finally {
-                out.drop()
-                from.release()
-            }
-        }
     }
 }
