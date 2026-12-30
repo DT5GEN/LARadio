@@ -81,6 +81,18 @@ class Pcm internal constructor(val rate: Int, val frames: Int, /** there is soun
         }
     }
 
+    /** As loud as [level] says at this moment, 0..1 by ear; from bite to bite it glides. */
+    fun led(level: () -> Float): Pcm {
+        var last = VolumeLine.gain(level())
+        return Pcm(rate, frames, sounds) { f, into, at, n ->
+            source.read(f, into, at, n)
+            val from = last
+            val to = VolumeLine.gain(level())
+            last = to
+            if (from != 1f || to != 1f) for (i in 0 until n * 2) into[at + i] = (into[at + i] * (from + (to - from) * (i / 2) / n)).toInt().toShort()
+        }
+    }
+
     fun at(newRate: Int): Pcm {
         if (newRate == rate) return this
         fun there(n: Int) = (n.toLong() * newRate / rate).toInt()

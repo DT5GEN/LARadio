@@ -109,6 +109,6 @@ object ClipCost {
     fun bytes(ms: Long, own: Boolean): Long = ms * (bits(ms, own) + SOUND_BITS) / 8_000
     fun soundBytes(ms: Long): Long = ms * SOUND_BITS / 8_000
 
-    /** Everything that lies on the phone at once when so much is filmed and then made: the raw video, the voice, the ready file. */
-    fun filming(ms: Long): Long = ms * rawBits(ms) / 8_000 + ms * 90 + bytes(ms, own = true)
+    /** Everything that lies on the phone at once when so much is filmed and then made: the raw video, the voice and what it takes to clean it, the ready file. */
+    fun filming(ms: Long): Long = ms * rawBits(ms) / 8_000 + ms * 90 * 5 + bytes(ms, own = true)
 }

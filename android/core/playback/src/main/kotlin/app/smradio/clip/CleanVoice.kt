@@ -2,6 +2,7 @@ package app.smradio.clip
 
 import java.nio.ShortBuffer
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.log10
 import kotlin.math.max
@@ -9,7 +10,10 @@ import kotlin.math.min
 import kotlin.math.sqrt
 
 /** [samples]: the microphone without the song. [found] false: no song was heard in it, it is as it was. */
-class Cleaned(val samples: ShortBuffer, val paced: Paced?, /** so much weaker the song is where nobody speaks, in decibels */ val lessDb: Double) {
+class Cleaned(
+    val samples: ShortBuffer, val paced: Paced?, /** so much weaker the song is where nobody speaks, in decibels */ val lessDb: Double,
+    /** what may still be of the song in it, every [Words.STEP_MS], 0..1 */ val left: FloatArray? = null,
+) {
     val found: Boolean get() = paced != null
 }
 
@@ -37,7 +41,13 @@ object CleanVoice {
         val out = room.take(size)
         if (!Hush.of(rest, song, out) { go(0.85f + 0.15f * it) }) return null
         go(1f)
-        return Cleaned(out, paced, less(said, out, song, rate))
+        return Cleaned(out, paced, less(said, out, song, rate), left(song, rate))
+    }
+
+    private fun left(song: ShortBuffer, rate: Int): FloatArray {
+        val n = rate * Words.STEP_MS / 1000
+        val bite = ShortArray(n)
+        return FloatArray(song.limit() / n) { song.take(it * n, bite, 0, n); var s = 0.0; for (v in bite) s += v.toDouble() * v; (sqrt(s / n) / Pcm.FULL * LEFT).toFloat() }
     }
 
     /** By pieces of a fifth of a second in which the song is loud; the best quarter of them is where nobody speaks. */
@@ -52,6 +62,8 @@ object CleanVoice {
         return by.getOrElse(by.size * 3 / 4) { 0.0 }
     }
 
+    /** twenty decibels under the song */
+    private const val LEFT = 0.1
     /** the first sound may come a little before the loudest one */
     private const val EARLY = 128
 }
@@ -103,7 +115,10 @@ private class RoomFilter {
             waves.forward(t, er, ei)
             d.fill(0.0)
             for (p in 0 until P) { val ar = xr[(head + p) % P]; val ai = xi[(head + p) % P]; val sp = s[p]; for (k in 0 until f) d[k] += sp[k] * (ar[k] * ar[k] + ai[k] * ai[k]) }
-            for (k in 0 until f) { rv[k] = 0.8 * rv[k] + 0.2 * (er[k] * er[k] + ei[k] * ei[k]); d[k] = 1 / (0.5 * d[k] + rv[k] + 1e-9) }
+            // while nothing is played there is nothing to learn, not even how quiet it is
+            var plays = false
+            for (i in 0 until m) if (abs(buf[i]) > QUIET) { plays = true; break }
+            for (k in 0 until f) { if (plays) rv[k] = 0.8 * rv[k] + 0.2 * (er[k] * er[k] + ei[k] * ei[k]); d[k] = 1 / (0.5 * d[k] + rv[k] + 1e-9) }
             for (p in 0 until P) {
                 val ar = xr[(head + p) % P]; val ai = xi[(head + p) % P]; val sp = s[p]; val br = wr[p]; val bi = wi[p]
                 for (k in 0 until f) {
@@ -117,8 +132,9 @@ private class RoomFilter {
                 waves.forward(t, yr, yi)
                 for (k in 0 until f) {
                     br[k] += yr[k]; bi[k] += yi[k]
-                    val sure = (1 - 0.5 * sp[k] * d[k] * (ar[k] * ar[k] + ai[k] * ai[k])) * sp[k]
-                    sp[k] = KEEP * max(sure, 0.0) + (1 - KEEP) * (br[k] * br[k] + bi[k] * bi[k])
+                    // one bite is never enough to be sure
+                    val doubt = max(1 - 0.5 * sp[k] * d[k] * (ar[k] * ar[k] + ai[k] * ai[k]), DOUBT)
+                    sp[k] = KEEP * doubt * sp[k] + (1 - KEEP) * (br[k] * br[k] + bi[k] * bi[k])
                 }
             }
             if (rest == null) continue
@@ -136,8 +152,11 @@ private class RoomFilter {
         const val B = Followed.BLOCK
         /** a third of a second of the room */
         const val P = 14
-        /** a room changes slowly */
-        const val KEEP = 0.9995 * 0.9995
+        /** a room changes slowly, a hand near the phone faster: by what was measured on real recordings, and the voice stays clean */
+        const val KEEP = 0.998
+        /** so much of the doubt stays after one bite at least */
+        const val DOUBT = 0.8
+        const val QUIET = 1e-5
     }
 }
 
