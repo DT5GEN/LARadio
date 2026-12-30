@@ -1,0 +1,219 @@
+package app.smradio.clip
+
+import java.nio.ShortBuffer
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.log10
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.sqrt
+
+/** [samples]: the microphone without the song. [found] false: no song was heard in it, it is as it was. */
+class Cleaned(val samples: ShortBuffer, val paced: Paced?, /** so much weaker the song is where nobody speaks, in decibels */ val lessDb: Double) {
+    val found: Boolean get() = paced != null
+}
+
+/**
+ * The song comes out of the loudspeaker while somebody films themselves and speaks, and the microphone hears both (D-251).
+ * What the phone played is known to the sample: it is brought to the clock of the microphone ([SongPace]), the way through
+ * the loudspeaker and the room is learnt, and what would be heard of it is taken away. Everything goes in bites, from
+ * the disk to the disk.
+ */
+object CleanVoice {
+    /** [delay]: the microphone's sample n is about the sample n - delay of what was played. [on] is told how far it is, 0..1; it says false: enough, and there is nothing. */
+    fun of(played: ShortBuffer, said: ShortBuffer, rate: Int, delay: Double, room: SoundRoom = SoundRoom.MEMORY, on: (Float) -> Boolean = { true }): Cleaned? {
+        var stopped = false
+        fun go(part: Float): Boolean { if (!on(part)) stopped = true; return !stopped }
+        var seen = 0
+        val paced = SongPace.find(played, said, rate, delay) { go(min(0.15f, 0.15f * seen++ / 121)) }
+        if (stopped) return null
+        if (paced == null) { go(1f); return Cleaned(said, null, 0.0) }
+        val size = said.limit()
+        val rest = room.take(size)
+        val song = room.take(size)
+        val filter = RoomFilter()
+        val follow = Followed(played, paced, EARLY)
+        for (pass in 0..1) if (!filter.pass(follow, said, rest.takeIf { pass == 1 }, song) { go(0.15f + 0.35f * (pass + it)) }) return null
+        val out = room.take(size)
+        if (!Hush.of(rest, song, out) { go(0.85f + 0.15f * it) }) return null
+        go(1f)
+        return Cleaned(out, paced, less(said, out, song, rate))
+    }
+
+    /** By pieces of a fifth of a second in which the song is loud; the best quarter of them is where nobody speaks. */
+    private fun less(said: ShortBuffer, out: ShortBuffer, song: ShortBuffer, rate: Int): Double {
+        val n = rate / 5
+        val bite = ShortArray(n)
+        fun power(of: ShortBuffer, at: Int): Double { of.some(at, bite, n); var s = 1.0; for (v in bite) s += v.toDouble() * v; return s / n }
+        val all = (0..said.limit() - n step n).map { Triple(power(song, it), power(said, it), power(out, it)) }
+        if (all.isEmpty()) return 0.0
+        val edge = all.map { it.first }.average() / 4
+        val by = all.filter { it.first >= edge }.map { 10 * log10(it.second / it.third) }.sorted()
+        return by.getOrElse(by.size * 3 / 4) { 0.0 }
+    }
+
+    /** the first sound may come a little before the loudest one */
+    private const val EARLY = 128
+}
+
+/**
+ * Learns how the song sounds after the loudspeaker and the room: a Kalman filter over the frequencies, in [P] parts of [B]
+ * samples. It knows how sure it is of every frequency, so words over the song do not lead it astray.
+ */
+private class RoomFilter {
+    private val m = 2 * B
+    private val f = B + 1
+    private val waves = Waves(m)
+    private val wr = Array(P) { DoubleArray(f) }
+    private val wi = Array(P) { DoubleArray(f) }
+    /** how wrong each of them may still be */
+    private val s = Array(P) { DoubleArray(f) { 1.0 } }
+    private val rv = DoubleArray(f) { 1e-2 }
+
+    /** Once through all of it; the next time it begins with what it knows. [rest] null: only to learn. */
+    fun pass(played: Followed, said: ShortBuffer, rest: ShortBuffer?, song: ShortBuffer, on: (Float) -> Boolean): Boolean {
+        val xr = Array(P) { DoubleArray(f) }
+        val xi = Array(P) { DoubleArray(f) }
+        val buf = DoubleArray(m)
+        val t = DoubleArray(m)
+        val er = DoubleArray(f); val ei = DoubleArray(f)
+        val yr = DoubleArray(f); val yi = DoubleArray(f)
+        val d = DoubleArray(f)
+        val mic = ShortArray(B)
+        val bite = ShortArray(B)
+        val size = said.limit()
+        var head = 0
+        fun heard() {
+            yr.fill(0.0); yi.fill(0.0)
+            for (p in 0 until P) {
+                val ar = xr[(head + p) % P]; val ai = xi[(head + p) % P]; val br = wr[p]; val bi = wi[p]
+                for (k in 0 until f) { yr[k] += ar[k] * br[k] - ai[k] * bi[k]; yi[k] += ar[k] * bi[k] + ai[k] * br[k] }
+            }
+            waves.inverse(yr, yi, t)
+        }
+        for (at in 0 until size step B) {
+            if (at / B % 40 == 0 && !on(at.toFloat() / size)) return false
+            System.arraycopy(buf, B, buf, 0, B)
+            played.read(at, buf, B, B)
+            head = (head + P - 1) % P
+            waves.forward(buf, xr[head], xi[head])
+            said.some(at, mic, B)
+            heard()
+            for (i in 0 until B) { t[B + i] = mic[i] / 32768.0 - t[B + i]; t[i] = 0.0 }
+            waves.forward(t, er, ei)
+            d.fill(0.0)
+            for (p in 0 until P) { val ar = xr[(head + p) % P]; val ai = xi[(head + p) % P]; val sp = s[p]; for (k in 0 until f) d[k] += sp[k] * (ar[k] * ar[k] + ai[k] * ai[k]) }
+            for (k in 0 until f) { rv[k] = 0.8 * rv[k] + 0.2 * (er[k] * er[k] + ei[k] * ei[k]); d[k] = 1 / (0.5 * d[k] + rv[k] + 1e-9) }
+            for (p in 0 until P) {
+                val ar = xr[(head + p) % P]; val ai = xi[(head + p) % P]; val sp = s[p]; val br = wr[p]; val bi = wi[p]
+                for (k in 0 until f) {
+                    val g = sp[k] * d[k]
+                    yr[k] = g * (ar[k] * er[k] + ai[k] * ei[k])
+                    yi[k] = g * (ar[k] * ei[k] - ai[k] * er[k])
+                }
+                // a part knows only its own stretch of time
+                waves.inverse(yr, yi, t)
+                t.fill(0.0, B, m)
+                waves.forward(t, yr, yi)
+                for (k in 0 until f) {
+                    br[k] += yr[k]; bi[k] += yi[k]
+                    val sure = (1 - 0.5 * sp[k] * d[k] * (ar[k] * ar[k] + ai[k] * ai[k])) * sp[k]
+                    sp[k] = KEEP * max(sure, 0.0) + (1 - KEEP) * (br[k] * br[k] + bi[k] * bi[k])
+                }
+            }
+            if (rest == null) continue
+            heard()
+            val n = min(B, size - at)
+            for (i in 0 until n) bite[i] = short(t[B + i] * 32768)
+            song.lay(at, bite, n)
+            for (i in 0 until n) bite[i] = short(mic[i] - t[B + i] * 32768)
+            rest.lay(at, bite, n)
+        }
+        return true
+    }
+
+    private companion object {
+        const val B = Followed.BLOCK
+        /** a third of a second of the room */
+        const val P = 14
+        /** a room changes slowly */
+        const val KEEP = 0.9995 * 0.9995
+    }
+}
+
+internal fun short(v: Double): Short = Math.round(v).coerceIn(-32_768, 32_767).toShort()
+
+/** What is left of the song is pressed down where it stands out: rather a little of it stays than the voice suffers, the clean song lies over it anyway. */
+private object Hush {
+    fun of(rest: ShortBuffer, song: ShortBuffer, out: ShortBuffer, on: (Float) -> Boolean): Boolean {
+        val size = rest.limit()
+        val waves = Waves(N)
+        val f = N / 2 + 1
+        val soft = DoubleArray(N) { sqrt(0.5 - 0.5 * cos(2 * PI * it / N)) }
+        val x = DoubleArray(N)
+        val bite = ShortArray(N)
+        val er = DoubleArray(f); val ei = DoubleArray(f); val yr = DoubleArray(f); val yi = DoubleArray(f)
+        fun look(at: Int, of: ShortBuffer, re: DoubleArray, im: DoubleArray) {
+            of.some(at, bite, N)
+            for (i in 0 until N) x[i] = bite[i] / 32768.0 * soft[i]
+            waves.forward(x, re, im)
+        }
+        val starts = 1 - N / HOP..(size - 1) / HOP
+        // how much of the song stays where nobody speaks
+        val step = max(1, starts.count() / LOOKS)
+        val some = ArrayList<FloatArray>()
+        val loud = ArrayList<Double>()
+        for ((i, s) in (starts step step).withIndex()) {
+            if (i % 50 == 0 && !on(0.4f * i * step / starts.count())) return false
+            look(s * HOP, song, yr, yi)
+            look(s * HOP, rest, er, ei)
+            var sum = 0.0
+            some += FloatArray(f) { k -> val y = yr[k] * yr[k] + yi[k] * yi[k]; sum += y; ((er[k] * er[k] + ei[k] * ei[k]) / (y + 1e-9)).toFloat() }
+            loud += sum
+        }
+        val edge = loud.average() * 0.05
+        val rows = some.indices.filter { loud[it] > edge }
+        if (rows.isEmpty()) return true.also { copy(rest, out) }
+        val c = FloatArray(rows.size)
+        val stays = DoubleArray(f) { k -> for (i in rows.indices) c[i] = some[rows[i]][k]; c.sort(); c[(c.size * 0.3).toInt()].toDouble() }
+        some.clear()
+
+        val add = DoubleArray(N)
+        val before = DoubleArray(f) { 1.0 }
+        for ((i, s) in starts.withIndex()) {
+            if (i % 50 == 0 && !on(0.4f + 0.6f * i / starts.count())) return false
+            look(s * HOP, song, yr, yi)
+            look(s * HOP, rest, er, ei)
+            for (k in 0 until f) {
+                val e = er[k] * er[k] + ei[k] * ei[k]
+                val y = yr[k] * yr[k] + yi[k] * yi[k]
+                val g = sqrt(max(1 - OVER * stays[k] * y / (e + 1e-12), FLOOR * FLOOR))
+                val now = if (i == 0) g else 0.5 * g + 0.5 * before[k]
+                before[k] = g
+                er[k] *= now; ei[k] *= now
+            }
+            waves.inverse(er, ei, x)
+            for (j in 0 until N) add[j] += x[j] * soft[j] / 2
+            val from = s * HOP
+            if (from >= 0) {
+                val n = min(HOP, size - from)
+                for (j in 0 until n) bite[j] = short(add[j] * 32768)
+                out.lay(from, bite, n)
+            }
+            System.arraycopy(add, HOP, add, 0, N - HOP)
+            add.fill(0.0, N - HOP, N)
+        }
+        return true
+    }
+
+    private fun copy(from: ShortBuffer, to: ShortBuffer) {
+        val b = ShortArray(Pcm.BITE)
+        for (at in 0 until from.limit() step b.size) { val n = min(b.size, from.limit() - at); from.some(at, b, n); to.lay(at, b, n) }
+    }
+
+    private const val N = 2_048
+    private const val HOP = N / 4
+    private const val LOOKS = 1_000
+    private const val OVER = 1.5
+    private const val FLOOR = 0.1
+}
