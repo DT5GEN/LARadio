@@ -123,10 +123,12 @@ class FilmViewModelTest {
     private var aloud = true
     /** no place on the disk for what is played */
     private var full = false
+    /** the phone is turned up */
+    private var loud = false
 
     private fun model(own: OwnMedia? = null) = FilmViewModel(
         FilmAsk(rec, ClipRange(60_000, 10_000), night = false, ClipWords("Song", null, null, "KJLH", "air"), recording = false, own = own, lines = listOf(0L to "long ago", 60_000L to "first words", 63_000L to "second words")),
-        FilmTools(works, files, ear, mic, gear, ClipWork(), { hears }, { true }, {}, wantsMic = { chosen }, keepMic = { chosen = it }, timer = { timer }, keepTimer = { timer = it }, aloud = { aloud }, keepAloud = { aloud = it }, room = { n -> if (full) throw java.io.IOException("full") else ShortBuffer.allocate(n) }, click = { told += "click" + if (mic.on) " into the microphone" else "" }), main,
+        FilmTools(works, files, ear, mic, gear, ClipWork(), { hears }, { true }, {}, wantsMic = { chosen }, keepMic = { chosen = it }, timer = { timer }, keepTimer = { timer = it }, aloud = { aloud }, keepAloud = { aloud = it }, loud = { loud }, room = { n -> if (full) throw java.io.IOException("full") else ShortBuffer.allocate(n) }, click = { told += "click" + if (mic.on) " into the microphone" else "" }), main,
     ).apply { onFile = { sent += it }; onFeel = { told += "feel $it" }; models += this }
 
     /** whatever happens the models come to their end: they play around without one, and the test would never be over */
@@ -426,6 +428,17 @@ class FilmViewModelTest {
         mic.hears = ShortArray(rate * 9) { (other.nextGaussian() * 3_000).toInt().toShort() }
         val vm = model(); filmed(vm)
         assertNull(vm.state.value.dirty)
+    }
+
+    @Test fun `a phone that is turned up, the highs go from the first note on`() = filming {
+        loud = true
+        val wire = model(); runCurrent(); wire.mic(true); wire.press(); pass(2_100)
+        assertEquals("headphones", 0, ear.soft)
+        wire.over()
+        hears = Hears.SPEAKER
+        val vm = model(); runCurrent(); vm.mic(true); vm.press(); pass(2_100)
+        assertTrue("in the silence before the song", ear.heardMs < 0)
+        assertEquals(1, ear.soft)
     }
 
     @Test fun `a shout into the microphone, the song in the headphones stays as loud`() = filming {

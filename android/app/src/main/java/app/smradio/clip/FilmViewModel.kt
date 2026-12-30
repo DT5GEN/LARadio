@@ -99,6 +99,8 @@ class FilmTools(
     /** aloud or not, as it was chosen last */
     val aloud: () -> Boolean = { true }, val keepAloud: (Boolean) -> Unit = {},
     val room: SoundRoom = SoundRoom.MEMORY,
+    /** the loudspeaker is turned up so far that it drowns the microphone beside it */
+    val loud: () -> Boolean = { false },
 )
 
 /** Filming oneself in the frame along with a piece of a song, and the volume of the song in what is filmed (D-244, D-245). */
