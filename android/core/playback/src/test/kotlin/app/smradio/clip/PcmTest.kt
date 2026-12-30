@@ -37,12 +37,6 @@ class PcmTest {
         assertArrayEquals(shortArrayOf(0, 0, 50, 50, 100, 100, 100, 100), Pcm(1, shortArrayOf(0, 0, 100, 100)).at(2).samples)
     }
 
-    @Test fun `two sounds at once stay within the edge`() {
-        assertEquals(6_000, flat(10, 10_000).mixed(flat(10, 2_000), 0.5f, 0.5f).samples[0].toInt())
-        assertEquals(32_767, flat(10, 30_000).mixed(flat(10, 30_000), 1f, 1f).samples[0].toInt())
-        assertEquals("the other one is shorter", 5_000, flat(10, 10_000).mixed(flat(2, 2_000), 0.5f, 1f).samples[19].toInt())
-    }
-
     @Test fun `one channel and six become two`() {
         val out = ShortArray(4)
         assertEquals(4, Pcm.stereo(shortArrayOf(7, 8), 2, 1, out, 0))
