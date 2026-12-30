@@ -1,6 +1,7 @@
 package app.smradio.clip
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -41,6 +42,13 @@ class FilmSoundTest {
         assertEquals(rate * 2, VoiceTake.placed(said, rate, 0, rate * 2).frames)
     }
     private fun near(a: Int, b: Int, within: Int) = assertTrue("$a and $b", abs(a - b) <= within)
+
+    @Test fun `a shut microphone gives zeros, a quiet room does not`() {
+        assertTrue(VoiceTake.silent(ShortArray(rate)))
+        assertTrue(VoiceTake.silent(ShortArray(0)))
+        assertFalse(VoiceTake.silent(ShortArray(rate) { (Random(it).nextInt(-12, 12)).toShort() }))
+        assertFalse("shut only at first", VoiceTake.silent(ShortArray(rate).also { a -> for (i in rate / 2 until rate) a[i] = (i % 30).toShort() }))
+    }
 
     @Test fun `a quiet voice is brought up, noise is not blown up without end`() {
         val quiet = ShortArray(rate) { (sin(2 * PI * 200 * it / rate) * 4_000).toInt().toShort() }

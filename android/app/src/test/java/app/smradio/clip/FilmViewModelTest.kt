@@ -40,6 +40,7 @@ class FilmViewModelTest {
         var length = 0L
         var lead = 0
         var playing = false
+        var clock = true
         var plays = 0
         var end: () -> Unit = {}
         var level: (Long) -> Float = { 1f }
@@ -54,14 +55,17 @@ class FilmViewModelTest {
             return ms
         }
         /** known also after the end, as with the real one */
-        override fun songUs(nanos: Long): Long? = if (plays == 0) null else (main.scheduler.currentTime - begun - lead) * 1000
+        override fun songUs(nanos: Long): Long? = if (plays == 0 || !clock) null else nanos / 1000 - (begun + lead) * 1000
     }
 
     private inner class Mic : ClipMic {
         override var allowed = true
         var on = false
-        override fun start() { on = true }
-        override fun stop(): Said? = if (!on) null else { on = false; Said(ShortArray(rate) { 5_000 }, 0) }
+        /** what it hears; null: it did not open */
+        var hears: ShortArray? = ShortArray(rate * 3) { 5_000 }
+        var since = 0L
+        override fun start() { on = true; since = main.scheduler.currentTime * 1_000_000 }
+        override fun stop(): Said? = if (!on) null else { on = false; hears?.let { Said(it, since) } }
     }
 
     private inner class Gear : FilmGear {
@@ -72,7 +76,7 @@ class FilmViewModelTest {
         override fun style(style: ClipStyle, words: ClipWords) { looks += style.scene.look }
         override fun pulse(pulse: FilmPulse?) = Unit
         override fun film(file: File, lengthMs: Long, songUs: (Long) -> Long?, onEnd: (OwnMedia?) -> Unit) { file.writeText("x"); filming = file to onEnd }
-        override fun cut() { val (file, end) = filming ?: return; filming = null; val ms = (ear.songUs(0) ?: 0) / 1000; end(if (ms > 0) OwnMedia(Uri.fromFile(file), false, 720, 1248, durationMs = ms) else null) }
+        override fun cut() { val (file, end) = filming ?: return; filming = null; val ms = (ear.songUs(main.scheduler.currentTime * 1_000_000) ?: 0) / 1000; end(if (ms > 0) OwnMedia(Uri.fromFile(file), false, 720, 1248, durationMs = ms) else null) }
         override fun show(own: OwnMedia?, shift: Shift) { shown = own }
         override fun release() { released = true }
     }
@@ -93,10 +97,12 @@ class FilmViewModelTest {
     private val works = Works()
     private var hears = Hears.WIRE
     private val sent = mutableListOf<File>()
+    /** the choice that is remembered */
+    private var chosen = false
 
     private fun model(own: OwnMedia? = null) = FilmViewModel(
         FilmAsk(rec, ClipRange(60_000, 10_000), night = false, ClipWords("Song", null, null, "KJLH", "air"), recording = false, own = own),
-        FilmTools(works, files, ear, mic, gear, ClipWork(), { hears }, { true }, {}), main,
+        FilmTools(works, files, ear, mic, gear, ClipWork(), { hears }, { true }, {}, wantsMic = { chosen }, keepMic = { chosen = it }), main,
     ).apply { onFile = { sent += it }; models += this }
 
     /** whatever happens the models come to their end: they play around without one, and the test would never be over */
@@ -167,8 +173,56 @@ class FilmViewModelTest {
         val vm = model(); runCurrent()
         vm.mic(true); vm.press(); pass(14_000)
         assertEquals(FilmUi.Step.REVIEW, vm.state.value.step)
+        assertNull(vm.state.value.voiceLost)
         vm.send(); pass(100)
         assertNotNull(works.orders.single().voice)
+    }
+
+    @Test fun `a voice that is not there is told about`() = filming {
+        for ((what, lost) in listOf<Pair<() -> Unit, VoiceLost?>>(
+            { mic.hears = null } to VoiceLost.SHUT,
+            { mic.hears = ShortArray(rate) } to VoiceLost.SHUT,
+            { mic.hears = ShortArray(rate * 3) { 5_000 }; ear.clock = false } to VoiceLost.PLACE,
+            { ear.clock = true } to null,
+        )) {
+            what()
+            val vm = model(); runCurrent()
+            vm.mic(true); vm.press(); pass(8_000)
+            // the picture has its length, only the voice has no place
+            val (file, end) = gear.filming!!; gear.filming = null
+            end(OwnMedia(Uri.fromFile(file), false, 720, 1248, durationMs = 5_000)); pass(100)
+            assertEquals(FilmUi.Step.REVIEW, vm.state.value.step)
+            assertEquals(lost, vm.state.value.voiceLost)
+            vm.again(); pass(100)
+            assertNull("the next one begins anew", vm.state.value.voiceLost)
+            vm.over()
+        }
+    }
+
+    @Test fun `without the microphone nobody misses the voice`() = filming {
+        val vm = model(); runCurrent()
+        vm.press(); pass(8_000); vm.press(); pass(100)
+        assertEquals(FilmUi.Step.REVIEW, vm.state.value.step)
+        assertNull(vm.state.value.voiceLost)
+    }
+
+    @Test fun `the microphone is as it was chosen last`() = filming {
+        chosen = true
+        val vm = model(); runCurrent()
+        assertTrue(vm.state.value.mic)
+        assertEquals(0.3f, vm.state.value.level)
+        vm.mic(false)
+        assertFalse(chosen)
+        assertFalse(model().state.value.mic)
+        vm.mic(true)
+        assertTrue(chosen)
+        mic.allowed = false
+        val shut = model(); runCurrent()
+        assertFalse("wanted, but not allowed yet", shut.state.value.mic)
+        assertEquals(1f, shut.state.value.level)
+        assertTrue(chosen)
+        shut.mic(true)
+        assertFalse("refused", chosen)
     }
 
     @Test fun `quieter under the words only with headphones`() = filming {

@@ -175,6 +175,14 @@ class SendViewModelTest {
         assertNull("gone with the next choice", now.problem)
     }
 
+    @Test fun `a video of one's own keeps its sound`() = runTest(main) {
+        vm.open(rec); vm.piece(); vm.video()
+        own = own.copy(sound = true); vm.own(own.uri); runCurrent()
+        assertEquals(ClipSound.BOTH, now.sound)
+        own = own.copy(sound = false); vm.own(own.uri); runCurrent()
+        assertEquals("there is nothing to hear in it", ClipSound.SONG, now.sound)
+    }
+
     @Test fun `the frame by the video, or as the listener wants`() = runTest(main) {
         vm.open(rec); vm.piece(); vm.video(); vm.own(own.uri); runCurrent()
         assertEquals(ClipLook.TALL, now.scene.look)
