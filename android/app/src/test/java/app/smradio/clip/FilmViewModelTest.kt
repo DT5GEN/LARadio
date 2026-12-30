@@ -121,10 +121,12 @@ class FilmViewModelTest {
     private var timer = 3
     private val told = mutableListOf<String>()
     private var aloud = true
+    /** no place on the disk for what is played */
+    private var full = false
 
     private fun model(own: OwnMedia? = null) = FilmViewModel(
         FilmAsk(rec, ClipRange(60_000, 10_000), night = false, ClipWords("Song", null, null, "KJLH", "air"), recording = false, own = own, lines = listOf(0L to "long ago", 60_000L to "first words", 63_000L to "second words")),
-        FilmTools(works, files, ear, mic, gear, ClipWork(), { hears }, { true }, {}, wantsMic = { chosen }, keepMic = { chosen = it }, timer = { timer }, keepTimer = { timer = it }, aloud = { aloud }, keepAloud = { aloud = it }, click = { told += "click" + if (mic.on) " into the microphone" else "" }), main,
+        FilmTools(works, files, ear, mic, gear, ClipWork(), { hears }, { true }, {}, wantsMic = { chosen }, keepMic = { chosen = it }, timer = { timer }, keepTimer = { timer = it }, aloud = { aloud }, keepAloud = { aloud = it }, room = { n -> if (full) throw java.io.IOException("full") else ShortBuffer.allocate(n) }, click = { told += "click" + if (mic.on) " into the microphone" else "" }), main,
     ).apply { onFile = { sent += it }; onFeel = { told += "feel $it" }; models += this }
 
     /** whatever happens the models come to their end: they play around without one, and the test would never be over */
@@ -402,6 +404,16 @@ class FilmViewModelTest {
         val vm = model(); runCurrent(); vm.mic(true); vm.press(); pass(5_000)
         mic.onEdge()
         assertEquals(1, ear.soft)
+    }
+
+    @Test fun `no place for what is played, it is told that the song is in the voice`() = filming {
+        hears = Hears.SPEAKER; full = true
+        mic.hears = echo(9, FilmViewModel.LEAD_MS)
+        val vm = model(); filmed(vm)
+        assertNull(ear.keep)
+        assertEquals("there is nothing to clean it with", Dirty.BADLY, vm.state.value.dirty)
+        assertNull("and it must not lead the song", vm.state.value.quieter)
+        assertNotNull(vm.state.value.voice)
     }
 
     @Test fun `the voice is taken away without filming again`() = filming {
