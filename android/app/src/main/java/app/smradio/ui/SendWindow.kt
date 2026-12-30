@@ -129,8 +129,8 @@ private fun Choice(ui: SendUi, vm: SendViewModel) {
 @Composable
 private fun Piece(ui: SendUi, vm: SendViewModel, recording: Boolean) {
     Chips {
-        for (sec in ClipRange.LENGTHS) FilterChip(stringResource(R.string.send_seconds, sec), ui.range.lengthMs == sec * 1000L, Lit) { vm.length(sec * 1000L) }
-        FilterChip(stringResource(R.string.send_all), ui.whole, Lit, vm::whole)
+        for (sec in ClipRange.LENGTHS) FilterChip(stringResource(R.string.send_seconds, sec), !ui.free && ui.range.lengthMs == sec * 1000L, Lit) { vm.length(sec * 1000L) }
+        FilterChip(stringResource(R.string.send_all), !ui.free && ui.whole, Lit, vm::whole)
         ByVideo(ui, vm)
     }
     LoudBar(ui, vm::start, vm::edge)
@@ -149,7 +149,7 @@ private fun Piece(ui: SendUi, vm: SendViewModel, recording: Boolean) {
 
 /** As long as the listener's own video. */
 @Composable
-private fun ByVideo(ui: SendUi, vm: SendViewModel) { ui.byVideo?.let { FilterChip(stringResource(R.string.clip_by_video), ui.range == it, Lit, vm::byVideo) } }
+private fun ByVideo(ui: SendUi, vm: SendViewModel) { ui.byVideo?.let { FilterChip(stringResource(R.string.clip_by_video), !ui.free && ui.range == it, Lit, vm::byVideo) } }
 
 /** Why it is not longer. */
 @Composable

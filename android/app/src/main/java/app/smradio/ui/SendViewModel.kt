@@ -57,6 +57,8 @@ data class SendUi(
     val rec: Recording,
     val step: Step = Step.CHOICE,
     val range: ClipRange = ClipRange.first(rec.durationSec * 1000L),
+    /** an edge was moved: the length is nobody's button any more */
+    val free: Boolean = false,
     /** how loud the song is along its length; what is not known yet is 0 */
     val loud: FloatArray = FloatArray(COLUMNS),
     /** the lines of the text and when they are sung in this recording; empty: not known */
@@ -187,27 +189,28 @@ class SendViewModel(private val tools: SendTools, private val io: CoroutineDispa
         }
     }
 
-    fun length(ms: Long) = range { ClipRange.at(it.songMs, ms, it.range.startMs) }
-    fun whole() = range { ClipRange.whole(it.songMs) }
+    fun length(ms: Long) = range(free = false) { ClipRange.at(it.songMs, ms, it.range.startMs) }
+    fun whole() = range(free = false) { ClipRange.whole(it.songMs) }
     /** As long as the listener's video. */
-    fun byVideo() = range { it.byVideo ?: it.range }
+    fun byVideo() = range(free = false) { it.byVideo ?: it.range }
     fun start(ms: Long) = range { ClipRange.at(it.songMs, it.range.lengthMs, ms) }
 
     /** One edge of the piece goes to [ms], the other one stays. */
-    fun edge(first: Boolean, ms: Long) = range(end = !first) { if (first) it.range.from(ms, it.songMs) else it.range.until(ms, it.songMs) }
+    fun edge(first: Boolean, ms: Long) = range(free = true, end = !first) { if (first) it.range.from(ms, it.songMs) else it.range.until(ms, it.songMs) }
 
     /** A little earlier or later: a finger on the bar is seconds wide. */
     fun nudge(ms: Long) = range { ClipRange.at(it.songMs, it.range.lengthMs, it.range.startMs + ms) }
     /** To the line of the song before or after. */
     fun toLine(forward: Boolean) = range { ClipRange.toLine(it.range, it.songMs, it.lines, forward)?.let { ms -> ClipRange.at(it.songMs, it.range.lengthMs, ms) } ?: it.range }
 
-    /** The piece is another one: the old one is not heard any more, the new one is as soon as the finger rests; [end]: only how it ends. */
-    private fun range(end: Boolean = false, f: (SendUi) -> ClipRange) {
+    /** The piece is another one: the old one is not heard any more, the new one is as soon as the finger rests; [end]: only how it ends; [free]: see [SendUi.free], null: as before. */
+    private fun range(free: Boolean? = null, end: Boolean = false, f: (SendUi) -> ClipRange) {
         val s = _state.value ?: return
         val r = f(s)
-        if (r == s.range) return
+        val now = free ?: s.free
+        if (r == s.range && now == s.free) return
         silence()
-        set { it.copy(range = r, problem = null) }
+        set { it.copy(range = r, free = now, problem = null) }
         if (s.step == SendUi.Step.PIECE) play(REST_MS, end)
     }
 
