@@ -25,11 +25,16 @@ class Cleaned(
  */
 object CleanVoice {
     /** [delay]: the microphone's sample n is about the sample n - delay of what was played. [on] is told how far it is, 0..1; it says false: enough, and there is nothing. */
-    fun of(played: ShortBuffer, said: ShortBuffer, rate: Int, delay: Double, room: SoundRoom = SoundRoom.MEMORY, on: (Float) -> Boolean = { true }): Cleaned? {
+    /**
+     * [aloud]: the song certainly came out of the loudspeaker beside the microphone. If it was too short to find its place,
+     * the clocks have to do: the way through the room is learnt with a slip of a few hundredths of a second as well.
+     */
+    fun of(played: ShortBuffer, said: ShortBuffer, rate: Int, delay: Double, room: SoundRoom = SoundRoom.MEMORY, aloud: Boolean = false, on: (Float) -> Boolean = { true }): Cleaned? {
         var stopped = false
         fun go(part: Float): Boolean { if (!on(part)) stopped = true; return !stopped }
         var seen = 0
         val paced = SongPace.find(played, said, rate, delay) { go(min(0.15f, 0.15f * seen++ / 121)) }
+            ?: if (aloud && said.limit() < rate * SongPace.ENOUGH_S && sounds(played)) Paced(delay - rate * SLIP_MS / 1000, 0.0, 0, 0, false) else null
         if (stopped) return null
         if (paced == null) { go(1f); return Cleaned(said, null, 0.0) }
         val size = said.limit()
@@ -43,6 +48,8 @@ object CleanVoice {
         go(1f)
         return Cleaned(out, paced, less(said, out, song, rate), left(song, rate))
     }
+
+    private fun sounds(played: ShortBuffer) = (0 until played.limit()).any { abs(played.get(it).toInt()) > 60 }
 
     private fun left(song: ShortBuffer, rate: Int): FloatArray {
         val n = rate * Words.STEP_MS / 1000
@@ -62,6 +69,8 @@ object CleanVoice {
         return by.getOrElse(by.size * 3 / 4) { 0.0 }
     }
 
+    /** the clocks may be wrong to this side as well */
+    private const val SLIP_MS = 25
     /** twenty decibels under the song */
     private const val LEFT = 0.1
     /** the first sound may come a little before the loudest one */

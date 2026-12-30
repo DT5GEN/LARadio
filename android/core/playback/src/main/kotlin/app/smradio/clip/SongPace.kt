@@ -19,8 +19,9 @@ class Paced(val delay: Double, val pace: Double, /** windows in which the song w
 object SongPace {
     /** [guess]: the delay by the clocks of Android. Null: the song is not heard there. [on] false: enough. */
     fun find(played: ShortBuffer, said: ShortBuffer, rate: Int, guess: Double, on: () -> Boolean): Paced? {
-        val win = rate * 2
         val size = said.limit()
+        // of a very short one there are more pieces when they are smaller
+        val win = if (size < rate * ENOUGH_S) rate else rate * 2
         if (size < win || played.limit() < win) return null
         // a long one is looked at in so many places as are enough
         val step = max(if (size < win * 4) rate / 4 else rate, (size - win) / MOST)
@@ -93,6 +94,8 @@ object SongPace {
 
     private fun List<Double>.median(): Double = sorted().let { (it[(it.size - 1) / 2] + it[it.size / 2]) / 2 }
 
+    /** seconds, with the silence before the song: a song that is not found in that is not there */
+    const val ENOUGH_S = 3
     private const val MOST = 120
     private const val QUIET = 0.002
     private const val SILENT = 0.00005

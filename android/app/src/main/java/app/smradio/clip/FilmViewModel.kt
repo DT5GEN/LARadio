@@ -325,7 +325,7 @@ class FilmViewModel(private val ask: FilmAsk, private val tools: FilmTools, priv
         val delay = -(h.firstUs / 1e6 + h.leadMs / 1e3) * rate
         val c = withContext(io) {
             try {
-                CleanVoice.of(h.played, h.said.samples, rate, delay, tools.room) { part -> _state.update { it.copy(percent = (part * 100).toInt()) }; cleaning && alive.isActive }
+                CleanVoice.of(h.played, h.said.samples, rate, delay, tools.room, aloud = h.hears == Hears.SPEAKER) { part -> _state.update { it.copy(percent = (part * 100).toInt()) }; cleaning && alive.isActive }
             } catch (e: IOException) {
                 DebugLog.w(ClipMaker.TAG, "голос не очищен: ${e.message}")
                 null
@@ -345,7 +345,7 @@ class FilmViewModel(private val ask: FilmAsk, private val tools: FilmTools, priv
             DebugLog.i(ClipMaker.TAG, "голос очищен: песня слабее на %.1f дБ, ход %.2f млн⁻¹${if (p.sure) "" else " (коротко, не измерен)"}, сдвиг %.0f отсчётов (по часам Android %.0f), окон ${p.used} из ${p.of}, ${(System.nanoTime() - began) / 1_000_000} мс на ${size / rate} с".format(java.util.Locale.ROOT, c.lessDb, p.pace * 1e6, p.delay, delay))
             // the microphone itself has said where the song was: that is more exact than the clocks
             fun place(n: Int) = ((n - p.delay - p.pace * n + WAY) / rate * 1e6 - h.leadMs * 1e3).toLong()
-            lay(c.samples, place(0), place(size), c.left)
+            if (p.used > 0) lay(c.samples, place(0), place(size), c.left) else lay(c.samples, h.firstUs, h.lastUs, c.left)
         }
         _state.update { it.copy(dirty = dirty) }
     }
