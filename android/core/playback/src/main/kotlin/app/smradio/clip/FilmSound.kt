@@ -108,7 +108,8 @@ object VoiceTake {
     }
 
     private const val WANTED = 24_000f
-    private const val MOST = 10f
+    /** more would bring up what is left of the song between the words too (D-253) */
+    private const val MOST = 8f
     private const val LEAST = 0.002f
     private const val BEFORE_MS = 100L
     private const val AFTER_MS = 300L

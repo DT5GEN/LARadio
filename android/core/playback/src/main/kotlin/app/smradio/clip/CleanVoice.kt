@@ -11,7 +11,7 @@ import kotlin.math.sqrt
 
 /** [samples]: the microphone without the song. [found] false: no song was heard in it, it is as it was. */
 class Cleaned(
-    val samples: ShortBuffer, val paced: Paced?, /** so much weaker the song is where nobody speaks, in decibels */ val lessDb: Double,
+    val samples: ShortBuffer, val paced: Paced?, /** so much weaker the song is where nobody speaks, in decibels, before the rest of it is pressed down */ val lessDb: Double,
     /** what may still be of the song in it, every [Words.STEP_MS], 0..1 */ val left: FloatArray? = null,
 ) {
     val found: Boolean get() = paced != null
@@ -44,9 +44,9 @@ object CleanVoice {
         val follow = Followed(played, paced, EARLY)
         for (pass in 0..1) if (!filter.pass(follow, said, rest.takeIf { pass == 1 }, song) { go(0.15f + 0.35f * (pass + it)) }) return null
         val out = room.take(size)
-        if (!Hush.of(rest, song, out) { go(0.85f + 0.15f * it) }) return null
+        if (!Hush.of(rest, song, out, rate) { go(0.85f + 0.15f * it) }) return null
         go(1f)
-        return Cleaned(out, paced, less(said, out, song, rate), left(song, rate))
+        return Cleaned(out, paced, less(said, rest, song, rate), left(song, rate))
     }
 
     private fun sounds(played: ShortBuffer) = (0 until played.limit()).any { abs(played.get(it).toInt()) > 60 }
@@ -58,11 +58,11 @@ object CleanVoice {
     }
 
     /** By pieces of a fifth of a second in which the song is loud; the best quarter of them is where nobody speaks. */
-    private fun less(said: ShortBuffer, out: ShortBuffer, song: ShortBuffer, rate: Int): Double {
+    private fun less(said: ShortBuffer, rest: ShortBuffer, song: ShortBuffer, rate: Int): Double {
         val n = rate / 5
         val bite = ShortArray(n)
         fun power(of: ShortBuffer, at: Int): Double { of.some(at, bite, n); var s = 1.0; for (v in bite) s += v.toDouble() * v; return s / n }
-        val all = (0..said.limit() - n step n).map { Triple(power(song, it), power(said, it), power(out, it)) }
+        val all = (0..said.limit() - n step n).map { Triple(power(song, it), power(said, it), power(rest, it)) }
         if (all.isEmpty()) return 0.0
         val edge = all.map { it.first }.average() / 4
         val by = all.filter { it.first >= edge }.map { 10 * log10(it.second / it.third) }.sorted()
@@ -171,53 +171,73 @@ private class RoomFilter {
 
 internal fun short(v: Double): Short = Math.round(v).coerceIn(-32_768, 32_767).toShort()
 
-/** What is left of the song is pressed down where it stands out: rather a little of it stays than the voice suffers, the clean song lies over it anyway. */
+/**
+ * What is left of the song is pressed down wherever the voice does not stand out of it. A loudspeaker bends the sound, so
+ * something is always left, most of it high; and the words are brought up afterwards, with everything that is still
+ * between them. How much is left, every frequency says by itself: by how loud the song is, and how quiet the room.
+ */
 private object Hush {
-    fun of(rest: ShortBuffer, song: ShortBuffer, out: ShortBuffer, on: (Float) -> Boolean): Boolean {
+    private const val F = 1_025
+    /** so many frequencies to each side are looked at together: a hiss is wide, a tone is narrow */
+    private fun wide(k: Int, rate: Int): Int = (k * rate / N).let { if (it < 2_500) 1 else if (it < 5_000) 1 + (it - 2_500) * (WIDE - 1) / 2_500 else WIDE }
+
+    fun of(rest: ShortBuffer, song: ShortBuffer, out: ShortBuffer, rate: Int, on: (Float) -> Boolean): Boolean {
         val size = rest.limit()
         val waves = Waves(N)
-        val f = N / 2 + 1
         val soft = DoubleArray(N) { sqrt(0.5 - 0.5 * cos(2 * PI * it / N)) }
         val x = DoubleArray(N)
         val bite = ShortArray(N)
-        val er = DoubleArray(f); val ei = DoubleArray(f); val yr = DoubleArray(f); val yi = DoubleArray(f)
-        fun look(at: Int, of: ShortBuffer, re: DoubleArray, im: DoubleArray) {
+        val er = DoubleArray(F); val ei = DoubleArray(F); val yr = DoubleArray(F); val yi = DoubleArray(F)
+        val e = DoubleArray(F); val y = DoubleArray(F)
+        val wide = IntArray(F) { wide(it, rate) }
+        val sum = DoubleArray(F + 1)
+        /** how loud it is there, with its neighbours; all of it together is given back */
+        fun look(at: Int, of: ShortBuffer, re: DoubleArray, im: DoubleArray, into: DoubleArray): Double {
             of.some(at, bite, N)
             for (i in 0 until N) x[i] = bite[i] / 32768.0 * soft[i]
             waves.forward(x, re, im)
+            for (k in 0 until F) sum[k + 1] = sum[k] + re[k] * re[k] + im[k] * im[k]
+            for (k in 0 until F) { val a = max(k - wide[k], 0); val b = min(k + wide[k] + 1, F); into[k] = (sum[b] - sum[a]) / (b - a) }
+            return sum[F]
         }
         val starts = 1 - N / HOP..(size - 1) / HOP
-        // how much of the song stays where nobody speaks
         val step = max(1, starts.count() / LOOKS)
-        val some = ArrayList<FloatArray>()
+        val rests = ArrayList<FloatArray>()
+        val songs = ArrayList<FloatArray>()
         val loud = ArrayList<Double>()
         for ((i, s) in (starts step step).withIndex()) {
             if (i % 50 == 0 && !on(0.4f * i * step / starts.count())) return false
-            look(s * HOP, song, yr, yi)
-            look(s * HOP, rest, er, ei)
-            var sum = 0.0
-            some += FloatArray(f) { k -> val y = yr[k] * yr[k] + yi[k] * yi[k]; sum += y; ((er[k] * er[k] + ei[k] * ei[k]) / (y + 1e-9)).toFloat() }
-            loud += sum
+            loud += look(s * HOP, song, yr, yi, y)
+            look(s * HOP, rest, er, ei, e)
+            songs += FloatArray(F) { y[it].toFloat() }
+            rests += FloatArray(F) { e[it].toFloat() }
         }
         val edge = loud.average() * 0.05
-        val rows = some.indices.filter { loud[it] > edge }
+        val rows = loud.indices.filter { loud[it] > edge }
         if (rows.isEmpty()) return true.also { copy(rest, out) }
         val c = FloatArray(rows.size)
-        val stays = DoubleArray(f) { k -> for (i in rows.indices) c[i] = some[rows[i]][k]; c.sort(); c[(c.size * 0.3).toInt()].toDouble() }
-        some.clear()
+        // where somebody speaks more is there than of the song: that must not be taken for it
+        val stays = DoubleArray(F) { k -> for (i in rows.indices) c[i] = rests[rows[i]][k] / (songs[rows[i]][k] + 1e-9f); c.sort(); min(c[(c.size * 0.7).toInt()], 4 * c[(c.size * 0.3).toInt()]).toDouble() }
+        val all = FloatArray(rests.size)
+        val room = DoubleArray(F) { k -> for (i in rests.indices) all[i] = rests[i][k]; all.sort(); all[all.size / 20] * 2.0 }
+        rests.clear(); songs.clear()
 
         val add = DoubleArray(N)
-        val before = DoubleArray(f) { 1.0 }
+        /** what of the voice was heard there a moment ago */
+        val was = DoubleArray(F)
+        val held = DoubleArray(F)
         for ((i, s) in starts.withIndex()) {
             if (i % 50 == 0 && !on(0.4f + 0.6f * i / starts.count())) return false
-            look(s * HOP, song, yr, yi)
-            look(s * HOP, rest, er, ei)
-            for (k in 0 until f) {
-                val e = er[k] * er[k] + ei[k] * ei[k]
-                val y = yr[k] * yr[k] + yi[k] * yi[k]
-                val g = sqrt(max(1 - OVER * stays[k] * y / (e + 1e-12), FLOOR * FLOOR))
-                val now = if (i == 0) g else 0.5 * g + 0.5 * before[k]
-                before[k] = g
+            look(s * HOP, song, yr, yi, y)
+            look(s * HOP, rest, er, ei, e)
+            for (k in 0 until F) {
+                held[k] = max(y[k], held[k] * HOLD)
+                val dirt = OVER * (stays[k] * held[k] + room[k]) + 1e-14
+                // what stood out a moment ago does so still: without that it would bubble
+                val out1 = max(STEADY * was[k] / dirt + (1 - STEADY) * max(e[k] / dirt - 1, 0.0), 1e-4)
+                val g = out1 / (1 + out1)
+                was[k] = g * g * e[k]
+                val now = max(g, FLOOR)
                 er[k] *= now; ei[k] *= now
             }
             waves.inverse(er, ei, x)
@@ -242,6 +262,9 @@ private object Hush {
     private const val N = 2_048
     private const val HOP = N / 4
     private const val LOOKS = 1_000
-    private const val OVER = 1.5
-    private const val FLOOR = 0.1
+    private const val WIDE = 12
+    private const val OVER = 2.0
+    private const val FLOOR = 0.01
+    private const val HOLD = 0.7
+    private const val STEADY = 0.92
 }
