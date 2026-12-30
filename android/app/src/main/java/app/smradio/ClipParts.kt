@@ -8,6 +8,7 @@ import app.smradio.clip.ClipMaker
 import app.smradio.clip.ClipWork
 import app.smradio.clip.ClipWorks
 import app.smradio.clip.FilmAsk
+import app.smradio.clip.FilmViewModel
 import java.io.File
 
 /** Pieces of songs and videos to send (D-242, D-243). */
@@ -16,6 +17,8 @@ class ClipParts(context: Context) {
     /** a video that is filmed is expected to have a sound */
     fun wantsMic(): Boolean = prefs.getBoolean("mic", true)
     fun keepMic(on: Boolean) = prefs.edit { putBoolean("mic", on) }
+    fun timer(): Int = prefs.getInt("timer", 0).takeIf { it in FilmViewModel.TIMERS } ?: 0
+    fun keepTimer(seconds: Int) = prefs.edit { putInt("timer", seconds) }
 
     val files = ClipFiles(File(context.cacheDir, "share"))
     val works: ClipWorks = ClipMaker(context, files)

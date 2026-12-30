@@ -56,6 +56,8 @@ internal class FilmStage(private val context: Context) : FilmGear {
         var lastUs = -1L
         /** how late the pictures come after the moment they were taken, for the log */
         var lateMs = 0L
+        /** the place of the first picture in the song */
+        var firstUs = 0L
     }
     private var take: Take? = null
 
@@ -143,6 +145,7 @@ internal class FilmStage(private val context: Context) : FilmGear {
         try {
             g.current(t.target)
             painter?.draw(seen(c, window), t.width, t.height)
+            if (t.lastUs < 0) t.firstUs = us
             val at = if (t.lastUs < 0) 0 else us
             g.time(t.target, at * 1000)
             g.show(t.target)
@@ -192,7 +195,7 @@ internal class FilmStage(private val context: Context) : FilmGear {
         t.encoder.release()
         t.out.drop()
         if (!whole) t.file.delete()
-        DebugLog.i(ClipMaker.TAG, "снято: ${if (whole) "$ms мс, ${t.out.frames} кадров, кадр приходит через ${t.lateMs} мс" else "ничего"}")
+        DebugLog.i(ClipMaker.TAG, "снято: ${if (whole) "$ms мс, ${t.out.frames} кадров, первый на ${t.firstUs / 1000} мс песни, кадр приходит через ${t.lateMs} мс" else "ничего"}")
         t.onEnd(if (whole) OwnMedia(android.net.Uri.fromFile(t.file), photo = false, t.width, t.height, durationMs = ms) else null)
     }
 

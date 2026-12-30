@@ -36,8 +36,10 @@ enum class Hears { SPEAKER, WIRE, BLUETOOTH }
 
 data class FilmUi(
     val step: Step = Step.READY,
-    /** 3, 2, 1 */
+    /** seconds left of the timer; 0: it begins at once */
     val count: Int = 0,
+    /** seconds to walk away from the phone, see [FilmViewModel.TIMERS] */
+    val timer: Int = 0,
     val songMs: Long = 0,
     val lengthMs: Long = 0,
     val look: ClipLook = ClipLook.TALL,
@@ -73,12 +75,19 @@ class FilmTools(
     val hears: () -> Hears, val gallery: (File) -> Boolean, val stayAlive: () -> Unit, val palette: () -> UiPalette = { ThemePalette.current },
     /** the microphone as it was chosen last */
     val wantsMic: () -> Boolean = { true }, val keepMic: (Boolean) -> Unit = {},
+    /** the timer as it was chosen last */
+    val timer: () -> Int = { 0 }, val keepTimer: (Int) -> Unit = {},
+    /** the key of a tape recorder, by the way the song goes */
+    val click: () -> Unit = {},
 )
 
 /** Filming oneself in the frame along with a piece of a song, and the volume of the song in what is filmed (D-244, D-245). */
 class FilmViewModel(private val ask: FilmAsk, private val tools: FilmTools, private val io: CoroutineDispatcher = Dispatchers.IO) : ViewModel() {
     private val _state = MutableStateFlow(FilmUi(step = FilmUi.Step.WAIT, look = ask.look, lengthMs = ask.range.lengthMs, recording = ask.recording, given = ask.own != null))
     val state: StateFlow<FilmUi> = _state.asStateFlow()
+
+    /** the finger feels it: once for the beginning and every second of the timer, twice for the end */
+    var onFeel: (times: Int) -> Unit = {}
 
     /** a file for another app is ready */
     var onFile: (File) -> Unit = {}
@@ -98,7 +107,7 @@ class FilmViewModel(private val ask: FilmAsk, private val tools: FilmTools, priv
 
     init {
         style()
-        if (ask.own == null) voice(tools.wantsMic())
+        if (ask.own == null) { voice(tools.wantsMic()); _state.update { it.copy(timer = tools.timer()) } }
         viewModelScope.launch {
             val alive = coroutineContext
             song = withContext(io) { tools.works.piece(ask.rec, ask.range) { alive.isActive } }
@@ -135,6 +144,13 @@ class FilmViewModel(private val ask: FilmAsk, private val tools: FilmTools, priv
 
     private fun voice(on: Boolean) = _state.update { it.copy(mic = on && tools.mic.allowed, level = if (on && tools.mic.allowed) WITH_VOICE else 1f, hears = tools.hears()) }
 
+    /** Off, three seconds, ten. */
+    fun timer() {
+        val next = TIMERS[(TIMERS.indexOf(_state.value.timer) + 1) % TIMERS.size]
+        tools.keepTimer(next)
+        _state.update { it.copy(timer = next) }
+    }
+
     fun looked() = _state.update { it.copy(hears = tools.hears()) }
 
     /** The player on the sand is pressed. */
@@ -142,10 +158,16 @@ class FilmViewModel(private val ask: FilmAsk, private val tools: FilmTools, priv
         when (_state.value.step) {
             FilmUi.Step.READY -> film()
             FilmUi.Step.COUNT -> again()
-            FilmUi.Step.FILM -> tools.gear.cut()
+            FilmUi.Step.FILM -> { byHand = true; onFeel(2); tools.gear.cut() }
             else -> Unit
         }
     }
+    private var byHand = false
+    private var micJob: Job? = null
+    private var pressed = 0L
+
+    /** The microphone is let go as soon as it has opened, whatever it is doing now. */
+    private fun deaf() { micJob?.invokeOnCompletion { tools.mic.stop() } }
 
     private fun film() {
         val s = song ?: return
@@ -154,15 +176,22 @@ class FilmViewModel(private val ask: FilmAsk, private val tools: FilmTools, priv
         raw = file
         val mic = _state.value.mic
         val hears = tools.hears()
+        val timer = _state.value.timer
+        byHand = false
+        tools.click()
         writer = VolumeLine.Writer(_state.value.level)
-        _state.update { it.copy(step = FilmUi.Step.COUNT, count = 3, problem = null, songMs = 0, hears = hears) }
+        _state.update { it.copy(step = FilmUi.Step.COUNT, count = timer, problem = null, songMs = 0, hears = hears) }
         job = viewModelScope.launch {
-            delay(1_000)
-            _state.update { it.copy(count = 2) }
-            delay(1_000)
-            _state.update { it.copy(count = 1) }
-            // the last second of the count is the silence before the song: everything finds its pace in it
-            if (mic) withContext(io) { tools.mic.start() }
+            for (left in timer downTo 2) {
+                _state.update { it.copy(count = left) }
+                onFeel(1)
+                delay(1_000)
+            }
+            if (timer > 0) _state.update { it.copy(count = 1) }
+            onFeel(1)
+            pressed = System.nanoTime()
+            // the last second is the silence before the song: everything finds its pace in it, and the shake and the click of the key are over
+            if (mic) { val old = micJob; micJob = launch(io) { old?.join(); tools.mic.start() } }
             tools.gear.pulse(FilmPulse(motion, { tools.ear.heardMs }) { _state.value.level })
             tools.gear.film(file, ask.range.lengthMs, tools.ear::songUs) { got -> viewModelScope.launch { filmed(file, got, mic, hears) } }
             tools.ear.play(s, null, LEAD_MS, { _state.value.level }) { tools.gear.cut() }
@@ -179,7 +208,10 @@ class FilmViewModel(private val ask: FilmAsk, private val tools: FilmTools, priv
         if (file != raw) { file.delete(); return }
         job?.cancel()
         // the place of the first word is asked while the song still has its clock
-        val said = if (mic) withContext(io) { tools.mic.stop() } else null
+        val said = if (mic) withContext(io) { micJob?.join(); tools.mic.stop() } else null
+        tools.ear.songUs(System.nanoTime())?.let { DebugLog.i(ClipMaker.TAG, "от касания до начала песни: ${(System.nanoTime() - pressed) / 1_000_000 - it / 1000} мс") }
+        // nothing hears it any more
+        if (!away) { if (!byHand) onFeel(2); tools.click() }
         val firstUs = said?.let { tools.ear.songUs(it.firstNanos) }
         tools.ear.stop()
         tools.gear.pulse(null)
@@ -190,7 +222,9 @@ class FilmViewModel(private val ask: FilmAsk, private val tools: FilmTools, priv
             return _state.update { it.copy(step = FilmUi.Step.READY, problem = if (got == null && _state.value.step == FilmUi.Step.FILM) ClipProblem.CODEC else null) }
         }
         own = got
-        range = ask.range.copy(lengthMs = got.durationMs.coerceAtMost(ask.range.lengthMs))
+        // the finger on its way to the phone shakes it
+        val end = got.durationMs - if (byHand && got.durationMs > SHORTEST_MS + SHAKE_MS) SHAKE_MS else 0
+        range = ask.range.copy(lengthMs = end.coerceAtMost(ask.range.lengthMs))
         val lost = when {
             !mic -> null
             said == null || VoiceTake.silent(said.samples) -> VoiceLost.SHUT
@@ -227,6 +261,7 @@ class FilmViewModel(private val ask: FilmAsk, private val tools: FilmTools, priv
             tools.gear.pulse(FilmPulse(motion, { tools.ear.heardMs }, line::at))
             while (alive.isActive) {
                 play { end -> tools.ear.play(mix, end) }
+                if (tools.ear.taken) break
                 delay(PAUSE_MS)
             }
         }
@@ -304,26 +339,26 @@ class FilmViewModel(private val ask: FilmAsk, private val tools: FilmTools, priv
         val old = raw
         raw = null
         tools.gear.cut()
-        viewModelScope.launch(io) { tools.mic.stop() }
+        deaf()
         tools.ear.stop()
         tools.gear.pulse(null)
         tools.gear.show(null)
         old?.delete()
         changed()
         own = null; voice = null; before = null; writer = null; range = ask.range
-        _state.update { FilmUi(FilmUi.Step.READY, look = held, front = it.front, mic = it.mic, level = if (it.mic) WITH_VOICE else 1f, lengthMs = ask.range.lengthMs, recording = it.recording, hears = tools.hears()) }
+        _state.update { FilmUi(FilmUi.Step.READY, look = held, front = it.front, mic = it.mic, timer = it.timer, level = if (it.mic) WITH_VOICE else 1f, lengthMs = ask.range.lengthMs, recording = it.recording, hears = tools.hears()) }
         style()
     }
 
     /** The screen is left, a call has come: what is filmed stays. */
     fun leave() {
+        away = true
         when (_state.value.step) {
             FilmUi.Step.COUNT -> again()
-            FilmUi.Step.FILM -> tools.gear.cut()
+            FilmUi.Step.FILM -> { byHand = false; tools.gear.cut() }
             FilmUi.Step.REVIEW -> { job?.cancel(); tools.ear.stop(); if (_state.value.drawing) drawn().also { job?.cancel(); tools.ear.stop() } }
             else -> Unit
         }
-        away = true
     }
     private var away = false
 
@@ -391,7 +426,7 @@ class FilmViewModel(private val ask: FilmAsk, private val tools: FilmTools, priv
         val old = raw
         raw = null
         tools.ear.stop()
-        tools.mic.stop()
+        deaf()
         tools.gear.release()
         old?.delete()
         changed()
@@ -400,7 +435,10 @@ class FilmViewModel(private val ask: FilmAsk, private val tools: FilmTools, priv
 
     companion object {
         const val WITH_VOICE = 0.3f
-        const val LEAD_MS = 1_000
+        /** with the way of the sound out of the phone it is a second */
+        const val LEAD_MS = 850
+        val TIMERS = listOf(0, 3, 10)
+        private const val SHAKE_MS = 200L
         private const val SHORTEST_MS = 1_000L
         private const val TICK_MS = 40L
         private const val PAUSE_MS = 500L
@@ -414,7 +452,7 @@ class FilmViewModel(private val ask: FilmAsk, private val tools: FilmTools, priv
                         c.clip.works, c.clip.files, PcmPlayer(app) { !ask.recording }, MicTake(app), stage(), c.clip.work,
                         hears = { hears(app.getSystemService(AudioManager::class.java).getDevices(AudioManager.GET_DEVICES_OUTPUTS).map { it.type }) },
                         gallery = { ClipGallery.save(app, it) }, stayAlive = { ClipService.start(app) },
-                        wantsMic = c.clip::wantsMic, keepMic = c.clip::keepMic,
+                        wantsMic = c.clip::wantsMic, keepMic = c.clip::keepMic, timer = c.clip::timer, keepTimer = c.clip::keepTimer, click = RecClick(app)::play,
                     ),
                 )
             }
