@@ -3,6 +3,7 @@ package app.smradio.clip
 import android.content.Context
 import android.graphics.Bitmap
 import android.media.AudioRecord
+import android.media.MediaRecorder
 import android.media.AudioTimestamp
 import android.media.MediaExtractor
 import android.media.MediaFormat
@@ -57,6 +58,9 @@ class CountingFile {
 /** A microphone whose clock is known. */
 @Implements(AudioRecord::class)
 class TimedRecord {
+    @Implementation fun __constructor__(from: Int, rate: Int, channels: Int, encoding: Int, size: Int) { source = from }
+    @Implementation fun getState() = AudioRecord.STATE_INITIALIZED
+    @Implementation fun getAudioSessionId() = 5
     @Implementation fun startRecording() = Unit
     @Implementation fun read(into: ShortArray, offset: Int, size: Int): Int { for (i in 0 until size) into[offset + i] = 700; return size }
     @Implementation fun stop() = Unit
@@ -64,6 +68,7 @@ class TimedRecord {
     @Implementation fun getTimestamp(into: AudioTimestamp, base: Int): Int { into.framePosition = 1_000; into.nanoTime = AT; return AudioRecord.SUCCESS }
     companion object {
         const val AT = 7_000_000_000L
+        var source = -1
         @JvmStatic @Implementation fun getMinBufferSize(rate: Int, channels: Int, encoding: Int) = 2_000
     }
 }
@@ -174,6 +179,11 @@ class ClipSoundTest {
         assertEquals(TimedRecord.AT - 1_000 * 1_000_000_000L / PcmReader.RATE, said.firstNanos, 1_000)
         assertEquals(500_000_000L, said.lastNanos - said.firstNanos, 1_000)
         assertNull("given once", mic.stop())
+        assertEquals("with headphones as every camera does", MediaRecorder.AudioSource.CAMCORDER, TimedRecord.source)
+        mic.start(100, raw = true)
+        Thread.sleep(100)
+        assertNotNull(mic.stop())
+        assertEquals("the song is to be taken out: nobody may change the sound before", MediaRecorder.AudioSource.VOICE_RECOGNITION, TimedRecord.source)
     }
     private fun assertEquals(a: Long, b: Long, within: Long) = assertTrue("$a and $b", kotlin.math.abs(a - b) <= within)
 

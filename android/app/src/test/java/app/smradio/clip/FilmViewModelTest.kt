@@ -45,7 +45,7 @@ class FilmViewModelTest {
         var plays = 0
         var end: () -> Unit = {}
         var level: (Long) -> Float = { 1f }
-        override fun play(song: Pcm, voice: Pcm?, leadMs: Int, level: (Long) -> Float, onEnd: () -> Unit) {
+        override fun play(song: Pcm, voice: Pcm?, leadMs: Int, level: (Long) -> Float, keep: java.nio.ShortBuffer?, onEnd: () -> Unit) {
             begun = main.scheduler.currentTime; length = song.ms; lead = leadMs; playing = true; end = onEnd; this.level = level; plays++
         }
         override fun stop() { playing = false }
@@ -66,7 +66,7 @@ class FilmViewModelTest {
         var hears: ShortArray? = ShortArray(rate * 3) { 5_000 }
         var since = 0L
         var most = 0L
-        override fun start(mostMs: Long) { on = true; most = mostMs; since = main.scheduler.currentTime * 1_000_000 }
+        override fun start(mostMs: Long, raw: Boolean) { on = true; most = mostMs; since = main.scheduler.currentTime * 1_000_000 }
         override fun stop(): Said? = if (!on) null else { on = false; hears?.let { Said(ShortBuffer.wrap(it), since, since + it.size * 1_000_000_000L / rate) } }
     }
 

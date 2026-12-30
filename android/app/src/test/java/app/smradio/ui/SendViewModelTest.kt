@@ -74,7 +74,7 @@ class SendViewModelTest {
         var end: (() -> Unit)? = null
         var plays = 0
         override var taken = false
-        override fun play(song: Pcm, voice: Pcm?, leadMs: Int, level: (Long) -> Float, onEnd: () -> Unit) { end = onEnd; plays++ }
+        override fun play(song: Pcm, voice: Pcm?, leadMs: Int, level: (Long) -> Float, keep: java.nio.ShortBuffer?, onEnd: () -> Unit) { end = onEnd; plays++ }
         override fun songUs(nanos: Long): Long? = null
         override fun stop() { end = null }
         override val heardMs = 5L

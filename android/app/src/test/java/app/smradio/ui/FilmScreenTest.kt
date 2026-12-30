@@ -68,14 +68,14 @@ class FilmScreenTest {
     @get:Rule val compose = createComposeRule()
 
     private object Ear : ClipEar {
-        override fun play(song: Pcm, voice: Pcm?, leadMs: Int, level: (Long) -> Float, onEnd: () -> Unit) = Unit
+        override fun play(song: Pcm, voice: Pcm?, leadMs: Int, level: (Long) -> Float, keep: java.nio.ShortBuffer?, onEnd: () -> Unit) = Unit
         override val heardMs = 0L
         override fun songUs(nanos: Long): Long? = null
         override fun stop() = Unit
     }
     private object Nothing : ClipMic, FilmGear, ClipWorks {
         override val allowed = true
-        override fun start(mostMs: Long) = Unit
+        override fun start(mostMs: Long, raw: Boolean) = Unit
         override fun stop(): Said? = null
         override fun style(style: ClipStyle, words: ClipWords) = Unit
         override fun pulse(pulse: FilmPulse?) = Unit

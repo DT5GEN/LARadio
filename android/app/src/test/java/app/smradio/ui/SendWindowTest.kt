@@ -66,7 +66,7 @@ class SendWindowTest {
         override fun video(order: ClipOrder, alive: () -> Boolean, onPart: (Float) -> Unit): File { problem?.let { throw ClipException(it) }; return files.done("song.mp4").apply { writeText("x") } }
     }
     private object Ear : ClipEar {
-        override fun play(song: Pcm, voice: Pcm?, leadMs: Int, level: (Long) -> Float, onEnd: () -> Unit) = Unit
+        override fun play(song: Pcm, voice: Pcm?, leadMs: Int, level: (Long) -> Float, keep: java.nio.ShortBuffer?, onEnd: () -> Unit) = Unit
         override val heardMs = 5L
         override fun songUs(nanos: Long): Long? = null
         override fun stop() = Unit
