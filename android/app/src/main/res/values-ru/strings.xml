@@ -444,6 +444,26 @@
     <string name="clip_no_video">Это видео не читается. Выбери другое.</string>
     <string name="clip_failed">Не получилось. Попробуй ещё раз.</string>
     <string name="clip_channel">Видео для отправки</string>
+    <string name="film_now">СНЯТЬ СЕЙЧАС</string>
+    <string name="film_camera">КАМЕРА ⟳</string>
+    <string name="film_mic_on">МИК ВКЛ</string>
+    <string name="film_mic_off">МИК ВЫКЛ</string>
+    <string name="film_press">НАЖМИ НА МАГНИТОЛУ</string>
+    <string name="film_start">Начать съёмку</string>
+    <string name="film_stop">Закончить съёмку</string>
+    <string name="film_headphones">Надень наушники, иначе песня запишется дважды</string>
+    <string name="film_bluetooth">Bluetooth-наушники могут запаздывать: песня может чуть разойтись с губами</string>
+    <string name="film_no_camera">Нет доступа к камере. Его можно дать в настройках телефона, остальное работает и без него.</string>
+    <string name="film_no_mic">Нет доступа к микрофону: в видео будет только песня</string>
+    <string name="film_ready">ГОТОВО</string>
+    <string name="film_again">ПЕРЕСНЯТЬ</string>
+    <string name="film_gallery">В ГАЛЕРЕЮ</string>
+    <string name="film_send">ОТПРАВИТЬ</string>
+    <string name="film_volume">ГРОМКОСТЬ</string>
+    <string name="film_volume_song">ГРОМКОСТЬ ПЕСНИ</string>
+    <string name="film_volume_hint">Видео играет с начала: двигай ползунок слева</string>
+    <string name="film_volume_back">ВЕРНУТЬ</string>
+    <string name="film_quieter">ТИШЕ, КОГДА ГОВОРЮ</string>
     <string name="recs_selected" formatted="true">Выбрано: %1$s</string>
     <string name="recs_select_all">ВСЕ</string>
     <string name="recs_share">⇪ ОТПРАВИТЬ</string>

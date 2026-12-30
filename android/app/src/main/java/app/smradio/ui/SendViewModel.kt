@@ -26,6 +26,7 @@ import app.smradio.clip.ClipStyle
 import app.smradio.clip.ClipWords
 import app.smradio.clip.ClipWork
 import app.smradio.clip.ClipWorks
+import app.smradio.clip.FilmAsk
 import app.smradio.clip.OwnMedia
 import app.smradio.clip.PcmPlayer
 import app.smradio.clip.Shift
@@ -257,6 +258,14 @@ class SendViewModel(private val tools: SendTools, private val io: CoroutineDispa
     }
     private var again = false
 
+    /** What the camera needs, or the volume of the song in the chosen video; the radio is silent until the window closes. */
+    fun film(recording: Boolean): FilmAsk? {
+        val s = _state.value ?: return null
+        silence()
+        hush()
+        return FilmAsk(s.rec, s.range, s.night, tools.words(s.rec), recording, s.own, s.shift, if (s.own == null) ClipLook.TALL else s.scene.look)
+    }
+
     fun make(video: Boolean) {
         val s = _state.value ?: return
         if (workJob?.isActive == true) return
@@ -320,7 +329,7 @@ class SendViewModel(private val tools: SendTools, private val io: CoroutineDispa
                 val stills = ClipStills(app)
                 SendViewModel(
                     SendTools(
-                        c.clip.works, c.clip.files, PcmPlayer(), c.clip.work,
+                        c.clip.works, c.clip.files, PcmPlayer(app) { !c.recording.recorder.state.value.recording }, c.clip.work,
                         words = { r -> wordsOf(r, c.network.catalog.full.stations.find { it.id == r.stationId }?.frequency, app.getString(R.string.clip_from_air)) },
                         lineAt = { r, range -> lineOf(r, range, c.songs.savedLyrics.items.value, offsets.all()[r.id]) },
                         still = stills::of,

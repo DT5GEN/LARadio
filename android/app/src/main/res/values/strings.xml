@@ -444,6 +444,26 @@
     <string name="clip_no_video">This video cannot be read. Choose another one.</string>
     <string name="clip_failed">It did not work out. Try again.</string>
     <string name="clip_channel">Videos to send</string>
+    <string name="film_now">FILM NOW</string>
+    <string name="film_camera">CAMERA ⟳</string>
+    <string name="film_mic_on">MIC ON</string>
+    <string name="film_mic_off">MIC OFF</string>
+    <string name="film_press">TAP THE BOOMBOX</string>
+    <string name="film_start">Start filming</string>
+    <string name="film_stop">Stop filming</string>
+    <string name="film_headphones">Put on headphones, or the song will be recorded twice</string>
+    <string name="film_bluetooth">Bluetooth headphones may be a little late: the song may not match the lips exactly</string>
+    <string name="film_no_camera">There is no access to the camera. It can be allowed in the settings of the phone; everything else works without it.</string>
+    <string name="film_no_mic">There is no access to the microphone: only the song will be in the video</string>
+    <string name="film_ready">DONE</string>
+    <string name="film_again">FILM AGAIN</string>
+    <string name="film_gallery">TO THE GALLERY</string>
+    <string name="film_send">SEND</string>
+    <string name="film_volume">VOLUME</string>
+    <string name="film_volume_song">VOLUME OF THE SONG</string>
+    <string name="film_volume_hint">The video plays from the beginning: move the slider on the left</string>
+    <string name="film_volume_back">UNDO</string>
+    <string name="film_quieter">QUIETER WHEN I SPEAK</string>
     <string name="recs_selected" formatted="true">Selected: %1$s</string>
     <string name="recs_select_all">ALL</string>
     <string name="recs_share">⇪ SEND</string>

@@ -23,6 +23,7 @@ enum class ClipSound(/** how loud the song is before the listener has said */ va
 data class ClipOrder(
     val rec: Recording, val range: ClipRange, val style: ClipStyle, val words: ClipWords,
     val own: OwnMedia? = null, val shift: Shift = Shift(), val sound: ClipSound = ClipSound.SONG, /** with [ClipSound.NO_SONG]: the video's own sound stays */ val ownSound: Boolean = true,
+    /** the voice said while the video was filmed, as long as the piece */ val voice: Pcm? = null,
     /** how loud the song is at every moment */ val line: VolumeLine = VolumeLine.flat(sound.level),
 )
 
@@ -37,6 +38,8 @@ interface ClipWorks {
     /** the piece as it will be heard, soft at its edges */
     fun piece(rec: Recording, range: ClipRange, alive: () -> Boolean): Pcm?
     fun sound(rec: Recording, range: ClipRange, alive: () -> Boolean): File?
+    /** the sound of the listener's own video for [ms], around if it is shorter */
+    fun voice(own: OwnMedia, ms: Long, alive: () -> Boolean): Pcm?
     fun video(order: ClipOrder, alive: () -> Boolean, onPart: (Float) -> Unit): File?
 }
 
@@ -84,16 +87,16 @@ internal class ClipMaker(private val context: Context, private val files: ClipFi
 
     private fun heard(order: ClipOrder, alive: () -> Boolean): Heard? {
         val count = (order.range.lengthMs * PcmReader.RATE / 1000).toInt()
-        val own = order.own?.takeIf { it.sound && (order.sound == ClipSound.BOTH || order.sound == ClipSound.NO_SONG && order.ownSound) }?.let { voice(it, order.range.lengthMs, count, alive) }?.faded()
+        val own = order.voice?.fitted(count, around = false)?.faded() ?: order.own?.takeIf { it.sound && (order.sound == ClipSound.BOTH || order.sound == ClipSound.NO_SONG && order.ownSound) }?.let { voice(it, order.range.lengthMs, alive) }?.faded()
         if (order.own != null && order.sound == ClipSound.NO_SONG) return Heard(null, own)
         val song = piece(order.rec, order.range, alive)?.fitted(count, around = false) ?: return if (alive()) throw ClipException(ClipProblem.SONG) else null
         return Heard(song, own)
     }
 
-    private fun voice(own: OwnMedia, ms: Long, count: Int, alive: () -> Boolean): Pcm? = try {
+    override fun voice(own: OwnMedia, ms: Long, alive: () -> Boolean): Pcm? = try {
         // a shorter video goes around, and its sound with it: so long is one round
         val round = own.durationMs.coerceIn(1, ms)
-        PcmReader(context, own.uri).read(ClipRange(0, round), alive)?.fitted((round * PcmReader.RATE / 1000).toInt(), around = false)?.fitted(count, around = true)
+        PcmReader(context, own.uri).read(ClipRange(0, round), alive)?.fitted((round * PcmReader.RATE / 1000).toInt(), around = false)?.fitted((ms * PcmReader.RATE / 1000).toInt(), around = true)
     } catch (e: Exception) {
         DebugLog.w(TAG, "звук своего видео не прочитан: ${e.message}")
         null

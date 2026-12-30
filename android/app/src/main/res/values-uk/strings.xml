@@ -444,6 +444,26 @@
     <string name="clip_no_video">Це відео не читається. Вибери інше.</string>
     <string name="clip_failed">Не вийшло. Спробуй ще раз.</string>
     <string name="clip_channel">Відео для надсилання</string>
+    <string name="film_now">ЗНЯТИ ЗАРАЗ</string>
+    <string name="film_camera">КАМЕРА ⟳</string>
+    <string name="film_mic_on">МІК УВІМК</string>
+    <string name="film_mic_off">МІК ВИМК</string>
+    <string name="film_press">НАТИСНИ НА МАГНІТОЛУ</string>
+    <string name="film_start">Почати знімання</string>
+    <string name="film_stop">Закінчити знімання</string>
+    <string name="film_headphones">Одягни навушники, інакше пісня запишеться двічі</string>
+    <string name="film_bluetooth">Bluetooth-навушники можуть запізнюватися: пісня може трохи розійтися з губами</string>
+    <string name="film_no_camera">Немає доступу до камери. Його можна дати в налаштуваннях телефона, решта працює і без нього.</string>
+    <string name="film_no_mic">Немає доступу до мікрофона: у відео буде лише пісня</string>
+    <string name="film_ready">ГОТОВО</string>
+    <string name="film_again">ПЕРЕЗНЯТИ</string>
+    <string name="film_gallery">У ГАЛЕРЕЮ</string>
+    <string name="film_send">НАДІСЛАТИ</string>
+    <string name="film_volume">ГУЧНІСТЬ</string>
+    <string name="film_volume_song">ГУЧНІСТЬ ПІСНІ</string>
+    <string name="film_volume_hint">Відео грає з початку: рухай повзунок ліворуч</string>
+    <string name="film_volume_back">ПОВЕРНУТИ</string>
+    <string name="film_quieter">ТИХІШЕ, КОЛИ ГОВОРЮ</string>
     <string name="recs_selected" formatted="true">Вибрано: %1$s</string>
     <string name="recs_select_all">УСІ</string>
     <string name="recs_share">⇪ НАДІСЛАТИ</string>

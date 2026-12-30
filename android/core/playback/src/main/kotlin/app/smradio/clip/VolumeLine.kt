@@ -27,12 +27,19 @@ class VolumeLine(points: List<Point>) {
         return before.level + (after.level - before.level) * (ms - before.ms) / (after.ms - before.ms)
     }
 
+    /** This line with another one in it, [fromMs]..[untilMs]. */
+    fun redone(part: VolumeLine, fromMs: Long, untilMs: Long): VolumeLine = VolumeLine(
+        points.filter { it.ms < fromMs - 1 } + Point(fromMs - 1, at(fromMs - 1)) +
+            Point(fromMs, part.at(fromMs)) + part.points.filter { it.ms in fromMs + 1 until untilMs } + Point(untilMs, part.at(untilMs)) +
+            Point(untilMs + 1, at(untilMs + 1)) + points.filter { it.ms > untilMs + 1 },
+    )
+
     override fun equals(other: Any?) = other is VolumeLine && other.points == points
     override fun hashCode() = points.hashCode()
 
     /** Writes down what the slider does. */
-    class Writer(first: Float) {
-        private val points = ArrayList<Point>().apply { add(Point(0, first)) }
+    class Writer(first: Float, fromMs: Long = 0) {
+        private val points = ArrayList<Point>().apply { add(Point(fromMs, first)) }
 
         @Synchronized
         fun at(ms: Long, level: Float) {

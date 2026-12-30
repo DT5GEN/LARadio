@@ -1,0 +1,289 @@
+package app.smradio.ui
+
+import android.graphics.SurfaceTexture
+import android.view.Surface
+import android.view.TextureView
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.verticalDrag
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import app.smradio.R
+import app.smradio.clip.ClipGallery
+import app.smradio.clip.ClipScene
+import app.smradio.clip.FilmUi
+import app.smradio.clip.FilmViewModel
+import app.smradio.clip.Hears
+import kotlin.math.roundToInt
+
+/** The frame over the whole screen: filming, and what came of it (D-244, D-245). [onScreen]: the place where the frame is drawn; null: it is going away. */
+@Composable
+internal fun FilmScreen(ui: FilmUi, vm: FilmViewModel, noCamera: Boolean, onScreen: (Surface?, Int, Int, () -> Unit) -> Unit, onMic: () -> Unit, onClose: () -> Unit) {
+    BackHandler { if (ui.step == FilmUi.Step.COUNT || ui.step == FilmUi.Step.FILM) vm.press() else onClose() }
+    val scene = remember(ui.look) { ClipScene(ui.look) }
+    BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
+        val aside = maxWidth > maxHeight
+        // the frame is 9 to 16 whatever the screen is
+        val wide = minOf(maxWidth, maxHeight * 9 / 16)
+        val unit = wide / ClipScene.WIDTH
+        val left = (maxWidth - wide) / 2
+        val top = (maxHeight - unit * ClipScene.HEIGHT) / 2
+        Box(Modifier.size(wide, unit * ClipScene.HEIGHT)) {
+            Picture(onScreen)
+            Over(ui, vm, scene, unit, noCamera, controls = !aside, onMic)
+        }
+        val slider = ui.step <= FilmUi.Step.FILM && ui.step != FilmUi.Step.WAIT && !noCamera && !ui.given || ui.drawing
+        if (slider) {
+            // on the side there is room beside the frame, upright it stands on the sand left of the window
+            val at = if (aside) Modifier.align(Alignment.Center).offset(x = -wide / 2 - 56.dp).height(maxHeight * 0.8f)
+            else Modifier.align(Alignment.TopStart).offset(x = left, y = top + unit * 50f).height(unit * 92f)
+            Slider(ui.level, vm::level, at)
+        }
+        val words = if (aside) Modifier.align(Alignment.CenterEnd).width((left - 8.dp).coerceAtLeast(120.dp)).padding(end = 12.dp) else Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+        when {
+            noCamera -> Panel(words) { Said(stringResource(R.string.film_no_camera), warn = true); WindowButton(stringResource(R.string.close), false, onClose) }
+            ui.step == FilmUi.Step.REVIEW || ui.step == FilmUi.Step.WORK -> Panel(words) { Ready(ui, vm) }
+            ui.step == FilmUi.Step.READY -> Column(words.padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (aside) Choices(ui, vm, onMic)
+                for (said in warnings(ui)) Box(Modifier.background(Bg.copy(alpha = 0.8f), RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 4.dp)) { Said(said, warn = true) }
+                if (ui.problem != null) Said(stringResource(wordsOf(ui.problem)), warn = true)
+            }
+        }
+        if (ui.step != FilmUi.Step.COUNT && ui.step != FilmUi.Step.FILM) {
+            val name = stringResource(R.string.close)
+            Text("✕", color = Sand, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.TopEnd).semantics { contentDescription = name }.clickable(onClick = onClose).padding(18.dp))
+        }
+    }
+}
+
+@Composable
+private fun warnings(ui: FilmUi): List<String> = buildList {
+    if (ui.mic && ui.hears == Hears.SPEAKER) add(stringResource(R.string.film_headphones))
+    if (ui.hears == Hears.BLUETOOTH) add(stringResource(R.string.film_bluetooth))
+    if (ui.recording) add(stringResource(R.string.send_rec_goes))
+}
+
+@Composable
+private fun Picture(onScreen: (Surface?, Int, Int, () -> Unit) -> Unit) = AndroidView(
+    { context ->
+        TextureView(context).apply {
+            surfaceTextureListener = object : TextureView.SurfaceTextureListener {
+                private var surface: Surface? = null
+                override fun onSurfaceTextureAvailable(t: SurfaceTexture, w: Int, h: Int) { surface = Surface(t).also { onScreen(it, w, h) {} } }
+                override fun onSurfaceTextureSizeChanged(t: SurfaceTexture, w: Int, h: Int) = onScreen(surface, w, h) {}
+                override fun onSurfaceTextureUpdated(t: SurfaceTexture) = Unit
+                override fun onSurfaceTextureDestroyed(t: SurfaceTexture): Boolean {
+                    // it is let go only when nothing is drawn into it any more
+                    val old = surface
+                    surface = null
+                    onScreen(null, 0, 0) { old?.release(); t.release() }
+                    return false
+                }
+            }
+        }
+    },
+    Modifier.fillMaxSize(),
+)
+
+/** What lies over the frame: none of it is in the video. */
+@Composable
+private fun Over(ui: FilmUi, vm: FilmViewModel, scene: ClipScene, unit: Dp, noCamera: Boolean, controls: Boolean, onMic: () -> Unit) {
+    val window = scene.window ?: return
+    val filming = ui.step == FilmUi.Step.FILM
+    val label = stringResource(if (filming) R.string.film_stop else R.string.film_start)
+    if (ui.step <= FilmUi.Step.FILM && !noCamera && !ui.given) Box(
+        Modifier.offset(unit * (scene.boxX + 20 * scene.boxScale), unit * (scene.boxY + 26 * scene.boxScale)).size(unit * (68 * scene.boxScale), unit * (56 * scene.boxScale))
+            .clickable(remember { MutableInteractionSource() }, null, onClickLabel = label, onClick = vm::press).semantics { contentDescription = label },
+    )
+    Box(Modifier.offset(unit * window.left, unit * window.top).size(unit * window.width, unit * window.height)) {
+        when (ui.step) {
+            FilmUi.Step.READY -> {
+                if (controls) Row(Modifier.fillMaxWidth().padding(6.dp), horizontalArrangement = Arrangement.SpaceBetween) { Choices(ui, vm, onMic) }
+                if (!noCamera && ui.problem == null) Text(stringResource(R.string.film_press), color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 13.sp, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp).background(Bg.copy(alpha = 0.6f), RoundedCornerShape(6.dp)).padding(horizontal = 8.dp, vertical = 3.dp))
+            }
+            FilmUi.Step.COUNT -> Text("${ui.count}", color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 96.sp, modifier = Modifier.align(Alignment.Center))
+            FilmUi.Step.FILM -> Mark("● " + time(ui.songMs))
+            FilmUi.Step.REVIEW -> Mark(if (ui.drawing) time(ui.songMs) else stringResource(R.string.film_ready))
+            else -> Unit
+        }
+        if (filming || ui.step == FilmUi.Step.REVIEW) Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(4.dp).background(Bg)) {
+            Box(Modifier.fillMaxHeight().fillMaxWidth((ui.songMs.toFloat() / ui.lengthMs.coerceAtLeast(1)).coerceIn(0f, 1f)).background(ErrorRed))
+        }
+    }
+}
+
+@Composable
+private fun Mark(text: String) = Text(
+    text, color = ErrorRed, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 13.sp,
+    modifier = Modifier.padding(6.dp).background(Bg.copy(alpha = 0.85f), RoundedCornerShape(12.dp)).border(BorderStroke(1.dp, ErrorRed), RoundedCornerShape(12.dp)).padding(horizontal = 12.dp, vertical = 5.dp),
+)
+
+@Composable
+private fun Choices(ui: FilmUi, vm: FilmViewModel, onMic: () -> Unit) {
+    Chip(stringResource(R.string.film_camera), false, vm::turnCamera)
+    Chip(stringResource(if (ui.mic) R.string.film_mic_on else R.string.film_mic_off), ui.mic, onMic)
+}
+
+/** Over a picture of any brightness it has a ground of its own. */
+@Composable
+private fun Chip(text: String, on: Boolean, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(14.dp)
+    Text(
+        text, color = if (on) Bg else Lit, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1,
+        modifier = Modifier.clip(shape).background(if (on) Lit else Bg.copy(alpha = 0.85f)).border(BorderStroke(1.dp, Lit), shape).clickable(onClick = onClick).padding(horizontal = 10.dp, vertical = 9.dp),
+    )
+}
+
+@Composable
+private fun Panel(where: Modifier, content: @Composable () -> Unit) =
+    Column(where.background(Bg.copy(alpha = 0.92f)).padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) { content() }
+
+@Composable
+private fun Ready(ui: FilmUi, vm: FilmViewModel) {
+    if (ui.step == FilmUi.Step.WORK) {
+        Said(stringResource(R.string.clip_making, ui.percent))
+        LinearProgressIndicator({ ui.percent / 100f }, Modifier.fillMaxWidth(), color = Lit, trackColor = Panel2)
+        return WindowWord(stringResource(R.string.update_cancel), vm::cancel)
+    }
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(stringResource(R.string.film_volume_song), color = TextMain, fontFamily = FontFamily.Monospace, fontSize = 12.sp, modifier = Modifier.weight(1f))
+        if (ui.canReturn && !ui.drawing) WindowWord(stringResource(R.string.film_volume_back), vm::giveBack)
+        Chip(stringResource(if (ui.drawing) R.string.film_ready else R.string.film_volume), ui.drawing, vm::draw)
+    }
+    Line(ui)
+    if (ui.drawing) return Said(stringResource(R.string.film_volume_hint))
+    if (ui.quieter != null) Chip((if (ui.quieter) "✓ " else "") + stringResource(R.string.film_quieter), ui.quieter) { vm.quieter(!ui.quieter) }
+    WindowButton(stringResource(R.string.film_send), true, vm::send)
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (!ui.given) Box(Modifier.weight(1f)) { WindowButton(stringResource(R.string.film_again), false, vm::again) }
+        if (ClipGallery.possible) Box(Modifier.weight(1f)) { WindowButton(stringResource(R.string.film_gallery), false, vm::toGallery) }
+    }
+    ui.saved?.let { Said(stringResource(if (it) R.string.clip_saved else R.string.clip_not_saved), warn = !it) }
+    ui.problem?.let { Said(stringResource(wordsOf(it)), warn = true) }
+}
+
+/** The volume of the song along the video. */
+@Composable
+private fun Line(ui: FilmUi) = Canvas(Modifier.fillMaxWidth().height(44.dp)) {
+    val length = ui.lengthMs.coerceAtLeast(1)
+    fun y(level: Float) = size.height - 2.dp.toPx() - level * (size.height - 4.dp.toPx())
+    val path = Path()
+    val steps = 160
+    for (i in 0..steps) {
+        val x = size.width * i / steps
+        val level = ui.line.at(length * i / steps)
+        if (i == 0) path.moveTo(x, y(level)) else path.lineTo(x, y(level))
+    }
+    val under = Path().apply { addPath(path); lineTo(size.width, size.height); lineTo(0f, size.height); close() }
+    drawPath(under, Lit.copy(alpha = if (ui.drawing) 0.1f else 0.25f))
+    drawPath(path, Lit.copy(alpha = if (ui.drawing) 0.4f else 1f), style = Stroke(2.dp.toPx()))
+    val x = size.width * (ui.songMs.toFloat() / length).coerceIn(0f, 1f)
+    drawRect(Sand, Offset(x - 1.dp.toPx(), 0f), Size(2.dp.toPx(), size.height))
+    if (ui.drawing) drawCircle(Lit, 5.dp.toPx(), Offset(x, y(ui.level)))
+}
+
+/** The volume of the song as a column that is led by a finger without looking: everything around it answers too. */
+@Composable
+private fun Slider(level: Float, onLevel: (Float) -> Unit, where: Modifier) {
+    val now by rememberUpdatedState(level)
+    val told by rememberUpdatedState(onLevel)
+    val haptic = LocalHapticFeedback.current
+    val name = stringResource(R.string.film_volume_song)
+    Box(
+        where.width(66.dp)
+            .semantics {
+                contentDescription = name
+                progressBarRangeInfo = ProgressBarRangeInfo(level, 0f..1f)
+                setProgress { onLevel(it); true }
+            }
+            .pointerInput(Unit) {
+                val edge = EDGE.toPx()
+                fun at(y: Float) = (1 - (y - edge) / (size.height - 2 * edge)).coerceIn(0f, 1f)
+                fun move(to: Float) {
+                    val from = now
+                    if (NOTCHES.any { n -> from != to && n in minOf(from, to)..maxOf(from, to) && from != n }) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    told(to)
+                }
+                awaitEachGesture {
+                    val down = awaitFirstDown()
+                    down.consume()
+                    move(at(down.position.y))
+                    verticalDrag(down.id) { it.consume(); move(at(it.position.y)) }
+                }
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        Canvas(Modifier.fillMaxHeight().width(40.dp)) {
+            val round = CornerRadius(12.dp.toPx())
+            drawRoundRect(Bg.copy(alpha = 0.9f), cornerRadius = round)
+            drawRoundRect(Line, cornerRadius = round, style = Stroke(1.dp.toPx()))
+            val edge = EDGE.toPx()
+            val room = size.height - 2 * edge
+            val step = room / PIECES
+            for (i in 0 until PIECES) {
+                val lit = (i + 0.5f) / PIECES <= level
+                drawRect(if (lit) Lit else Dim.copy(alpha = 0.5f), Offset(size.width * 0.28f, size.height - edge - (i + 1) * step + step * 0.2f), Size(size.width * 0.44f, step * 0.6f))
+            }
+            val y = size.height - edge - level * room
+            drawRoundRect(TextMain, Offset(0f, y - 9.dp.toPx()), Size(size.width, 18.dp.toPx()), CornerRadius(5.dp.toPx()))
+            drawRect(Bg, Offset(size.width * 0.15f, y - 1.dp.toPx()), Size(size.width * 0.7f, 2.dp.toPx()))
+        }
+        Text("♪", color = Sand, fontSize = 15.sp, modifier = Modifier.align(Alignment.TopCenter).padding(top = 2.dp))
+        Text("${(level * 100).roundToInt()}%", color = Lit, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 11.sp, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 5.dp))
+    }
+}
+
+private fun time(ms: Long) = "%d:%02d".format(java.util.Locale.ROOT, ms / 60_000, ms / 1000 % 60)
+
+private const val PIECES = 22
+private val EDGE = 30.dp
+private val NOTCHES = listOf(0f, FilmViewModel.WITH_VOICE, 1f)

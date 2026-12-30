@@ -6,14 +6,14 @@ import android.media.MediaFormat
 import android.view.Surface
 
 /** H.264 out of what is drawn into [surface]; the packets go to [out]. */
-internal class PictureEncoder(private val out: Mp4Writer, bits: Int) {
+internal class PictureEncoder(private val out: Mp4Writer, bits: Int, width: Int = WIDTH, height: Int = HEIGHT) {
     private val codec = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
     private val info = MediaCodec.BufferInfo()
     val surface: Surface
     val name: String get() = codec.name
 
     init {
-        val format = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, WIDTH, HEIGHT).apply {
+        val format = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, width, height).apply {
             setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface)
             setInteger(MediaFormat.KEY_BIT_RATE, bits)
             setInteger(MediaFormat.KEY_FRAME_RATE, SoundMotion.FPS)

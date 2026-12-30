@@ -1,5 +1,6 @@
 package app.smradio.ui
 
+import android.content.pm.PackageManager
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -25,6 +26,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -53,6 +55,7 @@ import app.smradio.clip.ClipProblem
 import app.smradio.clip.ClipRange
 import app.smradio.clip.ClipScene
 import app.smradio.clip.ClipSound
+import app.smradio.clip.FilmActivity
 import app.smradio.playback.rec.Recording
 import kotlinx.coroutines.launch
 import java.util.Locale
@@ -70,7 +73,7 @@ internal fun SendWindow(ui: SendUi, vm: SendViewModel, recording: Boolean) = Ret
             when (ui.step) {
                 SendUi.Step.CHOICE -> Choice(ui, vm)
                 SendUi.Step.PIECE -> Piece(ui, vm, recording)
-                SendUi.Step.VIDEO -> Video(ui, vm)
+                SendUi.Step.VIDEO -> Video(ui, vm, recording)
                 SendUi.Step.WORK -> {
                     Said(if (ui.video) stringResource(R.string.clip_making, ui.percent) else stringResource(R.string.clip_sound_making))
                     if (ui.video) {
@@ -164,31 +167,36 @@ private fun LoudBar(ui: SendUi, onStart: (Long) -> Unit) {
 }
 
 @Composable
-private fun Video(ui: SendUi, vm: SendViewModel) {
+private fun Video(ui: SendUi, vm: SendViewModel, recording: Boolean) {
+    val context = LocalContext.current
     val pick = rememberLauncherForActivityResult(PickVisualMedia()) { it?.let(vm::own) }
     Still(ui, vm)
     if (ui.own != null) Said(stringResource(R.string.clip_move))
     Chips {
         FilterChip(stringResource(R.string.clip_sunset), !ui.night, Sand) { vm.night(false) }
         FilterChip(stringResource(R.string.clip_night), ui.night, Sand) { vm.night(true) }
-        if (ui.own != null) {
+    }
+    if (ui.own != null) {
+        Chips {
             FilterChip(stringResource(R.string.clip_tall), ui.scene.look == ClipLook.TALL, Lit) { vm.look(ClipLook.TALL) }
             FilterChip(stringResource(R.string.clip_wide), ui.scene.look == ClipLook.WIDE, Lit) { vm.look(ClipLook.WIDE) }
         }
-    }
-    if (ui.own != null) {
         Chips {
             FilterChip(stringResource(R.string.clip_song), ui.sound == ClipSound.SONG, Lit) { vm.sound(ClipSound.SONG) }
             if (ui.own.sound) FilterChip(stringResource(R.string.clip_both), ui.sound == ClipSound.BOTH, Lit) { vm.sound(ClipSound.BOTH) }
             FilterChip(stringResource(R.string.clip_no_song), ui.sound == ClipSound.NO_SONG, Lit) { vm.sound(ClipSound.NO_SONG) }
         }
+        if (ui.sound == ClipSound.BOTH) WindowButton(stringResource(R.string.film_volume_song), false) { vm.film(recording)?.let { FilmActivity.open(context, it) } }
         if (ui.sound == ClipSound.NO_SONG) {
             Said(stringResource(R.string.clip_no_song_hint))
             if (ui.own.sound) FilterChip((if (ui.ownSound) "✓ " else "✕ ") + stringResource(R.string.clip_own_sound), ui.ownSound, Lit) { vm.ownSound(!ui.ownSound) }
         }
     }
     WindowButton(stringResource(R.string.clip_make), true) { vm.make(video = true) }
-    if (ui.own == null) WindowButton(stringResource(R.string.clip_add), false) { pick.launch(PickVisualMediaRequest(PickVisualMedia.ImageAndVideo)) }
+    if (ui.own == null) {
+        WindowButton(stringResource(R.string.clip_add), false) { pick.launch(PickVisualMediaRequest(PickVisualMedia.ImageAndVideo)) }
+        if (remember { context.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY) }) WindowButton(stringResource(R.string.film_now), false) { vm.film(recording)?.let { FilmActivity.open(context, it) } }
+    }
     else WindowButton(stringResource(R.string.clip_remove), false, vm::withoutOwn)
 }
 
@@ -234,7 +242,7 @@ private fun Chips(content: @Composable () -> Unit) =
 
 private fun timeOf(ms: Long) = "%d:%02d".format(Locale.ROOT, ms / 60_000, ms / 1000 % 60)
 
-private fun wordsOf(p: ClipProblem) = when (p) {
+internal fun wordsOf(p: ClipProblem) = when (p) {
     ClipProblem.SPACE -> R.string.clip_no_space
     ClipProblem.CODEC -> R.string.clip_no_codec
     ClipProblem.SONG -> R.string.clip_no_sound

@@ -61,6 +61,15 @@ internal class ClipPainter(private val art: ClipArt) {
         }
     }
 
+    /** Only the picture of the window, over the whole surface: what is filmed is kept without the frame. */
+    fun draw(own: OwnPicture, width: Int, height: Int) {
+        GLES20.glViewport(0, 0, width, height)
+        GLES20.glEnableVertexAttribArray(0)
+        GLES20.glVertexAttribPointer(0, 2, GLES20.GL_FLOAT, false, 0, corners)
+        blend(false)
+        own(own, Area(0f, 0f, ClipScene.WIDTH, ClipScene.HEIGHT))
+    }
+
     private fun blend(on: Boolean) = if (on) GLES20.glEnable(GLES20.GL_BLEND) else GLES20.glDisable(GLES20.GL_BLEND)
 
     private fun picture(texture: Int, area: Area, x: Float = 0f, y: Float = 0f, scale: Float = 1f, degrees: Float = 0f, cut: Area = Area(0f, 0f, 1f, 1f)) {

@@ -444,6 +444,26 @@
     <string name="clip_no_video">Este vídeo no se puede leer. Elige otro.</string>
     <string name="clip_failed">No ha salido. Inténtalo de nuevo.</string>
     <string name="clip_channel">Vídeos para enviar</string>
+    <string name="film_now">GRABAR AHORA</string>
+    <string name="film_camera">CÁMARA ⟳</string>
+    <string name="film_mic_on">MIC SÍ</string>
+    <string name="film_mic_off">MIC NO</string>
+    <string name="film_press">TOCA EL RADIOCASETE</string>
+    <string name="film_start">Empezar a grabar</string>
+    <string name="film_stop">Terminar de grabar</string>
+    <string name="film_headphones">Ponte auriculares o la canción se grabará dos veces</string>
+    <string name="film_bluetooth">Los auriculares Bluetooth pueden ir con retraso: la canción puede no coincidir del todo con los labios</string>
+    <string name="film_no_camera">No hay acceso a la cámara. Se puede permitir en los ajustes del teléfono; lo demás funciona sin ella.</string>
+    <string name="film_no_mic">No hay acceso al micrófono: en el vídeo solo sonará la canción</string>
+    <string name="film_ready">LISTO</string>
+    <string name="film_again">REPETIR</string>
+    <string name="film_gallery">A LA GALERÍA</string>
+    <string name="film_send">ENVIAR</string>
+    <string name="film_volume">VOLUMEN</string>
+    <string name="film_volume_song">VOLUMEN DE LA CANCIÓN</string>
+    <string name="film_volume_hint">El vídeo suena desde el principio: mueve el control de la izquierda</string>
+    <string name="film_volume_back">DESHACER</string>
+    <string name="film_quieter">MÁS BAJO CUANDO HABLO</string>
     <string name="recs_selected" formatted="true">Elegidas: %1$s</string>
     <string name="recs_select_all">TODAS</string>
     <string name="recs_share">⇪ ENVIAR</string>

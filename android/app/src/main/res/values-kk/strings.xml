@@ -444,6 +444,26 @@
     <string name="clip_no_video">Бұл видео оқылмайды. Басқасын таңда.</string>
     <string name="clip_failed">Болмады. Қайта байқап көр.</string>
     <string name="clip_channel">Жіберуге арналған видео</string>
+    <string name="film_now">ҚАЗІР ТҮСІРУ</string>
+    <string name="film_camera">КАМЕРА ⟳</string>
+    <string name="film_mic_on">МИК ҚОСУЛЫ</string>
+    <string name="film_mic_off">МИК ӨШІРУЛІ</string>
+    <string name="film_press">МАГНИТОЛАНЫ БАС</string>
+    <string name="film_start">Түсіруді бастау</string>
+    <string name="film_stop">Түсіруді аяқтау</string>
+    <string name="film_headphones">Құлаққап ки, әйтпесе ән екі рет жазылады</string>
+    <string name="film_bluetooth">Bluetooth құлаққап кешігуі мүмкін: ән ерін қимылынан сәл ауытқуы мүмкін</string>
+    <string name="film_no_camera">Камераға рұқсат жоқ. Оны телефон баптауларында беруге болады, қалғаны онсыз да жұмыс істейді.</string>
+    <string name="film_no_mic">Микрофонға рұқсат жоқ: видеода тек ән болады</string>
+    <string name="film_ready">ДАЙЫН</string>
+    <string name="film_again">ҚАЙТА ТҮСІРУ</string>
+    <string name="film_gallery">ГАЛЕРЕЯҒА</string>
+    <string name="film_send">ЖІБЕРУ</string>
+    <string name="film_volume">ДЫБЫС</string>
+    <string name="film_volume_song">ӘННІҢ ДЫБЫСЫ</string>
+    <string name="film_volume_hint">Видео басынан ойнайды: сол жақтағы жүгірткіні жылжыт</string>
+    <string name="film_volume_back">ҚАЙТАРУ</string>
+    <string name="film_quieter">СӨЙЛЕГЕНДЕ БАЯУ</string>
     <string name="recs_selected" formatted="true">Таңдалды: %1$s</string>
     <string name="recs_select_all">БӘРІ</string>
     <string name="recs_share">⇪ ЖІБЕРУ</string>

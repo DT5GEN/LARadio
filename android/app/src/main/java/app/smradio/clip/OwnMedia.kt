@@ -96,6 +96,7 @@ internal class OwnFrames(context: Context, private val own: OwnMedia) {
     private var lastUs = 0L
     private var stepUs = 33_333L
     private var over = false
+    private var askedUs = 0L
     private var seen = false
 
     init {
@@ -137,6 +138,8 @@ internal class OwnFrames(context: Context, private val own: OwnMedia) {
 
     /** What is seen [us] after the beginning. */
     fun at(us: Long, part: Area, alive: () -> Boolean): OwnPicture {
+        if (us < askedUs - 200_000) { if (next >= 0) codec.releaseOutputBuffer(next, false); next = -1; around(); aroundUs = 0; seen = false }
+        askedUs = us
         var show = -1
         while (alive()) {
             // a picture in the hand does not live through the turn around: the next one comes a moment later
