@@ -53,7 +53,10 @@ class SendViewModelTest {
         var meanwhile: () -> Unit = {}
         var aliveAfter: Boolean? = null
         override fun loudness(rec: Recording, columns: Int, alive: () -> Boolean, onPart: (FloatArray) -> Unit) = FloatArray(columns) { 0.5f }
-        override fun piece(rec: Recording, range: ClipRange, alive: () -> Boolean) = Pcm.silence(100, range.lengthMs)
+        override fun piece(rec: Recording, range: ClipRange, alive: () -> Boolean) = Pcm.silence(100, range.lengthMs).also { heard += range }
+        val heard = mutableListOf<ClipRange>()
+        var forgotten = 0
+        override fun forget() { forgotten++ }
         override fun sound(rec: Recording, range: ClipRange, alive: () -> Boolean) = files.done("song.m4a").apply { writeText("x") }
         override fun voice(own: OwnMedia, ms: Long, alive: () -> Boolean): Pcm? = null
         override fun video(order: ClipOrder, alive: () -> Boolean, onPart: (Float) -> Unit): File? {
@@ -68,7 +71,9 @@ class SendViewModelTest {
 
     private class Ear : ClipEar {
         var end: (() -> Unit)? = null
-        override fun play(song: Pcm, voice: Pcm?, leadMs: Int, level: (Long) -> Float, onEnd: () -> Unit) { end = onEnd }
+        var plays = 0
+        override var taken = false
+        override fun play(song: Pcm, voice: Pcm?, leadMs: Int, level: (Long) -> Float, onEnd: () -> Unit) { end = onEnd; plays++ }
         override fun songUs(nanos: Long): Long? = null
         override fun stop() { end = null }
         override val heardMs = 5L
@@ -79,12 +84,13 @@ class SendViewModelTest {
     private val ear = Ear()
     private val work = ClipWork()
     private var alive = 0
+    private var lines = listOf(59_000L to "one", 70_000L to "two", 119_000L to "three")
     private var own = OwnMedia(Uri.parse("content://v"), false, 1080, 1920, durationMs = 5_000, sound = true)
     private val radio = mutableListOf<String>()
     private val vm by lazy {
         SendViewModel(
             SendTools(
-                works, files, ear, work, { ClipWords(it.title, it.artist, null, it.stationName, "air") }, { _, r -> "line ${r.startMs}" },
+                works, files, ear, work, { ClipWords(it.title, it.artist, null, it.stationName, "air") }, { lines },
                 { Bitmap.createBitmap(9, 16, Bitmap.Config.ARGB_8888) }, { own.takeIf { _ -> it.toString() == "content://v" } }, { true }, { alive++ },
             ),
             main,
@@ -99,13 +105,14 @@ class SendViewModelTest {
     @Test fun `a piece of thirty seconds from a third of the song`() = runTest(main) {
         vm.open(rec); vm.piece(); runCurrent()
         assertEquals(ClipRange(60_000, 30_000), now.range)
-        assertEquals("line 60000", now.line)
+        assertEquals("one", now.line)
         assertEquals(0.5f, now.loud[3])
         vm.length(60); vm.start(170_000); runCurrent()
         assertEquals("the end of the song is the end of the piece", ClipRange(120_000, 60_000), now.range)
-        assertEquals("line 120000", now.line)
+        assertEquals("three", now.line)
         vm.length(15); runCurrent()
         assertEquals(ClipRange(120_000, 15_000), now.range)
+        vm.close()
     }
 
     @Test fun `the radio is silent for the piece and is back when the window closes`() = runTest(main) {
@@ -113,7 +120,11 @@ class SendViewModelTest {
         assertTrue(now.playing)
         assertEquals(5L, now.heardMs)
         ear.end!!(); testScheduler.advanceTimeBy(500)
-        assertFalse(now.playing)
+        assertTrue("around and around", now.playing)
+        assertEquals(2, ear.plays)
+        ear.taken = true; ear.end!!(); testScheduler.advanceTimeBy(500)
+        assertFalse("another app has the sound now", now.playing)
+        assertEquals(2, ear.plays)
         assertEquals(listOf("hush"), radio)
         vm.close()
         assertEquals(listOf("hush", "unhush"), radio)
@@ -124,7 +135,43 @@ class SendViewModelTest {
         vm.open(rec); vm.piece(); vm.listen(); testScheduler.advanceTimeBy(500)
         vm.start(10_000)
         assertFalse(now.playing)
-        assertNull(ear.end)
+        assertNull("silent at once", ear.end)
+        vm.close()
+    }
+
+    @Test fun `ten quick moves are heard once, from the last place`() = runTest(main) {
+        vm.open(rec); vm.piece(); testScheduler.advanceTimeBy(5_000)
+        assertEquals("nothing by itself", 0, ear.plays)
+        repeat(10) { vm.start(10_000L + it * 1_000); testScheduler.advanceTimeBy(100) }
+        assertEquals(0, ear.plays)
+        testScheduler.advanceTimeBy(350)
+        assertEquals(1, ear.plays)
+        assertEquals(listOf(ClipRange(19_000, 30_000)), works.heard)
+        assertTrue(now.playing)
+        vm.start(19_000); testScheduler.advanceTimeBy(100)
+        assertTrue("it has not moved", now.playing)
+        vm.length(15); testScheduler.advanceTimeBy(500)
+        assertEquals(ClipRange(19_000, 15_000), works.heard.last())
+        vm.listen()
+        assertFalse(now.playing)
+        testScheduler.advanceTimeBy(2_000)
+        assertEquals("stopped it stays silent", 2, ear.plays)
+        vm.nudge(1_000); vm.close(); testScheduler.advanceTimeBy(2_000)
+        assertEquals("closed before the finger rested", 2, ear.plays)
+        assertEquals("the memory is free", 1, works.forgotten)
+    }
+
+    @Test fun `by a second, and from line to line`() = runTest(main) {
+        vm.open(rec); vm.piece(); runCurrent()
+        vm.nudge(1_000); assertEquals(61_000, now.range.startMs)
+        vm.nudge(-1_000); assertEquals(60_000, now.range.startMs)
+        vm.toLine(true); assertEquals(69_800, now.range.startMs)
+        assertEquals("two", now.line)
+        vm.toLine(false); assertEquals(58_800, now.range.startMs)
+        vm.toLine(false); assertEquals("there is no line before", 58_800, now.range.startMs)
+        testScheduler.advanceTimeBy(500)
+        assertEquals(58_800, works.heard.single().startMs)
+        vm.close()
     }
 
     @Test fun `a video is made while the app may be left, and is deleted if it was not sent`() = runTest(main) {
@@ -215,11 +262,10 @@ class SendViewModelTest {
 
     @Test fun `the words of a recording from the middle only when their place is known`() {
         val text = SavedLyrics("k", "Somebody", "Song", lines = listOf(SavedLine(0, "one"), SavedLine(65_000, "two"), SavedLine(130_000, "three")))
-        val range = ClipRange(70_000, 30_000)
-        assertEquals("two", SendViewModel.lineOf(rec, range, listOf(text), null))
-        assertNull(SendViewModel.lineOf(rec.copy(partial = true), range, listOf(text), null))
-        assertEquals("three", SendViewModel.lineOf(rec.copy(partial = true), range, listOf(text), 70_000))
-        assertNull(SendViewModel.lineOf(rec, range, emptyList(), null))
+        assertEquals(listOf(0L to "one", 65_000L to "two", 130_000L to "three"), SendViewModel.linesOf(rec, listOf(text), null))
+        assertEquals(emptyList<Pair<Long, String>>(), SendViewModel.linesOf(rec.copy(partial = true), listOf(text), null))
+        assertEquals(60_000L to "three", SendViewModel.linesOf(rec.copy(partial = true), listOf(text), 70_000).last())
+        assertEquals(emptyList<Pair<Long, String>>(), SendViewModel.linesOf(rec, emptyList(), null))
     }
 
     @Test fun `old files are tidied away, a fresh one is not`() {

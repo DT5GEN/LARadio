@@ -99,11 +99,13 @@ class FilmViewModelTest {
     private val sent = mutableListOf<File>()
     /** the choice that is remembered */
     private var chosen = false
+    private var timer = 3
+    private val told = mutableListOf<String>()
 
     private fun model(own: OwnMedia? = null) = FilmViewModel(
         FilmAsk(rec, ClipRange(60_000, 10_000), night = false, ClipWords("Song", null, null, "KJLH", "air"), recording = false, own = own),
-        FilmTools(works, files, ear, mic, gear, ClipWork(), { hears }, { true }, {}, wantsMic = { chosen }, keepMic = { chosen = it }), main,
-    ).apply { onFile = { sent += it }; models += this }
+        FilmTools(works, files, ear, mic, gear, ClipWork(), { hears }, { true }, {}, wantsMic = { chosen }, keepMic = { chosen = it }, timer = { timer }, keepTimer = { timer = it }, click = { told += "click" + if (mic.on) " into the microphone" else "" }), main,
+    ).apply { onFile = { sent += it }; onFeel = { told += "feel $it" }; models += this }
 
     /** whatever happens the models come to their end: they play around without one, and the test would never be over */
     private val models = mutableListOf<FilmViewModel>()
@@ -117,7 +119,67 @@ class FilmViewModelTest {
     @Before fun before() = Dispatchers.setMain(main)
     @After fun after() = Dispatchers.resetMain()
 
-    @Test fun `three seconds of counting, then the song, then what came of it`() = filming {
+    @Test fun `it begins a second after the touch, the key is felt and heard before`() = filming {
+        timer = 0; chosen = true
+        val vm = model(); runCurrent()
+        vm.press(); runCurrent()
+        assertEquals(listOf("click", "feel 1"), told)
+        assertEquals(FilmUi.Step.COUNT, vm.state.value.step)
+        assertEquals("no digits", 0, vm.state.value.count)
+        assertNotNull("everything is on in the first moment", gear.filming)
+        assertTrue(mic.on && ear.playing)
+        pass(950)
+        assertEquals(FilmUi.Step.FILM, vm.state.value.step)
+        told.clear()
+        pass(3_900); vm.press()
+        assertEquals("felt at once", listOf("feel 2"), told)
+        pass(100)
+        assertEquals("heard when the microphone is off", listOf("feel 2", "click"), told)
+        assertTrue("without the shake of the finger: ${vm.state.value.lengthMs}", vm.state.value.lengthMs in 3_750..3_850)
+    }
+
+    @Test fun `filmed to the end nothing is cut off, the sign is the same`() = filming {
+        timer = 0
+        val vm = model(); runCurrent()
+        vm.press(); runCurrent(); told.clear(); pass(12_000)
+        assertEquals(FilmUi.Step.REVIEW, vm.state.value.step)
+        assertEquals(listOf("feel 2", "click"), told)
+        assertEquals(10_000, vm.state.value.lengthMs)
+    }
+
+    @Test fun `touched again in the first second it is called off`() = filming {
+        timer = 0; chosen = true
+        val vm = model(); runCurrent()
+        vm.press(); pass(500); vm.press(); pass(3_000)
+        assertEquals(FilmUi.Step.READY, vm.state.value.step)
+        assertFalse("the microphone is let go", mic.on)
+        assertFalse(ear.playing)
+        assertEquals(emptyList<File>(), left())
+    }
+
+    @Test fun `the timer is chosen around and remembered, every second of it is felt`() = filming {
+        timer = 0
+        val vm = model(); runCurrent()
+        vm.timer(); assertEquals(3, timer)
+        vm.timer(); assertEquals(10, timer)
+        vm.press(); pass(8_500)
+        assertEquals(2, vm.state.value.count)
+        assertEquals(9, told.count { it == "feel 1" })
+        assertNull("the microphone and the camera wait", gear.filming)
+        vm.press(); pass(100)
+        assertEquals(10, vm.state.value.timer)
+        vm.timer(); assertEquals(0, timer)
+    }
+
+    @Test fun `a call makes no noise`() = filming {
+        timer = 0
+        val vm = model(); runCurrent()
+        vm.press(); pass(4_000); told.clear(); vm.leave(); pass(100)
+        assertEquals(FilmUi.Step.REVIEW, vm.state.value.step)
+        assertEquals(emptyList<String>(), told)
+    }
+
+    @Test fun `with the timer three seconds of counting, then the song, then what came of it`() = filming {
         val vm = model(); runCurrent()
         assertEquals(FilmUi.Step.READY, vm.state.value.step)
         vm.press(); runCurrent()

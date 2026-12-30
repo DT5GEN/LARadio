@@ -6,6 +6,17 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PcmTest {
+    @Test fun `soft edges in its place, also when the end came early`() {
+        val pcm = Pcm(1000, ShortArray(2000) { 1000 })
+        pcm.fadeIn(100); pcm.fadeOut(800, 100)
+        assertEquals(0, pcm.samples[0].toInt())
+        assertEquals(500, pcm.samples[50 * 2].toInt())
+        assertEquals(1000, pcm.samples[400 * 2].toInt())
+        assertEquals(500, pcm.samples[749 * 2].toInt())
+        assertEquals(0, pcm.samples[799 * 2 + 1].toInt())
+        pcm.fadeOut(5, 100)
+    }
+
     private fun flat(frames: Int, value: Int, rate: Int = 1_000) = Pcm(rate, ShortArray(frames * 2) { value.toShort() })
 
     @Test fun `comes in and goes out softly`() {
