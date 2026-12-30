@@ -412,6 +412,10 @@
     <string name="send_seconds" formatted="true">%1$d S</string>
     <string name="send_start">Início do trecho</string>
     <string name="send_begins" formatted="true">Começa com: “%1$s”</string>
+    <string name="send_second_back">Um segundo antes</string>
+    <string name="send_second_on">Um segundo depois</string>
+    <string name="send_line_back">Verso anterior</string>
+    <string name="send_line_on">Verso seguinte</string>
     <string name="send_listen">▶ OUVIR</string>
     <string name="send_stop">■ PARAR</string>
     <string name="send_rec_goes">● REC está ligado: a gravação continua, a rádio só se cala enquanto o trecho toca.</string>
@@ -449,6 +453,9 @@
     <string name="film_mic_on">MIC SIM</string>
     <string name="film_mic_off">MIC NÃO</string>
     <string name="film_press">TOCA NO RÁDIO</string>
+    <string name="film_begins">A GRAVAÇÃO COMEÇA</string>
+    <string name="film_timer">TEMPORIZADOR</string>
+    <string name="film_timer_on" formatted="true">TEMPORIZADOR %1$d</string>
     <string name="film_start">Começar a filmar</string>
     <string name="film_stop">Parar de filmar</string>
     <string name="film_headphones">Põe auscultadores, senão a música grava-se duas vezes</string>
@@ -463,7 +470,7 @@
     <string name="film_send">ENVIAR</string>
     <string name="film_volume">VOLUME</string>
     <string name="film_volume_song">VOLUME DA MÚSICA</string>
-    <string name="film_volume_hint">O vídeo toca desde o início: move o controlo da esquerda</string>
+    <string name="film_volume_hint">O vídeo toca desde o início: move o controlo da direita</string>
     <string name="film_volume_back">DESFAZER</string>
     <string name="film_quieter">MAIS BAIXO QUANDO FALO</string>
     <string name="recs_selected" formatted="true">Escolhidas: %1$s</string>

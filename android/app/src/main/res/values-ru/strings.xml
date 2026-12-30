@@ -412,6 +412,10 @@
     <string name="send_seconds" formatted="true">%1$d С</string>
     <string name="send_start">Начало отрывка</string>
     <string name="send_begins" formatted="true">Начинается со слов: «%1$s»</string>
+    <string name="send_second_back">На секунду раньше</string>
+    <string name="send_second_on">На секунду позже</string>
+    <string name="send_line_back">Предыдущая строка</string>
+    <string name="send_line_on">Следующая строка</string>
     <string name="send_listen">▶ ПОСЛУШАТЬ</string>
     <string name="send_stop">■ СТОП</string>
     <string name="send_rec_goes">Идёт ● REC: запись не прервётся, радио только замолчит, пока играет отрывок.</string>
@@ -449,6 +453,9 @@
     <string name="film_mic_on">МИК ВКЛ</string>
     <string name="film_mic_off">МИК ВЫКЛ</string>
     <string name="film_press">НАЖМИ НА МАГНИТОЛУ</string>
+    <string name="film_begins">ЗАПИСЬ НАЧИНАЕТСЯ</string>
+    <string name="film_timer">ТАЙМЕР</string>
+    <string name="film_timer_on" formatted="true">ТАЙМЕР %1$d</string>
     <string name="film_start">Начать съёмку</string>
     <string name="film_stop">Закончить съёмку</string>
     <string name="film_headphones">Надень наушники, иначе песня запишется дважды</string>
@@ -463,7 +470,7 @@
     <string name="film_send">ОТПРАВИТЬ</string>
     <string name="film_volume">ГРОМКОСТЬ</string>
     <string name="film_volume_song">ГРОМКОСТЬ ПЕСНИ</string>
-    <string name="film_volume_hint">Видео играет с начала: двигай ползунок слева</string>
+    <string name="film_volume_hint">Видео играет с начала: двигай ползунок справа</string>
     <string name="film_volume_back">ВЕРНУТЬ</string>
     <string name="film_quieter">ТИШЕ, КОГДА ГОВОРЮ</string>
     <string name="recs_selected" formatted="true">Выбрано: %1$s</string>

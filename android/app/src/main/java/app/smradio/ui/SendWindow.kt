@@ -11,14 +11,18 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.horizontalDrag
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -40,11 +44,17 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -57,8 +67,10 @@ import app.smradio.clip.ClipScene
 import app.smradio.clip.ClipSound
 import app.smradio.clip.FilmActivity
 import app.smradio.playback.rec.Recording
-import kotlinx.coroutines.launch
 import java.util.Locale
+import kotlin.math.abs
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /** Opens the window "send" for one recording; null: it goes whole at once. */
 internal val LocalSendSong = staticCompositionLocalOf<((Recording) -> Unit)?> { null }
@@ -115,13 +127,46 @@ private fun Choice(ui: SendUi, vm: SendViewModel) {
 private fun Piece(ui: SendUi, vm: SendViewModel, recording: Boolean) {
     Chips { for (sec in ClipRange.LENGTHS) FilterChip(stringResource(R.string.send_seconds, sec), ui.lengthSec == sec, Lit) { vm.length(sec) } }
     LoudBar(ui, vm::start)
-    Text("${timeOf(ui.range.startMs)} – ${timeOf(ui.range.endMs)}", color = Lit, fontFamily = FontFamily.Monospace, fontSize = 15.sp)
-    ui.line?.let { Said(stringResource(R.string.send_begins, it)) }
+    Sides(stringResource(R.string.send_second_back), stringResource(R.string.send_second_on), { vm.nudge(-1_000) }, { vm.nudge(1_000) }) {
+        Text("${timeOf(ui.range.startMs)} – ${timeOf(ui.range.endMs)}", color = Lit, fontFamily = FontFamily.Monospace, fontSize = 15.sp, textAlign = TextAlign.Center)
+    }
+    if (ui.lines.isNotEmpty()) Sides(stringResource(R.string.send_line_back), stringResource(R.string.send_line_on), { vm.toLine(false) }, { vm.toLine(true) }) {
+        Said(ui.line?.let { stringResource(R.string.send_begins, it) } ?: "…")
+    }
     if (recording) Said(stringResource(R.string.send_rec_goes), warn = true)
     WindowButton(stringResource(if (ui.playing) R.string.send_stop else R.string.send_listen), false, vm::listen)
     WindowButton(stringResource(R.string.send_sound), true) { vm.make(video = false) }
     WindowButton(stringResource(R.string.send_video), true, vm::video)
 }
+
+/** What is between two buttons that move it back and on; held down they go on by themselves, faster and faster. */
+@Composable
+private fun Sides(backName: String, onName: String, back: () -> Unit, on: () -> Unit, what: @Composable () -> Unit) =
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Side("‹", backName, back)
+        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { what() }
+        Side("›", onName, on)
+    }
+
+@Composable
+private fun Side(sign: String, name: String, onStep: () -> Unit) {
+    val step by rememberUpdatedState(onStep)
+    val scope = rememberCoroutineScope()
+    Box(
+        Modifier.size(48.dp)
+            .semantics { contentDescription = name; role = Role.Button; onClick { step(); true } }
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    awaitFirstDown().consume()
+                    step()
+                    val held = scope.launch { delay(HELD_MS); var pause = 160L; while (true) { step(); delay(pause); pause = (pause * 9 / 10).coerceAtLeast(40) } }
+                    try { waitForUpOrCancellation() } finally { held.cancel() }
+                }
+            },
+        contentAlignment = Alignment.Center,
+    ) { Text(sign, color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 24.sp, modifier = Modifier.clearAndSetSemantics {}) }
+}
+private const val HELD_MS = 450L
 
 /** How loud the song is along its length; the piece is lit, a finger moves its beginning. */
 @Composable
@@ -146,7 +191,12 @@ private fun LoudBar(ui: SendUi, onStart: (Long) -> Unit) {
                     val hold = if (at >= piece.startMs && at <= piece.endMs) at - piece.startMs else piece.lengthMs / 2f
                     down.consume()
                     if (at < piece.startMs || at > piece.endMs) onStart((at - hold).toLong())
-                    horizontalDrag(down.id) { it.consume(); onStart((it.position.x * msAPoint - hold).toLong()) }
+                    horizontalDrag(down.id) {
+                        it.consume()
+                        val to = (it.position.x * msAPoint - hold).toLong()
+                        // a finger that rests trembles a little
+                        if (abs(to - now.range.startMs) > msAPoint) onStart(to)
+                    }
                 }
             },
     ) {

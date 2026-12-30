@@ -412,6 +412,10 @@
     <string name="send_seconds" formatted="true">%1$d С</string>
     <string name="send_start">Үзіндінің басы</string>
     <string name="send_begins" formatted="true">Мына сөздерден басталады: «%1$s»</string>
+    <string name="send_second_back">Бір секунд ерте</string>
+    <string name="send_second_on">Бір секунд кеш</string>
+    <string name="send_line_back">Алдыңғы жол</string>
+    <string name="send_line_on">Келесі жол</string>
     <string name="send_listen">▶ ТЫҢДАУ</string>
     <string name="send_stop">■ ТОҚТАТУ</string>
     <string name="send_rec_goes">● REC жүріп жатыр: жазба үзілмейді, үзінді ойнағанда радио тек үнсіз болады.</string>
@@ -449,6 +453,9 @@
     <string name="film_mic_on">МИК ҚОСУЛЫ</string>
     <string name="film_mic_off">МИК ӨШІРУЛІ</string>
     <string name="film_press">МАГНИТОЛАНЫ БАС</string>
+    <string name="film_begins">ЖАЗУ БАСТАЛАДЫ</string>
+    <string name="film_timer">ТАЙМЕР</string>
+    <string name="film_timer_on" formatted="true">ТАЙМЕР %1$d</string>
     <string name="film_start">Түсіруді бастау</string>
     <string name="film_stop">Түсіруді аяқтау</string>
     <string name="film_headphones">Құлаққап ки, әйтпесе ән екі рет жазылады</string>
@@ -463,7 +470,7 @@
     <string name="film_send">ЖІБЕРУ</string>
     <string name="film_volume">ДЫБЫС</string>
     <string name="film_volume_song">ӘННІҢ ДЫБЫСЫ</string>
-    <string name="film_volume_hint">Видео басынан ойнайды: сол жақтағы жүгірткіні жылжыт</string>
+    <string name="film_volume_hint">Видео басынан ойнайды: оң жақтағы жүгірткіні жылжыт</string>
     <string name="film_volume_back">ҚАЙТАРУ</string>
     <string name="film_quieter">СӨЙЛЕГЕНДЕ БАЯУ</string>
     <string name="recs_selected" formatted="true">Таңдалды: %1$s</string>

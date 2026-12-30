@@ -22,6 +22,8 @@ interface ClipEar {
      */
     fun play(song: Pcm, voice: Pcm?, leadMs: Int, level: (Long) -> Float, onEnd: () -> Unit)
     fun stop()
+    /** Another app has taken the sound: it must not be played around. */
+    val taken: Boolean get() = false
     /** how much of it has been heard; less than 0: still the silence before it */
     val heardMs: Long
     /** Which place of the song was heard at the moment [nanos] of System.nanoTime, also after it is over: the last word of the voice is laid by it. Null: not known. */
@@ -38,14 +40,17 @@ internal class PcmPlayer(context: Context, private val focus: () -> Boolean) : C
     private var clock: FilmClock? = null
     @Volatile private var turn = 0
     private var asked: AudioFocusRequest? = null
+    @Volatile override var taken = false
+        private set
     private val stamp = AudioTimestamp()
 
     override fun play(song: Pcm, voice: Pcm?, leadMs: Int, level: (Long) -> Float, onEnd: () -> Unit) {
         stop()
         val mine = ++turn
+        taken = false
         val sound = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build()
         if (focus()) asked = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT).setAudioAttributes(sound)
-            .setOnAudioFocusChangeListener { if (it < 0 && it != AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK && turn == mine) { stop(); onEnd() } }
+            .setOnAudioFocusChangeListener { if (it < 0 && it != AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK && turn == mine) { taken = true; stop(); onEnd() } }
             .build().also(audio::requestAudioFocus)
         val room = AudioTrack.getMinBufferSize(song.rate, AudioFormat.CHANNEL_OUT_STEREO, AudioFormat.ENCODING_PCM_16BIT) * 2
         val t = AudioTrack.Builder().setAudioAttributes(sound)

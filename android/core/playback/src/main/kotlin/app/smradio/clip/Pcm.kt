@@ -27,6 +27,16 @@ class Pcm(val rate: Int, val samples: ShortArray) {
         return Pcm(rate, out)
     }
 
+    /** The same in its place, for a piece that is played while its end is still being read. */
+    fun fadeIn(ms: Int = FADE_MS) = fade(ms) { it }
+    /** [end]: the frame after the last one. */
+    fun fadeOut(end: Int, ms: Int = FADE_MS) = fade(ms) { end - 1 - it }
+
+    private fun fade(ms: Int, place: (Int) -> Int) {
+        val n = min(rate * ms / 1000, frames)
+        for (i in 0 until n) { val f = place(i); if (f in 0 until frames) for (ch in 0..1) samples[f * 2 + ch] = (samples[f * 2 + ch] * i / n).toShort() }
+    }
+
     /** Exactly [count] frames: cut, or again from the beginning ([around]), or silent after the end. */
     fun fitted(count: Int, around: Boolean): Pcm {
         if (count == frames) return this

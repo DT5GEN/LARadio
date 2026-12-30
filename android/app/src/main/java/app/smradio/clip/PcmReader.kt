@@ -33,10 +33,34 @@ internal class PcmReader(private val context: Context, private val uri: Uri) {
     }
 
     /**
+     * The same to be listened to at once: [begin] gets the piece when its first moments are there, the rest comes into it
+     * faster than it is played. It has the rate of the file. False: there is no sound.
+     */
+    fun flow(range: ClipRange, alive: () -> Boolean, begin: (Pcm) -> Unit): Boolean {
+        var pcm: Pcm? = null
+        var filled = 0
+        var begun = false
+        decode(alive, startUs = range.startMs * 1000) { samples, count, r, channels, us ->
+            val to = pcm ?: Pcm(r, ShortArray((range.lengthMs * r / 1000).toInt() * 2)).also { pcm = it }
+            val early = ((range.startMs * 1000 - us) * r / 1_000_000).toInt()
+            val skip = if (filled == 0 && early > 0) early * channels else 0
+            if (skip < count) filled += Pcm.stereo(if (skip == 0) samples else samples.copyOfRange(skip, count), count - skip, channels, to.samples, filled)
+            if (!begun && filled >= minOf(r * 2 * FIRST_SEC, to.samples.size)) { begun = true; to.fadeIn(); begin(to) }
+            filled < to.samples.size
+        }
+        val all = pcm ?: return false
+        if (!alive() || filled == 0) return filled > 0
+        if (!begun) all.fadeIn()
+        all.fadeOut(filled / 2)
+        if (!begun) begin(all)
+        return true
+    }
+
+    /**
      * How loud the file is along its length, in [columns] numbers 0..1; told little by little. A long broadcast is only
      * tried here and there.
      */
-    fun loudness(durationMs: Long, columns: Int, alive: () -> Boolean = { true }, onPart: (FloatArray) -> Unit): FloatArray {
+    fun loudness(durationMs: Long, columns: Int, alive: () -> Boolean = { true }, /** gets the whole sound besides */ keep: ((rate: Int) -> WholeSong?)? = null, onPart: (FloatArray) -> Unit): FloatArray {
         val out = FloatArray(columns)
         if (durationMs <= 0) return out
         val each = durationMs * 1000.0 / columns
@@ -49,12 +73,17 @@ internal class PcmReader(private val context: Context, private val uri: Uri) {
         }
         if (durationMs <= WHOLE_MS) {
             var told = 0
-            decode(alive, 0) { samples, count, _, _, us ->
+            var song: WholeSong? = null
+            var asked = false
+            decode(alive, 0) { samples, count, rate, channels, us ->
+                if (!asked) { asked = true; song = keep?.invoke(rate) }
+                song?.put(samples, count, channels, us)
                 take(samples, count, us)
                 val c = (us / each).toInt()
                 if (c >= told + columns / 12) { told = c; onPart(out.copyOf()) }
                 true
             }
+            if (alive()) song?.over()
         } else decode(alive, 0, hops = { n -> if (n < columns) (n * each).toLong() + 1 else null }) { samples, count, _, _, us -> take(samples, count, us); false }
         return out
     }
@@ -129,6 +158,7 @@ internal class PcmReader(private val context: Context, private val uri: Uri) {
     companion object {
         /** every video and piece has this rate, whatever the station sends */
         const val RATE = 44_100
+        private const val FIRST_SEC = 1
         private const val WHOLE_MS = 12 * 60_000L
         private const val WAIT_US = 5_000L
         private const val IDLE_MOST = 1_000

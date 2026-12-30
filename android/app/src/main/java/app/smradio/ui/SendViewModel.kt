@@ -28,6 +28,7 @@ import app.smradio.clip.ClipWork
 import app.smradio.clip.ClipWorks
 import app.smradio.clip.FilmAsk
 import app.smradio.clip.OwnMedia
+import app.smradio.clip.Pcm
 import app.smradio.clip.PcmPlayer
 import app.smradio.clip.Shift
 import app.smradio.clip.VideoFit
@@ -38,6 +39,7 @@ import app.smradio.lyrics.SavedLyrics
 import app.smradio.playback.rec.Recording
 import app.smradio.share.Sending
 import java.io.File
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -58,8 +60,8 @@ data class SendUi(
     val range: ClipRange = ClipRange.first(rec.durationSec * 1000L),
     /** how loud the song is along its length; what is not known yet is 0 */
     val loud: FloatArray = FloatArray(COLUMNS),
-    /** the words the piece begins with */
-    val line: String? = null,
+    /** the lines of the text and when they are sung in this recording; empty: not known */
+    val lines: List<Pair<Long, String>> = emptyList(),
     val playing: Boolean = false,
     /** how much of the piece has been heard */
     val heardMs: Long = 0,
@@ -82,6 +84,8 @@ data class SendUi(
 ) {
     enum class Step { CHOICE, PIECE, VIDEO, WORK, DONE }
 
+    /** the words the piece begins with */
+    val line: String? get() = ClipRange.lineAt(range, lines)
     val songMs: Long get() = rec.durationSec * 1000L
     val scene: ClipScene get() = if (own == null) ClipScene(ClipLook.COVER) else ClipScene(look ?: VideoFit.lookOf(own.width, own.height), song = sound != ClipSound.NO_SONG)
 
@@ -95,7 +99,7 @@ class SendTools(
     val ear: ClipEar,
     val work: ClipWork,
     val words: (Recording) -> ClipWords,
-    val lineAt: (Recording, ClipRange) -> String?,
+    val lines: (Recording) -> List<Pair<Long, String>>,
     val still: (ClipOrder) -> Bitmap?,
     val look: (Uri) -> OwnMedia?,
     val gallery: (File) -> Boolean,
@@ -131,6 +135,7 @@ class SendViewModel(private val tools: SendTools, private val io: CoroutineDispa
         workJob?.cancel()
         listOf(loudJob, earJob, stillJob).forEach { it?.cancel() }
         tools.ear.stop()
+        tools.works.forget()
         forget(s)
         _state.value = null
         unhush()
@@ -156,8 +161,8 @@ class SendViewModel(private val tools: SendTools, private val io: CoroutineDispa
 
     fun piece() {
         set { it.copy(step = SendUi.Step.PIECE) }
-        line()
         val rec = _state.value?.rec ?: return
+        viewModelScope.launch { val lines = withContext(io) { tools.lines(rec) }; set { it.copy(lines = lines) } }
         loudJob?.cancel()
         loudJob = viewModelScope.launch {
             val job = coroutineContext
@@ -175,35 +180,50 @@ class SendViewModel(private val tools: SendTools, private val io: CoroutineDispa
     fun length(sec: Int) = range { ClipRange.at(it.songMs, sec, it.range.startMs) to sec }
     fun start(ms: Long) = range { ClipRange.at(it.songMs, it.lengthSec, ms) to it.lengthSec }
 
+    /** A little earlier or later: a finger on the bar is seconds wide. */
+    fun nudge(ms: Long) = range { ClipRange.at(it.songMs, it.lengthSec, it.range.startMs + ms) to it.lengthSec }
+    /** To the line of the song before or after. */
+    fun toLine(forward: Boolean) = range { (ClipRange.toLine(it.range, it.songMs, it.lines, forward)?.let { ms -> ClipRange.at(it.songMs, it.lengthSec, ms) } ?: it.range) to it.lengthSec }
+
+    /** The piece is another one: the old one is not heard any more, the new one is as soon as the finger rests. */
     private fun range(f: (SendUi) -> Pair<ClipRange, Int>) {
+        val s = _state.value ?: return
+        val (r, sec) = f(s)
+        if (r == s.range && sec == s.lengthSec) return
         silence()
-        set { val (r, sec) = f(it); it.copy(range = r, lengthSec = sec, problem = null) }
-        line()
+        set { it.copy(range = r, lengthSec = sec, problem = null) }
+        play(REST_MS)
     }
 
-    private var lineJob: Job? = null
-    private fun line() {
-        val s = _state.value ?: return
-        lineJob?.cancel()
-        lineJob = viewModelScope.launch {
-            val words = withContext(io) { tools.lineAt(s.rec, s.range) }
-            set { it.copy(line = words) }
-        }
-    }
+    fun listen() { if (_state.value?.playing == true) silence() else play(0) }
 
-    fun listen() {
-        val s = _state.value ?: return
-        if (s.playing) return silence()
-        hush()
-        set { it.copy(playing = true, heardMs = 0) }
+    /** After [rest], around and around until something else is chosen. */
+    private fun play(rest: Long) {
+        val asked = System.nanoTime()
         earJob?.cancel()
         earJob = viewModelScope.launch {
             val job = coroutineContext
-            val pcm = withContext(io) { tools.works.piece(s.rec, s.range) { job.isActive } }
+            // it is read a little before the finger has rested long enough
+            delay(minOf(rest, READ_MS))
+            val s = _state.value ?: return@launch
+            val first = CompletableDeferred<Pcm?>()
+            launch(io) { tools.works.listen(s.rec, s.range, { job.isActive }, first::complete); first.complete(null) }
+            delay(rest - minOf(rest, READ_MS))
+            hush()
+            set { it.copy(playing = true, heardMs = 0) }
+            val pcm = first.await()
             if (pcm == null) { set { it.copy(playing = false, problem = ClipProblem.SONG) }; return@launch }
-            var over = false
-            tools.ear.play(pcm) { over = true }
-            while (!over) { delay(TICK_MS); set { it.copy(heardMs = tools.ear.heardMs) } }
+            var told = false
+            do {
+                var over = false
+                tools.ear.play(pcm) { over = true }
+                while (!over) {
+                    delay(TICK_MS)
+                    val heard = tools.ear.heardMs
+                    if (!told && heard > 0) { told = true; DebugLog.i(TAG, "отрывок с ${s.range.startMs} мс: звук через ${(System.nanoTime() - asked) / 1_000_000 - heard} мс после остановки пальца") }
+                    set { it.copy(heardMs = heard) }
+                }
+            } while (!tools.ear.taken)
             set { it.copy(playing = false, heardMs = 0) }
         }
     }
@@ -321,6 +341,9 @@ class SendViewModel(private val tools: SendTools, private val io: CoroutineDispa
     companion object {
         const val TAG = "Clip"
         private const val TICK_MS = 80L
+        /** the finger stands so long before the piece is heard */
+        const val REST_MS = 400L
+        private const val READ_MS = 150L
 
         fun factory(app: App): ViewModelProvider.Factory = viewModelFactory {
             initializer {
@@ -331,7 +354,7 @@ class SendViewModel(private val tools: SendTools, private val io: CoroutineDispa
                     SendTools(
                         c.clip.works, c.clip.files, PcmPlayer(app) { !c.recording.recorder.state.value.recording }, c.clip.work,
                         words = { r -> wordsOf(r, c.network.catalog.full.stations.find { it.id == r.stationId }?.frequency, app.getString(R.string.clip_from_air)) },
-                        lineAt = { r, range -> lineOf(r, range, c.songs.savedLyrics.items.value, offsets.all()[r.id]) },
+                        lines = { r -> linesOf(r, c.songs.savedLyrics.items.value, offsets.all()[r.id]) },
                         still = stills::of,
                         look = { OwnMedia.look(app, it) },
                         gallery = { ClipGallery.save(app, it) },
@@ -343,12 +366,11 @@ class SendViewModel(private val tools: SendTools, private val io: CoroutineDispa
 
         fun wordsOf(r: Recording, frequency: String?, mark: String) = ClipWords(r.title, r.artist, frequency, r.stationName, mark)
 
-        /** The words of the saved text the piece begins with; a recording from the middle has them only when its place in the text is known. */
-        fun lineOf(r: Recording, range: ClipRange, texts: List<SavedLyrics>, offsetMs: Long?): String? {
-            if (r.partial && offsetMs == null) return null
-            val song = RecLyricsKeeper.songs(listOf(r)).firstOrNull()?.song ?: return null
-            val lines = SavedLyrics.find(texts, song)?.lines.orEmpty().filter { it.text.isNotBlank() }.map { it.t to it.text }
-            return ClipRange.lineAt(range, lines, offsetMs ?: 0)
+        /** The lines of the saved text and when they are sung in the recording; one from the middle of a song has them only when its place in the text is known. */
+        fun linesOf(r: Recording, texts: List<SavedLyrics>, offsetMs: Long?): List<Pair<Long, String>> {
+            if (r.partial && offsetMs == null) return emptyList()
+            val song = RecLyricsKeeper.songs(listOf(r)).firstOrNull()?.song ?: return emptyList()
+            return SavedLyrics.find(texts, song)?.lines.orEmpty().filter { it.text.isNotBlank() }.map { it.t - (offsetMs ?: 0) to it.text }
         }
 
         /** Hands [file] over to the window of the phone; an error text or null. */

@@ -34,24 +34,46 @@ class ClipException(val problem: ClipProblem, cause: Throwable? = null) : IOExce
 
 /** Makes the files that are sent. All of it is slow and blocks; [alive] false: it is not wanted any more, null comes back. */
 interface ClipWorks {
+    /** The song is kept in the memory meanwhile, its pieces are there at once until [forget]. */
     fun loudness(rec: Recording, columns: Int, alive: () -> Boolean, onPart: (FloatArray) -> Unit): FloatArray
     /** the piece as it will be heard, soft at its edges */
     fun piece(rec: Recording, range: ClipRange, alive: () -> Boolean): Pcm?
+    /** To listen to it soon: [begin] gets the piece, its end may still be coming. False: it cannot be read. */
+    fun listen(rec: Recording, range: ClipRange, alive: () -> Boolean, begin: (Pcm) -> Unit): Boolean = piece(rec, range, alive)?.also(begin) != null
     fun sound(rec: Recording, range: ClipRange, alive: () -> Boolean): File?
     /** the sound of the listener's own video for [ms], around if it is shorter */
     fun voice(own: OwnMedia, ms: Long, alive: () -> Boolean): Pcm?
     fun video(order: ClipOrder, alive: () -> Boolean, onPart: (Float) -> Unit): File?
+    /** The kept song is not needed any more. */
+    fun forget() = Unit
 }
 
 internal class ClipMaker(private val context: Context, private val files: ClipFiles) : ClipWorks {
-    override fun loudness(rec: Recording, columns: Int, alive: () -> Boolean, onPart: (FloatArray) -> Unit): FloatArray =
-        PcmReader(context, rec.uri.toUri()).loudness(rec.durationSec * 1000L, columns, alive, onPart)
+    override fun loudness(rec: Recording, columns: Int, alive: () -> Boolean, onPart: (FloatArray) -> Unit): FloatArray {
+        forget()
+        val ms = rec.durationSec * 1000L
+        return PcmReader(context, rec.uri.toUri()).loudness(ms, columns, alive, { rate ->
+            if (!WholeSong.fits(ms, rate, Runtime.getRuntime().maxMemory())) null
+            else try { WholeSong(rate, ms).also { if (alive()) kept = rec.id to it } } catch (_: OutOfMemoryError) { null }
+        }, onPart)
+    }
+
+    @Volatile private var kept: Pair<String, WholeSong>? = null
+    override fun forget() { kept = null }
 
     override fun piece(rec: Recording, range: ClipRange, alive: () -> Boolean): Pcm? = try {
-        PcmReader(context, rec.uri.toUri()).read(range, alive)?.takeIf { it.frames > 0 }?.faded()
+        (kept?.takeIf { it.first == rec.id }?.second?.piece(range)?.at(PcmReader.RATE) ?: PcmReader(context, rec.uri.toUri()).read(range, alive))?.takeIf { it.frames > 0 }?.faded()
     } catch (e: Exception) {
         DebugLog.w(TAG, "отрывок не прочитан: ${e.javaClass.simpleName} ${e.message}")
         null
+    }
+
+    override fun listen(rec: Recording, range: ClipRange, alive: () -> Boolean, begin: (Pcm) -> Unit): Boolean = try {
+        val there = kept?.takeIf { it.first == rec.id }?.second?.piece(range)
+        if (there != null) { begin(there.faded()); true } else PcmReader(context, rec.uri.toUri()).flow(range, alive, begin)
+    } catch (e: Exception) {
+        DebugLog.w(TAG, "отрывок не прочитан: ${e.javaClass.simpleName} ${e.message}")
+        false
     }
 
     override fun sound(rec: Recording, range: ClipRange, alive: () -> Boolean): File? = make(files.room(SOUND_BYTES), alive) { work ->

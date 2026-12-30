@@ -412,6 +412,10 @@
     <string name="send_seconds" formatted="true">%1$d S</string>
     <string name="send_start">Where the piece begins</string>
     <string name="send_begins" formatted="true">Begins with: “%1$s”</string>
+    <string name="send_second_back">One second earlier</string>
+    <string name="send_second_on">One second later</string>
+    <string name="send_line_back">Line before</string>
+    <string name="send_line_on">Next line</string>
     <string name="send_listen">▶ LISTEN</string>
     <string name="send_stop">■ STOP</string>
     <string name="send_rec_goes">● REC is on: the recording goes on, the radio is only silent while the piece plays.</string>
@@ -449,6 +453,9 @@
     <string name="film_mic_on">MIC ON</string>
     <string name="film_mic_off">MIC OFF</string>
     <string name="film_press">TAP THE BOOMBOX</string>
+    <string name="film_begins">RECORDING STARTS</string>
+    <string name="film_timer">TIMER</string>
+    <string name="film_timer_on" formatted="true">TIMER %1$d</string>
     <string name="film_start">Start filming</string>
     <string name="film_stop">Stop filming</string>
     <string name="film_headphones">Put on headphones, or the song will be recorded twice</string>
@@ -463,7 +470,7 @@
     <string name="film_send">SEND</string>
     <string name="film_volume">VOLUME</string>
     <string name="film_volume_song">VOLUME OF THE SONG</string>
-    <string name="film_volume_hint">The video plays from the beginning: move the slider on the left</string>
+    <string name="film_volume_hint">The video plays from the beginning: move the slider on the right</string>
     <string name="film_volume_back">UNDO</string>
     <string name="film_quieter">QUIETER WHEN I SPEAK</string>
     <string name="recs_selected" formatted="true">Selected: %1$s</string>

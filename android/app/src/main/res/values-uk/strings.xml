@@ -412,6 +412,10 @@
     <string name="send_seconds" formatted="true">%1$d С</string>
     <string name="send_start">Початок уривка</string>
     <string name="send_begins" formatted="true">Починається зі слів: «%1$s»</string>
+    <string name="send_second_back">На секунду раніше</string>
+    <string name="send_second_on">На секунду пізніше</string>
+    <string name="send_line_back">Попередній рядок</string>
+    <string name="send_line_on">Наступний рядок</string>
     <string name="send_listen">▶ ПОСЛУХАТИ</string>
     <string name="send_stop">■ СТОП</string>
     <string name="send_rec_goes">Триває ● REC: запис не перерветься, радіо лише замовкне, доки грає уривок.</string>
@@ -449,6 +453,9 @@
     <string name="film_mic_on">МІК УВІМК</string>
     <string name="film_mic_off">МІК ВИМК</string>
     <string name="film_press">НАТИСНИ НА МАГНІТОЛУ</string>
+    <string name="film_begins">ЗАПИС ПОЧИНАЄТЬСЯ</string>
+    <string name="film_timer">ТАЙМЕР</string>
+    <string name="film_timer_on" formatted="true">ТАЙМЕР %1$d</string>
     <string name="film_start">Почати знімання</string>
     <string name="film_stop">Закінчити знімання</string>
     <string name="film_headphones">Одягни навушники, інакше пісня запишеться двічі</string>
@@ -463,7 +470,7 @@
     <string name="film_send">НАДІСЛАТИ</string>
     <string name="film_volume">ГУЧНІСТЬ</string>
     <string name="film_volume_song">ГУЧНІСТЬ ПІСНІ</string>
-    <string name="film_volume_hint">Відео грає з початку: рухай повзунок ліворуч</string>
+    <string name="film_volume_hint">Відео грає з початку: рухай повзунок праворуч</string>
     <string name="film_volume_back">ПОВЕРНУТИ</string>
     <string name="film_quieter">ТИХІШЕ, КОЛИ ГОВОРЮ</string>
     <string name="recs_selected" formatted="true">Вибрано: %1$s</string>
