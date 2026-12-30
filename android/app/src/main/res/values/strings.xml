@@ -405,6 +405,45 @@
     <string name="share_preparing">Preparing the recordings to send…</string>
     <string name="share_too_many" formatted="true">No more than %1$d recordings can be sent at once</string>
     <string name="share_failed">Could not open sharing</string>
+    <string name="clip_from_air">From the air</string>
+    <string name="send_whole">THE WHOLE SONG</string>
+    <string name="send_piece">A PIECE</string>
+    <string name="send_piece_hint">A piece is 15, 30 or 60 seconds: a sound or a video with the boombox at sunset.</string>
+    <string name="send_seconds" formatted="true">%1$d S</string>
+    <string name="send_start">Where the piece begins</string>
+    <string name="send_begins" formatted="true">Begins with: “%1$s”</string>
+    <string name="send_listen">▶ LISTEN</string>
+    <string name="send_stop">■ STOP</string>
+    <string name="send_rec_goes">● REC is on: the recording goes on, the radio is only silent while the piece plays.</string>
+    <string name="send_sound">SOUND</string>
+    <string name="send_video">VIDEO</string>
+    <string name="clip_sunset">SUNSET</string>
+    <string name="clip_night">NIGHT</string>
+    <string name="clip_add">ADD YOUR OWN VIDEO</string>
+    <string name="clip_remove">WITHOUT YOUR VIDEO</string>
+    <string name="clip_tall">UPRIGHT</string>
+    <string name="clip_wide">WIDE</string>
+    <string name="clip_move">Move the video with a finger if something important is cut off.</string>
+    <string name="clip_song">SONG</string>
+    <string name="clip_both">SONG AND VIDEO SOUND</string>
+    <string name="clip_no_song">NO SONG</string>
+    <string name="clip_no_song_hint">For posting: add the song in the social network from its own music, then it is not muted.</string>
+    <string name="clip_own_sound">SOUND OF THE VIDEO</string>
+    <string name="clip_make">MAKE THE VIDEO</string>
+    <string name="clip_making" formatted="true">Making the video: %1$d%%</string>
+    <string name="clip_sound_making">Preparing the sound…</string>
+    <string name="clip_leave">You may leave the app: it goes on by itself.</string>
+    <string name="clip_ready" formatted="true">Ready: %1$s MB</string>
+    <string name="clip_note">A social network may mute the music. Recordings are for yourself and friends.</string>
+    <string name="clip_gallery">SAVE TO THE GALLERY</string>
+    <string name="clip_saved">Saved to the gallery</string>
+    <string name="clip_not_saved">It could not be saved to the gallery</string>
+    <string name="clip_no_space">There is not enough room on the phone. Free some and try again.</string>
+    <string name="clip_no_codec">This phone cannot make the video now. Close other video apps and try again.</string>
+    <string name="clip_no_sound">This recording cannot be read.</string>
+    <string name="clip_no_video">This video cannot be read. Choose another one.</string>
+    <string name="clip_failed">It did not work out. Try again.</string>
+    <string name="clip_channel">Videos to send</string>
     <string name="recs_selected" formatted="true">Selected: %1$s</string>
     <string name="recs_select_all">ALL</string>
     <string name="recs_share">⇪ SEND</string>

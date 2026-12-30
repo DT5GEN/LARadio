@@ -405,6 +405,45 @@
     <string name="share_preparing">Preparando las grabaciones para enviar…</string>
     <string name="share_too_many" formatted="true">No se pueden enviar más de %1$d grabaciones a la vez</string>
     <string name="share_failed">No se pudo abrir el envío</string>
+    <string name="clip_from_air">Grabado de la radio</string>
+    <string name="send_whole">LA CANCIÓN ENTERA</string>
+    <string name="send_piece">UN FRAGMENTO</string>
+    <string name="send_piece_hint">El fragmento dura 15, 30 o 60 segundos: sonido o vídeo con el radiocasete al atardecer.</string>
+    <string name="send_seconds" formatted="true">%1$d S</string>
+    <string name="send_start">Inicio del fragmento</string>
+    <string name="send_begins" formatted="true">Empieza con: «%1$s»</string>
+    <string name="send_listen">▶ ESCUCHAR</string>
+    <string name="send_stop">■ PARAR</string>
+    <string name="send_rec_goes">● REC está activo: la grabación sigue, la radio solo calla mientras suena el fragmento.</string>
+    <string name="send_sound">SONIDO</string>
+    <string name="send_video">VÍDEO</string>
+    <string name="clip_sunset">ATARDECER</string>
+    <string name="clip_night">NOCHE</string>
+    <string name="clip_add">AÑADIR TU VÍDEO</string>
+    <string name="clip_remove">QUITAR TU VÍDEO</string>
+    <string name="clip_tall">VERTICAL</string>
+    <string name="clip_wide">ANCHO</string>
+    <string name="clip_move">Mueve el vídeo con el dedo si se corta algo importante.</string>
+    <string name="clip_song">CANCIÓN</string>
+    <string name="clip_both">CANCIÓN Y SONIDO DEL VÍDEO</string>
+    <string name="clip_no_song">SIN CANCIÓN</string>
+    <string name="clip_no_song_hint">Para publicar: añade la canción en la red social desde su propia música y no la silenciarán.</string>
+    <string name="clip_own_sound">SONIDO DEL VÍDEO</string>
+    <string name="clip_make">CREAR EL VÍDEO</string>
+    <string name="clip_making" formatted="true">Creando el vídeo: %1$d %%</string>
+    <string name="clip_sound_making">Preparando el sonido…</string>
+    <string name="clip_leave">Puedes salir de la app: sigue sola.</string>
+    <string name="clip_ready" formatted="true">Listo: %1$s MB</string>
+    <string name="clip_note">Una red social puede silenciar la música. Las grabaciones son para ti y tus amigos.</string>
+    <string name="clip_gallery">GUARDAR EN LA GALERÍA</string>
+    <string name="clip_saved">Guardado en la galería</string>
+    <string name="clip_not_saved">No se pudo guardar en la galería</string>
+    <string name="clip_no_space">No hay espacio suficiente en el teléfono. Libera un poco e inténtalo de nuevo.</string>
+    <string name="clip_no_codec">El teléfono no puede crear el vídeo ahora. Cierra otras apps de vídeo e inténtalo de nuevo.</string>
+    <string name="clip_no_sound">Esta grabación no se puede leer.</string>
+    <string name="clip_no_video">Este vídeo no se puede leer. Elige otro.</string>
+    <string name="clip_failed">No ha salido. Inténtalo de nuevo.</string>
+    <string name="clip_channel">Vídeos para enviar</string>
     <string name="recs_selected" formatted="true">Elegidas: %1$s</string>
     <string name="recs_select_all">TODAS</string>
     <string name="recs_share">⇪ ENVIAR</string>

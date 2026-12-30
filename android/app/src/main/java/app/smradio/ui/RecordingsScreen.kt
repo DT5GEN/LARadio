@@ -113,7 +113,10 @@ fun RecordingsScreen(
     val keyboard = LocalSoftwareKeyboardController.current
     val focus = LocalFocusManager.current
     val preparing = stringResource(R.string.share_preparing)
-    val doShare: (List<Recording>) -> Unit = { list ->
+    val sendOne = LocalSendSong.current
+    // one recording has a choice: whole, a piece, a video; several go whole at once
+    val doShare: (List<Recording>) -> Unit = doShare@{ list ->
+        if (list.size == 1 && sendOne != null) return@doShare sendOne(list[0])
         if (RecShare.needsRepack(list)) android.widget.Toast.makeText(ctx, preparing, android.widget.Toast.LENGTH_SHORT).show()
         scope.launch {
             RecShare.share(ctx, list)?.let { android.widget.Toast.makeText(ctx, it, android.widget.Toast.LENGTH_LONG).show() }

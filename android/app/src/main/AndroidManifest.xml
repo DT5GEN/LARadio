@@ -185,6 +185,12 @@
             </intent-filter>
         </receiver>
 
+        <!-- a video to send is made while the listener is elsewhere (D-243) -->
+        <service
+            android:name=".clip.ClipService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+
         <!-- the download of an update goes on without the screen -->
         <service
             android:name=".update.UpdateService"

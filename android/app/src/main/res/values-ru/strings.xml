@@ -405,6 +405,45 @@
     <string name="share_preparing">Готовлю записи для отправки…</string>
     <string name="share_too_many" formatted="true">За один раз можно отправить не больше %1$d записей</string>
     <string name="share_failed">Не удалось открыть отправку</string>
+    <string name="clip_from_air">Запись с эфира</string>
+    <string name="send_whole">ПЕСНЯ ЦЕЛИКОМ</string>
+    <string name="send_piece">ОТРЫВОК</string>
+    <string name="send_piece_hint">Отрывок — 15, 30 или 60 секунд: звуком или видео с магнитолой на закате.</string>
+    <string name="send_seconds" formatted="true">%1$d С</string>
+    <string name="send_start">Начало отрывка</string>
+    <string name="send_begins" formatted="true">Начинается со слов: «%1$s»</string>
+    <string name="send_listen">▶ ПОСЛУШАТЬ</string>
+    <string name="send_stop">■ СТОП</string>
+    <string name="send_rec_goes">Идёт ● REC: запись не прервётся, радио только замолчит, пока играет отрывок.</string>
+    <string name="send_sound">ЗВУК</string>
+    <string name="send_video">ВИДЕО</string>
+    <string name="clip_sunset">ЗАКАТ</string>
+    <string name="clip_night">НОЧЬ</string>
+    <string name="clip_add">ДОБАВИТЬ СВОЁ ВИДЕО</string>
+    <string name="clip_remove">УБРАТЬ СВОЁ ВИДЕО</string>
+    <string name="clip_tall">ВЕРТИКАЛЬНАЯ</string>
+    <string name="clip_wide">ШИРОКАЯ</string>
+    <string name="clip_move">Сдвинь видео пальцем, если важное обрезано.</string>
+    <string name="clip_song">ПЕСНЯ</string>
+    <string name="clip_both">ПЕСНЯ И ЗВУК ВИДЕО</string>
+    <string name="clip_no_song">БЕЗ ПЕСНИ</string>
+    <string name="clip_no_song_hint">Для публикации: песню добавь уже в соцсети из её музыки — тогда звук не заглушат.</string>
+    <string name="clip_own_sound">ЗВУК ВИДЕО</string>
+    <string name="clip_make">СОБРАТЬ ВИДЕО</string>
+    <string name="clip_making" formatted="true">Собираю видео: %1$d %%</string>
+    <string name="clip_sound_making">Готовлю звук…</string>
+    <string name="clip_leave">Можно выйти из приложения: сборка продолжится.</string>
+    <string name="clip_ready" formatted="true">Готово: %1$s МБ</string>
+    <string name="clip_note">Соцсеть может заглушить музыку. Записи — для себя и друзей.</string>
+    <string name="clip_gallery">СОХРАНИТЬ В ГАЛЕРЕЮ</string>
+    <string name="clip_saved">Сохранено в галерею</string>
+    <string name="clip_not_saved">В галерею сохранить не удалось</string>
+    <string name="clip_no_space">На телефоне не хватает места. Освободи немного и попробуй ещё раз.</string>
+    <string name="clip_no_codec">Телефон сейчас не может собрать видео. Закрой другие приложения с видео и попробуй ещё раз.</string>
+    <string name="clip_no_sound">Эта запись не читается.</string>
+    <string name="clip_no_video">Это видео не читается. Выбери другое.</string>
+    <string name="clip_failed">Не получилось. Попробуй ещё раз.</string>
+    <string name="clip_channel">Видео для отправки</string>
     <string name="recs_selected" formatted="true">Выбрано: %1$s</string>
     <string name="recs_select_all">ВСЕ</string>
     <string name="recs_share">⇪ ОТПРАВИТЬ</string>
