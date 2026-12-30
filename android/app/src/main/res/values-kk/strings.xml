@@ -455,6 +455,8 @@
     <string name="film_bluetooth">Bluetooth құлаққап кешігуі мүмкін: ән ерін қимылынан сәл ауытқуы мүмкін</string>
     <string name="film_no_camera">Камераға рұқсат жоқ. Оны телефон баптауларында беруге болады, қалғаны онсыз да жұмыс істейді.</string>
     <string name="film_no_mic">Микрофонға рұқсат жоқ: видеода тек ән болады</string>
+    <string name="film_voice_shut">Видеода дауыс жоқ: микрофонды басқа қолданба алып тұр немесе ол телефонда өшірулі</string>
+    <string name="film_voice_lost">Дауысты әнмен қосу мүмкін болмады. Қайта түсіріп көр</string>
     <string name="film_ready">ДАЙЫН</string>
     <string name="film_again">ҚАЙТА ТҮСІРУ</string>
     <string name="film_gallery">ГАЛЕРЕЯҒА</string>

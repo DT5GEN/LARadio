@@ -455,6 +455,8 @@
     <string name="film_bluetooth">Los auriculares Bluetooth pueden ir con retraso: la canción puede no coincidir del todo con los labios</string>
     <string name="film_no_camera">No hay acceso a la cámara. Se puede permitir en los ajustes del teléfono; lo demás funciona sin ella.</string>
     <string name="film_no_mic">No hay acceso al micrófono: en el vídeo solo sonará la canción</string>
+    <string name="film_voice_shut">No hay voz en el vídeo: el micrófono lo usa otra aplicación o está desactivado en el teléfono</string>
+    <string name="film_voice_lost">No se pudo unir la voz con la canción. Graba otra vez</string>
     <string name="film_ready">LISTO</string>
     <string name="film_again">REPETIR</string>
     <string name="film_gallery">A LA GALERÍA</string>

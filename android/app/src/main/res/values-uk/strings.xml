@@ -455,6 +455,8 @@
     <string name="film_bluetooth">Bluetooth-навушники можуть запізнюватися: пісня може трохи розійтися з губами</string>
     <string name="film_no_camera">Немає доступу до камери. Його можна дати в налаштуваннях телефона, решта працює і без нього.</string>
     <string name="film_no_mic">Немає доступу до мікрофона: у відео буде лише пісня</string>
+    <string name="film_voice_shut">Голосу у відео немає: мікрофон зайнятий іншим застосунком або вимкнений у телефоні</string>
+    <string name="film_voice_lost">Голос не вдалося поєднати з піснею. Спробуй перезняти</string>
     <string name="film_ready">ГОТОВО</string>
     <string name="film_again">ПЕРЕЗНЯТИ</string>
     <string name="film_gallery">У ГАЛЕРЕЮ</string>

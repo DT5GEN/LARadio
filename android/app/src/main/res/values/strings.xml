@@ -455,6 +455,8 @@
     <string name="film_bluetooth">Bluetooth headphones may be a little late: the song may not match the lips exactly</string>
     <string name="film_no_camera">There is no access to the camera. It can be allowed in the settings of the phone; everything else works without it.</string>
     <string name="film_no_mic">There is no access to the microphone: only the song will be in the video</string>
+    <string name="film_voice_shut">There is no voice in the video: the microphone was busy with another app or is switched off in the phone</string>
+    <string name="film_voice_lost">The voice could not be put together with the song. Film again</string>
     <string name="film_ready">DONE</string>
     <string name="film_again">FILM AGAIN</string>
     <string name="film_gallery">TO THE GALLERY</string>

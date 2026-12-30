@@ -43,6 +43,9 @@ object VoiceTake {
         return Pcm(rate, out)
     }
 
+    /** Nothing but zeros: Android gives them when another app has the microphone or its switch is off. A quiet room is never that quiet. */
+    fun silent(said: ShortArray): Boolean = said.none { abs(it.toInt()) > 1 }
+
     /** A microphone is quiet beside a song that was made in a studio. */
     private fun up(said: ShortArray): Float {
         if (said.isEmpty()) return 1f

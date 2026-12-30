@@ -58,15 +58,21 @@ data class FilmUi(
     val given: Boolean = false,
     val percent: Int = 0,
     val saved: Boolean? = null,
+    /** the microphone was on, but there is no voice in the video */
+    val voiceLost: VoiceLost? = null,
     val problem: ClipProblem? = null,
 ) {
     enum class Step { /** the song is being read */ WAIT, READY, COUNT, FILM, REVIEW, WORK }
 }
 
+enum class VoiceLost { /** another app has the microphone, or it is shut in the phone */ SHUT, /** where it belongs in the song is not known */ PLACE }
+
 /** What the filming needs of the phone; fakes in the tests. */
 class FilmTools(
     val works: ClipWorks, val files: ClipFiles, val ear: ClipEar, val mic: ClipMic, val gear: FilmGear, val work: ClipWork,
     val hears: () -> Hears, val gallery: (File) -> Boolean, val stayAlive: () -> Unit, val palette: () -> UiPalette = { ThemePalette.current },
+    /** the microphone as it was chosen last */
+    val wantsMic: () -> Boolean = { true }, val keepMic: (Boolean) -> Unit = {},
 )
 
 /** Filming oneself in the frame along with a piece of a song, and the volume of the song in what is filmed (D-244, D-245). */
@@ -92,6 +98,7 @@ class FilmViewModel(private val ask: FilmAsk, private val tools: FilmTools, priv
 
     init {
         style()
+        if (ask.own == null) voice(tools.wantsMic())
         viewModelScope.launch {
             val alive = coroutineContext
             song = withContext(io) { tools.works.piece(ask.rec, ask.range) { alive.isActive } }
@@ -124,7 +131,9 @@ class FilmViewModel(private val ask: FilmAsk, private val tools: FilmTools, priv
     fun turnCamera() = _state.update { if (it.step == FilmUi.Step.READY) it.copy(front = !it.front) else it }
 
     /** With the microphone the song begins quieter; the slider may be moved before. */
-    fun mic(on: Boolean) = _state.update { it.copy(mic = on && tools.mic.allowed, level = if (on && tools.mic.allowed) WITH_VOICE else 1f, hears = tools.hears()) }
+    fun mic(on: Boolean) { voice(on); tools.keepMic(_state.value.mic) }
+
+    private fun voice(on: Boolean) = _state.update { it.copy(mic = on && tools.mic.allowed, level = if (on && tools.mic.allowed) WITH_VOICE else 1f, hears = tools.hears()) }
 
     fun looked() = _state.update { it.copy(hears = tools.hears()) }
 
@@ -182,13 +191,20 @@ class FilmViewModel(private val ask: FilmAsk, private val tools: FilmTools, priv
         }
         own = got
         range = ask.range.copy(lengthMs = got.durationMs.coerceAtMost(ask.range.lengthMs))
-        if (said != null && firstUs != null) {
+        val lost = when {
+            !mic -> null
+            said == null || VoiceTake.silent(said.samples) -> VoiceLost.SHUT
+            firstUs == null || firstUs / 1000 >= range.lengthMs || firstUs / 1000 + said.samples.size * 1000L / PcmReader.RATE <= 0 -> VoiceLost.PLACE
+            else -> null
+        }
+        if (lost != null) DebugLog.w(ClipMaker.TAG, "голоса в видео нет: $lost, отсчётов ${said?.samples?.size}, начало ${firstUs?.div(1000)} мс")
+        else if (said != null && firstUs != null) {
             DebugLog.i(ClipMaker.TAG, "голос: ${said.samples.size / PcmReader.RATE} с, начат за ${-firstUs / 1000} мс до песни")
             voice = withContext(io) { VoiceTake.placed(said.samples, PcmReader.RATE, firstUs, (range.lengthMs * PcmReader.RATE / 1000).toInt()) }
         }
         val line = writer?.line() ?: VolumeLine.FULL
         writer = null
-        _state.update { it.copy(line = line, level = line.at(0), quieter = if (voice != null && hears != Hears.SPEAKER) false else null) }
+        _state.update { it.copy(line = line, level = line.at(0), voiceLost = lost, quieter = if (voice != null && hears != Hears.SPEAKER) false else null) }
         review()
     }
 
@@ -398,6 +414,7 @@ class FilmViewModel(private val ask: FilmAsk, private val tools: FilmTools, priv
                         c.clip.works, c.clip.files, PcmPlayer(app) { !ask.recording }, MicTake(app), stage(), c.clip.work,
                         hears = { hears(app.getSystemService(AudioManager::class.java).getDevices(AudioManager.GET_DEVICES_OUTPUTS).map { it.type }) },
                         gallery = { ClipGallery.save(app, it) }, stayAlive = { ClipService.start(app) },
+                        wantsMic = c.clip::wantsMic, keepMic = c.clip::keepMic,
                     ),
                 )
             }

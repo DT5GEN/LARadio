@@ -50,8 +50,12 @@ class FilmActivity : ComponentActivity() {
     private var cameras: ProcessCameraProvider? = null
     private val main: Executor by lazy { ContextCompat.getMainExecutor(this) }
 
-    private val askCamera = registerForActivityResult(ActivityResultContracts.RequestPermission()) { allowed = it; DebugLog.i(ClipMaker.TAG, "разрешение на камеру: $it") }
-    private val askMic = registerForActivityResult(ActivityResultContracts.RequestPermission()) { if (it) model.mic(true) else Toast.makeText(this, R.string.film_no_mic, Toast.LENGTH_LONG).show() }
+    private val askAll = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { got ->
+        DebugLog.i(ClipMaker.TAG, "разрешения: $got")
+        got[Manifest.permission.CAMERA]?.let { allowed = it }
+        got[Manifest.permission.RECORD_AUDIO]?.let(::heard)
+    }
+    private val askMic = registerForActivityResult(ActivityResultContracts.RequestPermission(), ::heard)
     private val calls by lazy { if (Build.VERSION.SDK_INT >= 31) AudioManager.OnModeChangedListener { if (it != AudioManager.MODE_NORMAL) { DebugLog.i(ClipMaker.TAG, "звонок во время съёмки"); model.leave() } } else null }
 
     override fun attachBaseContext(newBase: Context) = super.attachBaseContext(LanguageChoice.wrap(newBase))
@@ -68,8 +72,14 @@ class FilmActivity : ComponentActivity() {
         stage = gear
         model.onFile = { f -> SendViewModel.send(this, f)?.let { Toast.makeText(this, it, Toast.LENGTH_LONG).show() } }
         if (wanted.own == null) {
-            allowed = ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
-            if (allowed == false) { allowed = null; askCamera.launch(Manifest.permission.CAMERA) }
+            allowed = may(Manifest.permission.CAMERA)
+            val missing = buildList {
+                if (allowed == false) add(Manifest.permission.CAMERA)
+                if (clip.wantsMic() && !may(Manifest.permission.RECORD_AUDIO)) add(Manifest.permission.RECORD_AUDIO)
+            }
+            if (allowed == false) allowed = null
+            // turned over while the phone asks: it asks still
+            if (missing.isNotEmpty() && savedInstanceState == null) askAll.launch(missing.toTypedArray())
         }
         setContent {
             RetroTheme {
@@ -82,12 +92,20 @@ class FilmActivity : ComponentActivity() {
                 LaunchedEffect(allowed, ui.front, filming) { if (filming && allowed == true) camera(ui.front) else cameras?.unbindAll() }
                 FilmScreen(
                     ui, model, noCamera = allowed == false, onScreen = gear::screen,
-                    onMic = { if (ui.mic) model.mic(false) else if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) model.mic(true) else askMic.launch(Manifest.permission.RECORD_AUDIO) },
+                    onMic = { if (ui.mic) model.mic(false) else if (may(Manifest.permission.RECORD_AUDIO)) model.mic(true) else askMic.launch(Manifest.permission.RECORD_AUDIO) },
                     onClose = ::close,
                 )
             }
         }
         turned()
+    }
+
+    private fun may(what: String) = ContextCompat.checkSelfPermission(this, what) == PackageManager.PERMISSION_GRANTED
+
+    /** The phone was asked for the microphone; refused, the choice is "off" until the button is pressed again. */
+    private fun heard(allowed: Boolean) {
+        model.mic(allowed)
+        if (!allowed) Toast.makeText(this, R.string.film_no_mic, Toast.LENGTH_LONG).show()
     }
 
     /** By the listener: what is filmed goes away. */

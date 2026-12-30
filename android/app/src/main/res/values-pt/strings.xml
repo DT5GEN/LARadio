@@ -455,6 +455,8 @@
     <string name="film_bluetooth">Os auscultadores Bluetooth podem atrasar-se: a música pode não bater certo com os lábios</string>
     <string name="film_no_camera">Não há acesso à câmara. Podes permiti-lo nas definições do telefone; o resto funciona sem ela.</string>
     <string name="film_no_mic">Não há acesso ao microfone: no vídeo só haverá a música</string>
+    <string name="film_voice_shut">Não há voz no vídeo: o microfone está ocupado por outra aplicação ou desligado no telefone</string>
+    <string name="film_voice_lost">Não foi possível juntar a voz à música. Filma outra vez</string>
     <string name="film_ready">PRONTO</string>
     <string name="film_again">REPETIR</string>
     <string name="film_gallery">PARA A GALERIA</string>

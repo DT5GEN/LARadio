@@ -225,7 +225,7 @@ class SendViewModel(private val tools: SendTools, private val io: CoroutineDispa
         viewModelScope.launch {
             val own = withContext(io) { tools.look(uri) }
             DebugLog.i(TAG, "своё видео: ${own?.let { "${if (it.photo) "фото" else "видео"} ${it.width}×${it.height}, поворот ${it.degrees}, ${it.durationMs / 1000} с, звук ${it.sound}" } ?: "не читается"}")
-            if (own == null) set { it.copy(problem = ClipProblem.VIDEO) } else changed { it.copy(own = own, look = null, shift = Shift()) }
+            if (own == null) set { it.copy(problem = ClipProblem.VIDEO) } else changed { it.copy(own = own, look = null, shift = Shift(), sound = if (own.sound) ClipSound.BOTH else ClipSound.SONG) }
         }
     }
 

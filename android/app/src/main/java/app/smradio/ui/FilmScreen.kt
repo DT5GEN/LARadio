@@ -64,6 +64,7 @@ import app.smradio.clip.ClipScene
 import app.smradio.clip.FilmUi
 import app.smradio.clip.FilmViewModel
 import app.smradio.clip.Hears
+import app.smradio.clip.VoiceLost
 import kotlin.math.roundToInt
 
 /** The frame over the whole screen: filming, and what came of it (D-244, D-245). [onScreen]: the place where the frame is drawn; null: it is going away. */
@@ -171,17 +172,34 @@ private fun Mark(text: String) = Text(
 @Composable
 private fun Choices(ui: FilmUi, vm: FilmViewModel, onMic: () -> Unit) {
     Chip(stringResource(R.string.film_camera), false, vm::turnCamera)
-    Chip(stringResource(if (ui.mic) R.string.film_mic_on else R.string.film_mic_off), ui.mic, onMic)
+    Chip(stringResource(if (ui.mic) R.string.film_mic_on else R.string.film_mic_off), ui.mic, onMic) { MicSign(ui.mic) }
 }
 
 /** Over a picture of any brightness it has a ground of its own. */
 @Composable
-private fun Chip(text: String, on: Boolean, onClick: () -> Unit) {
+private fun Chip(text: String, on: Boolean, onClick: () -> Unit, sign: @Composable () -> Unit = {}) {
     val shape = RoundedCornerShape(14.dp)
-    Text(
-        text, color = if (on) Bg else Lit, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1,
-        modifier = Modifier.clip(shape).background(if (on) Lit else Bg.copy(alpha = 0.85f)).border(BorderStroke(1.dp, Lit), shape).clickable(onClick = onClick).padding(horizontal = 10.dp, vertical = 9.dp),
-    )
+    Row(
+        Modifier.clip(shape).background(if (on) Lit else Bg.copy(alpha = 0.85f)).border(BorderStroke(1.dp, Lit), shape).clickable(onClick = onClick).padding(horizontal = 10.dp, vertical = 9.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        sign()
+        Text(text, color = if (on) Bg else Lit, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1)
+    }
+}
+
+/** A microphone, crossed out while it is off. */
+@Composable
+private fun MicSign(on: Boolean) = Canvas(Modifier.size(12.dp, 18.dp)) {
+    val color = if (on) Bg else ErrorRed
+    val w = size.width
+    val h = size.height
+    val line = Stroke(1.6.dp.toPx())
+    drawRoundRect(color, Offset(w * 0.3f, 0f), Size(w * 0.4f, h * 0.58f), CornerRadius(w * 0.2f))
+    drawArc(color, 0f, 180f, false, Offset(w * 0.08f, h * 0.2f), Size(w * 0.84f, h * 0.56f), style = line)
+    drawLine(color, Offset(w / 2, h * 0.76f), Offset(w / 2, h * 0.96f), line.width)
+    drawLine(color, Offset(w * 0.22f, h * 0.96f), Offset(w * 0.78f, h * 0.96f), line.width)
+    if (!on) drawLine(TextMain, Offset(0f, h * 0.06f), Offset(w, h * 0.9f), line.width)
 }
 
 @Composable
@@ -202,7 +220,8 @@ private fun Ready(ui: FilmUi, vm: FilmViewModel) {
     }
     Line(ui)
     if (ui.drawing) return Said(stringResource(R.string.film_volume_hint))
-    if (ui.quieter != null) Chip((if (ui.quieter) "✓ " else "") + stringResource(R.string.film_quieter), ui.quieter) { vm.quieter(!ui.quieter) }
+    if (ui.quieter != null) Chip((if (ui.quieter) "✓ " else "") + stringResource(R.string.film_quieter), ui.quieter, { vm.quieter(!ui.quieter) })
+    ui.voiceLost?.let { Said(stringResource(if (it == VoiceLost.SHUT) R.string.film_voice_shut else R.string.film_voice_lost), warn = true) }
     WindowButton(stringResource(R.string.film_send), true, vm::send)
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         if (!ui.given) Box(Modifier.weight(1f)) { WindowButton(stringResource(R.string.film_again), false, vm::again) }
