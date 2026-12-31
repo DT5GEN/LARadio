@@ -42,7 +42,7 @@ class WordsPageTest {
 
     private fun open() = compose.setContent {
         val offsets by listen.offsets.collectAsState()
-        WordsPage(ui, 12_000, WordsActions({ 12_000L }, { done += "play" }, { done += "seek ${it / 1000}" }, { done += "back" }), offsets[ui.rec.id] ?: 0, { listen.shift(ui.rec.id, it) }, { listen.set(ui.rec.id, it) }, landscape = false)
+        WordsPage(ui.page, 12_000, WordsActions({ 12_000L }, { done += "play" }, { done += "seek ${it / 1000}" }, { done += "back" }), offsets[ui.rec.id] ?: 0, { listen.shift(ui.rec.id, it) }, { listen.set(ui.rec.id, it) }, landscape = false)
     }
 
     @Test fun `the buttons and the sung line move this recording only`() {

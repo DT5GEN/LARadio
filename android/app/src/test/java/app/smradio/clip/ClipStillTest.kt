@@ -26,9 +26,9 @@ class ClipStillTest {
     private val words = ClipWords("Название песни", "Исполнитель", "102.3 FM", "KJLH", "ИЗ ЭФИРА")
     private val bars = FloatArray(SoundMotion.BARS) { ((it * 7) % 10) / 9f }
 
-    private fun frame(scene: ClipScene, palette: UiPalette = UiPalette.GREEN, night: Boolean = false, words: ClipWords = this.words, bass: Float = 0f, second: Float = 0f, bars: FloatArray = this.bars, own: Bitmap? = null): Bitmap {
+    private fun frame(scene: ClipScene, palette: UiPalette = UiPalette.GREEN, night: Boolean = false, words: ClipWords = this.words, bass: Float = 0f, second: Float = 0f, bars: FloatArray = this.bars, own: Bitmap? = null, card: SungLines.Card? = null, shown: Float = 1f): Bitmap {
         val art = ClipArt(app, ClipStyle(scene, night, palette), words)
-        return ClipStill.draw(art, scene.at(second, bars, bass), 1080, own).also { art.release(); keep(it, "${scene.look}-${palette.name}-$night-${scene.song}-$bass-${words.title.take(6).trim()}") }
+        return ClipStill.draw(art, scene.at(second, bars, bass, listOfNotNull(card?.let { SungLines.Seen(it, shown) })), 1080, own).also { art.release(); keep(it, "${scene.look}-${palette.name}-$night-${scene.song}-$bass-${words.title.take(6).trim()}${card?.let { "-" + (it.sung ?: "next").take(7).trim() + shown }.orEmpty()}") }
     }
 
     private fun keep(b: Bitmap, name: String) {
@@ -94,5 +94,47 @@ class ClipStillTest {
             assertEquals("$look left", 0, differ(a, b, Area(0f, inside.top, inside.left + 2, inside.bottom)))
             assertEquals("$look right", 0, differ(a, b, Area(inside.right - 2, inside.top, 108f, inside.bottom)))
         }
+    }
+
+    private val songs = listOf(
+        "Я искал тебя годами долгими" to listOf("Искал тебя дворами тёмными", "В журналах, в кино, среди друзей"),
+        "And I would never ask you" to listOf("I just kept it to myself", "I don't wanna know"),
+        "Қарағым-ай, сағындым ғой, өзіңді" to listOf("Әнімді тыңдашы, қалқам", "Үміт үзбе"),
+        "上を向いて歩こう 涙がこぼれないように" to listOf("思い出す春の日", "一人ぼっちの夜"),
+        "I don't wanna know, know, know, know who's taking you home, home, home, home and loving you so, so, so, so" to listOf("The way I used to love you, oh, the way that I used to love you", "Oh"),
+        "Supercalifragilisticexpialidocious-and-longer-still" to listOf("b", "c"),
+    )
+
+    @Test fun `the words are in their place and nothing else changes`() {
+        val own = createBitmap(90, 160).apply { eraseColor(Color.WHITE) }
+        for (look in ClipLook.entries) {
+            val scene = ClipScene(look, words = true)
+            val none = frame(scene, own = own)
+            for ((sung, next) in songs) {
+                val b = frame(scene, own = own, card = SungLines.Card(sung, next))
+                val a = scene.lines!!
+                assertTrue("$look $sung", differ(none, b, a) > 200)
+                val top = if (look == ClipLook.TALL) 98f else a.top
+                val bottom = if (look == ClipLook.TALL) scene.window!!.bottom else a.bottom
+                assertEquals("$look above $sung", 0, differ(none, b, Area(0f, 0f, 108f, top)))
+                assertEquals("$look below $sung", 0, differ(none, b, Area(0f, bottom, 108f, 192f)))
+            }
+            frame(scene, own = own, card = SungLines.Card(null, songs[0].second), shown = 0.5f)
+        }
+    }
+
+    @Test fun `every word of the sung line is there and is read on a phone`() {
+        for (look in ClipLook.entries) for ((sung, _) in songs) {
+            val area = ClipScene(look, words = true).lines!!
+            val l = SungText.sungOf(sung, area, android.graphics.Typeface.MONOSPACE, Color.WHITE)
+            val at = "$look $sung"
+            assertTrue("$at: ${l.paint.textSize}", l.paint.textSize >= 43.9f)
+            assertEquals(at, sung.length, l.getLineEnd(l.lineCount - 1))
+            assertTrue(at, (0 until l.lineCount).all { l.getLineMax(it) <= area.width * 10 + 1 && l.getEllipsisCount(it) == 0 })
+            assertTrue(at, l.height <= area.height * 10)
+            if (sung.length < 40) assertTrue(at, l.lineCount <= 2)
+        }
+        val endless = SungText.sungOf("la la la ".repeat(40), ClipScene(ClipLook.TALL, words = true).lines!!, android.graphics.Typeface.MONOSPACE, Color.WHITE)
+        assertTrue("smaller, but whole", endless.height <= 210 && endless.getLineEnd(endless.lineCount - 1) == 360)
     }
 }

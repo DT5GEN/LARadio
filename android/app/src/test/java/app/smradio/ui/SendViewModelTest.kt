@@ -1,5 +1,6 @@
 package app.smradio.ui
 
+import app.smradio.clip.LineShow
 import android.graphics.Bitmap
 import android.net.Uri
 import app.smradio.clip.ClipEar
@@ -97,6 +98,7 @@ class SendViewModelTest {
     private val radio = mutableListOf<String>()
     private val song = Song("Somebody", "Song")
     private var text = RecText(song, Lyrics(listOf(LrcLine(0, "one")), null, false), null)
+    private var show = LineShow.IN
     private val saved = SavedStateHandle()
     private val held = mutableListOf<String>()
     private val vm by lazy { model() }
@@ -105,7 +107,7 @@ class SendViewModelTest {
             SendTools(
                 works, files, ear, work, { ClipWords(it.title, it.artist, null, it.stationName, "air") }, { lines },
                 { Bitmap.createBitmap(9, 16, Bitmap.Config.ARGB_8888) }, { own.takeIf { _ -> it.toString() == "content://v" } }, { true }, { alive++ },
-                text = { text }, find = { id -> rec.takeIf { it.id == id } }, hold = { uri, on -> held += "$uri $on" },
+                text = { text }, find = { id -> rec.takeIf { it.id == id } }, hold = { uri, on -> held += "$uri $on" }, show = { show }, keepShow = { show = it },
             ),
             main, saved,
         ).apply { hush = { radio += "hush" }; unhush = { radio += "unhush" } }
@@ -361,6 +363,48 @@ class SendViewModelTest {
         again.close(); vm.close(); runCurrent()
         assertNull("closed it does not come back", model().also { runCurrent() }.state.value)
         assertTrue("content://v true" in held && "content://v false" in held)
+    }
+
+    @Test fun `words in the video, yes or no`() = sending {
+        vm.open(rec); vm.piece(); vm.video(); runCurrent()
+        assertTrue(now.scene.words)
+        assertEquals("one", vm.order(now).sung.at(0).single().card.sung)
+        vm.show(); assertEquals(LineShow.OUT, show)
+        assertFalse(now.scene.words)
+        assertFalse(vm.order(now).sung.any)
+        vm.show(); assertEquals(LineShow.IN, show)
+        vm.own(own.uri); runCurrent(); assertTrue(now.scene.words)
+        vm.sound(ClipSound.NO_SONG); assertFalse("without the song there is nothing to sing", now.scene.words)
+        vm.sound(ClipSound.SONG)
+        lines = listOf(0L to "one", 10_000L to ""); vm.refresh(); runCurrent()
+        assertFalse("nothing is sung here, the picture is as it was", now.scene.words)
+        assertEquals("an empty line is nobody's beginning", listOf(0L to "one"), now.lines)
+    }
+
+    @Test fun `without lines the button of the words leads to them, and back to the video`() = sending {
+        lines = emptyList()
+        vm.open(rec); vm.piece(); vm.video(); runCurrent()
+        vm.show(); runCurrent()
+        assertEquals(SendUi.Step.SYNC, now.step)
+        lines = listOf(61_000L to "one"); vm.back(); runCurrent()
+        assertEquals(SendUi.Step.VIDEO, now.step)
+        assertTrue(now.scene.words)
+        lines = emptyList(); text = RecText(song, null, null); vm.refresh(); runCurrent()
+        vm.show(); assertEquals(SendUi.Step.FIND, now.step)
+        vm.back(); assertEquals(SendUi.Step.VIDEO, now.step)
+    }
+
+    @Test fun `a ready video with the text put right is made anew, one that was only listened to is kept`() = sending {
+        vm.open(rec); vm.piece(); vm.video(); runCurrent(); vm.make(true); runCurrent()
+        val file = now.file
+        vm.sync(); testScheduler.advanceTimeBy(500); vm.back(); runCurrent()
+        assertEquals(SendUi.Step.DONE, now.step)
+        assertEquals(file, now.file)
+        vm.sync(); testScheduler.advanceTimeBy(500)
+        lines = lines.map { it.first + 500 to it.second }; vm.refresh(); vm.back(); runCurrent()
+        assertEquals(SendUi.Step.VIDEO, now.step)
+        assertNull(now.file)
+        assertEquals("the old one is gone", emptyList<File>(), left())
     }
 
     @Test fun `no text, it is looked for and the way back is the same`() = sending {

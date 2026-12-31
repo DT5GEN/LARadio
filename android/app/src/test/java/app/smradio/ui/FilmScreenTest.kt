@@ -1,5 +1,6 @@
 package app.smradio.ui
 
+import app.smradio.clip.LineShow
 import android.content.ContextWrapper
 import android.content.res.Configuration
 import androidx.compose.foundation.layout.Box
@@ -120,8 +121,9 @@ class FilmScreenTest {
             put("ready $look", FilmUi(look = look))
             put("ready with a voice $look", FilmUi(look = look, mic = true, recording = true))
             put("ready, not aloud $look", FilmUi(look = look, mic = true, aloud = false, recording = true))
-            put("the words are seen $look", FilmUi(FilmUi.Step.FILM, look = look, mic = true, aloud = false, words = "And I would never ask you, I just kept it to myself, and I would never tell", lengthMs = 15_000))
+            put("the words are seen $look", FilmUi(FilmUi.Step.FILM, look = look, mic = true, aloud = false, sings = true, lengthMs = 15_000))
             put("ready with bluetooth $look", FilmUi(look = look, mic = true, hears = Hears.BLUETOOTH, recording = true))
+            put("ready with words $look", FilmUi(look = look, sings = true, show = LineShow.ME, mic = true, recording = true))
             put("not filmed $look", FilmUi(look = look, problem = ClipProblem.CODEC))
             put("count $look", FilmUi(FilmUi.Step.COUNT, count = 2, look = look))
             put("begins $look", FilmUi(FilmUi.Step.COUNT, look = look))
@@ -146,7 +148,7 @@ class FilmScreenTest {
             val at = "$name, ${l.tag}, letters $f, $s"
             if (slider == null) { wrong += "$at: no slider"; continue }
             val unit = picture.width / ClipScene.WIDTH
-            val frame = ClipScene(state.look).frame!!.let { Rect(picture.left + it.left * unit, picture.top + it.top * unit, picture.left + it.right * unit, picture.top + it.bottom * unit) }
+            val frame = state.scene.frame!!.let { Rect(picture.left + it.left * unit, picture.top + it.top * unit, picture.left + it.right * unit, picture.top + it.bottom * unit) }
             // the column with the note, the per cents and the knob at 0, 30 and 100 %
             val way = slider.height - 2 * FilmPlaces.EDGE
             val parts = listOf(slider) + listOf(0f, 0.3f, 1f).map { v -> (slider.bottom - FilmPlaces.EDGE - v * way).let { y -> Rect(slider.left, y - 9, slider.right, y + 9) } }

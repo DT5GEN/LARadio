@@ -1,5 +1,9 @@
 package app.smradio.clip
 
+import app.smradio.lyrics.Song
+import app.smradio.ui.RecText
+import app.smradio.lyrics.Lyrics
+import app.smradio.lyrics.LrcLine
 import android.media.AudioDeviceInfo
 import android.net.Uri
 import app.smradio.playback.rec.Recording
@@ -88,11 +92,16 @@ class FilmViewModelTest {
 
     private inner class Gear : FilmGear {
         val looks = mutableListOf<ClipLook>()
+        /** there is room for the words on the screen */
+        var words = false
+        var pulse: FilmPulse? = null
+        /** the line that is seen */
+        fun sung(): String? = pulse?.takeIf { words }?.let { p -> p.sung().at(p.songMs()).lastOrNull()?.card?.let { it.sung ?: "… " + it.next.first() } }
         var shown: OwnMedia? = null
         var filming: Pair<File, (OwnMedia?) -> Unit>? = null
         var released = false
-        override fun style(style: ClipStyle, words: ClipWords) { looks += style.scene.look }
-        override fun pulse(pulse: FilmPulse?) = Unit
+        override fun style(style: ClipStyle, words: ClipWords) { looks += style.scene.look; this.words = style.scene.words }
+        override fun pulse(pulse: FilmPulse?) { this.pulse = pulse }
         override fun film(file: File, lengthMs: Long, songUs: (Long) -> Long?, onEnd: (OwnMedia?) -> Unit) { file.writeText("x"); filming = file to onEnd }
         override fun cut() { val (file, end) = filming ?: return; filming = null; val ms = (ear.songUs(main.scheduler.currentTime * 1_000_000) ?: 0) / 1000; end(if (ms > 0) OwnMedia(Uri.fromFile(file), false, 720, 1248, durationMs = ms) else null) }
         override fun show(own: OwnMedia?, shift: Shift) { shown = own }
@@ -124,12 +133,15 @@ class FilmViewModelTest {
     /** no place on the disk for what is played */
     private var full = false
     private var force = Quieter.Force.USUAL
+    private var show = LineShow.IN
+    private var lines = listOf(0L to "long ago", 60_000L to "first words", 63_000L to "second words")
+    private var text = RecText(Song("Somebody", "Song"), Lyrics(listOf(LrcLine(0, "long ago")), null, false), 0)
     /** the phone is turned up */
     private var loud = false
 
     private fun model(own: OwnMedia? = null) = FilmViewModel(
-        FilmAsk(rec, ClipRange(60_000, 10_000), night = false, ClipWords("Song", null, null, "KJLH", "air"), recording = false, own = own, lines = listOf(0L to "long ago", 60_000L to "first words", 63_000L to "second words")),
-        FilmTools(works, files, ear, mic, gear, ClipWork(), { hears }, { true }, {}, wantsMic = { chosen }, keepMic = { chosen = it }, timer = { timer }, keepTimer = { timer = it }, aloud = { aloud }, keepAloud = { aloud = it }, loud = { loud }, force = { force }, keepForce = { force = it }, room = { n -> if (full) throw java.io.IOException("full") else ShortBuffer.allocate(n) }, click = { told += "click" + if (mic.on) " into the microphone" else "" }), main,
+        FilmAsk(rec, ClipRange(60_000, 10_000), night = false, ClipWords("Song", null, null, "KJLH", "air"), recording = false, own = own, lines = lines),
+        FilmTools(works, files, ear, mic, gear, ClipWork(), { hears }, { true }, {}, wantsMic = { chosen }, keepMic = { chosen = it }, timer = { timer }, keepTimer = { timer = it }, aloud = { aloud }, keepAloud = { aloud = it }, loud = { loud }, force = { force }, keepForce = { force = it }, show = { show }, keepShow = { show = it }, lines = { lines }, text = { text }, room = { n -> if (full) throw java.io.IOException("full") else ShortBuffer.allocate(n) }, click = { told += "click" + if (mic.on) " into the microphone" else "" }), main,
     ).apply { onFile = { sent += it }; onFeel = { told += "feel $it" }; models += this }
 
     /** whatever happens the models come to their end: they play around without one, and the test would never be over */
@@ -366,14 +378,87 @@ class FilmViewModelTest {
         assertTrue(ear.muted)
         assertNull("nothing to take out", ear.keep)
         assertFalse(mic.raw)
-        assertEquals("first words", vm.state.value.words)
+        assertEquals("first words", gear.sung())
         pass(3_000)
-        assertEquals("second words", vm.state.value.words)
+        assertEquals("second words", gear.sung())
         vm.press(); pass(100)
         assertFalse("what came of it is heard", ear.muted)
         assertEquals(false, vm.state.value.quieter)
         assertNull(vm.state.value.dirty)
         assertFalse(model().state.value.aloud)
+    }
+
+    @Test fun `the words are there a second before the song, and in the video`() = filming {
+        val vm = model(); runCurrent()
+        vm.press(); pass(2_100)
+        assertTrue("before the first sound", ear.heardMs < 0)
+        assertEquals("… first words", gear.sung())
+        pass(1_000 + 3_500)
+        assertEquals("second words", gear.sung())
+        vm.press(); pass(100)
+        vm.send(); runCurrent()
+        val made = works.orders.single()
+        assertTrue(made.style.scene.words)
+        assertEquals("first words", made.sung.at(100).single().card.sung)
+    }
+
+    @Test fun `only for the singer, on the screen but not in the video`() = filming {
+        val vm = model(); runCurrent()
+        vm.words(); assertEquals(LineShow.ME, show)
+        vm.press(); pass(5_000)
+        assertEquals("first words", gear.sung())
+        vm.press(); pass(100)
+        assertNull(gear.sung())
+        vm.send(); runCurrent()
+        assertFalse(works.orders.single().style.scene.words)
+        assertEquals(emptyList<SungLines.Seen>(), works.orders.single().sung.at(100))
+        // wanted after all: nothing is filmed anew
+        val filmed = gear.shown
+        vm.words(); assertEquals(LineShow.IN, show); pass(700)
+        assertNotNull(gear.sung())
+        vm.send(); runCurrent()
+        assertEquals(2, works.orders.size)
+        assertTrue(works.orders.last().style.scene.words)
+        assertEquals(filmed, gear.shown)
+        vm.words(); assertEquals("in what is filmed there are two choices", LineShow.OUT, show)
+        assertNull(gear.sung())
+    }
+
+    @Test fun `what is filmed gets the text in its place without being filmed anew`() = filming {
+        val vm = model(); runCurrent()
+        vm.press(); pass(6_000); vm.press(); pass(100)
+        vm.send(); runCurrent()
+        val filmed = gear.shown
+        vm.sync(); pass(500)
+        assertEquals(FilmUi.Step.SYNC, vm.state.value.step)
+        assertTrue(vm.state.value.playing)
+        assertTrue("from where the piece begins: ${vm.placeMs()}", vm.placeMs() in 60_000..61_000)
+        vm.alongSeek(90_000); vm.alongPlay(); pass(100)
+        assertFalse(vm.state.value.playing)
+        lines = lines.map { it.first + 1_000 to it.second }
+        vm.refresh(); vm.pageBack(); pass(300)
+        assertEquals(FilmUi.Step.REVIEW, vm.state.value.step)
+        assertEquals(filmed, gear.shown)
+        assertEquals("heard and seen again", "… first words", gear.sung())
+        vm.send(); runCurrent()
+        assertEquals("the old file is not sent", 2, works.orders.size)
+        assertEquals("… first words", works.orders.last().sung.at(300).single().card.let { "… " + it.next.first() })
+    }
+
+    @Test fun `without lines the button leads to them`() = filming {
+        lines = emptyList(); text = RecText(text.song, text.lyrics, null)
+        val vm = model(); runCurrent()
+        assertFalse(vm.state.value.scene.words)
+        vm.words(); pass(100)
+        assertEquals("its place is not known", FilmUi.Step.SYNC, vm.state.value.step)
+        lines = listOf(61_000L to "first words"); vm.pageBack(); runCurrent()
+        assertEquals(FilmUi.Step.READY, vm.state.value.step)
+        assertTrue(vm.state.value.scene.words)
+        lines = emptyList(); text = RecText(text.song, null, null)
+        val other = model(); runCurrent()
+        other.words(); assertEquals("no text", FilmUi.Step.FIND, other.state.value.step)
+        other.pageBack(); runCurrent()
+        assertEquals(FilmUi.Step.READY, other.state.value.step)
     }
 
     @Test fun `without the microphone it is aloud whatever was chosen`() = filming {
