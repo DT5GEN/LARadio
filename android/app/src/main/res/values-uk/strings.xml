@@ -533,7 +533,14 @@
     <string name="film_send">НАДІСЛАТИ</string>
     <string name="film_volume">ГУЧНІСТЬ</string>
     <string name="film_volume_song">ГУЧНІСТЬ ПІСНІ</string>
-    <string name="film_volume_hint">Відео грає з початку: рухай повзунок праворуч</string>
+    <string name="film_volume_wait">Постав гучність для початку й натисни ПОЧАТИ</string>
+    <string name="film_volume_wait_at">За дві секунди до місця зазвучить як було. Постав гучність для цього місця й натисни ПОЧАТИ</string>
+    <string name="film_volume_start">ПОЧАТИ</string>
+    <string name="film_volume_soon">ЗА СЕКУНДУ ПОЧНЕТЬСЯ</string>
+    <string name="film_volume_anew">СПОЧАТКУ</string>
+    <string name="film_cancel">СКАСУВАТИ</string>
+    <string name="film_from_start">З ПОЧАТКУ</string>
+    <string name="film_place">Місце у ролику</string>
     <string name="film_volume_back">ПОВЕРНУТИ</string>
     <string name="film_quieter">ТИХІШЕ, КОЛИ ГОВОРЮ</string>
     <string name="film_quieter_weak">СЛАБКО</string>

@@ -73,8 +73,10 @@ data class FilmUi(
     val line: VolumeLine = VolumeLine.FULL,
     /** there is a line before this one */
     val canReturn: Boolean = false,
-    /** the line is being drawn anew */
-    val drawing: Boolean = false,
+    /** the line is being drawn anew; null: it is not */
+    val draw: Draw? = null,
+    /** the place of the video that was chosen: the line is drawn from there on; null: from the beginning */
+    val pickMs: Long? = null,
     /** the song goes down under the words by itself; null: the voice has the song in it, or there is none */
     val quieter: Boolean? = null,
     val force: Quieter.Force = Quieter.Force.USUAL,
@@ -95,6 +97,9 @@ data class FilmUi(
     val problem: ClipProblem? = null,
 ) {
     enum class Step { /** the song is being read */ WAIT, READY, COUNT, FILM, /** the song is taken out of the voice */ CLEAN, REVIEW, WORK, /** the text is put right along the recording */ SYNC, /** a text is looked for */ FIND }
+
+    enum class Draw { /** nothing plays yet: the first volume is set in peace */ WAIT, /** the second of silence */ LEAD, GO }
+    val drawing: Boolean get() = draw != null
 
     /** while it is filmed the lines may be there for the singer only */
     val scene: ClipScene get() = ClipScene(look, words = sings && (show == LineShow.IN || show == LineShow.ME && step <= Step.FILM), theme = theme, mine = mine)
@@ -160,7 +165,14 @@ class FilmViewModel(private val ask: FilmAsk, private val tools: FilmTools, priv
     private var sent = false
     private var job: Job? = null
     private var writer: VolumeLine.Writer? = null
-    private var wroteFrom = 0L
+    /** the slider writes from here on */
+    private var place = 0L
+    /** what plays has been begun here */
+    private var start = 0L
+    /** the last place of the song that was heard */
+    private var lastMs = 0L
+    /** the place of the video that is seen: it stands, or goes with the sound */
+    @Volatile private var where: () -> Long = { 0 }
 
     /** where the pages of the text were opened from */
     private var from = FilmUi.Step.READY
@@ -472,66 +484,161 @@ class FilmViewModel(private val ask: FilmAsk, private val tools: FilmTools, priv
     /** What the song's volume is in the end. */
     private fun line(s: FilmUi) = voice?.takeIf { s.quieter == true && voiceLevel > 0 }?.let { Quieter.under(it, s.line, s.force) } ?: s.line
 
-    /** The video goes around with its sound until something is chosen. */
-    private fun review() {
+    private fun stands(ms: Long) { where = { ms } }
+
+    /** The video goes around with its sound until something is chosen; [from]: the first time from there on. [fresh]: the video is opened anew, it may be another one or the screen was away. */
+    private fun review(from: Long = 0, fresh: Boolean = true) {
         job?.cancel()
         tools.ear.stop()
         writer = null
         tools.ear.muted = false
-        tools.gear.show(own, ask.shift)
-        _state.update { it.copy(step = FilmUi.Step.REVIEW, drawing = false, lengthMs = range.lengthMs, songMs = 0) }
+        stands(from)
+        if (fresh) tools.gear.show(own, ask.shift)
+        _state.update { it.copy(step = FilmUi.Step.REVIEW, draw = null, lengthMs = range.lengthMs, songMs = from) }
         style()
         // nobody looks at it
         if (away) return
         job = viewModelScope.launch {
             val alive = coroutineContext
             val whole = song ?: return@launch
-            val count = (range.lengthMs * PcmReader.RATE / 1000).toInt()
             val s = _state.value
-            val (line, mix) = withContext(io) { line(s).let { it to ClipMix.of(whole.fitted(count, around = false).faded(), it, voice?.led { voiceLevel }) } }
+            val line = withContext(io) { line(s) }
             _state.update { it.copy(under = line.takeIf { _ -> it.quieter == true }) }
-            tools.gear.pulse(FilmPulse({ motion }, { tools.ear.heardMs }, { sung }, line::at))
+            tools.gear.pulse(FilmPulse({ motion }, { where() }, { sung }, line::at))
+            var at = from
             while (alive.isActive) {
-                play { end -> tools.ear.play(mix, end) }
+                val mix = withContext(io) { ClipMix.of(cut(whole).from(at), line.from(at), voice?.from(at)?.led { voiceLevel }) }
+                play(at) { end -> tools.ear.play(mix, end) }
                 if (tools.ear.taken) break
+                at = 0
+                stands(0)
                 delay(PAUSE_MS)
             }
         }
     }
 
-    /** Until the song is over. */
-    private suspend fun play(begin: (() -> Unit) -> Unit) {
+    /** The song as long as the video. */
+    private fun cut(whole: Pcm): Pcm = whole.fitted((range.lengthMs * PcmReader.RATE / 1000).toInt(), around = false).faded()
+
+    /** Until the song is over; what is begun plays [from] a place of it on. */
+    private suspend fun play(from: Long, begin: (() -> Unit) -> Unit) {
         var over = false
+        start = from
+        lastMs = from
         begin { over = true }
-        while (!over) { delay(TICK_MS); val ms = tools.ear.heardMs.coerceIn(0, range.lengthMs); _state.update { it.copy(songMs = ms, level = if (it.drawing && writer == null) it.line.at(ms) else it.level) } }
+        where = { from + tools.ear.heardMs.coerceAtLeast(0) }
+        while (!over) {
+            delay(TICK_MS)
+            val heard = tools.ear.heardMs
+            if (over || heard <= 0) continue
+            lastMs = (from + heard).coerceAtMost(range.lengthMs)
+            _state.update { it.copy(songMs = lastMs, draw = if (it.draw == FilmUi.Draw.LEAD) FilmUi.Draw.GO else it.draw) }
+        }
     }
 
-    /** "Volume": from the beginning with the slider in hand; again: enough, the rest stays as it was. */
+    /** "Volume": first the slider is put where it shall begin, nothing plays until [begin]. While it is drawn: enough, the rest stays as it was. */
     fun draw() {
         val s = _state.value
-        if (s.step != FilmUi.Step.REVIEW) return
-        if (s.drawing) return drawn()
-        val whole = song ?: return
+        if (s.step != FilmUi.Step.REVIEW || s.draw == FilmUi.Draw.WAIT) return
+        if (s.drawing) return drawn(over = false)
+        if (song == null) return
+        _state.update { it.copy(saved = null, level = it.line.at(it.pickMs ?: 0)) }
+        waits()
+    }
+
+    private fun waits() {
         job?.cancel()
-        _state.update { it.copy(drawing = true, songMs = 0, level = it.line.at(0), saved = null) }
-        tools.gear.pulse(FilmPulse({ motion }, { tools.ear.heardMs }, { sung }) { _state.value.level })
+        tools.ear.stop()
+        writer = null
+        place = _state.value.pickMs ?: 0
+        start = (place - BEFORE_MS).coerceAtLeast(0)
+        stands(start)
+        DebugLog.i(ClipMaker.TAG, "громкость: жду начала, с $place мс")
+        _state.update { it.copy(draw = FilmUi.Draw.WAIT, songMs = start) }
+        // the old line until the place, then the slider
+        tools.gear.pulse(FilmPulse({ motion }, { where() }, { sung }, ::led))
+    }
+
+    /** How loud the song is at [ms] of the video while its line is drawn. */
+    private fun led(ms: Long): Float = _state.value.let { if (ms < place) it.line.at(ms) else it.level }
+
+    /** The slider is where it shall begin: a second of silence, then the song and the video together. */
+    fun begin() {
+        val whole = song ?: return
+        if (_state.value.draw != FilmUi.Draw.WAIT) return
+        job?.cancel()
+        val from = start
+        writer = VolumeLine.Writer(_state.value.level, place)
+        _state.update { it.copy(draw = FilmUi.Draw.LEAD) }
+        onFeel(1)
+        DebugLog.i(ClipMaker.TAG, "громкость: веду с $place мс, звучит с $from мс, начало ${(_state.value.level * 100).toInt()} %")
         job = viewModelScope.launch {
-            val piece = withContext(io) { whole.fitted((range.lengthMs * PcmReader.RATE / 1000).toInt(), around = false).faded() }
-            play { end -> tools.ear.play(piece, voice?.led { voiceLevel }, 0, { _state.value.level }, null, end) }
-            drawn()
+            val (piece, said) = withContext(io) { cut(whole).from(from) to voice?.from(from)?.led { voiceLevel } }
+            play(from) { end -> tools.ear.play(piece, said, if (tools.hears() == Hears.BLUETOOTH) LEAD_BLUETOOTH_MS else LEAD_MS, { led(from + it) }, null, end) }
+            drawn(over = true)
         }
     }
 
-    private fun drawn() {
+    /** "Anew": this try is thrown away, the slider stays where it is. */
+    fun anew() {
+        val d = _state.value.draw
+        if (d != FilmUi.Draw.LEAD && d != FilmUi.Draw.GO) return
+        DebugLog.i(ClipMaker.TAG, "громкость: сначала")
+        waits()
+    }
+
+    /** "Cancel": the line is as it was. */
+    fun undraw() {
+        if (!_state.value.drawing) return
+        DebugLog.i(ClipMaker.TAG, "громкость: отмена")
+        review(_state.value.pickMs ?: 0, fresh = false)
+    }
+
+    private fun drawn(over: Boolean) {
         val w = writer
         val s = _state.value
-        val until = if (tools.ear.heardMs in 1 until range.lengthMs) tools.ear.heardMs else range.lengthMs
-        if (w != null && until > wroteFrom) {
+        val until = when {
+            !over -> start + tools.ear.heardMs.coerceAtLeast(0)
+            // another app has taken the sound in the middle
+            tools.ear.taken -> lastMs
+            else -> range.lengthMs
+        }.coerceAtMost(range.lengthMs)
+        val wrote = w != null && until > place
+        DebugLog.i(ClipMaker.TAG, if (wrote) "громкость: готово, $place–$until мс" else "громкость: до места не дошло, линия прежняя")
+        if (wrote) {
             before = s.line
             changed()
-            _state.update { it.copy(line = s.line.redone(w.line(), wroteFrom, until), canReturn = true) }
+            _state.update { it.copy(line = s.line.redone(w!!.line(), place, until), canReturn = true, pickMs = null) }
         }
-        review()
+        review(fresh = false)
+    }
+
+    /** A finger on the line: the video goes there and waits for [picked]. */
+    fun pick(ms: Long) {
+        val s = _state.value
+        if (s.step != FilmUi.Step.REVIEW || s.drawing) return
+        job?.cancel()
+        tools.ear.stop()
+        val at = ms.coerceIn(0, (range.lengthMs - LEAST_LEFT_MS).coerceAtLeast(0))
+        stands(at)
+        _state.update { it.copy(pickMs = at, songMs = at) }
+    }
+
+    /** The finger is lifted: it plays on from there. */
+    fun picked() {
+        val s = _state.value
+        if (s.step != FilmUi.Step.REVIEW || s.drawing) return
+        val at = s.pickMs ?: return
+        DebugLog.i(ClipMaker.TAG, "громкость: выбрано место $at мс")
+        review(at, fresh = false)
+    }
+
+    /** The video and its sound from the first picture; no place is chosen any more. */
+    fun fromStart() {
+        val s = _state.value
+        if (s.step != FilmUi.Step.REVIEW || s.drawing) return
+        _state.update { it.copy(pickMs = null) }
+        review(fresh = false)
     }
 
     /** The line before. */
@@ -566,7 +673,8 @@ class FilmViewModel(private val ask: FilmAsk, private val tools: FilmTools, priv
         val ms = tools.ear.heardMs
         when {
             s.step == FilmUi.Step.FILM -> writer?.at(ms.coerceAtLeast(0), v)
-            s.drawing -> writer?.at(ms.coerceIn(0, range.lengthMs), v) ?: run { wroteFrom = ms.coerceIn(0, range.lengthMs); writer = VolumeLine.Writer(v, wroteFrom) }
+            // before the place is reached it begins there like this
+            s.drawing -> writer?.at((start + ms).coerceIn(place, range.lengthMs), v)
             // before the song has begun it begins like this
             s.step == FilmUi.Step.COUNT -> writer = VolumeLine.Writer(v)
         }
@@ -598,7 +706,7 @@ class FilmViewModel(private val ask: FilmAsk, private val tools: FilmTools, priv
         when (_state.value.step) {
             FilmUi.Step.COUNT -> again()
             FilmUi.Step.FILM -> { byHand = false; tools.gear.cut() }
-            FilmUi.Step.REVIEW -> { job?.cancel(); tools.ear.stop(); if (_state.value.drawing) drawn().also { job?.cancel(); tools.ear.stop() } }
+            FilmUi.Step.REVIEW -> if (_state.value.drawing) drawn(over = false) else { job?.cancel(); tools.ear.stop() }
             FilmUi.Step.SYNC -> along.stop()
             else -> Unit
         }
@@ -697,6 +805,10 @@ class FilmViewModel(private val ask: FilmAsk, private val tools: FilmTools, priv
         private const val SHORTEST_MS = 1_000L
         private const val TICK_MS = 40L
         private const val PAUSE_MS = 500L
+        /** so much is heard before the place from which the line is drawn */
+        const val BEFORE_MS = 2_000L
+        /** at the very end there is nothing to draw */
+        private const val LEAST_LEFT_MS = 500L
 
         internal fun factory(app: App, ask: FilmAsk, stage: () -> FilmStage): ViewModelProvider.Factory = viewModelFactory {
             initializer {

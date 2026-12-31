@@ -536,7 +536,14 @@
     <string name="film_send">SEND</string>
     <string name="film_volume">VOLUME</string>
     <string name="film_volume_song">VOLUME OF THE SONG</string>
-    <string name="film_volume_hint">The video plays from the beginning: move the slider on the right</string>
+    <string name="film_volume_wait">Set the volume for the beginning and press START</string>
+    <string name="film_volume_wait_at">Two seconds before the place it plays as it was. Set the volume from there on and press START</string>
+    <string name="film_volume_start">START</string>
+    <string name="film_volume_soon">IT STARTS IN A SECOND</string>
+    <string name="film_volume_anew">ANEW</string>
+    <string name="film_cancel">CANCEL</string>
+    <string name="film_from_start">FROM THE START</string>
+    <string name="film_place">Place in the video</string>
     <string name="film_volume_back">UNDO</string>
     <string name="film_quieter">QUIETER WHEN I SPEAK</string>
     <string name="film_quieter_weak">A LITTLE</string>

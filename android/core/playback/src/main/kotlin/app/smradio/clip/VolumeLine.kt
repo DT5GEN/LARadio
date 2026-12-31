@@ -34,6 +34,9 @@ class VolumeLine(points: List<Point>) {
             Point(untilMs + 1, at(untilMs + 1)) + points.filter { it.ms > untilMs + 1 },
     )
 
+    /** The same line when it is begun at [ms]. */
+    fun from(ms: Long): VolumeLine = if (ms <= 0) this else VolumeLine(listOf(Point(0, at(ms))) + points.filter { it.ms > ms }.map { Point(it.ms - ms, it.level) })
+
     override fun equals(other: Any?) = other is VolumeLine && other.points == points
     override fun hashCode() = points.hashCode()
 

@@ -54,6 +54,9 @@ class Pcm internal constructor(val rate: Int, val frames: Int, /** there is soun
 
     fun part(from: Int, count: Int): Pcm = Pcm(rate, count, (sounds - from).coerceIn(0, count)) { f, into, at, n -> source.read(from + f, into, at, n) }
 
+    /** From [ms] on to the end; begun in the middle it does not click. */
+    fun from(ms: Long): Pcm = if (ms <= 0) this else (rate * ms / 1000).toInt().coerceAtMost(frames).let { part(it, frames - it).faded() }
+
     /** Comes in and goes out softly, so that a piece out of the middle of a song does not click. */
     fun faded(ms: Int = FADE_MS): Pcm {
         val n = min(rate.toLong() * ms / 1000, sounds / 2L).toInt()

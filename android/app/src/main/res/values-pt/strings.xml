@@ -533,7 +533,14 @@
     <string name="film_send">ENVIAR</string>
     <string name="film_volume">VOLUME</string>
     <string name="film_volume_song">VOLUME DA MÚSICA</string>
-    <string name="film_volume_hint">O vídeo toca desde o início: move o controlo da direita</string>
+    <string name="film_volume_wait">Põe o volume do início e carrega em COMEÇAR</string>
+    <string name="film_volume_wait_at">Dois segundos antes do lugar toca como estava. Põe o volume a partir daí e carrega em COMEÇAR</string>
+    <string name="film_volume_start">COMEÇAR</string>
+    <string name="film_volume_soon">COMEÇA DENTRO DE UM SEGUNDO</string>
+    <string name="film_volume_anew">DE NOVO</string>
+    <string name="film_cancel">CANCELAR</string>
+    <string name="film_from_start">DO INÍCIO</string>
+    <string name="film_place">Lugar no vídeo</string>
     <string name="film_volume_back">DESFAZER</string>
     <string name="film_quieter">MAIS BAIXO QUANDO FALO</string>
     <string name="film_quieter_weak">POUCO</string>
