@@ -26,11 +26,11 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -249,6 +249,7 @@ private fun LoudBar(ui: SendUi, onStart: (Long) -> Unit, onEdge: (first: Boolean
 
 internal const val SEND_TRACK = "send-track"
 internal const val SEND_LINE = "send-line"
+internal const val SEND_LOOKS = "send-looks"
 
 /** For TalkBack: a slider that says the time it stands at. */
 private fun Modifier.slides(name: String, ms: Long, from: Long, to: Long, onMove: (Long) -> Unit) = semantics {
@@ -363,9 +364,12 @@ private fun Video(ui: SendUi, vm: SendViewModel, recording: Boolean) {
     if (ui.own != null) Said(stringResource(R.string.clip_move))
     val now = LocalNow.current
     val themes = remember { Instant.ofEpochMilli(now()).atZone(ZoneId.systemDefault()).let { ClipTheme.order(it.monthValue, it.dayOfMonth) } }
-    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)) {
-        for (theme in themes) FilterChip(stringResource(THEMES.getValue(theme)), ui.theme == theme, Sand) { vm.theme(theme) }
-    }
+    val at = themes.indexOf(ui.theme)
+    val dial = rememberDial(themes.map { stringResource(THEMES.getValue(it)) }, at, DIAL_SCALE)
+    LaunchedEffect(ui.theme, dial) { if (!dial.turn.turning && dial.turn.index != at) dial.turn.put(at) }
+    GenreDial(dial, Modifier.testTag(SEND_LOOKS), say = R.string.clip_look_say, log = "крутилка видов") { vm.theme(themes[it]) }
+    // pressed while the dial still runs: what is under the needle counts
+    fun settled() { if (dial.turn.turning) { dial.turn.put(dial.turn.index); vm.theme(themes[dial.turn.index]) } }
     if (ui.own != null) {
         Chips {
             FilterChip(stringResource(R.string.clip_tall), ui.scene.look == ClipLook.TALL, Lit) { vm.look(ClipLook.TALL) }
@@ -376,7 +380,7 @@ private fun Video(ui: SendUi, vm: SendViewModel, recording: Boolean) {
             if (ui.own.sound) FilterChip(stringResource(R.string.clip_both), ui.sound == ClipSound.BOTH, Lit) { vm.sound(ClipSound.BOTH) }
             FilterChip(stringResource(R.string.clip_no_song), ui.sound == ClipSound.NO_SONG, Lit) { vm.sound(ClipSound.NO_SONG) }
         }
-        if (ui.sound == ClipSound.BOTH) WindowButton(stringResource(R.string.film_volume_song), false) { vm.film(recording)?.let { FilmActivity.open(context, it) } }
+        if (ui.sound == ClipSound.BOTH) WindowButton(stringResource(R.string.film_volume_song), false) { settled(); vm.film(recording)?.let { FilmActivity.open(context, it) } }
         if (ui.sound == ClipSound.NO_SONG) {
             Said(stringResource(R.string.clip_no_song_hint))
             if (ui.own.sound) FilterChip((if (ui.ownSound) "✓ " else "✕ ") + stringResource(R.string.clip_own_sound), ui.ownSound, Lit) { vm.ownSound(!ui.ownSound) }
@@ -391,10 +395,10 @@ private fun Video(ui: SendUi, vm: SendViewModel, recording: Boolean) {
     Limits(ui)
     if (ui.made.lengthMs > LONG_MS) Said(stringResource(R.string.clip_long))
     Said(stringResource(R.string.clip_cost, (ClipCost.bytes(ui.made.lengthMs, ui.own != null, ui.theme.festive) / 1_000_000).toInt().coerceAtLeast(1), spanOf(aboutSec(vm.workSec(ui)) * 1000L)))
-    WindowButton(stringResource(R.string.clip_make), true) { vm.make(video = true) }
+    WindowButton(stringResource(R.string.clip_make), true) { settled(); vm.make(video = true) }
     if (ui.own == null) {
         WindowButton(stringResource(R.string.clip_add), false) { pick.launch(PickVisualMediaRequest(PickVisualMedia.ImageAndVideo)) }
-        if (remember { context.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY) }) WindowButton(stringResource(R.string.film_now), false) { vm.film(recording)?.let { FilmActivity.open(context, it) } }
+        if (remember { context.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY) }) WindowButton(stringResource(R.string.film_now), false) { settled(); vm.film(recording)?.let { FilmActivity.open(context, it) } }
     }
     else WindowButton(stringResource(R.string.clip_remove), false, vm::withoutOwn)
 }
@@ -441,7 +445,11 @@ private fun Done(ui: SendUi, vm: SendViewModel) {
 private fun Chips(content: @Composable () -> Unit) =
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(6.dp)) { content() }
 
-private val THEMES = mapOf(ClipTheme.SUNSET to R.string.clip_sunset, ClipTheme.NIGHT to R.string.clip_night, ClipTheme.PIER to R.string.clip_pier, ClipTheme.DISCO to R.string.clip_disco, ClipTheme.SNOW to R.string.clip_snow)
+private val THEMES = mapOf(ClipTheme.SUNSET to R.string.clip_sunset, ClipTheme.NIGHT to R.string.clip_night, ClipTheme.PIER to R.string.clip_pier, ClipTheme.DISCO to R.string.clip_disco, ClipTheme.SNOW to R.string.clip_snow,
+    ClipTheme.DRIFT to R.string.clip_drift, ClipTheme.ROOX to R.string.clip_roox, ClipTheme.DELICA to R.string.clip_delica)
+
+/** the window is narrower than the screen: the names beside the needle are seen too */
+private const val DIAL_SCALE = 0.8f
 
 /** Instagram shows longer ones mostly to those who follow already. */
 private const val LONG_MS = 180_000L
