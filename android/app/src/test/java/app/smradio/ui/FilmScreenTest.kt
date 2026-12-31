@@ -46,6 +46,7 @@ import app.smradio.clip.FilmUi
 import app.smradio.clip.FilmViewModel
 import app.smradio.clip.Hears
 import app.smradio.clip.OwnMedia
+import app.smradio.R
 import app.smradio.clip.Pcm
 import app.smradio.clip.Said
 import app.smradio.clip.Shift
@@ -110,7 +111,7 @@ class FilmScreenTest {
         val spoken = base.speaking(language)
         val context = object : ContextWrapper(base) { override fun getResources() = spoken.resources }
         CompositionLocalProvider(LocalContext provides context, LocalResources provides spoken.resources, LocalConfiguration provides Configuration(spoken.resources.configuration), LocalDensity provides Density(1f, letters)) {
-            Box(Modifier.requiredSize(size)) { key(language, size, letters) { FilmScreen(ui, vm, noCamera = false, onScreen = { _, _, _, done -> done() }, onMic = {}, onClose = {}) } }
+            Box(Modifier.requiredSize(size)) { key(language, size, letters) { FilmScreen(ui, vm, noCamera = false, onScreen = { _, _, _, done -> done() }, onMic = {}, onClose = {}, onPick = { picks(it) }) } }
         }
     }
 
@@ -130,8 +131,10 @@ class FilmScreenTest {
             put("begins $look", FilmUi(FilmUi.Step.COUNT, look = look))
             put("ready with a timer $look", FilmUi(look = look, timer = 10))
             put("film $look", FilmUi(FilmUi.Step.FILM, look = look, songMs = 3_000, lengthMs = 15_000))
-            put("volume $look", FilmUi(FilmUi.Step.REVIEW, look = look, drawing = true, lengthMs = 15_000))
-            put("volume of an own video $look", FilmUi(FilmUi.Step.REVIEW, look = look, drawing = true, given = true, canReturn = true, lengthMs = 15_000))
+            for (d in FilmUi.Draw.entries) {
+                put("volume $d $look", FilmUi(FilmUi.Step.REVIEW, look = look, draw = d, lengthMs = 15_000))
+                put("volume $d of an own video $look", FilmUi(FilmUi.Step.REVIEW, look = look, draw = d, pickMs = 5_000, given = true, canReturn = true, lengthMs = 15_000))
+            }
         }
     }
 
@@ -209,21 +212,56 @@ class FilmScreenTest {
         }
     }
 
-    @Test fun `the hint goes away by itself or at the first touch`() {
-        compose.mainClock.autoAdvance = false
+    private fun said(id: Int) = compose.onAllNodes(androidx.compose.ui.test.hasText(androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>().getString(id))).fetchSemanticsNodes().size
+
+    @Test fun `the volume waits, begins and goes, each has its words and buttons`() {
         open()
-        val hint = "Видео играет с начала: двигай ползунок справа"
-        fun there() = compose.onAllNodes(androidx.compose.ui.test.hasText(hint)).fetchSemanticsNodes().isNotEmpty()
-        val drawing = FilmUi(FilmUi.Step.REVIEW, look = ClipLook.WIDE, drawing = true, lengthMs = 15_000)
-        ui = drawing; compose.mainClock.advanceTimeBy(500)
-        assertTrue(there())
-        compose.mainClock.advanceTimeBy(3_000)
-        assertTrue("three seconds are over", !there())
-        ui = drawing.copy(drawing = false); compose.waitForIdle(); compose.mainClock.advanceTimeBy(100)
-        ui = drawing; compose.waitForIdle(); compose.mainClock.advanceTimeBy(500)
-        assertTrue(there())
-        compose.onNodeWithTag(TAG_SLIDER, useUnmergedTree = true).performTouchInput { down(center); up() }; compose.waitForIdle()
-        compose.mainClock.advanceTimeBy(100)
-        assertTrue("touched", !there())
+        fun volume(draw: FilmUi.Draw?, pick: Long? = null) { ui = FilmUi(FilmUi.Step.REVIEW, look = ClipLook.WIDE, draw = draw, pickMs = pick, lengthMs = 15_000); compose.waitForIdle() }
+        volume(null)
+        assertEquals(1, said(R.string.film_from_start)); assertEquals(1, said(R.string.film_volume))
+        volume(FilmUi.Draw.WAIT)
+        val slider = bounds(TAG_SLIDER)
+        for (id in listOf(R.string.film_volume_wait, R.string.film_volume_start, R.string.film_cancel)) assertEquals(1, said(id))
+        assertEquals("nothing to throw away yet", 0, said(R.string.film_volume_anew))
+        volume(FilmUi.Draw.WAIT, 5_000)
+        assertEquals(1, said(R.string.film_volume_wait_at))
+        for (draw in listOf(FilmUi.Draw.LEAD, FilmUi.Draw.GO)) {
+            volume(draw)
+            for (id in listOf(R.string.film_volume_anew, R.string.film_ready, R.string.film_cancel)) assertEquals("$draw", 1, said(id))
+            assertEquals("$draw", if (draw == FilmUi.Draw.LEAD) 1 else 0, said(R.string.film_volume_soon))
+            assertEquals("it does not go from under the finger", slider, bounds(TAG_SLIDER))
+        }
     }
+
+    @Test fun `the buttons of the volume are whole in every language, upright and on the side`() {
+        open()
+        val wrong = ArrayList<String>()
+        for (l in Language.entries) for (f in listOf(1f, 1.3f, 1.6f)) for (s in listOf(DpSize(384.dp, 832.dp), DpSize(360.dp, 640.dp), DpSize(832.dp, 384.dp), DpSize(640.dp, 360.dp))) for (d in FilmUi.Draw.entries) {
+            language = l; letters = f; size = s; ui = FilmUi(FilmUi.Step.REVIEW, look = if (s.width > s.height) ClipLook.WIDE else ClipLook.TALL, draw = d, lengthMs = 15_000)
+            compose.waitForIdle()
+            val root = bounds(TAG_ROOT)!!
+            val below = bounds(TAG_BELOW)!!
+            val at = "${l.tag} $f $s $d"
+            if (below.top < root.top || below.bottom > root.bottom) wrong += "$at: off the screen $below"
+            for (n in compose.onAllNodes(hasTestTag(TAG_CHOICE), useUnmergedTree = true).fetchSemanticsNodes()) {
+                val b = n.boundsInRoot
+                if (b.left < below.left || b.right > below.right + 0.5f || b.bottom > below.bottom + 0.5f || b.height < 30) wrong += "$at: $b in $below"
+                val t = ArrayList<androidx.compose.ui.text.TextLayoutResult>()
+                n.config[SemanticsActions.GetTextLayoutResult].action!!(t)
+                if (t.single().hasVisualOverflow) wrong += "$at: cut off ${t.single().layoutInput.text}"
+            }
+        }
+        assertEquals("", wrong.take(20).joinToString("\n"))
+    }
+
+    @Test fun `a finger along the line goes to a place of the video`() {
+        val seen = ArrayList<Long?>()
+        open(); ui = FilmUi(FilmUi.Step.REVIEW, lengthMs = 10_000); compose.waitForIdle()
+        picks = { seen += it }
+        compose.onNodeWithTag(TAG_LINE, useUnmergedTree = true).performTouchInput { down(androidx.compose.ui.geometry.Offset(width * 0.5f, centerY)); moveTo(androidx.compose.ui.geometry.Offset(width * 0.7f, centerY)); up() }
+        compose.waitForIdle()
+        assertTrue("$seen", seen.first()!! in 4_800..5_200 && seen[seen.size - 2]!! in 6_800..7_200)
+        assertEquals("and stays there when it is lifted", null, seen.last())
+    }
+    private var picks: (Long?) -> Unit = {}
 }
