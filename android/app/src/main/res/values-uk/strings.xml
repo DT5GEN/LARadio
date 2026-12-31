@@ -442,6 +442,37 @@
     <string name="clip_pier">ПІРС</string>
     <string name="clip_disco">ДИСКО</string>
     <string name="clip_snow">СНІГ</string>
+    <string name="clip_own_car">СВОЄ АВТО</string>
+    <string name="car_put">ПОСТАВИТИ СВОЮ МАШИНУ</string>
+    <string name="car_gallery">ФОТО З ГАЛЕРЕЇ</string>
+    <string name="car_camera">СФОТОГРАФУВАТИ</string>
+    <string name="car_png">ГОТОВИЙ PNG БЕЗ ФОНУ</string>
+    <string name="car_add">ДОДАТИ МАШИНУ</string>
+    <string name="car_private">Машина вирізається прямо на телефоні: фото нікуди не йде й не зберігається.</string>
+    <string name="car_loading" formatted="true">Завантажую те, чим вирізати: %1$d %%. Це один раз.</string>
+    <string name="car_cutting">ВИРІЗАЮ…</string>
+    <string name="car_pick">Торкнися своєї машини</string>
+    <string name="car_other">ІНША МАШИНА</string>
+    <string name="car_edge">Зітри пальцем зайве. Двома пальцями — ближче.</string>
+    <string name="car_erase">СТЕРТИ</string>
+    <string name="car_restore">ПОВЕРНУТИ</string>
+    <string name="car_undo">СКАСУВАТИ КРОК</string>
+    <string name="car_next">ДАЛІ</string>
+    <string name="car_marks">Постав кільця під колеса: там буде тінь.</string>
+    <string name="car_plate">ЗАКРИТИ НОМЕР</string>
+    <string name="car_plate_hint">Рухай табличку та її кути.</string>
+    <string name="car_marks_open">НОМЕР І КОЛЕСА</string>
+    <string name="car_move">Рухай машину пальцем ліворуч і праворуч, двома пальцями змінюй розмір.</string>
+    <string name="car_size">РОЗМІР</string>
+    <string name="car_tilt">НАХИЛ</string>
+    <string name="car_mirror">ВІДДЗЕРКАЛИТИ</string>
+    <string name="car_delete_ask">Видалити цю машину?</string>
+    <string name="car_delete">ВИДАЛИТИ</string>
+    <string name="car_full">Більше машин не вміщується: зберігається до шести, і на телефоні потрібне місце. Видалити машину — довге натискання.</string>
+    <string name="car_no_model">Вирізати нічим: немає сервісів Google або їхня модель не завантажилася. Можна взяти PNG із прозорим фоном.</string>
+    <string name="car_no_photo">Це фото не читається. Вибери інше.</string>
+    <string name="car_nothing">Тут машини не видно. Торкнися іншого місця або вибери інше фото.</string>
+    <string name="car_say" formatted="true">Моя машина %1$d</string>
     <string name="clip_look_say" formatted="true">Вигляд: %1$s, %2$d з %3$d</string>
     <string name="clip_add">ДОДАТИ СВОЄ ВІДЕО</string>
     <string name="clip_remove">ПРИБРАТИ СВОЄ ВІДЕО</string>

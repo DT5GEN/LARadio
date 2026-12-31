@@ -31,7 +31,7 @@ sealed interface Sprite {
 enum class Layer { BACK, BODY, /** the player by itself, where a car stands behind it */ PLAYER, FRONT, /** those of the screen, where something moves before the front */ LINES }
 
 /** Where everything stands, in units of a tenth of the width of a 1080 × 1920 video less one: 108 × 192. */
-class ClipScene(val look: ClipLook, /** the name, the artist and the frequency are shown */ val song: Boolean = true, /** there is room for the lines of the song */ val words: Boolean = false, val theme: ClipTheme = ClipTheme.SUNSET) {
+class ClipScene(val look: ClipLook, /** the name, the artist and the frequency are shown */ val song: Boolean = true, /** there is room for the lines of the song */ val words: Boolean = false, val theme: ClipTheme = ClipTheme.SUNSET, /** the listener's own car, in a look without one */ val mine: MyCar? = null) {
     /** the line between the sky and the sea */
     val horizon: Float = if (look == ClipLook.COVER) 123.5f else 46f
     val sunShift: Float = when (look) { ClipLook.COVER -> 0f; ClipLook.TALL -> 24f; ClipLook.WIDE -> 6f }
@@ -47,13 +47,7 @@ class ClipScene(val look: ClipLook, /** the name, the artist and the frequency a
     val sandX: Float = 54 - 54 * sandScale
     val sandY: Float = when (look) { ClipLook.COVER -> 66f; ClipLook.TALL -> 109.5f; ClipLook.WIDE -> 79f }
     /** null: there is no car */
-    val place: CarPlace? = theme.car?.let { CarPlace.of(it, look) }
-
-    init {
-        boxScale = place?.boxScale ?: sandScale
-        boxX = if (place == null) sandX else place.boxLeft - BOX_LEFT * boxScale
-        boxY = if (place == null) sandY else place.boxBase - BOX_BASE * boxScale
-    }
+    val place: CarPlace?
 
     /** the lit frame around the video and the words under it */
     val frame: Area? = when (look) {
@@ -69,6 +63,16 @@ class ClipScene(val look: ClipLook, /** the name, the artist and the frequency a
     }
     /** the lit screen with the name of the song, where there is no video */
     val panel: Area? = if (look == ClipLook.COVER) Area(9f, 31f - up(), 99f, 78f + down()) else null
+    /** where the roof of an own car may reach */
+    val above: Float = (frame ?: panel!!).bottom + 1.5f
+
+    init {
+        place = mine?.let { CarPlace.of(it, look, above) } ?: theme.car?.let { CarPlace.of(it, look) }
+        boxScale = place?.boxScale ?: sandScale
+        boxX = if (place == null) sandX else place.boxLeft - BOX_LEFT * boxScale
+        boxY = if (place == null) sandY else place.boxBase - BOX_BASE * boxScale
+    }
+
     /** the name of the radio over it: the size of its letters and the line they stand on */
     val brandSize: Float = if (look == ClipLook.COVER) 8.2f else 6f
     val brandBase: Float = if (look != ClipLook.COVER) 10.5f else if (words) 15.5f else 23f
@@ -111,9 +115,9 @@ class ClipScene(val look: ClipLook, /** the name, the artist and the frequency a
         // over the video, but not over its frame
         if (shade != null && words.isNotEmpty()) { add(Sprite.Shade(shade, sung.sumOf { it.shown.toDouble() }.toFloat().coerceAtMost(1f))); addAll(words) }
         add(Sprite.Still(Layer.BODY))
-        if (place != null && feast != null) {
+        if (place != null) {
             // what shines is behind the car, only what falls is before it
-            addAll(feast.shine(seconds, bass))
+            feast?.let { addAll(it.shine(seconds, bass)) }
             addAll(place.at(seconds, bass, nod))
             add(Sprite.Still(Layer.PLAYER))
         }
@@ -128,15 +132,15 @@ class ClipScene(val look: ClipLook, /** the name, the artist and the frequency a
             add(Sprite.Stick(boxX + x * boxScale, boxY + y * boxScale, boxX + (x - high * 0.015f) * boxScale, boxY + (y - high) * boxScale, STICK_WIDTH * boxScale))
         }
         // what decorates the player lies on its speakers
-        if (feast != null) add(Sprite.Still(Layer.FRONT))
+        if (feast != null || place != null) add(Sprite.Still(Layer.FRONT))
         if (look == ClipLook.COVER) for (i in bars.indices) {
             val lit = (bars[i] * SEGMENTS).roundToInt()
             if (lit > 0) add(Sprite.Lit(bar(i, lit)))
         }
         if (shade == null) addAll(words)
-        if (feast == null) return@buildList Unit.also { add(Sprite.Still(Layer.FRONT)) }
-        if (place == null) { addAll(feast.shine(seconds, bass)); addAll(feast.guest(seconds, nod, late)) }
-        addAll(feast.fall(seconds))
+        if (feast == null && place == null) return@buildList Unit.also { add(Sprite.Still(Layer.FRONT)) }
+        if (feast != null && place == null) { addAll(feast.shine(seconds, bass)); addAll(feast.guest(seconds, nod, late)) }
+        feast?.let { addAll(it.fall(seconds)) }
         add(Sprite.Still(Layer.LINES))
     }
 

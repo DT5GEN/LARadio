@@ -445,6 +445,37 @@
     <string name="clip_drift" translatable="false">ДРИФТ</string>
     <string name="clip_roox" translatable="false">DAYS ROOX</string>
     <string name="clip_delica" translatable="false">DELICA MINI</string>
+    <string name="clip_own_car">OWN CAR</string>
+    <string name="car_put">PUT YOUR OWN CAR HERE</string>
+    <string name="car_gallery">PHOTO FROM THE GALLERY</string>
+    <string name="car_camera">TAKE A PHOTO</string>
+    <string name="car_png">PNG WITHOUT A BACKGROUND</string>
+    <string name="car_add">ADD A CAR</string>
+    <string name="car_private">The car is cut out on the phone itself: the photo is not sent anywhere and is not kept.</string>
+    <string name="car_loading" formatted="true">Getting what cuts it out: %1$d %%. Only once.</string>
+    <string name="car_cutting">CUTTING OUT…</string>
+    <string name="car_pick">Tap your car</string>
+    <string name="car_other">ANOTHER CAR</string>
+    <string name="car_edge">Wipe away what is not the car. Two fingers zoom in.</string>
+    <string name="car_erase">ERASE</string>
+    <string name="car_restore">BRING BACK</string>
+    <string name="car_undo">UNDO A STEP</string>
+    <string name="car_next">NEXT</string>
+    <string name="car_marks">Put the rings under the wheels: the shadow is there.</string>
+    <string name="car_plate">COVER THE NUMBER</string>
+    <string name="car_plate_hint">Move the plate and its corners.</string>
+    <string name="car_marks_open">NUMBER AND WHEELS</string>
+    <string name="car_move">Move the car left and right with a finger, two fingers change its size.</string>
+    <string name="car_size">SIZE</string>
+    <string name="car_tilt">TILT</string>
+    <string name="car_mirror">MIRROR</string>
+    <string name="car_delete_ask">Delete this car?</string>
+    <string name="car_delete">DELETE</string>
+    <string name="car_full">No more cars fit: up to six are kept, and the phone needs free space. Press and hold a car to delete it.</string>
+    <string name="car_no_model">Cannot cut it out: no Google services, or their model has not loaded. You can take a PNG with a transparent background.</string>
+    <string name="car_no_photo">This photo cannot be read. Choose another one.</string>
+    <string name="car_nothing">No car is seen here. Tap another place or choose another photo.</string>
+    <string name="car_say" formatted="true">My car %1$d</string>
     <string name="clip_look_say" formatted="true">Look: %1$s, %2$d of %3$d</string>
     <string name="clip_add">ADD YOUR OWN VIDEO</string>
     <string name="clip_remove">WITHOUT YOUR VIDEO</string>

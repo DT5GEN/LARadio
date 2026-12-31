@@ -68,8 +68,9 @@ internal class ClipStills(private val context: Context) {
     @Synchronized
     fun of(order: ClipOrder): Bitmap {
         val scene = order.style.scene
-        val key = Triple(scene.look to scene.words, scene.song, scene.theme to order.style.palette) to order.words
-        if (key != known) { art?.release(); art = ClipArt(context, order.style, order.words); known = key }
+        val key = listOf(scene.look, scene.words, scene.song, scene.theme, order.style.palette, order.words, scene.mine != null)
+        if (key != known) { known = null; art?.release(); art = null; art = ClipArt(context, order.style, order.words); known = key }
+        scene.place?.let { art?.take(context, it) }
         if (own?.first != order.own) own = order.own?.let { it to OwnMedia.still(context, it, OWN) }
         val picture = own?.second
         val part = order.own?.let { o -> scene.window?.let { VideoFit.part(o.width, o.height, it, order.shift) } } ?: Area(0f, 0f, 1f, 1f)

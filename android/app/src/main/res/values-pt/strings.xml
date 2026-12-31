@@ -442,6 +442,37 @@
     <string name="clip_pier">PÍER</string>
     <string name="clip_disco">DISCO</string>
     <string name="clip_snow">NEVE</string>
+    <string name="clip_own_car">O MEU CARRO</string>
+    <string name="car_put">PÕE O TEU CARRO</string>
+    <string name="car_gallery">FOTO DA GALERIA</string>
+    <string name="car_camera">TIRAR UMA FOTO</string>
+    <string name="car_png">PNG SEM FUNDO</string>
+    <string name="car_add">ADICIONAR UM CARRO</string>
+    <string name="car_private">O carro é recortado no próprio telemóvel: a foto não é enviada para lado nenhum nem fica guardada.</string>
+    <string name="car_loading" formatted="true">A descarregar o que recorta: %1$d %%. Só uma vez.</string>
+    <string name="car_cutting">A RECORTAR…</string>
+    <string name="car_pick">Toca no teu carro</string>
+    <string name="car_other">OUTRO CARRO</string>
+    <string name="car_edge">Apaga com o dedo o que está a mais. Com dois dedos, mais perto.</string>
+    <string name="car_erase">APAGAR</string>
+    <string name="car_restore">RECUPERAR</string>
+    <string name="car_undo">ANULAR UM PASSO</string>
+    <string name="car_next">SEGUINTE</string>
+    <string name="car_marks">Põe os anéis debaixo das rodas: a sombra fica aí.</string>
+    <string name="car_plate">TAPAR A MATRÍCULA</string>
+    <string name="car_plate_hint">Move a placa e os seus cantos.</string>
+    <string name="car_marks_open">MATRÍCULA E RODAS</string>
+    <string name="car_move">Move o carro para a esquerda e para a direita com um dedo; com dois muda o tamanho.</string>
+    <string name="car_size">TAMANHO</string>
+    <string name="car_tilt">INCLINAÇÃO</string>
+    <string name="car_mirror">ESPELHAR</string>
+    <string name="car_delete_ask">Apagar este carro?</string>
+    <string name="car_delete">APAGAR CARRO</string>
+    <string name="car_full">Não cabem mais carros: guardam-se até seis e o telemóvel precisa de espaço. Mantém um carro premido para o apagar.</string>
+    <string name="car_no_model">Não há com que recortar: faltam os serviços Google ou o modelo não foi descarregado. Podes usar um PNG com fundo transparente.</string>
+    <string name="car_no_photo">Esta foto não se consegue ler. Escolhe outra.</string>
+    <string name="car_nothing">Aqui não se vê nenhum carro. Toca noutro sítio ou escolhe outra foto.</string>
+    <string name="car_say" formatted="true">O meu carro %1$d</string>
     <string name="clip_look_say" formatted="true">Visual: %1$s, %2$d de %3$d</string>
     <string name="clip_add">ADICIONAR O TEU VÍDEO</string>
     <string name="clip_remove">TIRAR O TEU VÍDEO</string>

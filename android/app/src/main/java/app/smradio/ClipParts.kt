@@ -3,6 +3,8 @@ package app.smradio
 import android.content.Context
 import androidx.core.content.edit
 import androidx.lifecycle.ViewModelStore
+import app.smradio.clip.CarShelf
+import app.smradio.clip.CarStore
 import app.smradio.clip.ClipFiles
 import app.smradio.clip.ClipMaker
 import app.smradio.clip.ClipPace
@@ -32,6 +34,7 @@ class ClipParts(context: Context) {
     fun timer(): Int = prefs.getInt("timer", 0).takeIf { it in FilmViewModel.TIMERS } ?: 0
     fun keepTimer(seconds: Int) = prefs.edit { putInt("timer", seconds) }
 
+    val shelf: CarShelf = CarStore(CarStore.dir(context))
     val files = ClipFiles(File(context.cacheDir, "share"))
     val works: ClipWorks = ClipMaker(context, files, object : ClipPace {
         override fun of(own: Boolean) = prefs.getFloat("pace-$own", ClipWorks.USUAL_PACE)

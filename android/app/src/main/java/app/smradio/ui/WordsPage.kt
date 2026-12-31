@@ -104,7 +104,7 @@ internal fun WordsPage(ui: WordsUi, atMs: Long, actions: WordsActions, offsetMs:
 
 /** Over the whole app: what is under it gets no touches. */
 @Composable
-private fun Over(back: () -> Unit, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+internal fun Over(back: () -> Unit, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
     BackHandler(onBack = back)
     val safe = WindowInsets.navigationBars.union(WindowInsets.displayCutout)
     Column(Modifier.fillMaxSize().background(Bg).keepTaps().windowInsetsPadding(safe.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)), content = content)

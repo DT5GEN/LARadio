@@ -442,6 +442,37 @@
     <string name="clip_pier">MUELLE</string>
     <string name="clip_disco">DISCO</string>
     <string name="clip_snow">NIEVE</string>
+    <string name="clip_own_car">MI COCHE</string>
+    <string name="car_put">PON TU PROPIO COCHE</string>
+    <string name="car_gallery">FOTO DE LA GALERÍA</string>
+    <string name="car_camera">HACER UNA FOTO</string>
+    <string name="car_png">PNG SIN FONDO</string>
+    <string name="car_add">AÑADIR UN COCHE</string>
+    <string name="car_private">El coche se recorta en el propio teléfono: la foto no se envía a ningún sitio ni se guarda.</string>
+    <string name="car_loading" formatted="true">Descargando lo que recorta: %1$d %%. Solo una vez.</string>
+    <string name="car_cutting">RECORTANDO…</string>
+    <string name="car_pick">Toca tu coche</string>
+    <string name="car_other">OTRO COCHE</string>
+    <string name="car_edge">Borra con el dedo lo que sobra. Con dos dedos, más cerca.</string>
+    <string name="car_erase">BORRAR</string>
+    <string name="car_restore">RECUPERAR</string>
+    <string name="car_undo">DESHACER UN PASO</string>
+    <string name="car_next">SIGUIENTE</string>
+    <string name="car_marks">Pon los anillos bajo las ruedas: ahí estará la sombra.</string>
+    <string name="car_plate">TAPAR LA MATRÍCULA</string>
+    <string name="car_plate_hint">Mueve la placa y sus esquinas.</string>
+    <string name="car_marks_open">MATRÍCULA Y RUEDAS</string>
+    <string name="car_move">Mueve el coche a izquierda y derecha con un dedo; con dos cambia su tamaño.</string>
+    <string name="car_size">TAMAÑO</string>
+    <string name="car_tilt">INCLINACIÓN</string>
+    <string name="car_mirror">REFLEJAR</string>
+    <string name="car_delete_ask">¿Borrar este coche?</string>
+    <string name="car_delete">BORRAR COCHE</string>
+    <string name="car_full">No caben más coches: se guardan hasta seis y el teléfono necesita espacio. Mantén pulsado un coche para borrarlo.</string>
+    <string name="car_no_model">No hay con qué recortar: faltan los servicios de Google o su modelo no se ha descargado. Puedes usar un PNG con fondo transparente.</string>
+    <string name="car_no_photo">Esta foto no se puede leer. Elige otra.</string>
+    <string name="car_nothing">Aquí no se ve ningún coche. Toca otro lugar o elige otra foto.</string>
+    <string name="car_say" formatted="true">Mi coche %1$d</string>
     <string name="clip_look_say" formatted="true">Estilo: %1$s, %2$d de %3$d</string>
     <string name="clip_add">AÑADIR TU VÍDEO</string>
     <string name="clip_remove">QUITAR TU VÍDEO</string>

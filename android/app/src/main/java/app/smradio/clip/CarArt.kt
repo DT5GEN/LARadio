@@ -4,19 +4,21 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
+import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
 import android.graphics.Rect
 import android.graphics.RectF
+import android.graphics.Typeface
 import androidx.core.graphics.createBitmap
 import kotlin.math.ceil
 
 /** The parts of a ready car, each as big as it is seen in the video (D-259). */
 internal object CarArt {
     fun of(context: Context, place: CarPlace): Map<Pair<CarPart, Int>, ArtPicture> {
-        val car = place.car
+        val car = place.car as ClipCar
         fun read(name: String): Bitmap = context.assets.open("clip/$name.webp").use { checkNotNull(BitmapFactory.decodeStream(it)) { "no picture $name" } }
         fun part(top: Float, high: Float, draw: (Canvas) -> Unit): ArtPicture {
             val a = Area(0f, top * place.unit, place.width, (top + high) * place.unit)
@@ -43,6 +45,50 @@ internal object CarArt {
         snow.recycle()
         return out
     }
+
+    /** The listener's own car, mirrored, turned and with its number covered. */
+    fun own(context: Context, place: CarPlace): ArtPicture {
+        val mine = checkNotNull(place.mine)
+        val picture = checkNotNull(CarStore.picture(context, mine.id)) { "no picture of the own car" }
+        val a = Area(0f, 0f, place.width, place.car.high * place.unit)
+        val b = createBitmap(ceil(a.width * ClipArt.SCALE).toInt(), ceil(a.height * ClipArt.SCALE).toInt())
+        val c = Canvas(b).apply { scale(b.width / place.car.wide.toFloat(), b.height / place.car.high.toFloat()) }
+        draw(c, picture, mine)
+        picture.recycle()
+        return ArtPicture(b, a)
+    }
+
+    /** In the points of its turned picture. */
+    fun draw(c: Canvas, picture: Bitmap, mine: MyCar) {
+        val by = Matrix()
+        val corners = listOf(Spot(0f, 0f), Spot(mine.wide.toFloat(), 0f), Spot(mine.wide.toFloat(), mine.high.toFloat()), Spot(0f, mine.high.toFloat()))
+        by.setPolyToPoly(flat(corners), 0, flat(corners.map(mine::turned)), 0, 3)
+        by.preScale(mine.wide / picture.width.toFloat(), mine.high / picture.height.toFloat())
+        c.drawBitmap(picture, by, ClipArt.SMOOTH)
+        mine.turnedPlate?.let { plate(c, it) }
+    }
+
+    private fun flat(all: List<Spot>) = FloatArray(all.size * 2) { i -> all[i / 2].let { if (i % 2 == 0) it.x else it.y } }
+
+    /** The number of the radio instead of that of the car. */
+    fun plate(c: Canvas, at: List<Spot>) {
+        val w = 520f
+        val h = 120f
+        val by = Matrix()
+        if (!by.setPolyToPoly(floatArrayOf(0f, 0f, w, 0f, w, h, 0f, h), 0, flat(at), 0, 4)) return
+        val save = c.save()
+        c.concat(by)
+        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFF6F6F0.toInt() }
+        c.drawRect(0f, 0f, w, h, p)
+        p.color = 0xFF14283C.toInt()
+        p.style = Paint.Style.STROKE; p.strokeWidth = 8f
+        c.drawRect(8f, 8f, w - 8, h - 8, p)
+        p.style = Paint.Style.FILL; p.typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD); p.textSize = 84f; p.textAlign = Paint.Align.CENTER
+        c.drawText(PLATE, w / 2, h / 2 + 30, p)
+        c.restoreToCount(save)
+    }
+
+    private const val PLATE = "LA 102.3"
 
     /** The tyres, wider by [more]; their lower part, where nothing of the body is, by [below]. */
     private fun wheels(car: ClipCar, more: Float, below: Float): Path {

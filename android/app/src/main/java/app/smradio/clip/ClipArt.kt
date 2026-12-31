@@ -53,7 +53,25 @@ internal class ClipArt(context: Context, val style: ClipStyle, private val words
     val player: ArtPicture? = scene.place?.let { place -> Area(0f, minOf(scene.boxY + 26 * scene.boxScale, place.ground - 10), ClipScene.WIDTH, ClipScene.HEIGHT).let { a -> ArtPicture(picture(a) { drawPlayer(it, place) }, a) } }
     val front: ArtPicture = whole(opaque = false, ::drawFront)
     /** the parts of the car around its left top corner; the snow by its steps */
-    private val car: Map<Pair<CarPart, Int>, ArtPicture> = scene.place?.let { CarArt.of(context, it) }.orEmpty()
+    private var car: Map<Pair<CarPart, Int>, ArtPicture> = scene.place?.let { if (it.mine == null) CarArt.of(context, it) else own(context, it) }.orEmpty()
+    private var mine: MyCar? = scene.mine?.drawing
+    /** The listener's car is another one or stands in another way; everything around it is as it was. */
+    fun take(context: Context, place: CarPlace) {
+        val now = place.mine?.drawing ?: return
+        if (now == mine) return
+        val old = car
+        car = own(context, place)
+        mine = now
+        old.values.forEach { it.bitmap.recycle() }
+    }
+    private fun own(context: Context, p: CarPlace): Map<Pair<CarPart, Int>, ArtPicture> {
+        // it moves with the car: where it lies is counted from the car
+        fun beside(draw: (Canvas) -> Unit): ArtPicture {
+            val a = Area(-SIDE, p.car.stands.minOf { it.y } * p.unit - SIDE - p.width * 0.1f, p.width + SIDE, minOf(p.ground + SIDE, ClipScene.HEIGHT) - p.top)
+            return ArtPicture(picture(a) { it.translate(-p.left, -p.top); draw(it) }, a)
+        }
+        return mapOf((CarPart.BODY to 0) to CarArt.own(context, p), (CarPart.SHADOW to 0) to beside { drawShadow(it, p) }, (CarPart.SAND to 0) to beside { drawFeet(it, p) })
+    }
     fun car(part: CarPart, step: Int): ArtPicture = car.getValue(part to step)
     val cars: Set<Pair<CarPart, Int>> get() = car.keys
     val wheel: ArtPicture = Area(-WHEEL_ROOM, -WHEEL_ROOM, WHEEL_ROOM, WHEEL_ROOM).let { a ->
@@ -155,7 +173,7 @@ internal class ClipArt(context: Context, val style: ClipStyle, private val words
         val place = scene.place
         if (place == null) drawBox(c) else {
             c.withTranslation(scene.sandX, scene.sandY) { scale(scene.sandScale, scene.sandScale); drawSand(this) }
-            drawShadow(c, place)
+            if (place.mine == null) drawShadow(c, place)
         }
         text(c, BRAND, 54f, scene.brandBase, scene.brandSize, palette.sand.toInt(), Paint.Align.CENTER, glow = true)
         if (scene.look == ClipLook.COVER) drawPanel(c) else drawFrame(c)
@@ -200,7 +218,8 @@ internal class ClipArt(context: Context, val style: ClipStyle, private val words
 
     /** The wheels are not equally far: it is soft under the bottom and dark right under each wheel. What drifts hangs over its own snow. */
     private fun drawShadow(c: Canvas, p: CarPlace) {
-        val room = Area(p.left - 6, p.ground - p.width * 0.35f, p.left + p.width + 6, minOf(p.ground + 8, ClipScene.HEIGHT))
+        val far = if (p.mine == null) p.ground else p.y(p.car.stands.minOf { it.y })
+        val room = Area(p.left - 6, far - p.width * 0.35f, p.left + p.width + 6, minOf(p.ground + 8, ClipScene.HEIGHT))
         if (p.car.stands.isEmpty()) return soft(c, room, 1.3f) { it.drawOval(p.left + p.width * 0.06f, p.ground - 5.1f, p.left + p.width * 0.94f, p.ground + 2.1f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x8010081E.toInt() }) }
         fun dark(part: Float) = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = SHADOW; alpha = (part * 255).toInt() }
         soft(c, room, 0.6f) { it.drawPath(Path().apply { p.car.under.forEachIndexed { i, (x, y) -> if (i == 0) moveTo(p.x(x), p.y(y)) else lineTo(p.x(x), p.y(y)) }; close() }, dark(0.68f)) }
@@ -227,7 +246,12 @@ internal class ClipArt(context: Context, val style: ClipStyle, private val words
     private fun lighter(color: Int, by: Float) = Color.rgb((Color.red(color) * by + 6).toInt().coerceAtMost(255), (Color.green(color) * by + 6).toInt().coerceAtMost(255), (Color.blue(color) * by + 6).toInt().coerceAtMost(255))
 
     private fun drawPlayer(c: Canvas, p: CarPlace) {
-        // the wheels stand in the sand, not on it
+        if (p.mine == null) drawFeet(c, p)
+        drawBox(c)
+    }
+
+    /** The wheels stand in the sand, not on it. */
+    private fun drawFeet(c: Canvas, p: CarPlace) {
         if (p.car.stands.isNotEmpty()) {
             val sand = sandAt(Area(60f, minOf(p.ground + 3, ClipScene.HEIGHT - 2), 98f, minOf(p.ground + 7, ClipScene.HEIGHT)))
             for ((i, w) in p.car.stands.withIndex()) {
@@ -243,7 +267,6 @@ internal class ClipArt(context: Context, val style: ClipStyle, private val words
                 c.drawPath(top, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = lighter(sand, 1.13f); style = Paint.Style.STROKE; strokeWidth = 0.22f; strokeCap = Paint.Cap.ROUND })
             }
         }
-        drawBox(c)
     }
 
     private fun drawSand(c: Canvas) {
@@ -253,13 +276,13 @@ internal class ClipArt(context: Context, val style: ClipStyle, private val words
 
     /** What lies before the small player: a little hill it stands in, and on the pier the hat. */
     private fun drawHill(c: Canvas, p: CarPlace) {
-        if (p.car == ClipCar.ROOX && scene.look == ClipLook.COVER) onPlayer(c) { withTranslation(0f, -ON_COVER) { svg.draw(this, "gift") } }
+        if (scene.theme.ground == ClipTheme.PIER && scene.look == ClipLook.COVER) onPlayer(c) { withTranslation(0f, -ON_COVER) { svg.draw(this, "gift") } }
         val x = p.boxLeft; val y = p.boxBase; val s = p.boxScale
         val path = Path().apply {
             moveTo(x - 4, y + 2); cubicTo(x + 2, y - 1.6f, x + 20 * s, y - 0.4f, x + 34 * s, y - 1.4f); cubicTo(x + 48 * s, y - 2.4f, x + 52 * s, y - 1, x + 58 * s, y + 2.4f)
             cubicTo(x + 40 * s, y + 4, x + 8 * s, y + 4, x - 4, y + 2); close()
         }
-        val color = lighter(sandAt(Area(x + 4, y + 1, x + 50 * s, minOf(y + 4, ClipScene.HEIGHT))), if (p.car == ClipCar.DRIFT) 1.4f else 1.12f)
+        val color = lighter(sandAt(Area(x + 4, y + 1, x + 50 * s, minOf(y + 4, ClipScene.HEIGHT))), if (scene.theme.ground == ClipTheme.DISCO) 1.4f else 1.12f)
         soft(c, Area(0f, y - 5, x + 60 * s, minOf(y + 6, ClipScene.HEIGHT)), 0.25f) { it.drawPath(path, Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color }) }
     }
 
@@ -320,6 +343,8 @@ internal class ClipArt(context: Context, val style: ClipStyle, private val words
         private const val SHADOW = 0xFF180A14.toInt()
         /** pieces of the edge of the sand before a wheel */
         private const val TURNS = 40
+        /** around an own car, for its shadow and the sand */
+        private const val SIDE = 8f
         private const val SHADOW_BLUR = 1.6f
         private const val WHEEL_ROOM = 20f
         /** half of the tallest rim, with a little air */

@@ -9,7 +9,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.horizontalDrag
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Arrangement
@@ -250,6 +251,7 @@ private fun LoudBar(ui: SendUi, onStart: (Long) -> Unit, onEdge: (first: Boolean
 internal const val SEND_TRACK = "send-track"
 internal const val SEND_LINE = "send-line"
 internal const val SEND_LOOKS = "send-looks"
+internal const val SEND_STILL = "send-still"
 
 /** For TalkBack: a slider that says the time it stands at. */
 private fun Modifier.slides(name: String, ms: Long, from: Long, to: Long, onMove: (Long) -> Unit) = semantics {
@@ -362,6 +364,7 @@ private fun Video(ui: SendUi, vm: SendViewModel, recording: Boolean) {
     val pick = rememberLauncherForActivityResult(PickVisualMedia()) { it?.let(vm::own) }
     Still(ui, vm)
     if (ui.own != null) Said(stringResource(R.string.clip_move))
+    if (ui.mine != null) Said(stringResource(R.string.car_move))
     val now = LocalNow.current
     val themes = remember { Instant.ofEpochMilli(now()).atZone(ZoneId.systemDefault()).let { ClipTheme.order(it.monthValue, it.dayOfMonth) } }
     val at = themes.indexOf(ui.theme)
@@ -370,6 +373,8 @@ private fun Video(ui: SendUi, vm: SendViewModel, recording: Boolean) {
     GenreDial(dial, Modifier.testTag(SEND_LOOKS), say = R.string.clip_look_say, looks = true, voice = rememberDialSound()) { vm.theme(themes[it]) }
     // pressed while the dial still runs: what is under the needle counts
     fun settled() { if (dial.turn.turning) { dial.turn.put(dial.turn.index); vm.theme(themes[dial.turn.index]) } }
+    if (ui.theme.car != null) WindowButton(stringResource(R.string.car_put), false) { settled(); vm.ownCar() }
+    if (ui.theme == ClipTheme.OWN) OwnCar(ui, vm)
     if (ui.own != null) {
         Chips {
             FilterChip(stringResource(R.string.clip_tall), ui.scene.look == ClipLook.TALL, Lit) { vm.look(ClipLook.TALL) }
@@ -394,7 +399,7 @@ private fun Video(ui: SendUi, vm: SendViewModel, recording: Boolean) {
     Said((if (ui.sound == ClipSound.NO_SONG) "" else "${timeOf(ui.made.startMs)} – ${timeOf(ui.made.endMs)} · ") + spanOf(ui.made.lengthMs))
     Limits(ui)
     if (ui.made.lengthMs > LONG_MS) Said(stringResource(R.string.clip_long))
-    Said(stringResource(R.string.clip_cost, (ClipCost.bytes(ui.made.lengthMs, ui.own != null, ui.theme.festive) / 1_000_000).toInt().coerceAtLeast(1), spanOf(aboutSec(vm.workSec(ui)) * 1000L)))
+    Said(stringResource(R.string.clip_cost, (ClipCost.bytes(ui.made.lengthMs, ui.own != null, ui.scene.theme.festive) / 1_000_000).toInt().coerceAtLeast(1), spanOf(aboutSec(vm.workSec(ui)) * 1000L)))
     WindowButton(stringResource(R.string.clip_make), true) { settled(); vm.make(video = true) }
     if (ui.own == null) {
         WindowButton(stringResource(R.string.clip_add), false) { pick.launch(PickVisualMediaRequest(PickVisualMedia.ImageAndVideo)) }
@@ -403,7 +408,7 @@ private fun Video(ui: SendUi, vm: SendViewModel, recording: Boolean) {
     else WindowButton(stringResource(R.string.clip_remove), false, vm::withoutOwn)
 }
 
-/** One frame of what will be; a finger moves the listener's video in it. */
+/** One frame of what will be; a finger moves the listener's video in it, and under the video the listener's car; two make the car bigger. */
 @Composable
 private fun Still(ui: SendUi, vm: SendViewModel) {
     val now by rememberUpdatedState(ui)
@@ -412,11 +417,33 @@ private fun Still(ui: SendUi, vm: SendViewModel) {
     val still = ui.still ?: return Canvas(place) { drawRect(Panel2) }
     Image(
         still.asImageBitmap(), null,
-        place.pointerInput(Unit) {
-            detectDragGestures { change, by ->
-                val hole = now.scene.window ?: return@detectDragGestures
-                change.consume()
-                vm.drag(by.x / size.width * ClipScene.WIDTH / hole.width, by.y / size.height * ClipScene.HEIGHT / hole.height)
+        place.testTag(SEND_STILL).pointerInput(Unit) {
+            awaitEachGesture {
+                val down = awaitFirstDown()
+                val hole = now.scene.window
+                val car = now.mine != null && (hole == null || down.position.y / size.height * ClipScene.HEIGHT > now.scene.above)
+                if (!car && hole == null) return@awaitEachGesture
+                var moved = false
+                var gone = Offset.Zero
+                do {
+                    val e = awaitPointerEvent()
+                    val two = e.changes.count { it.pressed } > 1
+                    val by = e.calculatePan()
+                    gone += by
+                    if (car) {
+                        // up and down the window is scrolled: the car does not go there
+                        if (!moved && !two && abs(gone.y) > viewConfiguration.touchSlop && abs(gone.y) > abs(gone.x)) break
+                        if (!moved && !two && abs(gone.x) < viewConfiguration.touchSlop) continue
+                        moved = true
+                        if (two) now.mine?.let { vm.sizeCar(it.size * e.calculateZoom()) }
+                        if (by.x != 0f) vm.moveCar(by.x / size.width * ClipScene.WIDTH)
+                    } else if (hole != null) {
+                        if (!moved && gone.getDistance() < viewConfiguration.touchSlop) continue
+                        moved = true
+                        vm.drag(by.x / size.width * ClipScene.WIDTH / hole.width, by.y / size.height * ClipScene.HEIGHT / hole.height)
+                    }
+                    e.changes.forEach { it.consume() }
+                } while (e.changes.any { it.pressed })
             }
         },
     )
@@ -442,11 +469,11 @@ private fun Done(ui: SendUi, vm: SendViewModel) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Chips(content: @Composable () -> Unit) =
+internal fun Chips(content: @Composable () -> Unit) =
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(6.dp)) { content() }
 
-private val THEMES = mapOf(ClipTheme.SUNSET to R.string.clip_sunset, ClipTheme.NIGHT to R.string.clip_night, ClipTheme.PIER to R.string.clip_pier, ClipTheme.DISCO to R.string.clip_disco, ClipTheme.SNOW to R.string.clip_snow,
-    ClipTheme.DRIFT to R.string.clip_drift, ClipTheme.ROOX to R.string.clip_roox, ClipTheme.DELICA to R.string.clip_delica)
+internal val THEMES = mapOf(ClipTheme.SUNSET to R.string.clip_sunset, ClipTheme.NIGHT to R.string.clip_night, ClipTheme.PIER to R.string.clip_pier, ClipTheme.DISCO to R.string.clip_disco, ClipTheme.SNOW to R.string.clip_snow,
+    ClipTheme.DRIFT to R.string.clip_drift, ClipTheme.ROOX to R.string.clip_roox, ClipTheme.DELICA to R.string.clip_delica, ClipTheme.OWN to R.string.clip_own_car)
 
 /** the window is narrower than the screen: the names beside the needle are seen too */
 private const val DIAL_SCALE = 0.8f

@@ -12,6 +12,11 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import app.smradio.App
 import app.smradio.R
+import app.smradio.clip.CarCutter
+import app.smradio.clip.CarPhoto
+import app.smradio.clip.CarPlace
+import app.smradio.clip.CarShelf
+import app.smradio.clip.CarStudio
 import app.smradio.clip.ClipEar
 import app.smradio.clip.ClipException
 import app.smradio.clip.ClipFiles
@@ -31,10 +36,14 @@ import app.smradio.clip.ClipWork
 import app.smradio.clip.ClipWorks
 import app.smradio.clip.FilmAsk
 import app.smradio.clip.LineShow
+import app.smradio.clip.MyCar
+import app.smradio.clip.MyCars
+import app.smradio.clip.NoCars
 import app.smradio.clip.OwnMedia
 import app.smradio.clip.Pcm
 import app.smradio.clip.PcmPlayer
 import app.smradio.clip.Shift
+import app.smradio.clip.SubjectCutter
 import app.smradio.clip.SungLines
 import app.smradio.clip.VideoFit
 import app.smradio.debug.DebugLog
@@ -98,6 +107,9 @@ data class SendUi(
     /** how much of the piece has been heard */
     val heardMs: Long = 0,
     val theme: ClipTheme = ClipTheme.SUNSET,
+    /** the listener's own cars, and the look behind the first of them */
+    val cars: MyCars = MyCars(),
+    val backdrop: ClipTheme = ClipTheme.SUNSET,
     val own: OwnMedia? = null,
     /** the frame chosen by hand; null: by the video */
     val look: ClipLook? = null,
@@ -136,7 +148,10 @@ data class SendUi(
     val cut: Boolean get() = sound != ClipSound.NO_SONG && range == byVideo && range.lengthMs == songMs && (film?.durationMs ?: 0) > songMs
     /** the edge stops here though the song goes on */
     val most: Boolean get() = made.lengthMs == ClipRange.MOST_MS && (if (made === range) songMs else film?.durationMs ?: 0) > ClipRange.MOST_MS
-    val scene: ClipScene get() = if (own == null) ClipScene(ClipLook.COVER, words = shown, theme = theme) else ClipScene(look ?: VideoFit.lookOf(own.width, own.height), song = sound != ClipSound.NO_SONG, words = shown, theme = theme)
+    /** the car that is seen now */
+    val mine: MyCar? get() = cars.now.takeIf { theme == ClipTheme.OWN }
+    private val drawn: ClipTheme get() = if (theme == ClipTheme.OWN) mine?.ground ?: backdrop else theme
+    val scene: ClipScene get() = if (own == null) ClipScene(ClipLook.COVER, words = shown, theme = drawn, mine = mine) else ClipScene(look ?: VideoFit.lookOf(own.width, own.height), song = sound != ClipSound.NO_SONG, words = shown, theme = drawn, mine = mine)
 
     companion object { const val COLUMNS = 120 }
 }
@@ -163,6 +178,8 @@ class SendTools(
     val show: () -> LineShow = { LineShow.IN }, val keepShow: (LineShow) -> Unit = {},
     /** the look, as it was chosen last */
     val theme: () -> ClipTheme = { ClipTheme.SUNSET }, val keepTheme: (ClipTheme) -> Unit = {},
+    /** the listener's own cars, what cuts them out of a photo, and the photo */
+    val shelf: CarShelf = NoCars, val cutter: CarCutter = NoCars, val photo: (Uri) -> Bitmap? = { null },
 )
 
 /** What brings the window back when the phone has thrown the app away meanwhile. */
@@ -180,6 +197,10 @@ class SendViewModel(private val tools: SendTools, private val io: CoroutineDispa
     /** the radio falls silent for the piece, and goes on when the window is closed */
     var hush: () -> Unit = {}
     var unhush: () -> Unit = {}
+
+    /** the page where an own car is made */
+    val studio = CarStudio(tools.shelf, tools.cutter, tools.photo, viewModelScope, io)
+    private var keepJob: Job? = null
 
     private var loudJob: Job? = null
     private var earJob: Job? = null
@@ -211,7 +232,7 @@ class SendViewModel(private val tools: SendTools, private val io: CoroutineDispa
         val own = k.own?.let { uri -> withContext(io) { tools.look(Uri.parse(uri)) } }
         if (_state.value != null) return
         DebugLog.i(TAG, "окно отправки вернулось после выгрузки: ${rec.fileName}, ${k.step}")
-        val s = SendUi(rec, range = ClipRange(k.startMs, k.lengthMs), free = k.free, theme = ClipTheme.of(k.theme, k.night), show = tools.show(), from = k.from)
+        val s = SendUi(rec, range = ClipRange(k.startMs, k.lengthMs), free = k.free, theme = ClipTheme.of(k.theme, k.night), show = tools.show(), from = k.from, cars = withContext(io) { tools.shelf.cars.value })
         _state.value = if (own == null) s else s.copy(own = own, look = k.look, shift = Shift(k.x, k.y), sound = k.sound, ownSound = k.ownSound)
         if (k.step == SendUi.Step.CHOICE) return
         piece()
@@ -223,7 +244,7 @@ class SendViewModel(private val tools: SendTools, private val io: CoroutineDispa
     fun open(rec: Recording) {
         DebugLog.i(TAG, "окно отправки: ${rec.fileName}, ${rec.durationSec} с")
         _state.value = SendUi(rec, show = tools.show(), theme = tools.theme())
-        viewModelScope.launch(io) { tools.files.tidy() }
+        viewModelScope.launch(io) { tools.files.tidy(); tools.shelf.cars.value.let { all -> set { it.copy(cars = all) } } }
     }
 
     /** Closes everything; a file that was never handed over is not needed any more. */
@@ -232,6 +253,8 @@ class SendViewModel(private val tools: SendTools, private val io: CoroutineDispa
         workJob?.cancel()
         listOf(loudJob, earJob, stillJob).forEach { it?.cancel() }
         along.stop()
+        studio.close()
+        if (keepJob?.isActive == true) { keepJob?.cancel(); tools.shelf.keep() }
         tools.works.forget()
         s.own?.let { tools.hold(it.uri, false) }
         forget(s)
@@ -248,6 +271,7 @@ class SendViewModel(private val tools: SendTools, private val io: CoroutineDispa
     /** One step back; from the first one the window closes. A work is only ended by its button. */
     fun back() {
         val s = _state.value ?: return
+        if (studio.state.value != null) { studio.back(); return }
         when (s.step) {
             SendUi.Step.WORK -> Unit
             SendUi.Step.CHOICE -> close()
@@ -404,6 +428,40 @@ class SendViewModel(private val tools: SendTools, private val io: CoroutineDispa
 
     fun video() { silence(); set { it.copy(step = SendUi.Step.VIDEO, problem = null) }; still() }
     fun theme(theme: ClipTheme) { tools.keepTheme(theme); changed { it.copy(theme = theme) } }
+
+    /** To the listener's own car, in the look that is seen now. */
+    fun ownCar() {
+        val s = _state.value ?: return
+        val ground = s.theme.ground.takeIf { it in MyCar.GROUNDS } ?: s.backdrop
+        tools.keepTheme(ClipTheme.OWN)
+        s.cars.now?.let { car { it.copy(ground = ground) } }
+        changed { it.copy(theme = ClipTheme.OWN, backdrop = ground) }
+        if (s.cars.cars.isEmpty()) addCar()
+    }
+    fun addCar() { _state.value?.let { studio.open(it.mine?.ground ?: it.backdrop) } }
+    fun markCar() { _state.value?.mine?.let(studio::marks) }
+    fun carDone() = studio.done { theme(ClipTheme.OWN); changed { it.copy(cars = tools.shelf.cars.value) } }
+    fun chooseCar(id: String) = shelve { it.choose(id) }
+    fun deleteCar(id: String) {
+        viewModelScope.launch { withContext(io) { tools.shelf.delete(id) }; changed { it.copy(cars = tools.shelf.cars.value) } }
+    }
+    fun ground(ground: ClipTheme) { changed { it.copy(backdrop = ground) }; car { it.copy(ground = ground) } }
+    fun tiltCar(degrees: Float) = car { it.copy(tilt = degrees) }
+    fun mirrorCar() = car { it.copy(mirrored = !it.mirrored) }
+    fun sizeCar(size: Float) = car { it.copy(size = size.coerceIn(CarPlace.sizes(it, look, above))) }
+    /** To the left or to the right only, in the units of [ClipScene]: it stands on the ground. */
+    fun moveCar(by: Float) = car { CarPlace.moved(it, it.aside + by, look, above) }
+
+    private fun car(f: ClipScene.(MyCar) -> MyCar) = shelve { all -> all.now?.let { now -> all.with((_state.value ?: return@shelve all).scene.f(now).sound()) } ?: all }
+    /** Seen at once, written down when the finger rests. */
+    private fun shelve(f: (MyCars) -> MyCars) {
+        val now = f(_state.value?.cars ?: return)
+        tools.shelf.set(now)
+        changed { it.copy(cars = now) }
+        keepJob?.cancel()
+        keepJob = viewModelScope.launch { delay(REST_MS); withContext(io) { tools.shelf.keep() } }
+    }
+
     fun look(look: ClipLook) = changed { it.copy(look = look, shift = Shift()) }
     fun sound(sound: ClipSound) = changed { it.copy(sound = sound) }
     fun ownSound(on: Boolean) = set { it.copy(ownSound = on) }
@@ -452,7 +510,7 @@ class SendViewModel(private val tools: SendTools, private val io: CoroutineDispa
         val s = _state.value ?: return null
         silence()
         hush()
-        return FilmAsk(s.rec, s.range, s.theme, tools.words(s.rec), recording, s.own, s.shift, if (s.own == null) ClipLook.TALL else s.scene.look, s.sung)
+        return FilmAsk(s.rec, s.range, s.scene.theme, tools.words(s.rec), recording, s.own, s.shift, if (s.own == null) ClipLook.TALL else s.scene.look, s.sung, s.mine)
     }
 
     fun make(video: Boolean) {
@@ -541,6 +599,7 @@ class SendViewModel(private val tools: SendTools, private val io: CoroutineDispa
                             try { if (on) app.contentResolver.takePersistableUriPermission(uri, may) else app.contentResolver.releasePersistableUriPermission(uri, may) } catch (_: SecurityException) {}
                         },
                         show = c.clip::show, keepShow = c.clip::keepShow, theme = c.clip::theme, keepTheme = c.clip::keepTheme,
+                        shelf = c.clip.shelf, cutter = SubjectCutter(app), photo = { uri -> CarPhoto.read(app, uri).also { shotFile(app).delete() } },
                     ),
                     saved = createSavedStateHandle(),
                 )

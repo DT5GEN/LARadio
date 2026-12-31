@@ -98,7 +98,7 @@ internal class FilmStage(private val context: Context) : FilmGear {
     }
 
     override fun style(style: ClipStyle, words: ClipWords) = on {
-        if (style.scene.look == this.style?.scene?.look && style.scene.theme == this.style?.scene?.theme && style.scene.words == this.style?.scene?.words) return@on
+        if (style.scene.look == this.style?.scene?.look && style.scene.theme == this.style?.scene?.theme && style.scene.words == this.style?.scene?.words && style.scene.mine == this.style?.scene?.mine) return@on
         painter?.release(); art?.release()
         val a = ClipArt(context, style, words)
         art = a

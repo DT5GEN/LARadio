@@ -7,24 +7,20 @@ import kotlin.math.min
 import kotlin.math.pow
 import kotlin.math.sin
 
-/** The parts of a car that are drawn one over another; [SNOW] comes in steps. */
-enum class CarPart { WHEELS, BODY, SNOW }
+/** The parts of a car that are drawn one over another; [SNOW] comes in steps. An own car brings its [SHADOW] and the [SAND] before its wheels: they go where it goes. */
+enum class CarPart { SHADOW, WHEELS, BODY, SNOW, SAND }
 
 /**
  * A ready car: a picture of [wide] × [high] points, all places in it are counted in them. The picture of its snow has
  * [STEPS] pieces one under another, each [snowHigh] high, that lie on the car from [snowTop] on.
  */
 enum class ClipCar(
-    val wide: Int, val high: Int, val snowTop: Int, val snowHigh: Int,
-    /** the middles of its head lamps */
-    val lamps: List<Pair<Float, Float>>,
-    /** where the wheels stand, and half of how wide they are there; empty: they are hidden by the snow they throw up */
-    val stands: List<Stand> = emptyList(),
-    /** what is dark under the car, between the wheels */
-    val under: List<Pair<Float, Float>> = emptyList(),
-    /** what stays where it is when the body goes down */
-    val tyres: List<Tyre> = emptyList(),
-) {
+    override val wide: Int, override val high: Int, val snowTop: Int, val snowHigh: Int,
+    override val lamps: List<Pair<Float, Float>>,
+    override val stands: List<Stand> = emptyList(),
+    override val under: List<Pair<Float, Float>> = emptyList(),
+    override val tyres: List<Tyre> = emptyList(),
+) : CarShape {
     DRIFT(1029, 360, 17, 135, listOf(545f to 239f, 732f to 214f, 860f to 180f, 968f to 172f)),
     ROOX(
         995, 633, -7, 266, listOf(671f to 328f, 941f to 312f),
@@ -46,13 +42,14 @@ enum class ClipCar(
 }
 
 /** Where a car and the smaller player before it stand in one look, in the units of [ClipScene]. [middle]: of the car; [ground]: the line of its wheels; [boxLeft], [boxBase]: of the player itself. */
-class CarPlace private constructor(val car: ClipCar, val width: Float, middle: Float, val ground: Float, val boxScale: Float, val boxLeft: Float, val boxBase: Float) {
+class CarPlace private constructor(val car: CarShape, val width: Float, middle: Float, val ground: Float, val boxScale: Float, val boxLeft: Float, val boxBase: Float, /** null: it is a ready one */ val mine: MyCar? = null) {
     /** units in a point of the picture */
     val unit: Float = width / car.wide
     val left: Float = middle - width / 2
-    val top: Float = ground - car.high * unit
+    /** the lower wheel of an own car is on the ground, whatever hangs under it */
+    val top: Float = ground - (if (mine == null) car.high.toFloat() else car.stands.maxOf { it.y }) * unit
     /** where its snow begins, from [top] */
-    val snowTop: Float get() = car.snowTop * unit
+    val snowTop: Float get() = (car as? ClipCar)?.let { it.snowTop * unit } ?: 0f
     fun x(point: Float): Float = left + point * unit
     fun y(point: Float): Float = top + point * unit
 
@@ -60,7 +57,7 @@ class CarPlace private constructor(val car: ClipCar, val width: Float, middle: F
     private val dust: List<Puff> = if (car != ClipCar.DRIFT) emptyList() else Random(4).let { r -> List(46) { Puff(r.nextFloat(), r.nextFloat(), r.nextFloat(), r.nextFloat()) } }
 
     /** [nod]: the bass, calmed down: the body is heavy. */
-    fun at(t: Float, bass: Float, nod: Float): List<Sprite> = buildList {
+    fun at(t: Float, bass: Float, nod: Float): List<Sprite> = if (mine != null) listOf(CarPart.SHADOW, CarPart.BODY, CarPart.SAND).map { Sprite.Car(it, left, top) } else buildList {
         val aside = if (car == ClipCar.DRIFT) 2.4f * sin(t * PI.toFloat() / 2) else 0f
         val down = if (car.tyres.isEmpty()) 0f else DIP * unit * nod
         if (car.tyres.isNotEmpty()) add(Sprite.Car(CarPart.WHEELS, left, top))
@@ -90,6 +87,35 @@ class CarPlace private constructor(val car: ClipCar, val width: Float, middle: F
         const val SNOW_SECONDS = 6.5f
         private const val LIGHT = 0xFFF3C4
         private const val DUST = 0xF2F7FF
+
+        /**
+         * An own car stands where the ready one of the pier does, so it stays when the look behind it is another one. A high
+         * one is smaller: it does not reach the frame, which is [above] it. At most a third of it is beyond the edge.
+         */
+        fun of(mine: MyCar, look: ClipLook, above: Float): CarPlace {
+            val usual = of(ClipCar.ROOX, look)
+            val shape = mine.shape()
+            val width = fit(usual, shape, above).let { (fit, most) -> (fit * mine.size).coerceAtMost(most) }
+            val middle = (usual.left + usual.width / 2 + mine.aside).coerceIn(width / 6, ClipScene.WIDTH - width / 6)
+            return CarPlace(shape, width, middle, usual.ground, usual.boxScale, usual.boxLeft, usual.boxBase, mine)
+        }
+
+        /** How far it is moved when a finger wants [aside]: not further than it goes. */
+        fun moved(mine: MyCar, aside: Float, look: ClipLook, above: Float): MyCar {
+            val p = of(mine.copy(aside = aside), look, above)
+            val usual = of(ClipCar.ROOX, look)
+            return mine.copy(aside = p.left + p.width / 2 - usual.left - usual.width / 2)
+        }
+
+        /** How big it can be made here. */
+        fun sizes(mine: MyCar, look: ClipLook, above: Float): ClosedFloatingPointRange<Float> =
+            fit(of(ClipCar.ROOX, look), mine.shape(), above).let { (fit, most) -> MyCar.SIZES.start..(most / fit).coerceIn(1f, MyCar.SIZES.endInclusive) }
+
+        /** how wide it is when nobody has changed it, and at most */
+        private fun fit(usual: CarPlace, shape: CarShape, above: Float): Pair<Float, Float> {
+            val most = (usual.ground - above) / shape.stands.maxOf { it.y } * shape.wide
+            return min(usual.width, most) to most
+        }
 
         fun of(car: ClipCar, look: ClipLook): CarPlace {
             fun p(width: Float, middle: Float, ground: Float, scale: Float, left: Float, base: Float) = CarPlace(car, width, middle, ground, scale, left, base)

@@ -442,6 +442,37 @@
     <string name="clip_pier">ПИРС</string>
     <string name="clip_disco">ДИСКО</string>
     <string name="clip_snow">ҚАР</string>
+    <string name="clip_own_car">ӨЗ КӨЛІГІМ</string>
+    <string name="car_put">ӨЗ КӨЛІГІҢДІ ҚОЙ</string>
+    <string name="car_gallery">ГАЛЕРЕЯДАН ФОТО</string>
+    <string name="car_camera">СУРЕТКЕ ТҮСІРУ</string>
+    <string name="car_png">ФОНСЫЗ ДАЙЫН PNG</string>
+    <string name="car_add">КӨЛІК ҚОСУ</string>
+    <string name="car_private">Көлік телефонның өзінде қиылады: фото ешқайда жіберілмейді және сақталмайды.</string>
+    <string name="car_loading" formatted="true">Қиятын құрал жүктелуде: %1$d %%. Бұл бір рет қана.</string>
+    <string name="car_cutting">ҚИЫП ЖАТЫРМЫН…</string>
+    <string name="car_pick">Өз көлігіңді түрт</string>
+    <string name="car_other">БАСҚА КӨЛІК</string>
+    <string name="car_edge">Артығын саусақпен өшір. Екі саусақпен жақындат.</string>
+    <string name="car_erase">ӨШІРУ</string>
+    <string name="car_restore">ҚАЙТАРУ</string>
+    <string name="car_undo">ҚАДАМДЫ БОЛДЫРМАУ</string>
+    <string name="car_next">ӘРІ ҚАРАЙ</string>
+    <string name="car_marks">Сақиналарды дөңгелектердің астына қой: көлеңке сонда түседі.</string>
+    <string name="car_plate">НӨМІРДІ ЖАБУ</string>
+    <string name="car_plate_hint">Тақтайша мен бұрыштарын жылжыт.</string>
+    <string name="car_marks_open">НӨМІР МЕН ДӨҢГЕЛЕКТЕР</string>
+    <string name="car_move">Көлікті саусақпен солға және оңға жылжыт, екі саусақпен өлшемін өзгерт.</string>
+    <string name="car_size">ӨЛШЕМІ</string>
+    <string name="car_tilt">ЕҢКІШІ</string>
+    <string name="car_mirror">АЙНАЛЫҚ</string>
+    <string name="car_delete_ask">Бұл көлікті жою керек пе?</string>
+    <string name="car_delete">ЖОЮ</string>
+    <string name="car_full">Көлік енді сыймайды: алтауға дейін сақталады, телефонда орын керек. Жою үшін көлікті басып тұр.</string>
+    <string name="car_no_model">Қиятын құрал жоқ: Google қызметтері жоқ немесе моделі жүктелмеді. Мөлдір фонды PNG алуға болады.</string>
+    <string name="car_no_photo">Бұл фото оқылмайды. Басқасын таңда.</string>
+    <string name="car_nothing">Мұнда көлік көрінбейді. Басқа жерді түрт немесе басқа фото таңда.</string>
+    <string name="car_say" formatted="true">Менің көлігім %1$d</string>
     <string name="clip_look_say" formatted="true">Көрініс: %1$s, %2$d / %3$d</string>
     <string name="clip_add">ӨЗ ВИДЕОҢДЫ ҚОСУ</string>
     <string name="clip_remove">ӨЗ ВИДЕОҢДЫ АЛЫП ТАСТАУ</string>
