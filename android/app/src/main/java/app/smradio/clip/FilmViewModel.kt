@@ -592,6 +592,7 @@ class FilmViewModel(private val ask: FilmAsk, private val tools: FilmTools, priv
     /** The screen is left, a call has come: what is filmed stays. */
     fun leave() {
         away = true
+        tools.gear.seen(false)
         when (_state.value.step) {
             FilmUi.Step.COUNT -> again()
             FilmUi.Step.FILM -> { byHand = false; tools.gear.cut() }
@@ -605,6 +606,7 @@ class FilmViewModel(private val ask: FilmAsk, private val tools: FilmTools, priv
     fun back() {
         if (!away) return
         away = false
+        tools.gear.seen(true)
         if (_state.value.step == FilmUi.Step.REVIEW) review()
     }
 

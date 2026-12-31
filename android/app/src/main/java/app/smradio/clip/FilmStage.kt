@@ -24,6 +24,8 @@ interface FilmGear {
     fun cut()
     /** The video in the window; null: the camera again. */
     fun show(own: OwnMedia?, shift: Shift = Shift())
+    /** False: another app is in front. */
+    fun seen(on: Boolean) = Unit
     fun release()
 }
 
@@ -40,7 +42,7 @@ internal class FilmStage(private val context: Context) : FilmGear {
     private var width = 0
     private var height = 0
     private var begun = SystemClock.uptimeMillis()
-    private var drawn = 0L
+    private val beat = FrameBeat()
     private var gone = false
 
     private class Camera(val texture: Int, val picture: SurfaceTexture, val surface: Surface, val width: Int, val height: Int) { val matrix = FloatArray(16); var came = false }
@@ -69,15 +71,27 @@ internal class FilmStage(private val context: Context) : FilmGear {
         override fun doFrame(ns: Long) {
             if (gone) return
             Choreographer.getInstance().postFrameCallback(this)
-            if (ns - drawn < 30_000_000) return
-            drawn = ns
-            val from = System.nanoTime()
-            try { draw() } catch (e: Exception) { DebugLog.w(ClipMaker.TAG, "кадр на экран не вышел: ${e.message}") }
-            take?.busy(from)
+            if (beat.vsync(ns / 1_000_000)) frame()
+        }
+    }
+    private val timer = object : Runnable {
+        override fun run() {
+            if (gone) return
+            val now = System.nanoTime() / 1_000_000
+            if (beat.timer(now)) frame()
+            hand.postDelayed(this, beat.nextMs(now))
         }
     }
 
-    init { on { gl = Gl(); Choreographer.getInstance().postFrameCallback(tick) } }
+    private fun frame() {
+        val from = System.nanoTime()
+        try { draw() } catch (e: Exception) { DebugLog.w(ClipMaker.TAG, "кадр на экран не вышел: ${e.message}") }
+        take?.busy(from)
+    }
+
+    init { on { gl = Gl(); Choreographer.getInstance().postFrameCallback(tick); hand.postDelayed(timer, FrameBeat.SILENT_MS) } }
+
+    override fun seen(on: Boolean) { beat.seen = on }
 
     private fun on(what: () -> Unit) {
         hand.post { if (!gone) try { what() } catch (e: Exception) { DebugLog.e(ClipMaker.TAG, "съёмка: ${e.javaClass.simpleName} ${e.message}", e) } }
