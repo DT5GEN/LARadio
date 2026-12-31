@@ -42,6 +42,15 @@ class MyCarTest {
         assertEquals(1f, CarPlace.sizes(high, ClipLook.TALL, scene(high, ClipLook.TALL).above).endInclusive, 0.001f)
     }
 
+    @Test fun `a third wheel has its shadow and its sand too`() {
+        val three = low.copy(feet = low.feet + Spot(980f, 330f))
+        val s = three.shape()
+        assertEquals(3, s.stands.size)
+        assertTrue(s.under.maxOf { it.first } > low.shape().under.maxOf { it.first } + 100)
+        assertEquals(scene(low, ClipLook.COVER).place!!.top, scene(three, ClipLook.COVER).place!!.top, 0.001f)
+        assertEquals(3, three.copy(mirrored = true).shape().stands.also { all -> assertTrue(all.zipWithNext().all { (a, b) -> a.x < b.x }) }.size)
+    }
+
     @Test fun `the drawing is the same wherever it stands`() {
         assertEquals(low.drawing, low.copy(aside = 7f, ground = ClipTheme.DISCO).drawing)
         assertTrue(low.drawing != low.copy(tilt = 1f).drawing)

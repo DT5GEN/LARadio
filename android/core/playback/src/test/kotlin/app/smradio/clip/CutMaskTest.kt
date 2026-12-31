@@ -40,6 +40,15 @@ class CutMaskTest {
         assertEquals(2, CutMask(10, 10).feet().size)
     }
 
+    @Test fun `seen from its corner it stands on three wheels, from its side on two`() {
+        val m = mask(300, 200) { x, y -> (x in 10..290 && y in 40..(130 - (x - 150).coerceAtLeast(0) / 4)) || hypot(x - 45f, y - 130f) < 20 || hypot(x - 160f, y - 140f) < 26 || hypot(x - 270f, y - 105f) < 22 }
+        val feet = m.feet()
+        assertEquals(3, feet.size)
+        for ((f, x) in feet.zip(listOf(45, 160, 270))) assertTrue("$f", abs(f.x - x) < 9)
+        assertEquals(2, car().feet().size)
+        assertEquals(2, car(12).feet().size)
+    }
+
     @Test fun `a white line around it, but not under it`() {
         val m = car()
         val l = m.lined(4f)

@@ -178,7 +178,11 @@ class CarStudioTest {
         val s = studio()
         s.marks(store.cars.value.now!!)
         s.foot(1, 30f, 25f)
+        s.third(); assertEquals(3, s.now.car!!.feet.size)
+        s.third(); assertEquals(2, s.now.car!!.feet.size)
+        s.third()
         s.done {}
+        assertEquals(3, CarStore(dir).cars.value.now!!.feet.size)
         assertEquals(Spot(30f, 25f), CarStore(dir).cars.value.now!!.feet[1])
         s.marks(store.cars.value.now!!)
         assertFalse(s.back())
