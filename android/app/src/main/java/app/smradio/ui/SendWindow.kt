@@ -156,8 +156,8 @@ private fun Choice(ui: SendUi, vm: SendViewModel) {
 @Composable
 private fun Piece(ui: SendUi, vm: SendViewModel, recording: Boolean) {
     Chips {
-        for (sec in ClipRange.LENGTHS) FilterChip(stringResource(R.string.send_seconds, sec), !ui.free && ui.range.lengthMs == sec * 1000L, Lit) { vm.length(sec * 1000L) }
-        FilterChip(stringResource(R.string.send_all), !ui.free && ui.whole, Lit, vm::whole)
+        for (sec in ClipRange.LENGTHS) FilterChip(stringResource(R.string.send_seconds, sec), !ui.free && ui.range.lengthMs == sec * 1000L, Lit, { vm.length(sec * 1000L) }, tooLong(ui, sec * 1000L))
+        FilterChip(stringResource(R.string.send_all), !ui.free && ui.whole, Lit, vm::whole, tooLong(ui, ui.songMs))
         ByVideo(ui, vm)
     }
     LoudBar(ui, vm::start, vm::edge)
@@ -186,6 +186,13 @@ private fun Words(words: RecText?, vm: SendViewModel) = when {
     else -> Unit
 }
 
+/** Longer than the video: pressed it is as long as that; null: it may be so long. */
+@Composable
+private fun tooLong(ui: SendUi, ms: Long): String? = if (ui.short && ms > ui.mostMs) fits(ui) else null
+
+@Composable
+private fun fits(ui: SendUi) = stringResource(R.string.clip_song_fits, spanOf(ui.mostMs))
+
 /** As long as the listener's own video. */
 @Composable
 private fun ByVideo(ui: SendUi, vm: SendViewModel) { ui.byVideo?.let { FilterChip(stringResource(R.string.clip_by_video), !ui.free && ui.range == it, Lit, vm::byVideo) } }
@@ -193,6 +200,7 @@ private fun ByVideo(ui: SendUi, vm: SendViewModel) { ui.byVideo?.let { FilterChi
 /** Why it is not longer. */
 @Composable
 private fun Limits(ui: SendUi) {
+    if (ui.short && ui.sound != ClipSound.NO_SONG) Said(fits(ui))
     if (ui.most) Said(stringResource(R.string.send_most))
     if (ui.cut) Said(stringResource(R.string.clip_cut))
 }
@@ -239,8 +247,8 @@ private fun LoudBar(ui: SendUi, onStart: (Long) -> Unit, onEdge: (first: Boolean
         val middle = ((ui.range.startMs + ui.range.endMs) / 2f / ui.songMs.coerceAtLeast(1)).coerceIn(0.1f, 0.9f)
         Row(Modifier.matchParentSize()) {
             val r = ui.range
-            Box(Modifier.weight(middle).fillMaxHeight().slides(stringResource(R.string.send_start), r.startMs, (r.endMs - ClipRange.MOST_MS).coerceAtLeast(0), r.endMs - ClipRange.LEAST_MS) { onEdge(true, it) })
-            Box(Modifier.weight(1 - middle).fillMaxHeight().slides(stringResource(R.string.send_end), r.endMs, r.startMs + ClipRange.LEAST_MS, (r.startMs + ClipRange.MOST_MS).coerceAtMost(ui.songMs)) { onEdge(false, it) })
+            Box(Modifier.weight(middle).fillMaxHeight().slides(stringResource(R.string.send_start), r.startMs, (r.endMs - ui.mostMs).coerceAtLeast(0), r.endMs - ClipRange.least(ui.mostMs)) { onEdge(true, it) })
+            Box(Modifier.weight(1 - middle).fillMaxHeight().slides(stringResource(R.string.send_end), r.endMs, r.startMs + ClipRange.least(ui.mostMs), (r.startMs + ui.mostMs).coerceAtMost(ui.songMs)) { onEdge(false, it) })
         }
     }
     WholeLine(
@@ -282,6 +290,7 @@ private fun Modifier.takes(ui: SendUi, on: Boolean, onHeld: (ClipGrip?) -> Unit,
             val song = now.songMs
             val msAPoint = song / (size.width - around * 2)
             val piece = now.range
+            val most = now.mostMs
             fun dp(ms: Long) = ms / msAPoint / density
             val grip = what((down.position.x - around) / density, dp(piece.startMs), dp(piece.endMs))
             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -297,10 +306,10 @@ private fun Modifier.takes(ui: SendUi, on: Boolean, onHeld: (ClipGrip?) -> Unit,
                     if (!moved && abs(x) < STILL_DP.dp.toPx()) return@horizontalDrag
                     moved = true
                     val by = (x * msAPoint).toLong()
-                    val to = grip.moved(piece, song, by)
+                    val to = grip.moved(piece, song, by, most)
                     if (to != last) go(grip, to)
                     last = to
-                    val end = grip.stuck(piece, song, by)
+                    val end = grip.stuck(piece, song, by, most)
                     if (end && !stuck) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                     stuck = end
                 }

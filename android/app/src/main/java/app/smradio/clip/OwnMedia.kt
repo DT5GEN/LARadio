@@ -75,8 +75,8 @@ data class OwnMedia(val uri: Uri, val photo: Boolean, val width: Int, val height
     }
 }
 
-/** The pictures of a video one after another, as a texture; around from the beginning when it is over. For the thread of [Gl]. */
-internal class OwnFrames(context: Context, private val own: OwnMedia) {
+/** The pictures of a video one after another, as a texture; the last one stands when it is over. For the thread of [Gl]. */
+internal class OwnFrames(context: Context, private val own: OwnMedia) : FramePicker.Frames {
     private val source = MediaExtractor()
     private val codec: MediaCodec
     private val texture = Gl.texture(Gl.OUTSIDE)
@@ -88,16 +88,13 @@ internal class OwnFrames(context: Context, private val own: OwnMedia) {
     private val info = MediaCodec.BufferInfo()
     private var light = OwnPicture.Light.PLAIN
     private var fed = false
-    /** the decoded picture that is next, and when it is to be seen */
-    private var next = -1
-    private var nextUs = 0L
     private var begunUs = 0L
-    private var aroundUs = 0L
-    private var lastUs = 0L
-    private var stepUs = 33_333L
     private var over = false
-    private var askedUs = 0L
-    private var seen = false
+    /** not one picture has come yet */
+    private var none = true
+    private val picker = FramePicker(this)
+    /** when the picture that is seen now belongs to */
+    val shownUs: Long get() = picker.shownUs
 
     init {
         picture.setOnFrameAvailableListener({ came.release() }, Handler(ears.looper))
@@ -138,33 +135,18 @@ internal class OwnFrames(context: Context, private val own: OwnMedia) {
 
     /** What is seen [us] after the beginning. */
     fun at(us: Long, part: Area, alive: () -> Boolean): OwnPicture {
-        if (us < askedUs - 200_000) { if (next >= 0) codec.releaseOutputBuffer(next, false); next = -1; around(); aroundUs = 0; seen = false }
-        askedUs = us
-        var show = -1
-        while (alive()) {
-            // a picture in the hand does not live through the turn around: the next one comes a moment later
-            if (next < 0) {
-                if (over && show >= 0) break
-                if (!fetch(alive)) continue
-            }
-            if (nextUs > us && (seen || show >= 0)) break
-            if (show >= 0) codec.releaseOutputBuffer(show, false)
-            show = next
-            next = -1
-            if (nextUs > us) break
-        }
-        if (show >= 0) {
-            codec.releaseOutputBuffer(show, true)
-            if (came.tryAcquire(2, TimeUnit.SECONDS)) { picture.updateTexImage(); picture.getTransformMatrix(matrix); seen = true }
-        }
+        picker.at(us, alive)
         return OwnPicture(texture, outside = true, matrix, own.degrees, part = part, light = light)
     }
 
-    /** Decodes the next picture; false: the video is over and gave none, or it is not wanted any more. */
-    private fun fetch(alive: () -> Boolean): Boolean {
+    override fun give(id: Int, seen: Boolean) {
+        codec.releaseOutputBuffer(id, seen)
+        if (seen && came.tryAcquire(2, TimeUnit.SECONDS)) { picture.updateTexImage(); picture.getTransformMatrix(matrix) }
+    }
+
+    override fun next(alive: () -> Boolean): FramePicker.Picture? {
         var idle = 0
-        while (alive()) {
-            if (over) around()
+        while (alive() && !over) {
             if (!fed) {
                 val i = codec.dequeueInputBuffer(0)
                 if (i >= 0) {
@@ -178,21 +160,18 @@ internal class OwnFrames(context: Context, private val own: OwnMedia) {
             if (o < 0) { if (++idle > 1_000) throw IOException("the video decoder is silent"); continue }
             idle = 0
             over = info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0
-            if (info.size == 0) { codec.releaseOutputBuffer(o, false); if (!over) continue; if (lastUs == 0L && !seen) throw IOException("a video without pictures"); return false }
-            val at = info.presentationTimeUs - begunUs
-            if (at > lastUs) stepUs = (at - lastUs).coerceAtMost(200_000)
-            lastUs = at
-            next = o
-            nextUs = aroundUs + at
-            return true
+            if (info.size == 0) { codec.releaseOutputBuffer(o, false); continue }
+            none = false
+            return FramePicker.Picture(o, info.presentationTimeUs - begunUs)
         }
-        return false
+        if (over && none) throw IOException("a video without pictures")
+        return null
     }
 
-    private fun around() {
-        aroundUs += lastUs + stepUs
-        lastUs = 0
-        source.seekTo(0, MediaExtractor.SEEK_TO_CLOSEST_SYNC)
+    override fun seek(us: Long) {
+        // emptied before its first picture a decoder forgets what the video is made of
+        if (none) next { true }?.let { codec.releaseOutputBuffer(it.id, false) }
+        source.seekTo(begunUs + us, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
         codec.flush()
         fed = false
         over = false

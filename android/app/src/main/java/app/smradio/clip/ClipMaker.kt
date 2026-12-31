@@ -44,7 +44,7 @@ interface ClipWorks {
     /** To listen to it soon: [begin] gets the piece, its end may still be coming. False: it cannot be read. */
     fun listen(rec: Recording, range: ClipRange, alive: () -> Boolean, begin: (Pcm) -> Unit): Boolean = piece(rec, range, alive)?.also(begin) != null
     fun sound(rec: Recording, range: ClipRange, alive: () -> Boolean): File?
-    /** the sound of the listener's own video for [ms], around if it is shorter */
+    /** the sound of the listener's own video for [ms], silent when it is over */
     fun voice(own: OwnMedia, ms: Long, alive: () -> Boolean): Pcm?
     fun video(order: ClipOrder, alive: () -> Boolean, onPart: (Float) -> Unit): File?
     /** How long a second of a video takes to be made, in seconds, by the last one made on this phone. */
@@ -141,9 +141,7 @@ internal class ClipMaker(private val context: Context, private val files: ClipFi
     }
 
     override fun voice(own: OwnMedia, ms: Long, alive: () -> Boolean): Pcm? = try {
-        // a shorter video goes around, and its sound with it: so long is one round
-        val round = own.durationMs.coerceIn(1, ms)
-        reader(own.uri).read(ClipRange(0, round), alive)?.fitted((round * PcmReader.RATE / 1000).toInt(), around = false)?.fitted((ms * PcmReader.RATE / 1000).toInt(), around = true)
+        reader(own.uri).read(ClipRange(0, own.durationMs.coerceIn(1, ms)), alive)?.fitted((ms * PcmReader.RATE / 1000).toInt(), around = false)
     } catch (e: ClipException) {
         throw e
     } catch (e: Exception) {

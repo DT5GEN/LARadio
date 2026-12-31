@@ -416,6 +416,7 @@
     <string name="span_min_sec" formatted="true">%1$d\u00a0min\u00a0%2$d\u00a0s</string>
     <string name="send_most">Ten minutes at most.</string>
     <string name="clip_by_video">AS THE VIDEO</string>
+    <string name="clip_song_fits" formatted="true">The video lasts %1$s: the song is not longer.</string>
     <string name="clip_cut">The video is longer than the song: it ends with it.</string>
     <string name="clip_cost" formatted="true">≈ %1$d MB, takes about %2$s</string>
     <string name="clip_long">Instagram shows videos longer than 3 minutes mostly to followers.</string>

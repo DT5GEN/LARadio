@@ -416,6 +416,7 @@
     <string name="span_min_sec" formatted="true">%1$d\u00a0мин\u00a0%2$d\u00a0с</string>
     <string name="send_most">Он минуттан аспайды.</string>
     <string name="clip_by_video">ВИДЕО БОЙЫНША</string>
+    <string name="clip_song_fits" formatted="true">Видео %1$s: ән одан ұзын емес.</string>
     <string name="clip_cut">Видео әннен ұзын: ол әнмен бірге аяқталады.</string>
     <string name="clip_cost" formatted="true">≈ %1$d МБ, жинау шамамен %2$s</string>
     <string name="clip_long">Instagram 3 минуттан ұзын роликтерді көбіне жазылушыларға көрсетеді.</string>

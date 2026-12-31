@@ -416,6 +416,7 @@
     <string name="span_min_sec" formatted="true">%1$d\u00a0хв\u00a0%2$d\u00a0с</string>
     <string name="send_most">Не більше десяти хвилин.</string>
     <string name="clip_by_video">ЯК ВІДЕО</string>
+    <string name="clip_song_fits" formatted="true">Відео %1$s: пісня не довша.</string>
     <string name="clip_cut">Відео довше за пісню: воно закінчиться разом із нею.</string>
     <string name="clip_cost" formatted="true">≈ %1$d МБ, збирання близько %2$s</string>
     <string name="clip_long">Ролики, довші за 3 хвилини, Instagram показує переважно підписникам.</string>
