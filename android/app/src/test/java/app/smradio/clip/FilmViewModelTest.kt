@@ -100,6 +100,8 @@ class FilmViewModelTest {
         var shown: OwnMedia? = null
         var filming: Pair<File, (OwnMedia?) -> Unit>? = null
         var released = false
+        var seen = true
+        override fun seen(on: Boolean) { seen = on }
         override fun style(style: ClipStyle, words: ClipWords) { looks += style.scene.look; this.words = style.scene.words }
         override fun pulse(pulse: FilmPulse?) { this.pulse = pulse }
         override fun film(file: File, lengthMs: Long, songUs: (Long) -> Long?, onEnd: (OwnMedia?) -> Unit) { file.writeText("x"); filming = file to onEnd }
@@ -585,7 +587,7 @@ class FilmViewModelTest {
         vm.leave(); pass(100)
         assertEquals(FilmUi.Step.REVIEW, vm.state.value.step)
         assertEquals(1, left().size)
-        vm.leave(); vm.back(); pass(100)
+        vm.leave(); assertFalse(gear.seen); vm.back(); assertTrue(gear.seen); pass(100)
         assertTrue(ear.playing)
         vm.over()
     }
