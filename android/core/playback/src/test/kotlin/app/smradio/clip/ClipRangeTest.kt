@@ -116,6 +116,7 @@ class ClipRangeTest {
         // measured on a phone: 191 seconds of the pier, the disco and the snow
         val feast = ClipCost.bytes(191_000, own = false, festive = true) / 1_000_000
         for (real in listOf(70, 79, 76)) assertTrue("$feast, was $real", feast in real - 8..real + 8)
+        for ((ms, own) in listOf(15_000L to false, 15_000L to true, 180_000L to true)) assertEquals("$ms $own: enough as it is", ClipCost.bytes(ms, own), ClipCost.bytes(ms, own, festive = true))
         assertTrue("the raw one needs more", ClipCost.filming(180_000) > ClipCost.bytes(180_000, own = true) * 2)
     }
 }
