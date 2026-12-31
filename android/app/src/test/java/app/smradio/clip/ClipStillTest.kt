@@ -145,7 +145,7 @@ class ClipStillTest {
             val scene = ClipScene(look, words = sung, theme = theme)
             val art = ClipArt(app, ClipStyle(scene, UiPalette.GREEN), words)
             fun at(second: Float, bass: Float) = ClipStill.draw(art, scene.at(second, bars, bass, listOfNotNull(card.takeIf { sung }?.let { SungLines.Seen(it, 1f) })), 1080, own)
-            val a = at(theme.sample, 1f); keep(a, "72-${theme.name}-${look.name}-$sung")
+            val a = at(theme.sample, 1f); keep(a, "${if (theme.car == null) 72 else 73}-${theme.name}-${look.name}-$sung")
             val b = at(theme.sample, 1f); val later = at(theme.sample + 0.4f, 0f)
             val name = "$theme $look $sung"
             assertEquals("$name: one moment, one picture", 0, differ(a, b, Area(0f, 0f, 108f, 192f)))
@@ -156,5 +156,42 @@ class ClipStillTest {
             assertEquals("$name: one sheet for all", true, art.bits.sheet().let { it.bitmap.height <= 1024 && it.places.values.all { (_, at) -> at.right <= 1f && at.bottom <= 1f } })
             art.release()
         }
+    }
+
+    @Test fun `the car is behind the player, on the sand, and leaves the frame free`() {
+        val own = createBitmap(90, 160).apply { eraseColor(Color.GRAY) }
+        for (theme in ClipTheme.entries.filter { it.car != null }) for (look in ClipLook.entries) {
+            val scene = ClipScene(look, theme = theme); val plain = ClipScene(look, theme = theme.ground)
+            val p = scene.place!!
+            val with = ClipArt(app, ClipStyle(scene, UiPalette.GREEN), words)
+            fun at(nod: Float) = ClipStill.draw(with, scene.at(theme.sample, bars, 0f, nod = nod), 1080, own)
+            val a = at(0f); val b = at(1f)
+            val art = ClipArt(app, ClipStyle(plain, UiPalette.GREEN), words)
+            val before = ClipStill.draw(art, plain.at(theme.sample, bars, 0f), 1080, own)
+            val name = "$theme $look"
+            assertTrue("$name: the car is there", differ(a, before, Area(p.left + 5, p.top + 8, p.left + p.width - 5, p.ground - 6)) > 1500)
+            val inside = scene.frame ?: scene.panel!!
+            assertEquals("$name: the frame, the name and the video are as without it", 0, differ(a, before, Area(inside.left + 1, inside.top + 6, inside.right - if (theme == ClipTheme.DELICA && look == ClipLook.WIDE) TREE else 1f, inside.bottom - 1)))
+            if (theme != ClipTheme.DRIFT) {
+                val front = p.car.stands.maxBy { it.y }
+                assertEquals("$name: the wheel stays on the bass", 0, differ(a, b, Area(p.x(front.x) - 1.5f, p.y(front.y) - 5f, p.x(front.x) + 1.5f, p.y(front.y) + 0.5f)))
+                assertTrue("$name: the roof goes down", differ(a, b, Area(p.left + p.width * 0.3f, p.top, p.left + p.width * 0.7f, p.top + 8)) > 50)
+            }
+            with.release(); art.release()
+        }
+    }
+
+    @Test fun `every part of every car can be read`() {
+        for (car in ClipCar.entries) {
+            val parts = CarArt.of(app, CarPlace.of(car, ClipLook.COVER))
+            assertEquals(1 + ClipCar.STEPS + if (car.tyres.isEmpty()) 0 else 1, parts.size)
+            fun white(step: Int) = parts.getValue(CarPart.SNOW to step).bitmap.let { b -> (0 until b.width step 3).sumOf { x -> (0 until b.height step 3).count { y -> Color.alpha(b[x, y]) > 128 } } }
+            (1..ClipCar.STEPS).map(::white).zipWithNext { a, b -> assertTrue("$car: $a then $b", b > a && a > 0) }
+        }
+    }
+
+    private companion object {
+        /** the tree of the snow reaches over the corner of the wide frame; where the car stands there is no tree */
+        const val TREE = 18f
     }
 }

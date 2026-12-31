@@ -3,6 +3,7 @@ package app.smradio.ui
 import android.content.Context
 import android.graphics.Bitmap
 import android.net.Uri
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.geometry.Offset
@@ -28,6 +29,7 @@ import app.smradio.clip.ClipOrder
 import app.smradio.clip.ClipProblem
 import app.smradio.clip.ClipRange
 import app.smradio.clip.ClipSound
+import app.smradio.clip.ClipTheme
 import app.smradio.clip.ClipWork
 import app.smradio.clip.ClipWords
 import app.smradio.clip.ClipWorks
@@ -88,9 +90,16 @@ class SendWindowTest {
 
     private fun open(song: Recording = rec) {
         vm.open(song)
-        compose.setContent { val ui by vm.state.collectAsState(); ui?.let { SendWindow(it, vm, recording = true) } }
+        compose.setContent { val ui by vm.state.collectAsState(); CompositionLocalProvider(LocalNow provides { day }) { ui?.let { SendWindow(it, vm, recording = true) } } }
     }
     @After fun after() = vm.close()
+    /** the last day of the year: PIER, DISCO, SNOW, the cars, SUNSET, NIGHT */
+    private val day = java.time.LocalDate.of(2026, 12, 31).atTime(12, 0).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+    private fun turn(action: Int) {
+        val name = text(action)
+        compose.onNodeWithTag(SEND_LOOKS).performScrollTo().fetchSemanticsNode().config[SemanticsActions.CustomActions].single { it.label == name }.action()
+        compose.waitForIdle()
+    }
 
     private fun text(id: Int, vararg with: Any) = context.getString(id, *with)
     /** [foot]: below what is scrolled */
@@ -205,7 +214,8 @@ class SendWindowTest {
     @Test fun `one's own video, its length and its sound`() {
         open(); press(R.string.send_piece); press(R.string.send_video, foot = true)
         gone(R.string.clip_by_video)
-        press(R.string.clip_night)
+        turn(R.string.dial_next)
+        assertEquals(ClipTheme.NIGHT, now.theme)
         vm.own(own.uri); compose.waitForIdle()
         press(R.string.clip_by_video)
         assertEquals(ClipRange(0, 300_000), now.range)
@@ -220,6 +230,28 @@ class SendWindowTest {
         press(R.string.clip_song)
         press(R.string.clip_remove)
         assertNull(now.own)
+    }
+
+    @Test fun `the looks are turned one after another, and the choice counts when the dial stands`() {
+        vm.open(rec); vm.piece(); vm.video(); vm.theme(ClipTheme.SNOW)
+        compose.setContent { val ui by vm.state.collectAsState(); CompositionLocalProvider(LocalNow provides { day }) { ui?.let { SendWindow(it, vm, recording = false) } } }
+        val dial = compose.onNodeWithTag(SEND_LOOKS)
+        dial.performScrollTo()
+        fun told(id: Int, at: Int) = compose.onNodeWithContentDescription(text(R.string.clip_look_say, text(id), at, 8)).assertExists()
+        told(R.string.clip_snow, 3)
+        for ((i, t) in listOf(ClipTheme.DRIFT to R.string.clip_drift, ClipTheme.ROOX to R.string.clip_roox, ClipTheme.DELICA to R.string.clip_delica).withIndex()) { turn(R.string.dial_next); assertEquals(t.first, now.theme); told(t.second, 4 + i) }
+        turn(R.string.dial_before); assertEquals(ClipTheme.ROOX, now.theme)
+        // a finger: nothing is chosen until it is lifted; every name is 48 points wide here, 18 go before it is a drag
+        dial.performTouchInput { down(center); for (i in 1..6) moveBy(Offset(-11f, 0f)) }
+        compose.waitForIdle()
+        assertEquals(ClipTheme.ROOX, now.theme)
+        dial.performTouchInput { advanceEventTime(300); up() }; compose.waitForIdle()
+        assertEquals(ClipTheme.DELICA, now.theme)
+        // up and down it is the window that moves
+        dial.performTouchInput { down(center); for (i in 1..8) moveBy(Offset(0f, -10f)); up() }; compose.waitForIdle()
+        assertEquals(ClipTheme.DELICA, now.theme)
+        // changed by something else
+        vm.theme(ClipTheme.PIER); compose.waitForIdle(); told(R.string.clip_pier, 1)
     }
 
     @Test fun `made, saved and closed`() {

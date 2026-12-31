@@ -34,6 +34,7 @@ import app.smradio.clip.ClipProblem
 import app.smradio.clip.ClipRange
 import app.smradio.clip.ClipScene
 import app.smradio.clip.ClipStyle
+import app.smradio.clip.ClipTheme
 import app.smradio.clip.ClipWork
 import app.smradio.clip.ClipWords
 import app.smradio.clip.ClipWorks
@@ -177,6 +178,24 @@ class FilmScreenTest {
             assertTrue("$look ${l.tag} $s: the lines end at $lines, the panel is at ${bounds(TAG_READY)!!.top}", lines <= bounds(TAG_READY)!!.top)
             assertTrue("$look ${l.tag} $s: the frame is not over the edge", picture.top + ui.scene.frame!!.top * picture.width / ClipScene.WIDTH >= bounds(TAG_ROOT)!!.top)
         }
+    }
+
+    @Test fun `the small player before a car is under the finger, nothing lies over it`() {
+        open()
+        val wrong = ArrayList<String>()
+        for (look in listOf(ClipLook.TALL, ClipLook.WIDE)) for (theme in listOf(ClipTheme.DRIFT, ClipTheme.ROOX, ClipTheme.DELICA)) for (f in listOf(1f, 1.3f)) for (s in listOf(DpSize(384.dp, 832.dp), DpSize(360.dp, 640.dp), DpSize(832.dp, 384.dp), DpSize(640.dp, 360.dp))) {
+            letters = f; size = s
+            for (state in listOf(FilmUi(look = look, theme = theme, mic = true, aloud = false, recording = true, hears = Hears.BLUETOOTH), FilmUi(FilmUi.Step.FILM, look = look, theme = theme, songMs = 3_000, lengthMs = 15_000))) {
+                ui = state; compose.waitForIdle()
+                val player = bounds(TAG_PLAYER)!!
+                val at = "$look $theme letters $f $s ${state.step}: $player"
+                if (player.width < 71.5f || player.height < 71.5f) wrong += "$at: too small"
+                if (player.top < bounds(TAG_ROOT)!!.top || player.bottom > bounds(TAG_ROOT)!!.bottom) wrong += "$at: off the screen"
+                if (bounds(TAG_SLIDER)?.hits(player) == true) wrong += "$at: under the slider"
+                for (b in compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.OnClick) and !hasTestTag(TAG_PLAYER), useUnmergedTree = true).fetchSemanticsNodes()) if (player.hits(b.boundsInRoot)) wrong += "$at: under a button ${b.boundsInRoot}"
+            }
+        }
+        assertEquals("", wrong.take(20).joinToString("\n"))
     }
 
     @Test fun `it does not move when the filming begins`() {
