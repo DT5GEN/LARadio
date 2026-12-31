@@ -196,6 +196,15 @@ class CarStudioTest {
         assertEquals("cars", CarStore.dir(app).name)
     }
 
+    @Test fun `the number is covered on the small picture too`() {
+        val picture = createBitmap(600, 260).apply { eraseColor(Color.RED) }
+        val car = MyCar("a", 600, 260, listOf(Spot(110f, 255f), Spot(480f, 255f)))
+        val at = MyCar.plate(600, 260)
+        fun seen(c: MyCar) = CarArt.small(picture, c, 300).let { b -> assertEquals(300 to 130, b.width to b.height); b[(at[0].x / 2 + 3).toInt(), ((at[0].y + at[3].y) / 4).toInt()] }
+        assertEquals(Color.RED, seen(car))
+        assertTrue(Color.green(seen(car.copy(plate = at))) > 100)
+    }
+
     @Test fun `the own car in every frame and look, the plate on it, what is around it as without it`() {
         val picture = createBitmap(600, 260).apply { val p = Paint().apply { color = Color.MAGENTA }; Canvas(this).run { drawRect(10f, 10f, 590f, 210f, p); drawCircle(110f, 210f, 45f, p); drawCircle(480f, 210f, 45f, p) } }
         val car = MyCar("still", 600, 260, listOf(Spot(110f, 255f), Spot(480f, 255f)))

@@ -342,7 +342,10 @@ class SendWindowTest {
         fun long() { compose.onNodeWithContentDescription(text(R.string.car_say, 1)).performScrollTo().performSemanticsAction(SemanticsActions.OnLongClick); compose.waitForIdle() }
         long(); press(R.string.update_cancel)
         assertEquals(1, now.cars.cars.size)
-        long(); press(R.string.car_delete)
+        long()
+        // it is told which one
+        compose.onNodeWithText("${text(R.string.car_say, 1)}. ${text(R.string.car_delete_ask)}").assertExists()
+        press(R.string.car_delete)
         assertNull(now.mine)
         assertTrue(shelf.cars.value.cars.isEmpty())
     }
