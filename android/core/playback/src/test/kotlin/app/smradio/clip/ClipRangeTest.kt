@@ -113,6 +113,9 @@ class ClipRangeTest {
         assertEquals(5_000_000, ClipCost.bits(180_000, own = true))
         val mb = ClipCost.bytes(180_000, own = true) / 1_000_000
         assertTrue("$mb", mb in 112..125)
+        // measured on a phone: 191 seconds of the pier, the disco and the snow
+        val feast = ClipCost.bytes(191_000, own = false, festive = true) / 1_000_000
+        for (real in listOf(70, 79, 76)) assertTrue("$feast, was $real", feast in real - 8..real + 8)
         assertTrue("the raw one needs more", ClipCost.filming(180_000) > ClipCost.bytes(180_000, own = true) * 2)
     }
 }

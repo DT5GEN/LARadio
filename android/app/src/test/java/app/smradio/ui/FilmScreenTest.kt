@@ -166,6 +166,19 @@ class FilmScreenTest {
         assertEquals("", wrong.distinct().take(25).joinToString("\n"))
     }
 
+    @Test fun `what is ready is seen down to the lines of the song`() {
+        open()
+        for (look in listOf(ClipLook.TALL, ClipLook.WIDE)) for (l in Language.entries) for (s in listOf(DpSize(384.dp, 832.dp), DpSize(412.dp, 915.dp))) {
+            language = l; size = s
+            ui = FilmUi(FilmUi.Step.REVIEW, look = look, sings = true, lengthMs = 15_000, voice = 1f, quieter = true)
+            compose.waitForIdle()
+            val picture = bounds(TAG_PICTURE)!!
+            val lines = picture.top + ui.scene.lines!!.bottom * picture.width / ClipScene.WIDTH
+            assertTrue("$look ${l.tag} $s: the lines end at $lines, the panel is at ${bounds(TAG_READY)!!.top}", lines <= bounds(TAG_READY)!!.top)
+            assertTrue("$look ${l.tag} $s: the frame is not over the edge", picture.top + ui.scene.frame!!.top * picture.width / ClipScene.WIDTH >= bounds(TAG_ROOT)!!.top)
+        }
+    }
+
     @Test fun `it does not move when the filming begins`() {
         for (look in listOf(ClipLook.TALL, ClipLook.WIDE)) {
             if (look == ClipLook.TALL) open()
