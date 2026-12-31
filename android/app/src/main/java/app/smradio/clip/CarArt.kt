@@ -58,6 +58,16 @@ internal object CarArt {
         return ArtPicture(b, a)
     }
 
+    /** For the row of the cars in the window: as it is, but with its number covered. */
+    fun small(picture: Bitmap, mine: MyCar, wide: Int): Bitmap {
+        val b = createBitmap(wide, (wide * mine.high / mine.wide).coerceAtLeast(1))
+        val c = Canvas(b)
+        c.drawBitmap(picture, null, Rect(0, 0, b.width, b.height), ClipArt.SMOOTH)
+        c.scale(b.width / mine.wide.toFloat(), b.height / mine.high.toFloat())
+        mine.plate?.let { plate(c, it) }
+        return b
+    }
+
     /** In the points of its turned picture. */
     fun draw(c: Canvas, picture: Bitmap, mine: MyCar) {
         val by = Matrix()

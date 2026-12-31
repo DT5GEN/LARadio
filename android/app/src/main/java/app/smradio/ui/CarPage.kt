@@ -83,7 +83,6 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.core.graphics.createBitmap
-import androidx.core.graphics.scale
 import app.smradio.R
 import app.smradio.clip.CarArt
 import app.smradio.clip.CarPlace
@@ -108,9 +107,10 @@ internal fun OwnCar(ui: SendUi, vm: SendViewModel) {
         ui.cars.cars.forEachIndexed { i, car ->
             val name = stringResource(R.string.car_say, i + 1)
             val shape = RoundedCornerShape(8.dp)
-            val small = small(car.id)
+            val small = small(car)
+            val chosen = car.id == ui.cars.now?.id
             Box(
-                Modifier.size(78.dp, 52.dp).clip(shape).border(if (car.id == ui.cars.now?.id) 2.dp else 1.dp, if (car.id == ui.cars.now?.id) Lit else Line, shape)
+                Modifier.size(78.dp, 52.dp).clip(shape).border(if (chosen || car.id == asked) 2.dp else 1.dp, if (car.id == asked) Sand else if (chosen) Lit else Line, shape)
                     .combinedClickable(onLongClickLabel = stringResource(R.string.car_delete), onLongClick = { asked = car.id }) { asked = null; vm.chooseCar(car.id) }
                     .semantics { contentDescription = name }.padding(4.dp),
                 contentAlignment = Alignment.Center,
@@ -118,7 +118,7 @@ internal fun OwnCar(ui: SendUi, vm: SendViewModel) {
         }
     }
     asked?.let { id ->
-        Said(stringResource(R.string.car_delete_ask), warn = true)
+        Said(stringResource(R.string.car_say, ui.cars.cars.indexOfFirst { it.id == id } + 1) + ". " + stringResource(R.string.car_delete_ask), warn = true)
         Chips {
             FilterChip(stringResource(R.string.car_delete), true, Sand) { asked = null; vm.deleteCar(id) }
             FilterChip(stringResource(R.string.update_cancel), false, Lit) { asked = null }
@@ -137,9 +137,9 @@ internal fun OwnCar(ui: SendUi, vm: SendViewModel) {
 }
 
 @Composable
-private fun small(id: String): Bitmap? {
+private fun small(car: MyCar): Bitmap? {
     val context = LocalContext.current
-    return produceState<Bitmap?>(null, id) { value = withContext(Dispatchers.IO) { CarStore.picture(context, id)?.let { it.scale(220, (220f * it.height / it.width).toInt().coerceAtLeast(1)) } } }.value
+    return produceState<Bitmap?>(null, car.id, car.plate) { value = withContext(Dispatchers.IO) { CarStore.picture(context, car.id)?.let { CarArt.small(it, car, 220) } } }.value
 }
 
 /** A slider lying on its side; at [notch] it holds a little. */
