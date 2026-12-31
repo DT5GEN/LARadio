@@ -37,8 +37,8 @@ internal class FilmPlaces(
         private const val PANEL = 86f
         private const val NAME = 22f
 
-        /** [below]: how high is what lies at the bottom; [slider]: it is on the screen now. */
-        fun of(width: Float, height: Float, scene: ClipScene, below: Float, letters: Float, slider: Boolean): FilmPlaces {
+        /** [below]: how high is what lies at the bottom; [slider]: it is on the screen now; [covered]: how high is the panel of what is ready. */
+        fun of(width: Float, height: Float, scene: ClipScene, below: Float, letters: Float, slider: Boolean, covered: Float = 0f): FilmPlaces {
             val wide = minOf(width, height * ClipScene.WIDTH / ClipScene.HEIGHT)
             val unit = wide / ClipScene.WIDTH
             val left = (width - wide) / 2
@@ -57,6 +57,11 @@ internal class FilmPlaces(
             }
 
             val frame = scene.frame ?: return with(width, middle, middle, WAY + 2 * EDGE, false)
+            if (covered > 0) {
+                // the lines of the song stay above the panel, or it would not be seen what the buttons do; the frame stays on the screen
+                val free = height - covered - GAP - maxOf(scene.lines?.bottom ?: 0f, scene.window?.bottom ?: 0f) * unit
+                return with(width, minOf(middle, free).coerceAtLeast(-frame.top * unit), middle, WAY + 2 * EDGE, false)
+            }
             val wanted = WAY + 2 * EDGE
             val end = height - maxOf(below, SWIPE) - GAP
             if (scene.look == ClipLook.WIDE) {

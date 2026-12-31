@@ -27,19 +27,26 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewmodel.compose.viewModel
 import app.smradio.App
 import app.smradio.R
 import app.smradio.text.LanguageChoice
 import app.smradio.debug.DebugLog
 import app.smradio.ui.FilmScreen
+import app.smradio.ui.ListenViewModel
 import app.smradio.ui.RetroTheme
+import app.smradio.ui.SavedLyricsViewModel
 import app.smradio.ui.SendViewModel
+import app.smradio.ui.TextPages
+import app.smradio.ui.WordsActions
+import app.smradio.ui.WordsUi
 import java.util.concurrent.Executor
 
 /** Filming oneself in the frame of the video, over the whole screen (D-244). What is filmed stays on the phone. */
@@ -94,7 +101,11 @@ class FilmActivity : ComponentActivity() {
                 }
                 val filming = ui.step <= FilmUi.Step.FILM && !ui.given
                 LaunchedEffect(allowed, ui.front, filming) { if (filming && allowed == true) camera(ui.front) else cameras?.unbindAll() }
-                FilmScreen(
+                val listen = viewModel<ListenViewModel>(factory = ListenViewModel.factory(application))
+                val texts = viewModel<SavedLyricsViewModel>(factory = SavedLyricsViewModel.factory((application as App).container))
+                val actions = remember { WordsActions(model::placeMs, model::alongPlay, model::alongSeek, model::pageBack) }
+                TextPages(WordsUi(wanted.rec, ui.text, ui.playing, ui.problem), sync = ui.step == FilmUi.Step.SYNC, find = ui.step == FilmUi.Step.FIND, actions, model::refresh, listen, texts)
+                if (ui.step != FilmUi.Step.SYNC && ui.step != FilmUi.Step.FIND) FilmScreen(
                     ui, model, noCamera = allowed == false, onScreen = gear::screen,
                     onMic = { if (ui.mic) model.mic(false) else if (may(Manifest.permission.RECORD_AUDIO)) model.mic(true) else askMic.launch(Manifest.permission.RECORD_AUDIO) },
                     onClose = ::close,

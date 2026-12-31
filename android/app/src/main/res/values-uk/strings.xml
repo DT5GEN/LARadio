@@ -439,6 +439,9 @@
     <string name="send_video">ВІДЕО</string>
     <string name="clip_sunset">ЗАХІД СОНЦЯ</string>
     <string name="clip_night">НІЧ</string>
+    <string name="clip_pier">ПІРС</string>
+    <string name="clip_disco">ДИСКО</string>
+    <string name="clip_snow">СНІГ</string>
     <string name="clip_add">ДОДАТИ СВОЄ ВІДЕО</string>
     <string name="clip_remove">ПРИБРАТИ СВОЄ ВІДЕО</string>
     <string name="clip_tall">ВЕРТИКАЛЬНА</string>
@@ -449,6 +452,9 @@
     <string name="clip_no_song">БЕЗ ПІСНІ</string>
     <string name="clip_no_song_hint">Для публікації: пісню додай уже в соцмережі з її музики — тоді звук не заглушать.</string>
     <string name="clip_own_sound">ЗВУК ВІДЕО</string>
+    <string name="clip_words_in">СЛОВА: Є</string>
+    <string name="clip_words_out">СЛОВА: НЕМАЄ</string>
+    <string name="film_words_me">СЛОВА: ЛИШЕ МЕНІ</string>
     <string name="clip_make">ЗІБРАТИ ВІДЕО</string>
     <string name="clip_making" formatted="true">Збираю відео: %1$d %%</string>
     <string name="clip_sound_making">Готую звук…</string>

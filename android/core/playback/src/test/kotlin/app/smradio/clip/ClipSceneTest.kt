@@ -75,4 +75,51 @@ class ClipSceneTest {
         assertFalse(scene.onPlayer(54f, 80f))
         assertFalse(scene.onPlayer(5f, 175f))
     }
+
+    @Test fun `the words have a place of their own in every look`() {
+        val seen = SungLines(listOf(0L to "one", 3_000L to "two")).at(0)
+        for (look in ClipLook.entries) {
+            val scene = ClipScene(look, words = true)
+            val a = scene.lines!!
+            val inside = scene.frame ?: scene.panel!!
+            assertTrue("$look", a.left >= inside.left + 3 && a.right <= inside.right - 3 && a.top > inside.top && a.bottom < inside.bottom)
+            val order = scene.at(0f, full, 0f, seen)
+            assertEquals(listOf(Sprite.Words(a, seen.single().card, 1f)), order.those<Sprite.Words>())
+            assertEquals("the lines of the screen are over them", Sprite.Still(Layer.FRONT), order.last())
+            // the player on the sand and the wheel stay where they were
+            val before = ClipScene(look)
+            assertEquals(before.at(0f, full, 0f).those<Sprite.Cone>(), order.those<Sprite.Cone>())
+            assertEquals(before.wheel(0f), scene.wheel(0f))
+        }
+        val cover = ClipScene(ClipLook.COVER, words = true)
+        assertTrue("between the artist and the bars", cover.lines!!.bottom <= cover.at(0f, full, 0f).those<Sprite.Lit>().minOf { it.area.top })
+        val wide = ClipScene(ClipLook.WIDE, words = true); val plain = ClipScene(ClipLook.WIDE)
+        assertTrue("under the video", wide.lines!!.top >= wide.window!!.bottom)
+        assertEquals("the video is as big as before", plain.window!!.height, wide.window!!.height)
+        assertEquals("the frame grows up", plain.frame!!.bottom, wide.frame!!.bottom)
+        val tall = ClipScene(ClipLook.TALL, words = true)
+        assertEquals(ClipScene(ClipLook.TALL).window, tall.window)
+        assertTrue("over the lower part of the video", tall.lines!!.top > 95 && tall.lines!!.bottom < tall.window!!.bottom)
+    }
+
+    @Test fun `only over the video the words have a shade, and only while there are any`() {
+        val lines = SungLines(listOf(0L to "one", 3_000L to "two", 6_000L to ""))
+        fun shade(look: ClipLook, ms: Long) = ClipScene(look, words = true).at(0f, still, 0f, lines.at(ms)).those<Sprite.Shade>()
+        assertEquals(1f, shade(ClipLook.TALL, 0).single().shown)
+        assertEquals("it does not blink with the lines", 1f, shade(ClipLook.TALL, 2_900).single().shown)
+        assertEquals(0.5f, shade(ClipLook.TALL, 6_000 - SungLines.FADE_MS / 2).single().shown, 0.01f)
+        assertTrue(shade(ClipLook.TALL, 7_000).isEmpty())
+        assertTrue(shade(ClipLook.WIDE, 0).isEmpty() && shade(ClipLook.COVER, 0).isEmpty())
+    }
+
+    @Test fun `without words everything is as it was`() {
+        for (look in ClipLook.entries) {
+            val scene = ClipScene(look)
+            assertNull(scene.lines)
+            assertTrue(scene.at(0f, full, 0f, SungLines(listOf(0L to "one")).at(0)).none { it is Sprite.Words || it is Sprite.Shade })
+        }
+        assertEquals(Area(5f, 48f, 103f, 117f), ClipScene(ClipLook.WIDE).frame)
+        assertEquals(Area(9f, 31f, 99f, 78f), ClipScene(ClipLook.COVER).panel)
+        assertEquals(ClipScene.PANEL_BARS.bottom, ClipScene(ClipLook.COVER).at(0f, full, 0f).those<Sprite.Lit>()[0].area.bottom)
+    }
 }

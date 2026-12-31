@@ -1,5 +1,6 @@
 package app.smradio.ui
 
+import app.smradio.clip.LineShow
 import android.content.ContextWrapper
 import android.content.res.Configuration
 import androidx.compose.foundation.layout.Box
@@ -93,7 +94,7 @@ class FilmScreenTest {
 
     private val vm by lazy {
         FilmViewModel(
-            FilmAsk(Recording(id = "1", uri = "content://x/1", fileName = "a.mp3", title = "Song", timeMs = 0, durationSec = 180, sizeBytes = 1), ClipRange(0, 15_000), false, ClipWords("Song", null, null, "KJLH", "air"), false),
+            FilmAsk(Recording(id = "1", uri = "content://x/1", fileName = "a.mp3", title = "Song", timeMs = 0, durationSec = 180, sizeBytes = 1), ClipRange(0, 15_000), app.smradio.clip.ClipTheme.SNOW, ClipWords("Song", null, null, "KJLH", "air"), false),
             FilmTools(Nothing, ClipFiles(File("x")) { 0 }, Ear, Nothing, Nothing, ClipWork(), { Hears.SPEAKER }, { true }, {}),
         )
     }
@@ -120,8 +121,9 @@ class FilmScreenTest {
             put("ready $look", FilmUi(look = look))
             put("ready with a voice $look", FilmUi(look = look, mic = true, recording = true))
             put("ready, not aloud $look", FilmUi(look = look, mic = true, aloud = false, recording = true))
-            put("the words are seen $look", FilmUi(FilmUi.Step.FILM, look = look, mic = true, aloud = false, words = "And I would never ask you, I just kept it to myself, and I would never tell", lengthMs = 15_000))
+            put("the words are seen $look", FilmUi(FilmUi.Step.FILM, look = look, mic = true, aloud = false, sings = true, lengthMs = 15_000))
             put("ready with bluetooth $look", FilmUi(look = look, mic = true, hears = Hears.BLUETOOTH, recording = true))
+            put("ready with words $look", FilmUi(look = look, sings = true, show = LineShow.ME, mic = true, recording = true))
             put("not filmed $look", FilmUi(look = look, problem = ClipProblem.CODEC))
             put("count $look", FilmUi(FilmUi.Step.COUNT, count = 2, look = look))
             put("begins $look", FilmUi(FilmUi.Step.COUNT, look = look))
@@ -146,7 +148,7 @@ class FilmScreenTest {
             val at = "$name, ${l.tag}, letters $f, $s"
             if (slider == null) { wrong += "$at: no slider"; continue }
             val unit = picture.width / ClipScene.WIDTH
-            val frame = ClipScene(state.look).frame!!.let { Rect(picture.left + it.left * unit, picture.top + it.top * unit, picture.left + it.right * unit, picture.top + it.bottom * unit) }
+            val frame = state.scene.frame!!.let { Rect(picture.left + it.left * unit, picture.top + it.top * unit, picture.left + it.right * unit, picture.top + it.bottom * unit) }
             // the column with the note, the per cents and the knob at 0, 30 and 100 %
             val way = slider.height - 2 * FilmPlaces.EDGE
             val parts = listOf(slider) + listOf(0f, 0.3f, 1f).map { v -> (slider.bottom - FilmPlaces.EDGE - v * way).let { y -> Rect(slider.left, y - 9, slider.right, y + 9) } }
@@ -162,6 +164,19 @@ class FilmScreenTest {
             if (way < 80) wrong += "$at: too short, $way"
         }
         assertEquals("", wrong.distinct().take(25).joinToString("\n"))
+    }
+
+    @Test fun `what is ready is seen down to the lines of the song`() {
+        open()
+        for (look in listOf(ClipLook.TALL, ClipLook.WIDE)) for (l in Language.entries) for (s in listOf(DpSize(384.dp, 832.dp), DpSize(412.dp, 915.dp))) {
+            language = l; size = s
+            ui = FilmUi(FilmUi.Step.REVIEW, look = look, sings = true, lengthMs = 15_000, voice = 1f, quieter = true)
+            compose.waitForIdle()
+            val picture = bounds(TAG_PICTURE)!!
+            val lines = picture.top + ui.scene.lines!!.bottom * picture.width / ClipScene.WIDTH
+            assertTrue("$look ${l.tag} $s: the lines end at $lines, the panel is at ${bounds(TAG_READY)!!.top}", lines <= bounds(TAG_READY)!!.top)
+            assertTrue("$look ${l.tag} $s: the frame is not over the edge", picture.top + ui.scene.frame!!.top * picture.width / ClipScene.WIDTH >= bounds(TAG_ROOT)!!.top)
+        }
     }
 
     @Test fun `it does not move when the filming begins`() {

@@ -12,7 +12,7 @@ import app.smradio.debug.DebugLog
 import java.io.File
 
 /** What moves the picture: asked for every frame. */
-class FilmPulse(/** null: it is not known yet */ val motion: () -> SoundMotion?, /** the place of the song that is heard now, less than 0: it has not begun */ val songMs: () -> Long, /** 0..1 */ val level: (Long) -> Float)
+class FilmPulse(/** null: it is not known yet */ val motion: () -> SoundMotion?, /** the place of the song that is heard now, less than 0: it has not begun */ val songMs: () -> Long, /** the lines of the song */ val sung: () -> SungLines, /** 0..1 */ val level: (Long) -> Float)
 
 /** The frame on the screen, alive: with the camera in its window while it is filmed, with the filmed video afterwards. */
 interface FilmGear {
@@ -58,6 +58,10 @@ internal class FilmStage(private val context: Context) : FilmGear {
         var lateMs = 0L
         /** the place of the first picture in the song */
         var firstUs = 0L
+        /** how long the drawing took the thread, on the screen and into the file: with more than a picture lasts the camera's pictures are lost */
+        var busyNs = 0L
+        var worstNs = 0L
+        fun busy(from: Long) { val ns = System.nanoTime() - from; busyNs += ns; worstNs = maxOf(worstNs, ns) }
     }
     private var take: Take? = null
 
@@ -67,7 +71,9 @@ internal class FilmStage(private val context: Context) : FilmGear {
             Choreographer.getInstance().postFrameCallback(this)
             if (ns - drawn < 30_000_000) return
             drawn = ns
+            val from = System.nanoTime()
             try { draw() } catch (e: Exception) { DebugLog.w(ClipMaker.TAG, "кадр на экран не вышел: ${e.message}") }
+            take?.busy(from)
         }
     }
 
@@ -78,7 +84,7 @@ internal class FilmStage(private val context: Context) : FilmGear {
     }
 
     override fun style(style: ClipStyle, words: ClipWords) = on {
-        if (style.scene.look == this.style?.scene?.look && style.night == this.style?.night) return@on
+        if (style.scene.look == this.style?.scene?.look && style.scene.theme == this.style?.scene?.theme && style.scene.words == this.style?.scene?.words) return@on
         painter?.release(); art?.release()
         val a = ClipArt(context, style, words)
         art = a
@@ -156,6 +162,7 @@ internal class FilmStage(private val context: Context) : FilmGear {
             finish()
         } finally {
             g.current(screen)
+            t.busy(now)
         }
     }
 
@@ -195,7 +202,7 @@ internal class FilmStage(private val context: Context) : FilmGear {
         t.encoder.release()
         t.out.drop()
         if (!whole) t.file.delete()
-        DebugLog.i(ClipMaker.TAG, "снято: ${if (whole) "$ms мс, ${t.out.frames} кадров, первый на ${t.firstUs / 1000} мс песни, кадр приходит через ${t.lateMs} мс" else "ничего"}")
+        DebugLog.i(ClipMaker.TAG, "снято: ${if (whole) "$ms мс, ${t.out.frames} кадров, первый на ${t.firstUs / 1000} мс песни, кадр приходит через ${t.lateMs} мс, рисование занято на ${t.busyNs / 10_000 / ms.coerceAtLeast(1)} %, самое долгое ${t.worstNs / 1_000_000} мс" else "ничего"}")
         t.onEnd(if (whole) OwnMedia(android.net.Uri.fromFile(t.file), photo = false, t.width, t.height, durationMs = ms) else null)
     }
 
@@ -231,7 +238,9 @@ internal class FilmStage(private val context: Context) : FilmGear {
             else -> camera?.takeIf { it.came }?.let { seen(it, window) }
         }
         g.current(s)
-        p.draw(scene.at((SystemClock.uptimeMillis() - begun) / 1000f, bars, bass), picture, 0, 0, width, height)
+        // what is seen while it is filmed is what will be in the video
+        val seconds = if (scene.theme.festive && pulse != null) ms / 1000f else (SystemClock.uptimeMillis() - begun) / 1000f
+        p.draw(scene.at(seconds, bars, bass, pulse?.sung?.invoke()?.at(ms).orEmpty(), (motion?.nod(frame) ?: 0f) * level, (motion?.nod(frame - SoundMotion.LATE) ?: 0f) * level), picture, 0, 0, width, height)
         if (!g.show(s)) screen = null
     }
 

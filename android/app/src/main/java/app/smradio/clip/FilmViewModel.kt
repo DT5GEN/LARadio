@@ -9,7 +9,11 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import app.smradio.App
 import app.smradio.debug.DebugLog
+import app.smradio.lyrics.PrefsRecOffsets
 import app.smradio.playback.rec.Recording
+import app.smradio.ui.AlongPlay
+import app.smradio.ui.RecText
+import app.smradio.ui.SendViewModel
 import app.smradio.ui.ThemePalette
 import app.smradio.ui.UiPalette
 import java.io.File
@@ -30,7 +34,7 @@ import kotlinx.coroutines.withContext
 
 /** What is to be filmed; with [own] nothing is filmed, only the volume of the song in this video is drawn. */
 class FilmAsk(
-    val rec: Recording, val range: ClipRange, val night: Boolean, val words: ClipWords, /** a song is being recorded from the air */ val recording: Boolean,
+    val rec: Recording, val range: ClipRange, val theme: ClipTheme, val words: ClipWords, /** a song is being recorded from the air */ val recording: Boolean,
     val own: OwnMedia? = null, val shift: Shift = Shift(), val look: ClipLook = ClipLook.TALL,
     /** the lines of the text and when they are sung in the recording */ val lines: List<Pair<Long, String>> = emptyList(),
 )
@@ -47,12 +51,21 @@ data class FilmUi(
     val songMs: Long = 0,
     val lengthMs: Long = 0,
     val look: ClipLook = ClipLook.TALL,
+    val theme: ClipTheme = ClipTheme.SUNSET,
     val front: Boolean = true,
     val mic: Boolean = false,
     /** without headphones: the song is heard in the room and taken out of the voice afterwards; false: it is only in the video */
     val aloud: Boolean = true,
-    /** what is sung now, for one who does not hear it */
-    val words: String? = null,
+    /** the lines of the song on the screen and in the video */
+    val show: LineShow = LineShow.IN,
+    /** something is sung in this piece, and it is known when */
+    val sings: Boolean = false,
+    /** the lines are known, if not in this piece */
+    val hasLines: Boolean = false,
+    /** null: not looked for yet */
+    val text: RecText? = null,
+    /** the recording is heard while its text is put right */
+    val playing: Boolean = false,
     /** the slider */
     val level: Float = 1f,
     val line: VolumeLine = VolumeLine.FULL,
@@ -79,7 +92,10 @@ data class FilmUi(
     val dirty: Dirty? = null,
     val problem: ClipProblem? = null,
 ) {
-    enum class Step { /** the song is being read */ WAIT, READY, COUNT, FILM, /** the song is taken out of the voice */ CLEAN, REVIEW, WORK }
+    enum class Step { /** the song is being read */ WAIT, READY, COUNT, FILM, /** the song is taken out of the voice */ CLEAN, REVIEW, WORK, /** the text is put right along the recording */ SYNC, /** a text is looked for */ FIND }
+
+    /** while it is filmed the lines may be there for the singer only */
+    val scene: ClipScene get() = ClipScene(look, words = sings && (show == LineShow.IN || show == LineShow.ME && step <= Step.FILM), theme = theme)
 
     /** without headphones and with the microphone the song may be heard or not */
     val mayBeAloud: Boolean get() = mic && hears == Hears.SPEAKER
@@ -106,11 +122,16 @@ class FilmTools(
     val force: () -> Quieter.Force = { Quieter.Force.USUAL }, val keepForce: (Quieter.Force) -> Unit = {},
     /** the loudspeaker is turned up so far that it drowns the microphone beside it */
     val loud: () -> Boolean = { false },
+    /** the lines of the song on the screen and in the video, as it was chosen last */
+    val show: () -> LineShow = { LineShow.IN }, val keepShow: (LineShow) -> Unit = {},
+    /** when the lines are sung in the recording, by what is kept now; null: as it was asked */
+    val lines: ((Recording) -> List<Pair<Long, String>>)? = null,
+    val text: (Recording) -> RecText = { RecText(null, null, null) },
 )
 
 /** Filming oneself in the frame along with a piece of a song, and the volume of the song in what is filmed (D-244, D-245). */
 class FilmViewModel(private val ask: FilmAsk, private val tools: FilmTools, private val io: CoroutineDispatcher = Dispatchers.IO) : ViewModel() {
-    private val _state = MutableStateFlow(FilmUi(step = FilmUi.Step.WAIT, look = ask.look, lengthMs = ask.range.lengthMs, recording = ask.recording, given = ask.own != null))
+    private val _state = MutableStateFlow(FilmUi(step = FilmUi.Step.WAIT, look = ask.look, theme = ask.theme, lengthMs = ask.range.lengthMs, recording = ask.recording, given = ask.own != null))
     val state: StateFlow<FilmUi> = _state.asStateFlow()
 
     /** the finger feels it: once for the beginning and every second of the timer, twice for the end */
@@ -120,6 +141,8 @@ class FilmViewModel(private val ask: FilmAsk, private val tools: FilmTools, priv
     var onFile: (File) -> Unit = {}
 
     private var song: Pcm? = null
+    /** the lines of the song in this piece */
+    @Volatile private var sung = SungLines(ask.lines, ask.range.startMs, ask.range.lengthMs)
     private var motion: SoundMotion? = null
     private var raw: File? = null
     private var own: OwnMedia? = null
@@ -137,9 +160,14 @@ class FilmViewModel(private val ask: FilmAsk, private val tools: FilmTools, priv
     private var writer: VolumeLine.Writer? = null
     private var wroteFrom = 0L
 
+    /** where the pages of the text were opened from */
+    private var from = FilmUi.Step.READY
+    private val along = AlongPlay(tools.works, tools.ear, viewModelScope, io, {}) { on, problem -> _state.update { it.copy(playing = on, problem = problem) } }
+
     init {
+        _state.update { it.copy(force = tools.force(), show = tools.show(), sings = sung.any, hasLines = ask.lines.any { l -> l.second.isNotBlank() }) }
         style()
-        _state.update { it.copy(force = tools.force()) }
+        refresh()
         if (ask.own == null) { voice(tools.wantsMic()); _state.update { it.copy(timer = tools.timer(), aloud = tools.aloud()) } }
         viewModelScope.launch {
             val alive = coroutineContext
@@ -159,7 +187,65 @@ class FilmViewModel(private val ask: FilmAsk, private val tools: FilmTools, priv
 
     internal val gear: FilmGear get() = tools.gear
 
-    private fun style() = tools.gear.style(ClipStyle(ClipScene(_state.value.look), ask.night, tools.palette()), ask.words)
+    private fun style() = tools.gear.style(ClipStyle(_state.value.scene, tools.palette()), ask.words)
+
+    /** The text or its place in the recording is another one, or is read for the first time. */
+    fun refresh() {
+        viewModelScope.launch {
+            val (lines, text) = withContext(io) { (tools.lines?.invoke(ask.rec) ?: ask.lines) to tools.text(ask.rec) }
+            val before = known
+            known = lines
+            sung = SungLines(lines, ask.range.startMs, ask.range.lengthMs)
+            if (before != lines && _state.value.step != FilmUi.Step.WORK) changed()
+            _state.update { it.copy(sings = sung.any, hasLines = lines.any { l -> l.second.isNotBlank() }, text = text) }
+            style()
+        }
+    }
+    private var known = ask.lines
+
+    /** The next choice; while there are no lines it is the way to put the text right or to find one. */
+    fun words() {
+        val s = _state.value
+        if (s.step != FilmUi.Step.READY && s.step != FilmUi.Step.REVIEW) return
+        val next = when {
+            !s.sings -> LineShow.IN
+            s.step == FilmUi.Step.REVIEW -> if (s.show == LineShow.IN) LineShow.OUT else LineShow.IN
+            else -> LineShow.entries[(s.show.ordinal + 1) % LineShow.entries.size]
+        }
+        tools.keepShow(next)
+        if (s.step == FilmUi.Step.REVIEW) changed()
+        _state.update { it.copy(show = next) }
+        style()
+        if (!s.hasLines) { if (s.text?.timed == true) sync() else if (s.text?.song != null) page(FilmUi.Step.FIND) }
+    }
+
+    /** The recording is heard from where the piece begins; what is filmed waits. */
+    fun sync() { if (page(FilmUi.Step.SYNC)) along.begin(ask.rec, ask.range.startMs) }
+
+    private fun page(step: FilmUi.Step): Boolean {
+        val s = _state.value
+        if (s.step != FilmUi.Step.READY && s.step != FilmUi.Step.REVIEW || s.drawing) return false
+        from = s.step
+        job?.cancel()
+        tools.ear.stop()
+        tools.ear.muted = false
+        tools.gear.pulse(null)
+        DebugLog.i(ClipMaker.TAG, "текст со съёмки: $step")
+        _state.update { it.copy(step = step, problem = null) }
+        return true
+    }
+
+    fun placeMs(): Long = along.placeMs()
+    fun alongPlay() = along.press(ask.rec)
+    fun alongSeek(ms: Long) = along.seek(ask.rec, ms)
+
+    /** Back to what is filmed, or is going to be. */
+    fun pageBack() {
+        if (_state.value.step != FilmUi.Step.SYNC && _state.value.step != FilmUi.Step.FIND) return
+        along.stop()
+        refresh()
+        if (from == FilmUi.Step.REVIEW) review() else { _state.update { it.copy(step = FilmUi.Step.READY, problem = null) }; look(held) }
+    }
 
     /** The phone lies on its side or stands; not while it is filmed. */
     fun look(look: ClipLook) {
@@ -233,7 +319,7 @@ class FilmViewModel(private val ask: FilmAsk, private val tools: FilmTools, priv
         byHand = false
         tools.click()
         writer = VolumeLine.Writer(_state.value.level)
-        _state.update { it.copy(step = FilmUi.Step.COUNT, count = timer, problem = null, songMs = 0, hears = hears, words = null) }
+        _state.update { it.copy(step = FilmUi.Step.COUNT, count = timer, problem = null, songMs = 0, hears = hears) }
         job = viewModelScope.launch {
             for (left in timer downTo 2) {
                 _state.update { it.copy(count = left) }
@@ -250,7 +336,7 @@ class FilmViewModel(private val ask: FilmAsk, private val tools: FilmTools, priv
             val beside = aloud && keep != null
             if (mic) { val old = micJob; micJob = launch(io) { old?.join(); tools.mic.start(ask.range.lengthMs + MIC_MORE_MS, raw = beside) { if (beside) { DebugLog.i(ClipMaker.TAG, "микрофон перегружен, играю тише"); tools.ear.softer() } } } }
             tools.ear.muted = silent
-            tools.gear.pulse(FilmPulse({ motion }, { tools.ear.heardMs }) { _state.value.level })
+            tools.gear.pulse(FilmPulse({ motion }, { tools.ear.heardMs }, { sung }) { _state.value.level })
             tools.gear.film(file, ask.range.lengthMs, tools.ear::songUs) { got -> viewModelScope.launch { filmed(file, got, mic, hears, aloud) } }
             tools.ear.play(s, null, lead, { _state.value.level }, keep) { tools.gear.cut() }
             if (beside && tools.loud()) tools.ear.softer()
@@ -258,7 +344,7 @@ class FilmViewModel(private val ask: FilmAsk, private val tools: FilmTools, priv
             while (true) {
                 delay(TICK_MS)
                 val ms = tools.ear.heardMs
-                if (ms > 0) _state.update { if (it.step == FilmUi.Step.COUNT || it.step == FilmUi.Step.FILM) it.copy(step = FilmUi.Step.FILM, songMs = ms, words = if (silent) ask.lines.lastOrNull { l -> l.first <= ask.range.startMs + ms }?.second else null) else it }
+                if (ms > 0) _state.update { if (it.step == FilmUi.Step.COUNT || it.step == FilmUi.Step.FILM) it.copy(step = FilmUi.Step.FILM, songMs = ms) else it }
             }
         }
     }
@@ -309,7 +395,7 @@ class FilmViewModel(private val ask: FilmAsk, private val tools: FilmTools, priv
         played = null
         val line = writer?.line() ?: VolumeLine.FULL
         writer = null
-        _state.update { it.copy(line = line, level = line.at(0), voiceLost = lost, voice = if (voice == null) null else voiceLevel, quieter = if (voice != null && it.dirty == null) false else null, words = null) }
+        _state.update { it.copy(line = line, level = line.at(0), voiceLost = lost, voice = if (voice == null) null else voiceLevel, quieter = if (voice != null && it.dirty == null) false else null) }
         review()
     }
 
@@ -326,6 +412,7 @@ class FilmViewModel(private val ask: FilmAsk, private val tools: FilmTools, priv
         // what was filmed is seen meanwhile
         tools.gear.show(own, ask.shift)
         _state.update { it.copy(step = FilmUi.Step.CLEAN, percent = 0, dirty = null) }
+        style()
         val began = System.nanoTime()
         val alive = coroutineContext
         // where the sample 0 of the microphone is in what was played
@@ -391,6 +478,7 @@ class FilmViewModel(private val ask: FilmAsk, private val tools: FilmTools, priv
         tools.ear.muted = false
         tools.gear.show(own, ask.shift)
         _state.update { it.copy(step = FilmUi.Step.REVIEW, drawing = false, lengthMs = range.lengthMs, songMs = 0) }
+        style()
         // nobody looks at it
         if (away) return
         job = viewModelScope.launch {
@@ -400,7 +488,7 @@ class FilmViewModel(private val ask: FilmAsk, private val tools: FilmTools, priv
             val s = _state.value
             val (line, mix) = withContext(io) { line(s).let { it to ClipMix.of(whole.fitted(count, around = false).faded(), it, voice?.led { voiceLevel }) } }
             _state.update { it.copy(under = line.takeIf { _ -> it.quieter == true }) }
-            tools.gear.pulse(FilmPulse({ motion }, { tools.ear.heardMs }, line::at))
+            tools.gear.pulse(FilmPulse({ motion }, { tools.ear.heardMs }, { sung }, line::at))
             while (alive.isActive) {
                 play { end -> tools.ear.play(mix, end) }
                 if (tools.ear.taken) break
@@ -424,7 +512,7 @@ class FilmViewModel(private val ask: FilmAsk, private val tools: FilmTools, priv
         val whole = song ?: return
         job?.cancel()
         _state.update { it.copy(drawing = true, songMs = 0, level = it.line.at(0), saved = null) }
-        tools.gear.pulse(FilmPulse({ motion }, { tools.ear.heardMs }) { _state.value.level })
+        tools.gear.pulse(FilmPulse({ motion }, { tools.ear.heardMs }, { sung }) { _state.value.level })
         job = viewModelScope.launch {
             val piece = withContext(io) { whole.fitted((range.lengthMs * PcmReader.RATE / 1000).toInt(), around = false).faded() }
             play { end -> tools.ear.play(piece, voice?.led { voiceLevel }, 0, { _state.value.level }, null, end) }
@@ -497,7 +585,7 @@ class FilmViewModel(private val ask: FilmAsk, private val tools: FilmTools, priv
         old?.delete()
         changed()
         own = null; voice = null; heard = null; played = null; voiceLevel = 1f; cleaning = false; before = null; writer = null; range = ask.range
-        _state.update { FilmUi(FilmUi.Step.READY, look = held, front = it.front, mic = it.mic, aloud = it.aloud, timer = it.timer, force = it.force, level = if (it.mic) WITH_VOICE else 1f, lengthMs = ask.range.lengthMs, recording = it.recording, hears = tools.hears()) }
+        _state.update { FilmUi(FilmUi.Step.READY, look = held, theme = ask.theme, front = it.front, mic = it.mic, aloud = it.aloud, timer = it.timer, force = it.force, level = if (it.mic) WITH_VOICE else 1f, lengthMs = ask.range.lengthMs, recording = it.recording, hears = tools.hears(), show = it.show, sings = it.sings, hasLines = it.hasLines, text = it.text) }
         style()
     }
 
@@ -508,6 +596,7 @@ class FilmViewModel(private val ask: FilmAsk, private val tools: FilmTools, priv
             FilmUi.Step.COUNT -> again()
             FilmUi.Step.FILM -> { byHand = false; tools.gear.cut() }
             FilmUi.Step.REVIEW -> { job?.cancel(); tools.ear.stop(); if (_state.value.drawing) drawn().also { job?.cancel(); tools.ear.stop() } }
+            FilmUi.Step.SYNC -> along.stop()
             else -> Unit
         }
     }
@@ -550,7 +639,7 @@ class FilmViewModel(private val ask: FilmAsk, private val tools: FilmTools, priv
             try {
                 file = withContext(io) {
                     tools.works.video(
-                        ClipOrder(ask.rec, range, ClipStyle(ClipScene(s.look), ask.night, tools.palette()), ask.words, video, ask.shift, if (voice == null) ClipSound.SONG else ClipSound.BOTH, voice = voice?.led { loud }, line = line(s)),
+                        ClipOrder(ask.rec, range, ClipStyle(s.scene, tools.palette()), ask.words, video, ask.shift, if (voice == null) ClipSound.SONG else ClipSound.BOTH, voice = voice?.led { loud }, line = line(s), sung = if (s.scene.words) sung else SungLines.NONE),
                         { alive.isActive },
                     ) { part -> val p = (part * 100).toInt(); tools.work.percent.value = p; _state.update { it.copy(percent = p) } }
                 }
@@ -576,6 +665,7 @@ class FilmViewModel(private val ask: FilmAsk, private val tools: FilmTools, priv
 
     override fun onCleared() {
         job?.cancel()
+        along.stop()
         val old = raw
         raw = null
         tools.ear.stop()
@@ -614,6 +704,9 @@ class FilmViewModel(private val ask: FilmAsk, private val tools: FilmTools, priv
                         hears = { hears(app.getSystemService(AudioManager::class.java).getDevices(AudioManager.GET_DEVICES_OUTPUTS).map { it.type }) },
                         gallery = { ClipGallery.save(app, it) }, stayAlive = { ClipService.start(app) },
                         wantsMic = c.clip::wantsMic, keepMic = c.clip::keepMic, timer = c.clip::timer, keepTimer = c.clip::keepTimer, click = RecClick(app)::play, aloud = c.clip::aloud, keepAloud = c.clip::keepAloud, force = c.clip::force, keepForce = c.clip::keepForce, room = DiskRoom(c.clip.files), loud = { loud(app) },
+                        show = c.clip::show, keepShow = c.clip::keepShow,
+                        lines = { r -> SendViewModel.linesOf(r, c.songs.savedLyrics.items.value, PrefsRecOffsets(app).all()[r.id]) },
+                        text = { r -> SendViewModel.textOf(r, c.songs.savedLyrics.items.value, PrefsRecOffsets(app).all()[r.id]) },
                     ),
                 )
             }

@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
@@ -77,8 +78,12 @@ import app.smradio.clip.ClipProblem
 import app.smradio.clip.ClipRange
 import app.smradio.clip.ClipScene
 import app.smradio.clip.ClipSound
+import app.smradio.clip.ClipTheme
 import app.smradio.clip.FilmActivity
+import app.smradio.clip.LineShow
 import app.smradio.playback.rec.Recording
+import java.time.Instant
+import java.time.ZoneId
 import java.util.Locale
 import kotlin.math.abs
 import kotlinx.coroutines.delay
@@ -356,9 +361,10 @@ private fun Video(ui: SendUi, vm: SendViewModel, recording: Boolean) {
     val pick = rememberLauncherForActivityResult(PickVisualMedia()) { it?.let(vm::own) }
     Still(ui, vm)
     if (ui.own != null) Said(stringResource(R.string.clip_move))
-    Chips {
-        FilterChip(stringResource(R.string.clip_sunset), !ui.night, Sand) { vm.night(false) }
-        FilterChip(stringResource(R.string.clip_night), ui.night, Sand) { vm.night(true) }
+    val now = LocalNow.current
+    val themes = remember { Instant.ofEpochMilli(now()).atZone(ZoneId.systemDefault()).let { ClipTheme.order(it.monthValue, it.dayOfMonth) } }
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)) {
+        for (theme in themes) FilterChip(stringResource(THEMES.getValue(theme)), ui.theme == theme, Sand) { vm.theme(theme) }
     }
     if (ui.own != null) {
         Chips {
@@ -376,11 +382,15 @@ private fun Video(ui: SendUi, vm: SendViewModel, recording: Boolean) {
             if (ui.own.sound) FilterChip((if (ui.ownSound) "✓ " else "✕ ") + stringResource(R.string.clip_own_sound), ui.ownSound, Lit) { vm.ownSound(!ui.ownSound) }
         }
     }
-    if (ui.sound != ClipSound.NO_SONG) Chips { ByVideo(ui, vm) }
+    if (ui.sound != ClipSound.NO_SONG) Chips {
+        if (ui.lines.isNotEmpty() || ui.words?.song != null) FilterChip(stringResource(if (ui.lines.isNotEmpty() && ui.show == LineShow.IN) R.string.clip_words_in else R.string.clip_words_out), ui.lines.isNotEmpty() && ui.show == LineShow.IN, Lit, vm::show)
+        if (ui.lines.isNotEmpty() && ui.show == LineShow.IN) FilterChip(stringResource(R.string.send_sync), false, Sand, vm::sync)
+        ByVideo(ui, vm)
+    }
     Said((if (ui.sound == ClipSound.NO_SONG) "" else "${timeOf(ui.made.startMs)} – ${timeOf(ui.made.endMs)} · ") + spanOf(ui.made.lengthMs))
     Limits(ui)
     if (ui.made.lengthMs > LONG_MS) Said(stringResource(R.string.clip_long))
-    Said(stringResource(R.string.clip_cost, (ClipCost.bytes(ui.made.lengthMs, ui.own != null) / 1_000_000).toInt().coerceAtLeast(1), spanOf(aboutSec(vm.workSec(ui)) * 1000L)))
+    Said(stringResource(R.string.clip_cost, (ClipCost.bytes(ui.made.lengthMs, ui.own != null, ui.theme.festive) / 1_000_000).toInt().coerceAtLeast(1), spanOf(aboutSec(vm.workSec(ui)) * 1000L)))
     WindowButton(stringResource(R.string.clip_make), true) { vm.make(video = true) }
     if (ui.own == null) {
         WindowButton(stringResource(R.string.clip_add), false) { pick.launch(PickVisualMediaRequest(PickVisualMedia.ImageAndVideo)) }
@@ -417,6 +427,8 @@ private fun Done(ui: SendUi, vm: SendViewModel) {
         val error = SendViewModel.send(context, file)
         if (error == null) vm.handedOver() else Toast.makeText(context, error, Toast.LENGTH_LONG).show()
     }
+    // the words are not where they are sung: put right, and made anew
+    if (ui.video && ui.scene.words) FilterChip(stringResource(R.string.send_sync), false, Sand, vm::sync)
     if (ui.video && ClipGallery.possible) {
         if (ui.saved != true) WindowButton(stringResource(R.string.clip_gallery), false, vm::toGallery)
         ui.saved?.let { Said(stringResource(if (it) R.string.clip_saved else R.string.clip_not_saved), warn = !it) }
@@ -428,6 +440,8 @@ private fun Done(ui: SendUi, vm: SendViewModel) {
 @Composable
 private fun Chips(content: @Composable () -> Unit) =
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(6.dp)) { content() }
+
+private val THEMES = mapOf(ClipTheme.SUNSET to R.string.clip_sunset, ClipTheme.NIGHT to R.string.clip_night, ClipTheme.PIER to R.string.clip_pier, ClipTheme.DISCO to R.string.clip_disco, ClipTheme.SNOW to R.string.clip_snow)
 
 /** Instagram shows longer ones mostly to those who follow already. */
 private const val LONG_MS = 180_000L

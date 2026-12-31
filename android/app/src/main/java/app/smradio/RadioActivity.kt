@@ -367,6 +367,9 @@ class RadioActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        // the filming has put the text right, or has chosen not to show it
+        listenViewModel.refresh()
+        sendViewModel.refresh()
         // the icon of the app has thrown the filming away from above this screen
         (application as App).container.clip.takeIf { it.ask != null }?.let { app.smradio.clip.FilmActivity.again(this) }
         // back from the settings of the phone, where the install is allowed

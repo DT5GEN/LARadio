@@ -27,6 +27,7 @@ data class ClipOrder(
     val own: OwnMedia? = null, val shift: Shift = Shift(), val sound: ClipSound = ClipSound.SONG, /** with [ClipSound.NO_SONG]: the video's own sound stays */ val ownSound: Boolean = true,
     /** the voice said while the video was filmed, as long as the piece */ val voice: Pcm? = null,
     /** how loud the song is at every moment */ val line: VolumeLine = VolumeLine.flat(sound.level),
+    /** the lines of the song; they are seen when the look has room for them */ val sung: SungLines = SungLines.NONE,
 )
 
 /** Why there is no file. */
@@ -105,7 +106,7 @@ internal class ClipMaker(private val context: Context, private val files: ClipFi
     override fun video(order: ClipOrder, alive: () -> Boolean, onPart: (Float) -> Unit): File? {
         val moves = order.own != null
         val bits = ClipCost.bits(order.range.lengthMs, moves)
-        return make(files.room(ClipCost.bytes(order.range.lengthMs, moves)), alive) { work ->
+        return make(files.room(ClipCost.bytes(order.range.lengthMs, moves, order.style.scene.theme.festive)), alive) { work ->
             val begun = System.currentTimeMillis()
             val heard = heard(order, alive) ?: return@make null
             if (!alive()) return@make null
@@ -123,7 +124,7 @@ internal class ClipMaker(private val context: Context, private val files: ClipFi
             files.done(AacToM4a.nameOf(order.rec, ".mp4")).also {
                 if (!work.renameTo(it)) throw IOException("not renamed")
                 pace.keep(moves, ms.toFloat() / order.range.lengthMs)
-                DebugLog.i(TAG, "ролик готов: ${order.range.lengthMs / 1000} с, ${order.style.scene.look}, ${it.length() / 1024} КБ, за $ms мс (звук ${sounded - begun} мс), ${(frames * 1000f / ms).roundToInt()} кадров/с")
+                DebugLog.i(TAG, "ролик готов: ${order.range.lengthMs / 1000} с, ${order.style.scene.look} ${order.style.scene.theme}${if (order.style.scene.words) " со словами" else ""}, ${it.length() / 1024} КБ, за $ms мс (звук ${sounded - begun} мс), ${(frames * 1000f / ms).roundToInt()} кадров/с")
             }
         }
     }
@@ -172,7 +173,7 @@ internal class ClipMaker(private val context: Context, private val files: ClipFi
             for (i in 0 until frames) {
                 if (!alive()) return
                 val own = photo ?: film?.let { f -> coded(ClipProblem.VIDEO) { f.at(i * 1_000_000L / SoundMotion.FPS, part, alive) } }
-                painter.draw(scene.at(i.toFloat() / SoundMotion.FPS, motion.bars(i), motion.bass(i)), own, 0, 0, PictureEncoder.WIDTH, PictureEncoder.HEIGHT)
+                painter.draw(scene.at(i.toFloat() / SoundMotion.FPS, motion.bars(i), motion.bass(i), order.sung.at(i * 1000L / SoundMotion.FPS), motion.nod(i), motion.nod(i - SoundMotion.LATE)), own, 0, 0, PictureEncoder.WIDTH, PictureEncoder.HEIGHT)
                 g.time(target, i * 1_000_000_000L / SoundMotion.FPS)
                 check(g.show(target)) { "the encoder does not take a picture" }
                 e.drain()

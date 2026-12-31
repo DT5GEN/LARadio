@@ -3,14 +3,18 @@ package app.smradio.clip
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.LinearGradient
 import android.graphics.Matrix
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
 import android.graphics.RectF
+import android.graphics.Shader
 import android.graphics.Typeface
 import androidx.core.content.res.ResourcesCompat
 import androidx.core.graphics.createBitmap
+import androidx.core.graphics.withSave
 import androidx.core.graphics.withTranslation
 import app.smradio.R
 import app.smradio.playback.ArtworkText
@@ -23,7 +27,7 @@ import kotlin.math.sqrt
 data class ClipWords(val title: String, val artist: String?, val frequency: String?, val station: String, val mark: String)
 
 /** The look of a video but for the sound and the listener's own picture. */
-data class ClipStyle(val scene: ClipScene, val night: Boolean, val palette: UiPalette)
+data class ClipStyle(val scene: ClipScene, val palette: UiPalette)
 
 /** A picture and where it lies, in the units of [ClipScene]; a wheel and a cone lie around their own middle. */
 internal class ArtPicture(val bitmap: Bitmap, val area: Area)
@@ -35,7 +39,7 @@ internal class ArtPicture(val bitmap: Bitmap, val area: Area)
 internal class ClipArt(context: Context, val style: ClipStyle, private val words: ClipWords) {
     private val scene = style.scene
     private val palette = style.palette
-    private val svg = context.assets.open(if (style.night) "clip/night.svg" else "clip/sunset.svg").use(SvgArt::read)
+    private val svg = context.assets.open("clip/${scene.theme.name.lowercase()}.svg").use(SvgArt::read)
     private val mono = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
     private val segments = try { ResourcesCompat.getFont(context, R.font.dseg7_classic_bold) } catch (_: Exception) { null } ?: mono
 
@@ -51,10 +55,22 @@ internal class ClipArt(context: Context, val style: ClipStyle, private val words
         // drawn as big as it gets, so that it is not blown up on the beat
         ArtPicture(picture(a, SCALE * scene.boxScale * 1.2f) { it.withTranslation(-ring.x, -ring.y) { svg.draw(this, "cone$i") } }, a)
     }
-    val lit: ArtPicture = ArtPicture(picture(ClipScene.PANEL_BARS) { bars(it, off = false) }, ClipScene.PANEL_BARS)
+    val lit: ArtPicture = ClipScene.PANEL_BARS.let { Area(it.left, it.top + scene.barsDown, it.right, it.bottom + scene.barsDown) }.let { a -> ArtPicture(picture(a) { bars(it, off = false) }, a) }
     val stick: Int = STICK
+    val bits = ClipBits(svg)
+    /** the lines of the screen by themselves, for a look where something moves before the front */
+    private val screen = lazy { Area(0f, 0f, ClipScene.WIDTH, ClipScene.HEIGHT).let { a -> ArtPicture(createBitmap(4, (a.height * SCALE).roundToInt()).also { b -> Canvas(b).run { scale(4 / a.width, SCALE); lines(this) } }, a) } }
+    val lines: ArtPicture get() = screen.value
+    /** a soft darkness that comes up from below, for the words over the video */
+    val shade: ArtPicture get() = darkness.value
+    private val darkness = lazy {
+        Area(0f, 0f, 1f, 16f).let { a -> ArtPicture(picture(a) { it.drawRect(0f, 0f, a.right, a.bottom, Paint().apply { shader = LinearGradient(0f, 0f, 0f, a.bottom * 0.4f, 0, 0xB8000000.toInt(), Shader.TileMode.CLAMP) }) }, a) }
+    }
 
-    fun release() { (listOf(back, body, front, wheel, lit) + cones).forEach { it.bitmap.recycle() } }
+    /** The lines of [card], drawn once when they come; it belongs to the one who asked. */
+    fun words(card: SungLines.Card): Bitmap = picture(scene.lines ?: Area(0f, 0f, 1f, 1f)) { SungText.draw(it, card, scene.lines ?: return@picture, mono, palette.sand.toInt(), palette.lit.toInt()) }
+
+    fun release() { (listOf(back, body, front, wheel, lit) + cones + listOfNotNull(if (darkness.isInitialized()) shade else null, if (screen.isInitialized()) lines else null)).forEach { it.bitmap.recycle() }; bits.release() }
 
     private fun whole(opaque: Boolean, draw: (Canvas) -> Unit) = Area(0f, 0f, ClipScene.WIDTH, ClipScene.HEIGHT).let { ArtPicture(picture(it, opaque = opaque, draw = draw), it) }
 
@@ -76,7 +92,9 @@ internal class ClipArt(context: Context, val style: ClipStyle, private val words
         val hy = scene.horizon
         val up = hy - 57.5f
         svg.fill(c, "sk", RectF(0f, 0f, ClipScene.WIDTH, if (scene.look == ClipLook.COVER) ClipScene.HEIGHT else hy + 3))
+        if (scene.look == ClipLook.COVER) svg.draw(c, "stars") else c.withSave { clipRect(0f, 0f, ClipScene.WIDTH, hy + 3); svg.draw(this, "stars") }
         c.withTranslation(scene.sunShift, up) { svg.draw(this, "sun") }
+        for (p in scene.sky) put(c, p)
         c.withTranslation(0f, up) { svg.draw(this, "sea") }
         soft(c, Area(-3f, hy - 14, ClipScene.WIDTH + 3, hy + 14), BLUR) {
             for (n in -1..1) it.withTranslation(n * PIER, up) { svg.draw(this, "deck") }
@@ -86,13 +104,26 @@ internal class ClipArt(context: Context, val style: ClipStyle, private val words
             it.concat(Matrix().apply { setTranslate(-ClipScene.WHEEL_X, -ClipScene.WHEEL_Y); postScale(wheel.scale, wheel.scale); postTranslate(wheel.x, wheel.y) })
             svg.draw(it, "legs")
         }
-        if (scene.look == ClipLook.COVER) c.withTranslation(0f, up) { svg.draw(this, "shore"); svg.draw(this, "dunes") }
+        // in the look of a feast something stands behind the dunes, see [ClipScene.ground]
+        if (scene.look == ClipLook.COVER) { if (!scene.theme.festive) c.withTranslation(0f, up) { svg.draw(this, "shore"); svg.draw(this, "dunes") } }
         else {
             val y = hy + 8
             val line = "M0,${y}C22,${y - 3} 40,${y - 1} 58,${y - 2.5}S92,${y - 4} 108,${y - 2}"
             svg.drawLike(c, "shore", 0, line + "V192H0Z")
             svg.drawLike(c, "shore", 1, line)
         }
+    }
+
+    private fun put(c: Canvas, p: Put) {
+        fun draw(on: Canvas) = on.withTranslation(p.x, p.y) { scale(p.wide, p.high); translate(-p.fromX, -p.fromY); svg.draw(this, p.group) }
+        if (p.blur == 0f) draw(c) else soft(c, Area(p.x - ROOM * p.wide, p.y - ROOM * p.high, p.x + ROOM * p.wide, p.y + ROOM * p.high), p.blur * p.wide, ::draw)
+    }
+
+    private fun wire(c: Canvas, g: Garland) {
+        val path = Path().apply { for (i in 0..40) g.at(i / 40f).let { (x, y) -> if (i == 0) moveTo(x, y) else lineTo(x, y) } }
+        c.drawPath(path, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = WIRE; style = Paint.Style.STROKE; strokeWidth = 0.55f })
+        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = SOCKET }
+        for (l in g.lit) c.drawRect(l.x - 0.45f * l.size, l.y - 1.7f * l.size, l.x + 0.45f * l.size, l.y - 0.8f * l.size, p)
     }
 
     private fun onPlayer(c: Canvas, draw: Canvas.() -> Unit) {
@@ -105,23 +136,26 @@ internal class ClipArt(context: Context, val style: ClipStyle, private val words
 
     private fun drawBody(c: Canvas) {
         val s = scene.boxScale
+        for (p in scene.ground) put(c, p)
         soft(c, Area(scene.boxX + 24 * s, scene.boxY + 60 * s, scene.boxX + 90 * s, scene.boxY + 90 * s), SHADOW_BLUR * s) { onPlayer(it) { svg.draw(this, "shadow") } }
         onPlayer(c) { svg.draw(this, "box") }
-        val tall = if (scene.look == ClipLook.COVER) 8.2f to 23f else 6f to 10.5f
-        text(c, BRAND, 54f, tall.second, tall.first, palette.sand.toInt(), Paint.Align.CENTER, glow = true)
+        text(c, BRAND, 54f, scene.brandBase, scene.brandSize, palette.sand.toInt(), Paint.Align.CENTER, glow = true)
         if (scene.look == ClipLook.COVER) drawPanel(c) else drawFrame(c)
+        scene.ledge?.let { put(c, it) }
+        for (g in scene.garlands) wire(c, g)
     }
 
     private fun drawPanel(c: Canvas) {
-        val r = RectF(9f, 31f, 99f, 78f)
+        val p = scene.panel ?: return
+        val r = RectF(p.left, p.top, p.right, p.bottom)
         c.drawRoundRect(r, 4f, 4f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = palette.bg.toInt() and 0xFFFFFF or (0xD6 shl 24) })
         c.drawRoundRect(r, 4f, 4f, stroke(0.5f))
         val alone = words.artist.isNullOrBlank()
-        text(c, words.title, 54f, if (alone) 44.5f else 41f, 5.6f, palette.text.toInt(), Paint.Align.CENTER, room = 82f)
-        if (!alone) text(c, words.artist.orEmpty(), 54f, 48f, 4.3f, palette.lit.toInt(), Paint.Align.CENTER, room = 82f)
+        text(c, words.title, 54f, p.top + if (alone) 13.5f else 10f, 5.6f, palette.text.toInt(), Paint.Align.CENTER, room = 82f)
+        if (!alone) text(c, words.artist.orEmpty(), 54f, p.top + 17, 4.3f, palette.lit.toInt(), Paint.Align.CENTER, room = 82f)
         bars(c, off = true)
-        val mark = text(c, "● ${words.mark}", 14f, 74f, 3.4f, RED, Paint.Align.LEFT, room = 44f)
-        station(c, 94f, 74.2f, 4.6f, room = 76f - mark)
+        val mark = text(c, "● ${words.mark}", 14f, p.bottom - 4, 3.4f, RED, Paint.Align.LEFT, room = 44f)
+        station(c, 94f, p.bottom - 3.8f, 4.6f, room = 76f - mark)
     }
 
     private fun drawFrame(c: Canvas) {
@@ -147,10 +181,17 @@ internal class ClipArt(context: Context, val style: ClipStyle, private val words
     }
 
     private fun drawFront(c: Canvas) {
+        // the drawings of a feast are made for the player of the cover, which stands [ON_COVER] lower
+        onPlayer(c) { withTranslation(0f, -ON_COVER) { svg.draw(this, "gift") } }
         onPlayer(c) {
             svg.draw(this, "sand")
             drawRect(-2f, 107.5f, 110f, 200f, Paint().apply { color = svg.lastColor("du2") })
         }
+        for (p in scene.before) put(c, p)
+        if (!scene.theme.festive) lines(c)
+    }
+
+    private fun lines(c: Canvas) {
         val line = Paint().apply { color = 0x21000000 }
         var y = 0f
         while (y < ClipScene.HEIGHT) { c.drawRect(0f, y, ClipScene.WIDTH, y + 0.3f, line); y += 0.8f }
@@ -159,7 +200,7 @@ internal class ClipArt(context: Context, val style: ClipStyle, private val words
     private fun bars(c: Canvas, off: Boolean) {
         val p = Paint(Paint.ANTI_ALIAS_FLAG)
         for (i in 0 until SoundMotion.BARS) for (j in 0 until ClipScene.SEGMENTS) {
-            val a = ClipScene.bar(i, j + 1)
+            val a = scene.bar(i, j + 1)
             p.color = (if (j >= ClipScene.SEGMENTS * 0.72f) palette.sand else palette.lit).toInt()
             if (off) p.alpha = 33
             c.drawRect(a.left, a.top, a.right, a.top + 1, p)
@@ -189,6 +230,11 @@ internal class ClipArt(context: Context, val style: ClipStyle, private val words
         const val SCALE = 10f
         const val BRAND = "Santa Monica Radio"
         private const val PIER = 77f
+        private const val ON_COVER = 66f
+        /** around the middle of something that is out of focus */
+        private const val ROOM = 28f
+        private const val WIRE = 0xFF10241A.toInt()
+        private const val SOCKET = 0xFF1C3A2A.toInt()
         private const val BLUR = 0.55f
         private const val SHADOW_BLUR = 1.6f
         private const val WHEEL_ROOM = 20f

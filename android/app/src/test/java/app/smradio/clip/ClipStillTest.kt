@@ -26,9 +26,9 @@ class ClipStillTest {
     private val words = ClipWords("Название песни", "Исполнитель", "102.3 FM", "KJLH", "ИЗ ЭФИРА")
     private val bars = FloatArray(SoundMotion.BARS) { ((it * 7) % 10) / 9f }
 
-    private fun frame(scene: ClipScene, palette: UiPalette = UiPalette.GREEN, night: Boolean = false, words: ClipWords = this.words, bass: Float = 0f, second: Float = 0f, bars: FloatArray = this.bars, own: Bitmap? = null): Bitmap {
-        val art = ClipArt(app, ClipStyle(scene, night, palette), words)
-        return ClipStill.draw(art, scene.at(second, bars, bass), 1080, own).also { art.release(); keep(it, "${scene.look}-${palette.name}-$night-${scene.song}-$bass-${words.title.take(6).trim()}") }
+    private fun frame(scene: ClipScene, palette: UiPalette = UiPalette.GREEN, words: ClipWords = this.words, bass: Float = 0f, second: Float = 0f, bars: FloatArray = this.bars, own: Bitmap? = null, card: SungLines.Card? = null, shown: Float = 1f): Bitmap {
+        val art = ClipArt(app, ClipStyle(scene, palette), words)
+        return ClipStill.draw(art, scene.at(second, bars, bass, listOfNotNull(card?.let { SungLines.Seen(it, shown) })), 1080, own).also { art.release(); keep(it, "${scene.look}-${palette.name}-${scene.theme == ClipTheme.NIGHT}-${scene.song}-$bass-${words.title.take(6).trim()}${card?.let { "-" + (it.sung ?: "next").take(7).trim() + shown }.orEmpty()}") }
     }
 
     private fun keep(b: Bitmap, name: String) {
@@ -80,7 +80,7 @@ class ClipStillTest {
         val green = frame(ClipScene(ClipLook.COVER)); val red = frame(ClipScene(ClipLook.COVER), UiPalette.RED)
         assertTrue(Color.green(green.at(54f, 31.05f)) > Color.red(green.at(54f, 31.05f)))
         assertTrue(Color.red(red.at(54f, 31.05f)) > Color.green(red.at(54f, 31.05f)))
-        assertNotEquals(green.at(5f, 100.5f), frame(ClipScene(ClipLook.COVER), night = true).at(5f, 100.5f))
+        assertNotEquals(green.at(5f, 100.5f), frame(ClipScene(ClipLook.COVER, theme = ClipTheme.NIGHT)).at(5f, 100.5f))
     }
 
     @Test fun `long names stay inside`() {
@@ -93,6 +93,68 @@ class ClipStillTest {
             val inside = scene.frame ?: Area(9f, 31f, 99f, 78f)
             assertEquals("$look left", 0, differ(a, b, Area(0f, inside.top, inside.left + 2, inside.bottom)))
             assertEquals("$look right", 0, differ(a, b, Area(inside.right - 2, inside.top, 108f, inside.bottom)))
+        }
+    }
+
+    private val songs = listOf(
+        "Я искал тебя годами долгими" to listOf("Искал тебя дворами тёмными", "В журналах, в кино, среди друзей"),
+        "And I would never ask you" to listOf("I just kept it to myself", "I don't wanna know"),
+        "Қарағым-ай, сағындым ғой, өзіңді" to listOf("Әнімді тыңдашы, қалқам", "Үміт үзбе"),
+        "上を向いて歩こう 涙がこぼれないように" to listOf("思い出す春の日", "一人ぼっちの夜"),
+        "I don't wanna know, know, know, know who's taking you home, home, home, home and loving you so, so, so, so" to listOf("The way I used to love you, oh, the way that I used to love you", "Oh"),
+        "Supercalifragilisticexpialidocious-and-longer-still" to listOf("b", "c"),
+    )
+
+    @Test fun `the words are in their place and nothing else changes`() {
+        val own = createBitmap(90, 160).apply { eraseColor(Color.WHITE) }
+        for (look in ClipLook.entries) {
+            val scene = ClipScene(look, words = true)
+            val none = frame(scene, own = own)
+            for ((sung, next) in songs) {
+                val b = frame(scene, own = own, card = SungLines.Card(sung, next))
+                val a = scene.lines!!
+                assertTrue("$look $sung", differ(none, b, a) > 200)
+                val top = if (look == ClipLook.TALL) 98f else a.top
+                val bottom = if (look == ClipLook.TALL) scene.window!!.bottom else a.bottom
+                assertEquals("$look above $sung", 0, differ(none, b, Area(0f, 0f, 108f, top)))
+                assertEquals("$look below $sung", 0, differ(none, b, Area(0f, bottom, 108f, 192f)))
+            }
+            frame(scene, own = own, card = SungLines.Card(null, songs[0].second), shown = 0.5f)
+        }
+    }
+
+    @Test fun `every word of the sung line is there and is read on a phone`() {
+        for (look in ClipLook.entries) for ((sung, _) in songs) {
+            val area = ClipScene(look, words = true).lines!!
+            val l = SungText.sungOf(sung, area, android.graphics.Typeface.MONOSPACE, Color.WHITE)
+            val at = "$look $sung"
+            assertTrue("$at: ${l.paint.textSize}", l.paint.textSize >= 43.9f)
+            assertEquals(at, sung.length, l.getLineEnd(l.lineCount - 1))
+            assertTrue(at, (0 until l.lineCount).all { l.getLineMax(it) <= area.width * 10 + 1 && l.getEllipsisCount(it) == 0 })
+            assertTrue(at, l.height <= area.height * 10)
+            if (sung.length < 40) assertTrue(at, l.lineCount <= 2)
+        }
+        val endless = SungText.sungOf("la la la ".repeat(40), ClipScene(ClipLook.TALL, words = true).lines!!, android.graphics.Typeface.MONOSPACE, Color.WHITE)
+        assertTrue("smaller, but whole", endless.height <= 210 && endless.getLineEnd(endless.lineCount - 1) == 360)
+    }
+
+    @Test fun `the looks of the New Year in every frame, alive and with the words free`() {
+        val own = createBitmap(90, 160).apply { eraseColor(Color.GRAY) }
+        val card = SungLines.Card(songs[0].first, songs[0].second)
+        for (theme in ClipTheme.entries.filter { it.festive }) for (look in ClipLook.entries) for (sung in listOf(false, true)) {
+            val scene = ClipScene(look, words = sung, theme = theme)
+            val art = ClipArt(app, ClipStyle(scene, UiPalette.GREEN), words)
+            fun at(second: Float, bass: Float) = ClipStill.draw(art, scene.at(second, bars, bass, listOfNotNull(card.takeIf { sung }?.let { SungLines.Seen(it, 1f) })), 1080, own)
+            val a = at(theme.sample, 1f); keep(a, "72-${theme.name}-${look.name}-$sung")
+            val b = at(theme.sample, 1f); val later = at(theme.sample + 0.4f, 0f)
+            val name = "$theme $look $sung"
+            assertEquals("$name: one moment, one picture", 0, differ(a, b, Area(0f, 0f, 108f, 192f)))
+            assertTrue("$name moves", differ(a, later, Area(0f, 0f, 108f, 192f)) > 500)
+            scene.window?.let { w -> assertEquals("$name: the video is free", 0, differ(a, later, Area(w.left + 0.5f, w.top + 0.5f, w.right - 0.5f, w.bottom - 0.5f))) }
+            scene.lines?.let { assertEquals("$name: the words are free", 0, differ(a, later, it)) }
+            scene.panel?.let { p -> assertEquals("$name: the name of the song is free", 0, differ(a, later, Area(p.left + 1, p.top + 6, p.right - 1, p.bottom - 1))) }
+            assertEquals("$name: one sheet for all", true, art.bits.sheet().let { it.bitmap.height <= 1024 && it.places.values.all { (_, at) -> at.right <= 1f && at.bottom <= 1f } })
+            art.release()
         }
     }
 }
