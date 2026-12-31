@@ -459,6 +459,7 @@
     <string name="car_undo">ҚАДАМДЫ БОЛДЫРМАУ</string>
     <string name="car_next">ӘРІ ҚАРАЙ</string>
     <string name="car_marks">Сақиналарды дөңгелектердің астына қой: көлеңке сонда түседі.</string>
+    <string name="car_third">ҮШІНШІ ДӨҢГЕЛЕК</string>
     <string name="car_plate">НӨМІРДІ ЖАБУ</string>
     <string name="car_plate_hint">Тақтайша мен бұрыштарын жылжыт, екі саусақпен жақындат.</string>
     <string name="car_marks_open">НӨМІР МЕН ДӨҢГЕЛЕКТЕР</string>

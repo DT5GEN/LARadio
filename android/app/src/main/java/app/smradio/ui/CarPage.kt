@@ -213,7 +213,11 @@ internal fun CarPage(ui: CarUi, studio: CarStudio, back: () -> Unit, done: () ->
             CarUi.Step.MARKS -> {
                 Said(stringResource(R.string.car_marks) + if (ui.car?.plate != null) " " + stringResource(R.string.car_plate_hint) else "")
                 Marks(ui, studio, Modifier.weight(1f).fillMaxWidth())
-                Chips { FilterChip((if (ui.car?.plate != null) "✓ " else "") + stringResource(R.string.car_plate), ui.car?.plate != null, Lit) { studio.plate(ui.car?.plate == null) } }
+                Chips {
+                    FilterChip((if (ui.car?.plate != null) "✓ " else "") + stringResource(R.string.car_plate), ui.car?.plate != null, Lit) { studio.plate(ui.car?.plate == null) }
+                    val third = (ui.car?.feet?.size ?: 2) > 2
+                    FilterChip((if (third) "✓ " else "") + stringResource(R.string.car_third), third, Lit, studio::third)
+                }
                 WindowButton(stringResource(R.string.film_ready), true, done)
             }
         }

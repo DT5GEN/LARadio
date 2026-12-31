@@ -459,6 +459,7 @@
     <string name="car_undo">ОТМЕНИТЬ ШАГ</string>
     <string name="car_next">ДАЛЬШЕ</string>
     <string name="car_marks">Поставь кольца под колёса: там будет тень.</string>
+    <string name="car_third">ТРЕТЬЕ КОЛЕСО</string>
     <string name="car_plate">ЗАКРЫТЬ НОМЕР</string>
     <string name="car_plate_hint">Двигай табличку и её углы, двумя пальцами — ближе.</string>
     <string name="car_marks_open">НОМЕР И КОЛЁСА</string>

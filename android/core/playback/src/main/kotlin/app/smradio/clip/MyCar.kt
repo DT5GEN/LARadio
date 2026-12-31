@@ -26,7 +26,7 @@ data class Spot(val x: Float, val y: Float)
 
 /**
  * The listener's own car (D-263): a picture of [wide] × [high] points that is kept on the phone, and how it stands.
- * [feet]: where its wheels touch the ground, the left one and the right one; [plate]: the corners of what covers its
+ * [feet]: where its wheels touch the ground, two or three places; [plate]: the corners of what covers its
  * number, from the left upper one around. Both are places in the picture as it is kept; the turn and the mirror come later.
  */
 @Serializable
@@ -69,9 +69,10 @@ data class MyCar(
             override val lamps = emptyList<Pair<Float, Float>>()
             override val tyres = emptyList<ClipCar.Tyre>()
             override val stands = at.map { ClipCar.Stand(it.x, it.y, half) }
-            override val under = at.let { (a, b) ->
-                listOf(a.x - half * 0.8f to a.y - half * 0.35f, a.x + half * 0.6f to a.y + half * 0.12f, b.x - half * 0.6f to b.y + half * 0.12f, b.x + half * 1.1f to b.y - half * 0.35f, b.x to b.y - half * 1.4f, a.x to a.y - half * 1.4f)
-            }
+            // along the wheels, and back behind the car
+            override val under = listOf(at.first().let { it.x - half * 0.8f to it.y - half * 0.35f }) + at.flatMapIndexed { i, p ->
+                listOfNotNull((p.x - half * 0.6f to p.y + half * 0.12f).takeIf { i > 0 }, (p.x + half * 0.6f to p.y + half * 0.12f).takeIf { i < at.size - 1 })
+            } + listOf(at.last().let { it.x + half * 1.1f to it.y - half * 0.35f }) + listOf(at.last(), at.first()).map { it.x to it.y - half * 1.4f }
         }
     }
 

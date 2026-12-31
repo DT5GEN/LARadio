@@ -462,6 +462,7 @@
     <string name="car_undo">UNDO A STEP</string>
     <string name="car_next">NEXT</string>
     <string name="car_marks">Put the rings under the wheels: the shadow is there.</string>
+    <string name="car_third">THIRD WHEEL</string>
     <string name="car_plate">COVER THE NUMBER</string>
     <string name="car_plate_hint">Move the plate and its corners, two fingers zoom in.</string>
     <string name="car_marks_open">NUMBER AND WHEELS</string>

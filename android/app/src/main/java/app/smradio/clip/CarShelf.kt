@@ -38,7 +38,7 @@ class CarStore(private val dir: File) : CarShelf {
         if (!list.exists()) return MyCars()
         return try {
             val all = json.decodeFromString<MyCars>(list.readText())
-            all.copy(cars = all.cars.filter { it.feet.size == 2 && file(it.id).exists() }.map(MyCar::sound).take(MyCar.MOST))
+            all.copy(cars = all.cars.filter { it.feet.size in 2..3 && file(it.id).exists() }.map(MyCar::sound).take(MyCar.MOST))
         } catch (e: Exception) {
             if (e !is IOException && e !is SerializationException && e !is IllegalArgumentException) throw e
             DebugLog.w(ClipMaker.TAG, "список своих машин не читается: ${e.javaClass.simpleName}")

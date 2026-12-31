@@ -93,7 +93,7 @@ class CutMask(val width: Int, val height: Int, val points: ByteArray = ByteArray
 
     /**
      * Where the wheels touch the ground. A board laid under the car touches it at two wheels, and the longest piece of
-     * that board that touches nothing is between them.
+     * that board that touches nothing is between them. A car seen from its corner stands on a third one too.
      */
     fun feet(): List<Spot> {
         val low = low()
@@ -110,8 +110,15 @@ class CutMask(val width: Int, val height: Int, val points: ByteArray = ByteArray
         if (hull.size < 2) return listOf(Spot(width * 0.2f, height.toFloat()), Spot(width * 0.8f, height.toFloat()))
         val from = hull.first(); val to = hull.last()
         val i = (0 until hull.size - 1).maxBy { hull[it + 1] - hull[it] }
-        val pair = if (hull[i + 1] - hull[i] >= (to - from) * LEAST_BASE) hull[i] to hull[i + 1]
-        else (from + (to - from) / 5) to (to - (to - from) / 5)
+        fun long(n: Int) = hull[n + 1] - hull[n]
+        // along a tyre there are many short pieces: the next wheel is at the end of another long one
+        val next = (0 until hull.size - 1).filter { it != i && long(it) >= (to - from) * LEAST_THIRD }.maxByOrNull(::long)
+        val at = when {
+            long(i) < (to - from) * LEAST_BASE -> listOf(from + (to - from) / 5, to - (to - from) / 5)
+            next == null -> listOf(hull[i], hull[i + 1])
+            next < i -> listOf(hull[next], hull[i], hull[i + 1])
+            else -> listOf(hull[i], hull[i + 1], hull[next + 1])
+        }
         // a tyre is flat where it stands: its middle, not the edge of that
         fun middle(x: Int): Float {
             val near = max(1, (to - from) / 200)
@@ -120,7 +127,7 @@ class CutMask(val width: Int, val height: Int, val points: ByteArray = ByteArray
             while (r < to && low[r + 1] >= low[x] - near && low[r + 1] <= low[x] + near) r++
             return if (r - l > (to - from) / 4) x.toFloat() else (l + r) / 2f
         }
-        return listOf(pair.first, pair.second).map { Spot(middle(it), low[it] + 1f) }
+        return at.map { Spot(middle(it), low[it] + 1f) }
     }
 
     /** The white line around it, [line] points wide, none under it: what stands on the sand has none there. The car itself is in it. */
@@ -156,6 +163,8 @@ class CutMask(val width: Int, val height: Int, val points: ByteArray = ByteArray
         private const val FAR = 10_000
         /** the wheels are at least so far apart, against the length of the car */
         private const val LEAST_BASE = 0.25f
+        /** what goes on beyond a wheel is shorter, it is the end of the car */
+        private const val LEAST_THIRD = 0.27f
     }
 }
 

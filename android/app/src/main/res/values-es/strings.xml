@@ -459,6 +459,7 @@
     <string name="car_undo">DESHACER UN PASO</string>
     <string name="car_next">SIGUIENTE</string>
     <string name="car_marks">Pon los anillos bajo las ruedas: ahí estará la sombra.</string>
+    <string name="car_third">TERCERA RUEDA</string>
     <string name="car_plate">TAPAR LA MATRÍCULA</string>
     <string name="car_plate_hint">Mueve la placa y sus esquinas; con dos dedos, más cerca.</string>
     <string name="car_marks_open">MATRÍCULA Y RUEDAS</string>

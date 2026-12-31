@@ -184,6 +184,14 @@ class CarStudio(
 
     /** The wheel [i] stands here, a place in the picture. */
     fun foot(i: Int, x: Float, y: Float) = car { it.copy(feet = it.feet.mapIndexed { n, f -> if (n == i) Spot(x, y) else f }) }
+    /** A car seen from its corner stands on three wheels, from its side on two; the one at the end comes and goes. */
+    fun third() = car { c ->
+        if (c.feet.size > 2) return@car c.copy(feet = c.feet - (c.feet.minBy { it.y }))
+        val (l, r) = c.feet.sortedBy { it.x }
+        // where there is more of the car beyond the wheel
+        val x = if (l.x > c.wide - r.x) l.x / 3 else r.x + (c.wide - r.x) * 2 / 3
+        c.copy(feet = c.feet + Spot(x, minOf(l.y, r.y) - c.high * 0.12f))
+    }
     fun plate(on: Boolean) = car { it.copy(plate = if (on) MyCar.plate(it.wide, it.high) else null) }
     /** One corner of the plate, or all of it with [i] null. */
     fun plate(i: Int?, dx: Float, dy: Float) = car { c ->
