@@ -442,6 +442,7 @@
     <string name="clip_pier">ПІРС</string>
     <string name="clip_disco">ДИСКО</string>
     <string name="clip_snow">СНІГ</string>
+    <string name="clip_look_say" formatted="true">Вигляд: %1$s, %2$d з %3$d</string>
     <string name="clip_add">ДОДАТИ СВОЄ ВІДЕО</string>
     <string name="clip_remove">ПРИБРАТИ СВОЄ ВІДЕО</string>
     <string name="clip_tall">ВЕРТИКАЛЬНА</string>

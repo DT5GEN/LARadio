@@ -178,8 +178,9 @@ private fun Over(ui: FilmUi, vm: FilmViewModel, scene: ClipScene, unit: Dp, noCa
     val window = scene.window ?: return
     val filming = ui.step == FilmUi.Step.FILM
     val label = stringResource(if (filming) R.string.film_stop else R.string.film_start)
+    val player = scene.button(PRESSED / unit)
     if (ui.step <= FilmUi.Step.FILM && !noCamera && !ui.given) Box(
-        Modifier.offset(unit * (scene.boxX + 26 * scene.boxScale), unit * (scene.boxY + 26 * scene.boxScale)).size(unit * (56 * scene.boxScale), unit * (56 * scene.boxScale))
+        Modifier.offset(unit * player.left, unit * player.top).size(unit * player.width, unit * player.height).testTag(TAG_PLAYER)
             // the moment of the touch counts, not when the finger is lifted
             .semantics { contentDescription = label; role = Role.Button; onClick(label) { vm.press(); true } }
             .pointerInput(vm) { awaitEachGesture { awaitFirstDown().consume(); vm.press() } },
@@ -425,6 +426,9 @@ private val EDGE = FilmPlaces.EDGE.dp
 /** between the two of the end */
 private const val TWICE_MS = 130L
 private const val HINT_MS = 3_000L
+/** the player before a car is small, the finger is not */
+private val PRESSED = 72.dp
+internal const val TAG_PLAYER = "film-player"
 internal const val TAG_ROOT = "film"
 internal const val TAG_PICTURE = "film-picture"
 internal const val TAG_BELOW = "film-below"

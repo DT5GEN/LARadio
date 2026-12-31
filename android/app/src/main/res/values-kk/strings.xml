@@ -442,6 +442,7 @@
     <string name="clip_pier">ПИРС</string>
     <string name="clip_disco">ДИСКО</string>
     <string name="clip_snow">ҚАР</string>
+    <string name="clip_look_say" formatted="true">Көрініс: %1$s, %2$d / %3$d</string>
     <string name="clip_add">ӨЗ ВИДЕОҢДЫ ҚОСУ</string>
     <string name="clip_remove">ӨЗ ВИДЕОҢДЫ АЛЫП ТАСТАУ</string>
     <string name="clip_tall">ТІК</string>

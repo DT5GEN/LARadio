@@ -442,6 +442,7 @@
     <string name="clip_pier">MUELLE</string>
     <string name="clip_disco">DISCO</string>
     <string name="clip_snow">NIEVE</string>
+    <string name="clip_look_say" formatted="true">Estilo: %1$s, %2$d de %3$d</string>
     <string name="clip_add">AÑADIR TU VÍDEO</string>
     <string name="clip_remove">QUITAR TU VÍDEO</string>
     <string name="clip_tall">VERTICAL</string>

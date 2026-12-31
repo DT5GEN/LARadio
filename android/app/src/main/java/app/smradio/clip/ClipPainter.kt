@@ -27,6 +27,8 @@ internal class ClipPainter(private val art: ClipArt) {
     private val back = Gl.texture(art.back.bitmap)
     private val body = Gl.texture(art.body.bitmap)
     private val front = Gl.texture(art.front.bitmap)
+    private val player = art.player?.let { Gl.texture(it.bitmap) }
+    private val car = art.cars.associateWith { (part, step) -> Gl.texture(art.car(part, step).bitmap) }
     private val wheel = Gl.texture(art.wheel.bitmap)
     private val lit = Gl.texture(art.lit.bitmap)
     private val cones = art.cones.map { Gl.texture(it.bitmap) }
@@ -61,7 +63,8 @@ internal class ClipPainter(private val art: ClipArt) {
                 // one after the other they go together
                 if (sprites.getOrNull(i + 1) !is Sprite.Piece) { blend(true); batch.draw(texture); GLES20.glVertexAttribPointer(0, 2, GLES20.GL_FLOAT, false, 0, corners) }
             }
-            is Sprite.Still -> { blend(s.what != Layer.BACK); picture(when (s.what) { Layer.BACK -> back; Layer.BODY -> body; Layer.FRONT -> front; Layer.LINES -> lines.value }, art.back.area) }
+            is Sprite.Still -> { blend(s.what != Layer.BACK); picture(when (s.what) { Layer.BACK -> back; Layer.BODY -> body; Layer.PLAYER -> player ?: continue; Layer.FRONT -> front; Layer.LINES -> lines.value }, if (s.what == Layer.PLAYER) art.player!!.area else art.back.area) }
+            is Sprite.Car -> { blend(true); picture(car.getValue(s.part to s.step), art.car(s.part, s.step).area, s.x, s.y, shown = s.shown) }
             is Sprite.Wheel -> { blend(true); picture(wheel, art.wheel.area, s.x, s.y, s.scale, s.degrees) }
             is Sprite.Cone -> { blend(true); picture(cones[s.index], art.cones[s.index].area, s.x, s.y, s.scale) }
             is Sprite.Lit -> {
@@ -138,7 +141,7 @@ internal class ClipPainter(private val art: ClipArt) {
     }
 
     fun release() {
-        val all = intArrayOf(back, body, front, wheel, lit) + cones + words.values + listOfNotNull(if (shade.isInitialized()) shade.value else null, if (lines.isInitialized()) lines.value else null, if (sheet.isInitialized()) sheet.value.first else null)
+        val all = intArrayOf(back, body, front, wheel, lit) + cones + words.values + car.values + listOfNotNull(player) + listOfNotNull(if (shade.isInitialized()) shade.value else null, if (lines.isInitialized()) lines.value else null, if (sheet.isInitialized()) sheet.value.first else null)
         GLES20.glDeleteTextures(all.size, all, 0)
     }
 

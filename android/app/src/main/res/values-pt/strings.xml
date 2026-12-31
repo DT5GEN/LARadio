@@ -442,6 +442,7 @@
     <string name="clip_pier">PÍER</string>
     <string name="clip_disco">DISCO</string>
     <string name="clip_snow">NEVE</string>
+    <string name="clip_look_say" formatted="true">Visual: %1$s, %2$d de %3$d</string>
     <string name="clip_add">ADICIONAR O TEU VÍDEO</string>
     <string name="clip_remove">TIRAR O TEU VÍDEO</string>
     <string name="clip_tall">VERTICAL</string>

@@ -16,6 +16,8 @@ sealed interface Sprite {
     data class Cone(val index: Int, val x: Float, val y: Float, val scale: Float) : Sprite
     /** a small bar of the player on the sand, round at its ends */
     data class Stick(val x1: Float, val y1: Float, val x2: Float, val y2: Float, val width: Float, /** null: as the player shines */ val color: Int? = null) : Sprite
+    /** a part of the car, [x], [y]: the left top corner of its picture; [step]: how much snow */
+    data class Car(val part: CarPart, val x: Float, val y: Float, val step: Int = 0, val shown: Float = 1f) : Sprite
     /** a part of the picture where all big bars are lit */
     data class Lit(val area: Area) : Sprite
     /** a small picture around its own middle: made wider and higher, then turned; [color]: what its white becomes; [adds]: it shines */
@@ -26,7 +28,7 @@ sealed interface Sprite {
     data class Words(val area: Area, val card: SungLines.Card, val shown: Float) : Sprite
 }
 
-enum class Layer { BACK, BODY, FRONT, /** those of the screen, where something moves before the front */ LINES }
+enum class Layer { BACK, BODY, /** the player by itself, where a car stands behind it */ PLAYER, FRONT, /** those of the screen, where something moves before the front */ LINES }
 
 /** Where everything stands, in units of a tenth of the width of a 1080 × 1920 video less one: 108 × 192. */
 class ClipScene(val look: ClipLook, /** the name, the artist and the frequency are shown */ val song: Boolean = true, /** there is room for the lines of the song */ val words: Boolean = false, val theme: ClipTheme = ClipTheme.SUNSET) {
@@ -37,9 +39,21 @@ class ClipScene(val look: ClipLook, /** the name, the artist and the frequency a
     private val wheelY = when (look) { ClipLook.COVER -> WHEEL_Y + 66; ClipLook.TALL -> 33f; ClipLook.WIDE -> 31f }
     private val wheelScale = if (look == ClipLook.TALL) 0.92f else 1f
     /** the player on the sand: its left top corner and its size */
-    val boxScale: Float = if (look == ClipLook.WIDE) 1.15f else 1f
-    val boxX: Float = 54 - 54 * boxScale
-    val boxY: Float = when (look) { ClipLook.COVER -> 66f; ClipLook.TALL -> 109.5f; ClipLook.WIDE -> 79f }
+    val boxScale: Float
+    val boxX: Float
+    val boxY: Float
+    /** the sand is made for the big player; beside a car it lies where it always does */
+    val sandScale: Float = if (look == ClipLook.WIDE) 1.15f else 1f
+    val sandX: Float = 54 - 54 * sandScale
+    val sandY: Float = when (look) { ClipLook.COVER -> 66f; ClipLook.TALL -> 109.5f; ClipLook.WIDE -> 79f }
+    /** null: there is no car */
+    val place: CarPlace? = theme.car?.let { CarPlace.of(it, look) }
+
+    init {
+        boxScale = place?.boxScale ?: sandScale
+        boxX = if (place == null) sandX else place.boxLeft - BOX_LEFT * boxScale
+        boxY = if (place == null) sandY else place.boxBase - BOX_BASE * boxScale
+    }
 
     /** the lit frame around the video and the words under it */
     val frame: Area? = when (look) {
@@ -97,6 +111,12 @@ class ClipScene(val look: ClipLook, /** the name, the artist and the frequency a
         // over the video, but not over its frame
         if (shade != null && words.isNotEmpty()) { add(Sprite.Shade(shade, sung.sumOf { it.shown.toDouble() }.toFloat().coerceAtMost(1f))); addAll(words) }
         add(Sprite.Still(Layer.BODY))
+        if (place != null && feast != null) {
+            // what shines is behind the car, only what falls is before it
+            addAll(feast.shine(seconds, bass))
+            addAll(place.at(seconds, bass, nod))
+            add(Sprite.Still(Layer.PLAYER))
+        }
         for ((i, c) in CONES.withIndex()) {
             // the middle goes further than the rings
             val inner = 1 - c.part
@@ -115,7 +135,8 @@ class ClipScene(val look: ClipLook, /** the name, the artist and the frequency a
         }
         if (shade == null) addAll(words)
         if (feast == null) return@buildList Unit.also { add(Sprite.Still(Layer.FRONT)) }
-        addAll(feast.near(seconds, bass, nod, late))
+        if (place == null) { addAll(feast.shine(seconds, bass)); addAll(feast.guest(seconds, nod, late)) }
+        addAll(feast.fall(seconds))
         add(Sprite.Still(Layer.LINES))
     }
 
@@ -130,6 +151,14 @@ class ClipScene(val look: ClipLook, /** the name, the artist and the frequency a
     /** Is the player on the sand under the finger. */
     fun onPlayer(x: Float, y: Float): Boolean = x in boxX + 26 * boxScale..boxX + 80 * boxScale && y in boxY + 34 * boxScale..boxY + 84 * boxScale
 
+    /** What is pressed to film: the player, or more of what is around it, so that it is [least] units wide at least. */
+    fun button(least: Float): Area {
+        val side = maxOf(56 * boxScale, least)
+        val left = (boxX + 54 * boxScale - side / 2).coerceIn(0f, WIDTH - side)
+        val top = (boxY + 54 * boxScale - side / 2).coerceAtMost(HEIGHT - side)
+        return Area(left, top, left + side, top + side)
+    }
+
     /** [x], [y]: the middle; [part]: how wide it is against the rim, which stands still. */
     class Ring(val x: Float, val y: Float, val part: Float)
 
@@ -139,6 +168,9 @@ class ClipScene(val look: ClipLook, /** the name, the artist and the frequency a
         const val WHEEL_X = 44.5f
         const val WHEEL_Y = 38.5f
         const val DEGREES_A_SECOND = 7f
+        /** the left edge and the foot of the player in its own drawing */
+        private const val BOX_LEFT = 29f
+        private const val BOX_BASE = 79.5f
 
         const val SEGMENTS = 9
         /** where the big bars stand on the panel of the song */

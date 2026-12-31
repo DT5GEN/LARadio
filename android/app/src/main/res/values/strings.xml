@@ -442,6 +442,10 @@
     <string name="clip_pier">PIER</string>
     <string name="clip_disco">DISCO</string>
     <string name="clip_snow">SNOW</string>
+    <string name="clip_drift" translatable="false">ДРИФТ</string>
+    <string name="clip_roox" translatable="false">DAYS ROOX</string>
+    <string name="clip_delica" translatable="false">DELICA MINI</string>
+    <string name="clip_look_say" formatted="true">Look: %1$s, %2$d of %3$d</string>
     <string name="clip_add">ADD YOUR OWN VIDEO</string>
     <string name="clip_remove">WITHOUT YOUR VIDEO</string>
     <string name="clip_tall">UPRIGHT</string>
