@@ -18,12 +18,16 @@ sealed interface Sprite {
     data class Stick(val x1: Float, val y1: Float, val x2: Float, val y2: Float, val width: Float) : Sprite
     /** a part of the picture where all big bars are lit */
     data class Lit(val area: Area) : Sprite
+    /** the lower part of the video is darker, so that the words over it are read; [shown]: 0..1 */
+    data class Shade(val area: Area, val shown: Float) : Sprite
+    /** the lines of the song */
+    data class Words(val area: Area, val card: SungLines.Card, val shown: Float) : Sprite
 }
 
 enum class Layer { BACK, BODY, FRONT }
 
 /** Where everything stands, in units of a tenth of the width of a 1080 × 1920 video less one: 108 × 192. */
-class ClipScene(val look: ClipLook, /** the name, the artist and the frequency are shown */ val song: Boolean = true) {
+class ClipScene(val look: ClipLook, /** the name, the artist and the frequency are shown */ val song: Boolean = true, /** there is room for the lines of the song */ val words: Boolean = false) {
     /** the line between the sky and the sea */
     val horizon: Float = if (look == ClipLook.COVER) 123.5f else 46f
     val sunShift: Float = when (look) { ClipLook.COVER -> 0f; ClipLook.TALL -> 24f; ClipLook.WIDE -> 6f }
@@ -39,24 +43,42 @@ class ClipScene(val look: ClipLook, /** the name, the artist and the frequency a
     val frame: Area? = when (look) {
         ClipLook.COVER -> null
         ClipLook.TALL -> Area(19f, 16f, 89f, 130f + cap())
-        ClipLook.WIDE -> Area(5f, 48f, 103f, 104f + cap())
+        ClipLook.WIDE -> Area(5f, 48f - up(), 103f, 104f + cap())
     }
     /** the hole in it */
     val window: Area? = when (look) {
         ClipLook.COVER -> null
         ClipLook.TALL -> Area(22f, 19f, 86f, 130f)
-        ClipLook.WIDE -> Area(8f, 51f, 100f, 104f)
+        ClipLook.WIDE -> Area(8f, 51f - up(), 100f, 104f - up())
     }
+    /** the lit screen with the name of the song, where there is no video */
+    val panel: Area? = if (look == ClipLook.COVER) Area(9f, 31f - up(), 99f, 78f + down()) else null
+    /** how much lower than [PANEL_BARS] the big bars stand */
+    val barsDown: Float = down()
+    /** where the lines of the song are; null: there are none */
+    val lines: Area? = if (!words) null else when (look) {
+        ClipLook.COVER -> Area(13f, 40.5f, 95f, 58.5f)
+        ClipLook.TALL -> Area(24.5f, 107f, 83.5f, 128f)
+        ClipLook.WIDE -> Area(9f, 88.5f, 99f, 105.5f)
+    }
+    private val shade: Area? = if (words && look == ClipLook.TALL) Area(22f, 98f, 86f, 130f) else null
+
+    /** the lit frame grows for the words: up, and on the panel a little down */
+    private fun up() = if (!words) 0f else when (look) { ClipLook.COVER -> 10f; ClipLook.TALL -> 0f; ClipLook.WIDE -> 17f }
+    private fun down() = if (words && look == ClipLook.COVER) 6f else 0f
 
     private fun cap() = if (song) 13f else 3f
 
     fun wheel(seconds: Float) = Sprite.Wheel(wheelX, wheelY, wheelScale, seconds * DEGREES_A_SECOND % 360)
 
-    /** Everything at [seconds]; [bars]: 0..1 each, [bass]: 0..1. */
-    fun at(seconds: Float, bars: FloatArray, bass: Float): List<Sprite> = buildList {
+    /** Everything at [seconds]; [bars]: 0..1 each, [bass]: 0..1; [sung]: the lines of the song. */
+    fun at(seconds: Float, bars: FloatArray, bass: Float, sung: List<SungLines.Seen> = emptyList()): List<Sprite> = buildList {
         add(Sprite.Still(Layer.BACK))
         add(wheel(seconds))
         window?.let { add(Sprite.Video(it)) }
+        val words = lines?.let { a -> sung.map { Sprite.Words(a, it.card, it.shown) } }.orEmpty()
+        // over the video, but not over its frame
+        if (shade != null && words.isNotEmpty()) { add(Sprite.Shade(shade, sung.sumOf { it.shown.toDouble() }.toFloat().coerceAtMost(1f))); addAll(words) }
         add(Sprite.Still(Layer.BODY))
         for ((i, c) in CONES.withIndex()) {
             // the middle goes further than the rings
@@ -72,7 +94,16 @@ class ClipScene(val look: ClipLook, /** the name, the artist and the frequency a
             val lit = (bars[i] * SEGMENTS).roundToInt()
             if (lit > 0) add(Sprite.Lit(bar(i, lit)))
         }
+        if (shade == null) addAll(words)
         add(Sprite.Still(Layer.FRONT))
+    }
+
+    /** the lowest [lit] pieces of the big bar [i] */
+    fun bar(i: Int, lit: Int): Area {
+        val step = PANEL_BARS.width / SoundMotion.BARS
+        val left = PANEL_BARS.left + i * step
+        val bottom = PANEL_BARS.bottom + barsDown
+        return Area(left, bottom - 1 - (lit - 1) * 1.5f, left + step * 0.8f, bottom)
     }
 
     /** Is the player on the sand under the finger. */
@@ -91,13 +122,6 @@ class ClipScene(val look: ClipLook, /** the name, the artist and the frequency a
         const val SEGMENTS = 9
         /** where the big bars stand on the panel of the song */
         val PANEL_BARS = Area(14f, 54f, 94f, 67f)
-
-        /** the lowest [lit] pieces of the big bar [i] */
-        fun bar(i: Int, lit: Int): Area {
-            val step = PANEL_BARS.width / SoundMotion.BARS
-            val left = PANEL_BARS.left + i * step
-            return Area(left, PANEL_BARS.bottom - 1 - (lit - 1) * 1.5f, left + step * 0.8f, PANEL_BARS.bottom)
-        }
 
         /** the rings of the left speaker and of the right one, as in the pictures "cone0".."cone5" */
         val CONES = listOf(

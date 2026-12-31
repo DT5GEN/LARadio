@@ -78,6 +78,7 @@ import app.smradio.clip.ClipRange
 import app.smradio.clip.ClipScene
 import app.smradio.clip.ClipSound
 import app.smradio.clip.FilmActivity
+import app.smradio.clip.LineShow
 import app.smradio.playback.rec.Recording
 import java.util.Locale
 import kotlin.math.abs
@@ -376,7 +377,11 @@ private fun Video(ui: SendUi, vm: SendViewModel, recording: Boolean) {
             if (ui.own.sound) FilterChip((if (ui.ownSound) "✓ " else "✕ ") + stringResource(R.string.clip_own_sound), ui.ownSound, Lit) { vm.ownSound(!ui.ownSound) }
         }
     }
-    if (ui.sound != ClipSound.NO_SONG) Chips { ByVideo(ui, vm) }
+    if (ui.sound != ClipSound.NO_SONG) Chips {
+        if (ui.lines.isNotEmpty() || ui.words?.song != null) FilterChip(stringResource(if (ui.lines.isNotEmpty() && ui.show == LineShow.IN) R.string.clip_words_in else R.string.clip_words_out), ui.lines.isNotEmpty() && ui.show == LineShow.IN, Lit, vm::show)
+        if (ui.lines.isNotEmpty() && ui.show == LineShow.IN) FilterChip(stringResource(R.string.send_sync), false, Sand, vm::sync)
+        ByVideo(ui, vm)
+    }
     Said((if (ui.sound == ClipSound.NO_SONG) "" else "${timeOf(ui.made.startMs)} – ${timeOf(ui.made.endMs)} · ") + spanOf(ui.made.lengthMs))
     Limits(ui)
     if (ui.made.lengthMs > LONG_MS) Said(stringResource(R.string.clip_long))
@@ -417,6 +422,8 @@ private fun Done(ui: SendUi, vm: SendViewModel) {
         val error = SendViewModel.send(context, file)
         if (error == null) vm.handedOver() else Toast.makeText(context, error, Toast.LENGTH_LONG).show()
     }
+    // the words are not where they are sung: put right, and made anew
+    if (ui.video && ui.scene.words) FilterChip(stringResource(R.string.send_sync), false, Sand, vm::sync)
     if (ui.video && ClipGallery.possible) {
         if (ui.saved != true) WindowButton(stringResource(R.string.clip_gallery), false, vm::toGallery)
         ui.saved?.let { Said(stringResource(if (it) R.string.clip_saved else R.string.clip_not_saved), warn = !it) }

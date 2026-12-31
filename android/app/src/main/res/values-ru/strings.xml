@@ -449,6 +449,9 @@
     <string name="clip_no_song">БЕЗ ПЕСНИ</string>
     <string name="clip_no_song_hint">Для публикации: песню добавь уже в соцсети из её музыки — тогда звук не заглушат.</string>
     <string name="clip_own_sound">ЗВУК ВИДЕО</string>
+    <string name="clip_words_in">СЛОВА: ЕСТЬ</string>
+    <string name="clip_words_out">СЛОВА: НЕТ</string>
+    <string name="film_words_me">СЛОВА: ТОЛЬКО МНЕ</string>
     <string name="clip_make">СОБРАТЬ ВИДЕО</string>
     <string name="clip_making" formatted="true">Собираю видео: %1$d %%</string>
     <string name="clip_sound_making">Готовлю звук…</string>

@@ -449,6 +449,9 @@
     <string name="clip_no_song">NO SONG</string>
     <string name="clip_no_song_hint">For posting: add the song in the social network from its own music, then it is not muted.</string>
     <string name="clip_own_sound">SOUND OF THE VIDEO</string>
+    <string name="clip_words_in">WORDS: YES</string>
+    <string name="clip_words_out">WORDS: NO</string>
+    <string name="film_words_me">WORDS: ONLY ME</string>
     <string name="clip_make">MAKE THE VIDEO</string>
     <string name="clip_making" formatted="true">Making the video: %1$d%%</string>
     <string name="clip_sound_making">Preparing the sound…</string>

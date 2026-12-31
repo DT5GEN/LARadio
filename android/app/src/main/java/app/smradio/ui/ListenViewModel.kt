@@ -17,6 +17,9 @@ class ListenViewModel(private val store: RecOffsets) : ViewModel() {
     private val _offsets = MutableStateFlow(store.all())
     val offsets: StateFlow<Map<String, Long>> = _offsets.asStateFlow()
 
+    /** They may have been set on another screen. */
+    fun refresh() { _offsets.value = store.all() }
+
     fun shift(recordingId: String, deltaMs: Long) = set(recordingId, (_offsets.value[recordingId] ?: 0L) + deltaMs)
 
     fun set(recordingId: String, offsetMs: Long) {

@@ -3,11 +3,13 @@ package app.smradio.clip
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.LinearGradient
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
 import android.graphics.RectF
+import android.graphics.Shader
 import android.graphics.Typeface
 import androidx.core.content.res.ResourcesCompat
 import androidx.core.graphics.createBitmap
@@ -51,10 +53,18 @@ internal class ClipArt(context: Context, val style: ClipStyle, private val words
         // drawn as big as it gets, so that it is not blown up on the beat
         ArtPicture(picture(a, SCALE * scene.boxScale * 1.2f) { it.withTranslation(-ring.x, -ring.y) { svg.draw(this, "cone$i") } }, a)
     }
-    val lit: ArtPicture = ArtPicture(picture(ClipScene.PANEL_BARS) { bars(it, off = false) }, ClipScene.PANEL_BARS)
+    val lit: ArtPicture = ClipScene.PANEL_BARS.let { Area(it.left, it.top + scene.barsDown, it.right, it.bottom + scene.barsDown) }.let { a -> ArtPicture(picture(a) { bars(it, off = false) }, a) }
     val stick: Int = STICK
+    /** a soft darkness that comes up from below, for the words over the video */
+    val shade: ArtPicture get() = darkness.value
+    private val darkness = lazy {
+        Area(0f, 0f, 1f, 16f).let { a -> ArtPicture(picture(a) { it.drawRect(0f, 0f, a.right, a.bottom, Paint().apply { shader = LinearGradient(0f, 0f, 0f, a.bottom * 0.4f, 0, 0xB8000000.toInt(), Shader.TileMode.CLAMP) }) }, a) }
+    }
 
-    fun release() { (listOf(back, body, front, wheel, lit) + cones).forEach { it.bitmap.recycle() } }
+    /** The lines of [card], drawn once when they come; it belongs to the one who asked. */
+    fun words(card: SungLines.Card): Bitmap = picture(scene.lines ?: Area(0f, 0f, 1f, 1f)) { SungText.draw(it, card, scene.lines ?: return@picture, mono, palette.sand.toInt(), palette.lit.toInt()) }
+
+    fun release() { (listOf(back, body, front, wheel, lit) + cones + listOfNotNull(if (darkness.isInitialized()) shade else null)).forEach { it.bitmap.recycle() } }
 
     private fun whole(opaque: Boolean, draw: (Canvas) -> Unit) = Area(0f, 0f, ClipScene.WIDTH, ClipScene.HEIGHT).let { ArtPicture(picture(it, opaque = opaque, draw = draw), it) }
 
@@ -107,21 +117,22 @@ internal class ClipArt(context: Context, val style: ClipStyle, private val words
         val s = scene.boxScale
         soft(c, Area(scene.boxX + 24 * s, scene.boxY + 60 * s, scene.boxX + 90 * s, scene.boxY + 90 * s), SHADOW_BLUR * s) { onPlayer(it) { svg.draw(this, "shadow") } }
         onPlayer(c) { svg.draw(this, "box") }
-        val tall = if (scene.look == ClipLook.COVER) 8.2f to 23f else 6f to 10.5f
+        val tall = if (scene.look == ClipLook.COVER) 8.2f to (scene.panel?.top ?: 31f) - (if (scene.words) 5.5f else 8f) else 6f to 10.5f
         text(c, BRAND, 54f, tall.second, tall.first, palette.sand.toInt(), Paint.Align.CENTER, glow = true)
         if (scene.look == ClipLook.COVER) drawPanel(c) else drawFrame(c)
     }
 
     private fun drawPanel(c: Canvas) {
-        val r = RectF(9f, 31f, 99f, 78f)
+        val p = scene.panel ?: return
+        val r = RectF(p.left, p.top, p.right, p.bottom)
         c.drawRoundRect(r, 4f, 4f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = palette.bg.toInt() and 0xFFFFFF or (0xD6 shl 24) })
         c.drawRoundRect(r, 4f, 4f, stroke(0.5f))
         val alone = words.artist.isNullOrBlank()
-        text(c, words.title, 54f, if (alone) 44.5f else 41f, 5.6f, palette.text.toInt(), Paint.Align.CENTER, room = 82f)
-        if (!alone) text(c, words.artist.orEmpty(), 54f, 48f, 4.3f, palette.lit.toInt(), Paint.Align.CENTER, room = 82f)
+        text(c, words.title, 54f, p.top + if (alone) 13.5f else 10f, 5.6f, palette.text.toInt(), Paint.Align.CENTER, room = 82f)
+        if (!alone) text(c, words.artist.orEmpty(), 54f, p.top + 17, 4.3f, palette.lit.toInt(), Paint.Align.CENTER, room = 82f)
         bars(c, off = true)
-        val mark = text(c, "● ${words.mark}", 14f, 74f, 3.4f, RED, Paint.Align.LEFT, room = 44f)
-        station(c, 94f, 74.2f, 4.6f, room = 76f - mark)
+        val mark = text(c, "● ${words.mark}", 14f, p.bottom - 4, 3.4f, RED, Paint.Align.LEFT, room = 44f)
+        station(c, 94f, p.bottom - 3.8f, 4.6f, room = 76f - mark)
     }
 
     private fun drawFrame(c: Canvas) {
@@ -159,7 +170,7 @@ internal class ClipArt(context: Context, val style: ClipStyle, private val words
     private fun bars(c: Canvas, off: Boolean) {
         val p = Paint(Paint.ANTI_ALIAS_FLAG)
         for (i in 0 until SoundMotion.BARS) for (j in 0 until ClipScene.SEGMENTS) {
-            val a = ClipScene.bar(i, j + 1)
+            val a = scene.bar(i, j + 1)
             p.color = (if (j >= ClipScene.SEGMENTS * 0.72f) palette.sand else palette.lit).toInt()
             if (off) p.alpha = 33
             c.drawRect(a.left, a.top, a.right, a.top + 1, p)

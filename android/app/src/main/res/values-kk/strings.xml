@@ -449,6 +449,9 @@
     <string name="clip_no_song">ӘНСІЗ</string>
     <string name="clip_no_song_hint">Жариялау үшін: әнді әлеуметтік желінің өз музыкасынан қос — сонда дыбыс өшірілмейді.</string>
     <string name="clip_own_sound">ВИДЕО ДЫБЫСЫ</string>
+    <string name="clip_words_in">СӨЗДЕР: БАР</string>
+    <string name="clip_words_out">СӨЗДЕР: ЖОҚ</string>
+    <string name="film_words_me">СӨЗДЕР: ТЕК МАҒАН</string>
     <string name="clip_make">ВИДЕОНЫ ЖИНАУ</string>
     <string name="clip_making" formatted="true">Видео жиналуда: %1$d %%</string>
     <string name="clip_sound_making">Дыбыс дайындалуда…</string>

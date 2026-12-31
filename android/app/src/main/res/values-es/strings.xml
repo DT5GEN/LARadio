@@ -449,6 +449,9 @@
     <string name="clip_no_song">SIN CANCIÓN</string>
     <string name="clip_no_song_hint">Para publicar: añade la canción en la red social desde su propia música y no la silenciarán.</string>
     <string name="clip_own_sound">SONIDO DEL VÍDEO</string>
+    <string name="clip_words_in">LETRA: SÍ</string>
+    <string name="clip_words_out">LETRA: NO</string>
+    <string name="film_words_me">LETRA: SOLO YO</string>
     <string name="clip_make">CREAR EL VÍDEO</string>
     <string name="clip_making" formatted="true">Creando el vídeo: %1$d %%</string>
     <string name="clip_sound_making">Preparando el sonido…</string>

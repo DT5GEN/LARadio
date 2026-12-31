@@ -12,7 +12,7 @@ import app.smradio.debug.DebugLog
 import java.io.File
 
 /** What moves the picture: asked for every frame. */
-class FilmPulse(/** null: it is not known yet */ val motion: () -> SoundMotion?, /** the place of the song that is heard now, less than 0: it has not begun */ val songMs: () -> Long, /** 0..1 */ val level: (Long) -> Float)
+class FilmPulse(/** null: it is not known yet */ val motion: () -> SoundMotion?, /** the place of the song that is heard now, less than 0: it has not begun */ val songMs: () -> Long, /** the lines of the song */ val sung: () -> SungLines, /** 0..1 */ val level: (Long) -> Float)
 
 /** The frame on the screen, alive: with the camera in its window while it is filmed, with the filmed video afterwards. */
 interface FilmGear {
@@ -78,7 +78,7 @@ internal class FilmStage(private val context: Context) : FilmGear {
     }
 
     override fun style(style: ClipStyle, words: ClipWords) = on {
-        if (style.scene.look == this.style?.scene?.look && style.night == this.style?.night) return@on
+        if (style.scene.look == this.style?.scene?.look && style.night == this.style?.night && style.scene.words == this.style?.scene?.words) return@on
         painter?.release(); art?.release()
         val a = ClipArt(context, style, words)
         art = a
@@ -231,7 +231,7 @@ internal class FilmStage(private val context: Context) : FilmGear {
             else -> camera?.takeIf { it.came }?.let { seen(it, window) }
         }
         g.current(s)
-        p.draw(scene.at((SystemClock.uptimeMillis() - begun) / 1000f, bars, bass), picture, 0, 0, width, height)
+        p.draw(scene.at((SystemClock.uptimeMillis() - begun) / 1000f, bars, bass, pulse?.sung?.invoke()?.at(ms).orEmpty()), picture, 0, 0, width, height)
         if (!g.show(s)) screen = null
     }
 

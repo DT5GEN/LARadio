@@ -29,6 +29,8 @@ internal object ClipStill {
                 val from = Rect(((s.area.left - a.left) * k).roundToInt(), ((s.area.top - a.top) * k).roundToInt(), ((s.area.right - a.left) * k).roundToInt(), ((s.area.bottom - a.top) * k).roundToInt())
                 c.drawBitmap(art.lit.bitmap, from, s.area.rect(), ClipArt.SMOOTH)
             }
+            is Sprite.Shade -> c.drawBitmap(art.shade.bitmap, null, s.area.rect(), seen(s.shown))
+            is Sprite.Words -> art.words(s.card).let { b -> c.drawBitmap(b, null, s.area.rect(), seen(s.shown)); b.recycle() }
             is Sprite.Video -> {
                 c.drawRect(s.window.rect(), Paint().apply { color = 0xFF000000.toInt() })
                 if (own != null) c.drawBitmap(own, Rect((part.left * own.width).roundToInt(), (part.top * own.height).roundToInt(), (part.right * own.width).roundToInt(), (part.bottom * own.height).roundToInt()), s.window.rect(), ClipArt.SMOOTH)
@@ -36,6 +38,8 @@ internal object ClipStill {
         }
         return out
     }
+
+    private fun seen(part: Float) = Paint(ClipArt.SMOOTH).apply { alpha = (part * 255).roundToInt() }
 
     private fun put(c: Canvas, p: ArtPicture, by: Matrix? = null) {
         val at = c.save()
@@ -56,12 +60,12 @@ internal class ClipStills(private val context: Context) {
     @Synchronized
     fun of(order: ClipOrder): Bitmap {
         val scene = order.style.scene
-        val key = Triple(scene.look, scene.song, order.style.night to order.style.palette) to order.words
+        val key = Triple(scene.look to scene.words, scene.song, order.style.night to order.style.palette) to order.words
         if (key != known) { art?.release(); art = ClipArt(context, order.style, order.words); known = key }
         if (own?.first != order.own) own = order.own?.let { it to OwnMedia.still(context, it, OWN) }
         val picture = own?.second
         val part = order.own?.let { o -> scene.window?.let { VideoFit.part(o.width, o.height, it, order.shift) } } ?: Area(0f, 0f, 1f, 1f)
-        return ClipStill.draw(art!!, scene.at(0f, BARS, 0f), WIDTH, picture, part)
+        return ClipStill.draw(art!!, scene.at(0f, BARS, 0f, listOfNotNull(order.sung.sample?.let { SungLines.Seen(it, 1f) })), WIDTH, picture, part)
     }
 
     private companion object {

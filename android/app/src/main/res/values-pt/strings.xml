@@ -449,6 +449,9 @@
     <string name="clip_no_song">SEM MÚSICA</string>
     <string name="clip_no_song_hint">Para publicar: junta a música na rede social, a partir da música dela, e o som não será cortado.</string>
     <string name="clip_own_sound">SOM DO VÍDEO</string>
+    <string name="clip_words_in">LETRA: SIM</string>
+    <string name="clip_words_out">LETRA: NÃO</string>
+    <string name="film_words_me">LETRA: SÓ EU</string>
     <string name="clip_make">CRIAR O VÍDEO</string>
     <string name="clip_making" formatted="true">A criar o vídeo: %1$d%%</string>
     <string name="clip_sound_making">A preparar o som…</string>

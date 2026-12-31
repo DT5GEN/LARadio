@@ -30,6 +30,9 @@ internal class ClipPainter(private val art: ClipArt) {
     private val wheel = Gl.texture(art.wheel.bitmap)
     private val lit = Gl.texture(art.lit.bitmap)
     private val cones = art.cones.map { Gl.texture(it.bitmap) }
+    private val shade = lazy { Gl.texture(art.shade.bitmap) }
+    /** only what is seen now: a song has a hundred lines */
+    private val words = HashMap<SungLines.Card, Int>()
     private val corners = ByteBuffer.allocateDirect(32).order(ByteOrder.nativeOrder()).asFloatBuffer().apply { put(floatArrayOf(0f, 0f, 1f, 0f, 0f, 1f, 1f, 1f)); position(0) }
 
     private class Program(text: String, sampler: String, head: String) {
@@ -37,6 +40,7 @@ internal class ClipPainter(private val art: ClipArt) {
         val place = GLES20.glGetUniformLocation(id, "place")
         val cut = GLES20.glGetUniformLocation(id, "cut")
         val light = GLES20.glGetUniformLocation(id, "light")
+        val shown = GLES20.glGetUniformLocation(id, "shown")
     }
 
     /** The whole frame into the current surface, [width] by [height] points of it from [left], [bottom]. */
@@ -58,7 +62,11 @@ internal class ClipPainter(private val art: ClipArt) {
             }
             is Sprite.Stick -> { blend(true); stick(s) }
             is Sprite.Video -> { blend(false); own?.let { own(it, s.window) } }
+            is Sprite.Shade -> { blend(true); picture(shade.value, s.area, shown = s.shown) }
+            is Sprite.Words -> { blend(true); picture(words.getOrPut(s.card) { art.words(s.card).let { b -> Gl.texture(b).also { b.recycle() } } }, s.area, shown = s.shown) }
         }
+        val gone = words.keys.filter { card -> sprites.none { it is Sprite.Words && it.card == card } }
+        for (card in gone) words.remove(card)?.let { GLES20.glDeleteTextures(1, intArrayOf(it), 0) }
     }
 
     /** Only the picture of the window, over the whole surface: what is filmed is kept without the frame. */
@@ -72,12 +80,13 @@ internal class ClipPainter(private val art: ClipArt) {
 
     private fun blend(on: Boolean) = if (on) GLES20.glEnable(GLES20.GL_BLEND) else GLES20.glDisable(GLES20.GL_BLEND)
 
-    private fun picture(texture: Int, area: Area, x: Float = 0f, y: Float = 0f, scale: Float = 1f, degrees: Float = 0f, cut: Area = Area(0f, 0f, 1f, 1f)) {
+    private fun picture(texture: Int, area: Area, x: Float = 0f, y: Float = 0f, scale: Float = 1f, degrees: Float = 0f, cut: Area = Area(0f, 0f, 1f, 1f), shown: Float = 1f) {
         GLES20.glUseProgram(plain.id)
         GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, texture)
         GLES20.glUniformMatrix3fv(plain.place, 1, false, place(area, x, y, scale, degrees), 0)
         GLES20.glUniformMatrix3fv(plain.cut, 1, false, floatArrayOf(cut.width, 0f, 0f, 0f, cut.height, 0f, cut.left, cut.top, 1f), 0)
         GLES20.glUniform1i(plain.light, 0)
+        GLES20.glUniform1f(plain.shown, shown)
         GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
     }
 
@@ -88,6 +97,7 @@ internal class ClipPainter(private val art: ClipArt) {
         GLES20.glUniformMatrix3fv(p.place, 1, false, place(window), 0)
         GLES20.glUniformMatrix3fv(p.cut, 1, false, OwnCut.of(o.part, o.degrees, o.mirrored, o.matrix, o.outside), 0)
         GLES20.glUniform1i(p.light, o.light.ordinal)
+        GLES20.glUniform1f(p.shown, 1f)
         GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
     }
 
@@ -119,7 +129,7 @@ internal class ClipPainter(private val art: ClipArt) {
     }
 
     fun release() {
-        val all = intArrayOf(back, body, front, wheel, lit) + cones
+        val all = intArrayOf(back, body, front, wheel, lit) + cones + words.values + if (shade.isInitialized()) listOf(shade.value) else emptyList()
         GLES20.glDeleteTextures(all.size, all, 0)
     }
 
@@ -130,6 +140,7 @@ internal class ClipPainter(private val art: ClipArt) {
         /** light 1: HLG, 2: PQ, both in the wide colours: to linear light, to the usual colours, softly down below the white */
         const val PICTURE = """
 uniform int light;
+uniform float shown;
 varying vec2 uv;
 vec3 hlg(vec3 e) {
     vec3 low = e * e / 3.0;
@@ -152,7 +163,7 @@ void main() {
         float down = top < 0.75 ? top : 0.75 + 0.25 * (1.0 - exp((0.75 - top) / 0.7));
         c = vec4(pow(l * down / top, vec3(1.0 / 2.2)), 1.0);
     }
-    gl_FragColor = c;
+    gl_FragColor = c * shown;
 }"""
 
         const val LINE = """precision highp float;
