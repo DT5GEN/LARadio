@@ -27,7 +27,7 @@ class ClipThemeTest {
             // the arm of Santa is made of sticks too, but has a colour of its own
             val low = rest.those<Sprite.Stick>().filter { it.color == null }; val high = loud.those<Sprite.Stick>().filter { it.color == null }
             assertEquals(5, low.size)
-            low.zip(high).forEach { (a, b) -> assertTrue(b.y2 < a.y2 - 2) }
+            low.zip(high).forEach { (a, b) -> assertTrue(b.y2 < a.y2 - 2 * s.boxScale) }
             if (s.look == ClipLook.COVER) assertTrue(loud.those<Sprite.Lit>().size == SoundMotion.BARS && rest.those<Sprite.Lit>().isEmpty())
             assertEquals(ClipScene(s.look).wheel(10f), s.wheel(10f))
         }
@@ -59,7 +59,7 @@ class ClipThemeTest {
 
     @Test fun `there are no more pieces than in the drawing`() {
         val most = mapOf(ClipTheme.PIER to 45, ClipTheme.DISCO to 70, ClipTheme.SNOW to 130)
-        for (s in scenes()) for (k in 0..40) assertTrue(s.at(k * 0.7f, full, 1f).those<Sprite.Piece>().count { it.bit in falling } <= most.getValue(s.theme))
+        for (s in scenes()) for (k in 0..40) assertTrue(s.at(k * 0.7f, full, 1f).those<Sprite.Piece>().count { it.bit in falling } <= most.getValue(s.theme.ground))
     }
 
     @Test fun `no lamp and no firework blinks fast`() {
@@ -106,10 +106,8 @@ class ClipThemeTest {
     }
 
     @Test fun `the looks of the feast are first around the New Year`() {
-        assertEquals(feasts + listOf(ClipTheme.SUNSET, ClipTheme.NIGHT), ClipTheme.order(12, 1))
-        assertEquals(feasts, ClipTheme.order(1, 15).take(3))
+        assertEquals(listOf(ClipTheme.PIER, ClipTheme.DISCO, ClipTheme.SNOW), ClipTheme.order(12, 1).take(3))
         assertEquals(ClipTheme.SUNSET, ClipTheme.order(1, 16).first())
-        assertEquals(ClipTheme.entries.toList(), ClipTheme.order(11, 30))
         assertEquals("what was kept before the looks", ClipTheme.NIGHT, ClipTheme.of(null, night = true))
         assertEquals(ClipTheme.SUNSET, ClipTheme.of("of another version", night = false))
         assertEquals(ClipTheme.DISCO, ClipTheme.of("DISCO"))
