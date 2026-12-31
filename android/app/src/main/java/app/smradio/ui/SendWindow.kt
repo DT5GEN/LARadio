@@ -390,7 +390,7 @@ private fun Video(ui: SendUi, vm: SendViewModel, recording: Boolean) {
     Said((if (ui.sound == ClipSound.NO_SONG) "" else "${timeOf(ui.made.startMs)} – ${timeOf(ui.made.endMs)} · ") + spanOf(ui.made.lengthMs))
     Limits(ui)
     if (ui.made.lengthMs > LONG_MS) Said(stringResource(R.string.clip_long))
-    Said(stringResource(R.string.clip_cost, (ClipCost.bytes(ui.made.lengthMs, ui.own != null) / 1_000_000).toInt().coerceAtLeast(1), spanOf(aboutSec(vm.workSec(ui)) * 1000L)))
+    Said(stringResource(R.string.clip_cost, (ClipCost.bytes(ui.made.lengthMs, ui.own != null, ui.theme.festive) / 1_000_000).toInt().coerceAtLeast(1), spanOf(aboutSec(vm.workSec(ui)) * 1000L)))
     WindowButton(stringResource(R.string.clip_make), true) { vm.make(video = true) }
     if (ui.own == null) {
         WindowButton(stringResource(R.string.clip_add), false) { pick.launch(PickVisualMediaRequest(PickVisualMedia.ImageAndVideo)) }

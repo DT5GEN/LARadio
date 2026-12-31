@@ -106,7 +106,7 @@ internal class ClipMaker(private val context: Context, private val files: ClipFi
     override fun video(order: ClipOrder, alive: () -> Boolean, onPart: (Float) -> Unit): File? {
         val moves = order.own != null
         val bits = ClipCost.bits(order.range.lengthMs, moves)
-        return make(files.room(ClipCost.bytes(order.range.lengthMs, moves)), alive) { work ->
+        return make(files.room(ClipCost.bytes(order.range.lengthMs, moves, order.style.scene.theme.festive)), alive) { work ->
             val begun = System.currentTimeMillis()
             val heard = heard(order, alive) ?: return@make null
             if (!alive()) return@make null

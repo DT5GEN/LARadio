@@ -3,6 +3,7 @@ package app.smradio.clip
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Typeface
+import android.graphics.text.LineBreaker
 import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextPaint
@@ -58,7 +59,7 @@ internal object SungText {
         // letters are laid out in points: tiny sizes are rounded by the system
         val p = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { typeface = face; textSize = size * ClipArt.SCALE; this.color = color; this.alpha = alpha }
         return StaticLayout.Builder.obtain(text, 0, text.length, p, (width * ClipArt.SCALE).toInt())
-            .setAlignment(Layout.Alignment.ALIGN_CENTER).setIncludePad(false).setBreakStrategy(Layout.BREAK_STRATEGY_BALANCED).setMaxLines(most).setEllipsize(TextUtils.TruncateAt.END).build()
+            .setAlignment(Layout.Alignment.ALIGN_CENTER).setIncludePad(false).setBreakStrategy(LineBreaker.BREAK_STRATEGY_BALANCED).setMaxLines(most).setEllipsize(TextUtils.TruncateAt.END).build()
     }
 
     /** Returns how high it is. */

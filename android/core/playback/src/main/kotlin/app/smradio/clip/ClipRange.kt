@@ -106,9 +106,10 @@ object ClipCost {
     /** Of what comes from the camera: it is encoded once more in the frame, nothing should be lost here. */
     fun rawBits(ms: Long): Int = if (ms <= SHORT_MS) 14_000_000 else 8_000_000
 
-    fun bytes(ms: Long, own: Boolean): Long = ms * (bits(ms, own) + SOUND_BITS) / 8_000
+    /** Snow, confetti and lamps ask for up to a quarter more than the encoder was told ([festive]). */
+    fun bytes(ms: Long, own: Boolean, festive: Boolean = false): Long = (ms * (bits(ms, own) + SOUND_BITS) / 8_000).let { if (festive) it * 6 / 5 else it }
     fun soundBytes(ms: Long): Long = ms * SOUND_BITS / 8_000
 
     /** Everything that lies on the phone at once when so much is filmed and then made: the raw video, the voice and what it takes to clean it, the ready file. */
-    fun filming(ms: Long): Long = ms * rawBits(ms) / 8_000 + ms * 90 * 5 + bytes(ms, own = true)
+    fun filming(ms: Long): Long = ms * rawBits(ms) / 8_000 + ms * 90 * 5 + bytes(ms, own = true, festive = true)
 }

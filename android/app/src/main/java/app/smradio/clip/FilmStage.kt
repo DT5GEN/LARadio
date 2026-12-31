@@ -58,6 +58,10 @@ internal class FilmStage(private val context: Context) : FilmGear {
         var lateMs = 0L
         /** the place of the first picture in the song */
         var firstUs = 0L
+        /** how long the drawing took the thread, on the screen and into the file: with more than a picture lasts the camera's pictures are lost */
+        var busyNs = 0L
+        var worstNs = 0L
+        fun busy(from: Long) { val ns = System.nanoTime() - from; busyNs += ns; worstNs = maxOf(worstNs, ns) }
     }
     private var take: Take? = null
 
@@ -67,7 +71,9 @@ internal class FilmStage(private val context: Context) : FilmGear {
             Choreographer.getInstance().postFrameCallback(this)
             if (ns - drawn < 30_000_000) return
             drawn = ns
+            val from = System.nanoTime()
             try { draw() } catch (e: Exception) { DebugLog.w(ClipMaker.TAG, "кадр на экран не вышел: ${e.message}") }
+            take?.busy(from)
         }
     }
 
@@ -156,6 +162,7 @@ internal class FilmStage(private val context: Context) : FilmGear {
             finish()
         } finally {
             g.current(screen)
+            t.busy(now)
         }
     }
 
@@ -195,7 +202,7 @@ internal class FilmStage(private val context: Context) : FilmGear {
         t.encoder.release()
         t.out.drop()
         if (!whole) t.file.delete()
-        DebugLog.i(ClipMaker.TAG, "снято: ${if (whole) "$ms мс, ${t.out.frames} кадров, первый на ${t.firstUs / 1000} мс песни, кадр приходит через ${t.lateMs} мс" else "ничего"}")
+        DebugLog.i(ClipMaker.TAG, "снято: ${if (whole) "$ms мс, ${t.out.frames} кадров, первый на ${t.firstUs / 1000} мс песни, кадр приходит через ${t.lateMs} мс, рисование занято на ${t.busyNs / 10_000 / ms.coerceAtLeast(1)} %, самое долгое ${t.worstNs / 1_000_000} мс" else "ничего"}")
         t.onEnd(if (whole) OwnMedia(android.net.Uri.fromFile(t.file), photo = false, t.width, t.height, durationMs = ms) else null)
     }
 
