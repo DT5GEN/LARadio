@@ -94,7 +94,7 @@ class FilmScreenTest {
 
     private val vm by lazy {
         FilmViewModel(
-            FilmAsk(Recording(id = "1", uri = "content://x/1", fileName = "a.mp3", title = "Song", timeMs = 0, durationSec = 180, sizeBytes = 1), ClipRange(0, 15_000), false, ClipWords("Song", null, null, "KJLH", "air"), false),
+            FilmAsk(Recording(id = "1", uri = "content://x/1", fileName = "a.mp3", title = "Song", timeMs = 0, durationSec = 180, sizeBytes = 1), ClipRange(0, 15_000), app.smradio.clip.ClipTheme.SNOW, ClipWords("Song", null, null, "KJLH", "air"), false),
             FilmTools(Nothing, ClipFiles(File("x")) { 0 }, Ear, Nothing, Nothing, ClipWork(), { Hears.SPEAKER }, { true }, {}),
         )
     }

@@ -11,6 +11,7 @@ import app.smradio.clip.ClipOrder
 import app.smradio.clip.ClipProblem
 import app.smradio.clip.ClipRange
 import app.smradio.clip.ClipSound
+import app.smradio.clip.ClipTheme
 import app.smradio.clip.ClipWork
 import app.smradio.clip.ClipWords
 import app.smradio.clip.ClipWorks
@@ -99,6 +100,7 @@ class SendViewModelTest {
     private val song = Song("Somebody", "Song")
     private var text = RecText(song, Lyrics(listOf(LrcLine(0, "one")), null, false), null)
     private var show = LineShow.IN
+    private var look = ClipTheme.SUNSET
     private val saved = SavedStateHandle()
     private val held = mutableListOf<String>()
     private val vm by lazy { model() }
@@ -107,7 +109,7 @@ class SendViewModelTest {
             SendTools(
                 works, files, ear, work, { ClipWords(it.title, it.artist, null, it.stationName, "air") }, { lines },
                 { Bitmap.createBitmap(9, 16, Bitmap.Config.ARGB_8888) }, { own.takeIf { _ -> it.toString() == "content://v" } }, { true }, { alive++ },
-                text = { text }, find = { id -> rec.takeIf { it.id == id } }, hold = { uri, on -> held += "$uri $on" }, show = { show }, keepShow = { show = it },
+                text = { text }, find = { id -> rec.takeIf { it.id == id } }, hold = { uri, on -> held += "$uri $on" }, show = { show }, keepShow = { show = it }, theme = { look }, keepTheme = { look = it },
             ),
             main, saved,
         ).apply { hush = { radio += "hush" }; unhush = { radio += "unhush" } }
@@ -194,10 +196,10 @@ class SendViewModelTest {
     }
 
     @Test fun `a video is made while the app may be left, and is deleted if it was not sent`() = sending {
-        vm.open(rec); vm.piece(); vm.video(); vm.night(true); vm.make(true); runCurrent()
+        vm.open(rec); vm.piece(); vm.video(); vm.theme(ClipTheme.DISCO); vm.make(true); runCurrent()
         assertEquals(1, alive)
         assertEquals(SendUi.Step.DONE, now.step)
-        assertTrue(works.orders.single().style.night)
+        assertTrue(works.orders.single().style.scene.theme == ClipTheme.DISCO)
         assertEquals(ClipLook.COVER, works.orders.single().style.scene.look)
         assertNull("the notification is gone", work.percent.value)
         assertEquals(1, left().size)
@@ -237,7 +239,7 @@ class SendViewModelTest {
         vm.open(rec); vm.piece(); vm.video(); vm.make(true); runCurrent()
         assertEquals(SendUi.Step.VIDEO, now.step)
         assertEquals(ClipProblem.SPACE, now.problem)
-        vm.night(true)
+        vm.theme(ClipTheme.DISCO)
         assertNull("gone with the next choice", now.problem)
     }
 
@@ -316,7 +318,7 @@ class SendViewModelTest {
     }
 
     @Test fun `the text is put right along this very recording, the window waits as it was`() = sending {
-        vm.open(rec); vm.piece(); runCurrent(); vm.edge(false, 77_000); vm.night(true); vm.own(own.uri); runCurrent()
+        vm.open(rec); vm.piece(); runCurrent(); vm.edge(false, 77_000); vm.theme(ClipTheme.DISCO); vm.own(own.uri); runCurrent()
         val before = now
         vm.sync(); testScheduler.advanceTimeBy(500)
         assertEquals(SendUi.Step.SYNC, now.step)
@@ -342,13 +344,13 @@ class SendViewModelTest {
         assertEquals(SendUi.Step.PIECE, now.step)
         assertEquals("by the new place at once", lines, now.lines)
         assertEquals(1_000L, now.words!!.offsetMs)
-        assertEquals(listOf(before.range, before.free, before.night, before.own, before.scene.look), listOf(now.range, now.free, now.night, now.own, now.scene.look))
+        assertEquals(listOf(before.range, before.free, before.theme, before.own, before.scene.look), listOf(now.range, now.free, now.theme, now.own, now.scene.look))
         assertFalse(now.playing)
         assertFalse("the radio waits until the window is closed", "unhush" in radio)
     }
 
     @Test fun `the phone has thrown the app away, the window is there again`() = sending {
-        vm.open(rec); vm.piece(); runCurrent(); vm.own(own.uri); runCurrent(); vm.edge(true, 40_000); vm.look(ClipLook.WIDE); vm.night(true); vm.drag(0.2f, 0f); vm.sound(ClipSound.SONG); runCurrent()
+        vm.open(rec); vm.piece(); runCurrent(); vm.own(own.uri); runCurrent(); vm.edge(true, 40_000); vm.look(ClipLook.WIDE); vm.theme(ClipTheme.DISCO); vm.drag(0.2f, 0f); vm.sound(ClipSound.SONG); runCurrent()
         val before = now
         vm.sync(); runCurrent()
         val again = model(); runCurrent()
@@ -358,7 +360,7 @@ class SendViewModelTest {
         assertEquals(before.range.startMs, again.placeMs())
         again.back(); testScheduler.advanceTimeBy(500)
         val s = again.state.value!!
-        assertEquals(listOf(before.range, true, true, own, ClipLook.WIDE, before.shift, ClipSound.SONG), listOf(s.range, s.free, s.night, s.own, s.look, s.shift, s.sound))
+        assertEquals(listOf(before.range, true, ClipTheme.DISCO, own, ClipLook.WIDE, before.shift, ClipSound.SONG), listOf(s.range, s.free, s.theme, s.own, s.look, s.shift, s.sound))
         assertEquals(before.lines, s.lines)
         again.close(); vm.close(); runCurrent()
         assertNull("closed it does not come back", model().also { runCurrent() }.state.value)
@@ -405,6 +407,18 @@ class SendViewModelTest {
         assertEquals(SendUi.Step.VIDEO, now.step)
         assertNull(now.file)
         assertEquals("the old one is gone", emptyList<File>(), left())
+    }
+
+    @Test fun `the look is remembered, and one kept before there were looks is read`() = sending {
+        vm.open(rec); vm.piece(); vm.video(); runCurrent()
+        assertEquals(ClipTheme.SUNSET, now.theme)
+        vm.theme(ClipTheme.SNOW); assertEquals(ClipTheme.SNOW, look)
+        vm.close(); vm.open(rec); assertEquals(ClipTheme.SNOW, now.theme)
+        vm.close(); runCurrent()
+        saved["send"] = """{"rec":"1","step":"VIDEO","startMs":60000,"lengthMs":30000,"free":false,"night":true,"own":null,"look":null,"x":0.5,"y":0.5,"sound":"SONG","ownSound":true}"""
+        val again = model(); runCurrent()
+        assertEquals(ClipTheme.NIGHT, again.state.value!!.theme)
+        again.close()
     }
 
     @Test fun `no text, it is looked for and the way back is the same`() = sending {

@@ -140,7 +140,7 @@ class FilmViewModelTest {
     private var loud = false
 
     private fun model(own: OwnMedia? = null) = FilmViewModel(
-        FilmAsk(rec, ClipRange(60_000, 10_000), night = false, ClipWords("Song", null, null, "KJLH", "air"), recording = false, own = own, lines = lines),
+        FilmAsk(rec, ClipRange(60_000, 10_000), ClipTheme.SNOW, ClipWords("Song", null, null, "KJLH", "air"), recording = false, own = own, lines = lines),
         FilmTools(works, files, ear, mic, gear, ClipWork(), { hears }, { true }, {}, wantsMic = { chosen }, keepMic = { chosen = it }, timer = { timer }, keepTimer = { timer = it }, aloud = { aloud }, keepAloud = { aloud = it }, loud = { loud }, force = { force }, keepForce = { force = it }, show = { show }, keepShow = { show = it }, lines = { lines }, text = { text }, room = { n -> if (full) throw java.io.IOException("full") else ShortBuffer.allocate(n) }, click = { told += "click" + if (mic.on) " into the microphone" else "" }), main,
     ).apply { onFile = { sent += it }; onFeel = { told += "feel $it" }; models += this }
 
