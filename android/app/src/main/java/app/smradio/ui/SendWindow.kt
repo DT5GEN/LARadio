@@ -99,12 +99,15 @@ internal fun SendWindow(ui: SendUi, vm: SendViewModel, recording: Boolean) = Ret
     onDismissRequest = vm::back,
     title = { Text(listOf(ui.rec.artist, ui.rec.title).filterNot { it.isNullOrBlank() }.joinToString(" — "), color = TextMain, fontSize = 16.sp, lineHeight = 21.sp, maxLines = 2, overflow = TextOverflow.Ellipsis) },
     text = {
-        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        // an own car is seen while it is put right below; on a low screen the picture is scrolled away as usual
+        val stays = ui.step == SendUi.Step.VIDEO && ui.mine != null && LocalConfiguration.current.screenHeightDp >= HIGH_DP
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (stays) Still(ui, vm)
         Column(Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
             when (ui.step) {
                 SendUi.Step.CHOICE -> Choice(ui, vm)
                 SendUi.Step.PIECE -> Piece(ui, vm, recording)
-                SendUi.Step.VIDEO -> Video(ui, vm, recording)
+                SendUi.Step.VIDEO -> Video(ui, vm, recording, still = !stays)
                 SendUi.Step.WORK -> {
                     Said(if (ui.video) stringResource(R.string.clip_making, ui.percent) else stringResource(R.string.clip_sound_making))
                     if (ui.video) {
@@ -359,10 +362,10 @@ private fun WholeLine(ui: SendUi, held: Boolean, moves: Boolean, modifier: Modif
 }
 
 @Composable
-private fun Video(ui: SendUi, vm: SendViewModel, recording: Boolean) {
+private fun Video(ui: SendUi, vm: SendViewModel, recording: Boolean, still: Boolean) {
     val context = LocalContext.current
     val pick = rememberLauncherForActivityResult(PickVisualMedia()) { it?.let(vm::own) }
-    Still(ui, vm)
+    if (still) Still(ui, vm)
     if (ui.own != null) Said(stringResource(R.string.clip_move))
     if (ui.mine != null) Said(stringResource(R.string.car_move))
     val now = LocalNow.current
@@ -477,6 +480,9 @@ internal val THEMES = mapOf(ClipTheme.SUNSET to R.string.clip_sunset, ClipTheme.
 
 /** the window is narrower than the screen: the names beside the needle are seen too */
 private const val DIAL_SCALE = 0.8f
+
+/** from so high a screen on the picture and what is below it are seen together */
+private const val HIGH_DP = 700
 
 /** Instagram shows longer ones mostly to those who follow already. */
 private const val LONG_MS = 180_000L

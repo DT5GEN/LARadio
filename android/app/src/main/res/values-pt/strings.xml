@@ -460,7 +460,7 @@
     <string name="car_next">SEGUINTE</string>
     <string name="car_marks">Põe os anéis debaixo das rodas: a sombra fica aí.</string>
     <string name="car_plate">TAPAR A MATRÍCULA</string>
-    <string name="car_plate_hint">Move a placa e os seus cantos.</string>
+    <string name="car_plate_hint">Move a placa e os seus cantos; com dois dedos, mais perto.</string>
     <string name="car_marks_open">MATRÍCULA E RODAS</string>
     <string name="car_move">Move o carro para a esquerda e para a direita com um dedo; com dois muda o tamanho.</string>
     <string name="car_size">TAMANHO</string>

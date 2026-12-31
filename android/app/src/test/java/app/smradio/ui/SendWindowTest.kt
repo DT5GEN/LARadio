@@ -301,7 +301,7 @@ class SendWindowTest {
         compose.waitForIdle()
         assertEquals("b", now.mine!!.id)
         val ground = now.scene.place!!.ground
-        fun still() = compose.onNodeWithTag(SEND_STILL).performScrollTo()
+        fun still() = compose.onNodeWithTag(SEND_STILL)
         still().performTouchInput { down(center); repeat(10) { moveBy(Offset(4f, 1f)) }; up() }
         assertTrue("${now.mine!!.aside}", now.mine!!.aside > 5)
         assertEquals(ground, now.scene.place!!.ground, 0f)
@@ -319,6 +319,19 @@ class SendWindowTest {
         // closed at once: what was changed is written down all the same
         vm.close()
         app.smradio.clip.CarStore(File(folder.root, "cars")).cars.value.let { assertEquals("a", it.now!!.id); assertTrue(it.cars[1].mirrored) }
+    }
+
+    @Config(qualifiers = "w360dp-h780dp-mdpi")
+    @Test fun `the own car is seen while the sliders below it are led`() {
+        keep("a")
+        open()
+        press(R.string.send_piece); press(R.string.send_video, foot = true)
+        compose.runOnIdle { vm.theme(ClipTheme.OWN) }
+        compose.onNodeWithTag(CAR_TILT).performScrollTo().performTouchInput { down(center); moveBy(Offset(60f, 0f)); up() }
+        assertTrue("${now.mine!!.tilt}", now.mine!!.tilt > 1)
+        // all of it, not only its lower edge
+        compose.onNodeWithTag(SEND_STILL).fetchSemanticsNode().let { assertEquals("all of the picture", it.size.height.toFloat(), it.boundsInRoot.height, 1f) }
+        seen(R.string.clip_make)
     }
 
     @Test fun `a car is deleted by a long press and a yes`() {

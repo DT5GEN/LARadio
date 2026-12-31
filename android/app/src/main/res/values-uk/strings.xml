@@ -460,7 +460,7 @@
     <string name="car_next">ДАЛІ</string>
     <string name="car_marks">Постав кільця під колеса: там буде тінь.</string>
     <string name="car_plate">ЗАКРИТИ НОМЕР</string>
-    <string name="car_plate_hint">Рухай табличку та її кути.</string>
+    <string name="car_plate_hint">Рухай табличку та її кути, двома пальцями — ближче.</string>
     <string name="car_marks_open">НОМЕР І КОЛЕСА</string>
     <string name="car_move">Рухай машину пальцем ліворуч і праворуч, двома пальцями змінюй розмір.</string>
     <string name="car_size">РОЗМІР</string>

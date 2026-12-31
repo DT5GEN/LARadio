@@ -13,6 +13,7 @@ import androidx.compose.ui.platform.LocalContext
 import app.smradio.debug.DebugLog
 import java.util.Random
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import kotlin.math.PI
 import kotlin.math.exp
 import kotlin.math.min
@@ -68,8 +69,9 @@ internal class DialClickChoice(private val quiet: () -> Boolean, private val now
 internal class DialSound(context: Context) : DialVoice {
     private val audio = context.getSystemService(AudioManager::class.java)
     private val choice = DialClickChoice({ audio.ringerMode != AudioManager.RINGER_MODE_NORMAL || audio.activeRecordingConfigurations.isNotEmpty() }, SystemClock::uptimeMillis)
-    private val hand = Executors.newSingleThreadExecutor { Thread(it, "dial-sound") }
+    private val hand = Executors.newSingleThreadScheduledExecutor { Thread(it, "dial-sound") }
     private var tracks: List<AudioTrack> = emptyList()
+    private var clicks = 0
 
     init { on { tracks = DialClickChoice.sounds.map(::track) } }
 
@@ -78,7 +80,12 @@ internal class DialSound(context: Context) : DialVoice {
         if (t.playState != AudioTrack.PLAYSTATE_STOPPED) t.stop()
         t.reloadStaticData()
         t.play()
+        // a sound that is over counts as one that plays until it is stopped
+        val n = ++clicks
+        hand.schedule({ if (n == clicks) try { tracks.filter { it.playState != AudioTrack.PLAYSTATE_STOPPED }.forEach(AudioTrack::stop) } catch (_: IllegalStateException) {} }, OVER_MS, TimeUnit.MILLISECONDS)
     }
+
+    private companion object { const val OVER_MS = 300L }
 
     fun release() { on { tracks.forEach(AudioTrack::release); tracks = emptyList() }; hand.shutdown() }
 

@@ -463,7 +463,7 @@
     <string name="car_next">NEXT</string>
     <string name="car_marks">Put the rings under the wheels: the shadow is there.</string>
     <string name="car_plate">COVER THE NUMBER</string>
-    <string name="car_plate_hint">Move the plate and its corners.</string>
+    <string name="car_plate_hint">Move the plate and its corners, two fingers zoom in.</string>
     <string name="car_marks_open">NUMBER AND WHEELS</string>
     <string name="car_move">Move the car left and right with a finger, two fingers change its size.</string>
     <string name="car_size">SIZE</string>

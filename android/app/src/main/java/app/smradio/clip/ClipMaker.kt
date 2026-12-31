@@ -124,7 +124,7 @@ internal class ClipMaker(private val context: Context, private val files: ClipFi
             files.done(AacToM4a.nameOf(order.rec, ".mp4")).also {
                 if (!work.renameTo(it)) throw IOException("not renamed")
                 pace.keep(moves, ms.toFloat() / order.range.lengthMs)
-                DebugLog.i(TAG, "ролик готов: ${order.range.lengthMs / 1000} с, ${order.style.scene.look} ${order.style.scene.theme}${if (order.style.scene.words) " со словами" else ""}, ${it.length() / 1024} КБ, за $ms мс (звук ${sounded - begun} мс), ${(frames * 1000f / ms).roundToInt()} кадров/с")
+                DebugLog.i(TAG, "ролик готов: ${order.range.lengthMs / 1000} с, ${order.style.scene.look} ${order.style.scene.theme}${if (order.style.scene.mine != null) " со своей машиной" else ""}${if (order.style.scene.words) " со словами" else ""}, ${it.length() / 1024} КБ, за $ms мс (звук ${sounded - begun} мс), ${(frames * 1000f / ms).roundToInt()} кадров/с")
             }
         }
     }
