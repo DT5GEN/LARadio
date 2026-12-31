@@ -83,15 +83,15 @@ private fun letters(size: Float, bold: Boolean) = Paint(Paint.ANTI_ALIAS_FLAG).a
 /**
  * The dial of an old receiver with genres instead of frequencies: a drum lying on its side that is turned by the finger
  * under a needle. It clicks at every genre that passes and a little stronger when it stands; only then [onStop] is told.
- * The looks of a video are chosen with it too: [say]: how one of the names is told, [looks]: the log calls it the dial of the looks.
+ * The looks of a video are chosen with it too: [say]: how one of the names is told, [looks]: the log calls it the dial of the looks; [voice]: it is heard, not only felt.
  */
 @Composable
-internal fun GenreDial(dial: Dial, modifier: Modifier = Modifier, @StringRes say: Int = R.string.dial_say, looks: Boolean = false, onStop: (Int) -> Unit = {}) {
+internal fun GenreDial(dial: Dial, modifier: Modifier = Modifier, @StringRes say: Int = R.string.dial_say, looks: Boolean = false, voice: DialVoice? = null, onStop: (Int) -> Unit = {}) {
     val turn = dial.turn
     val colors = DialColors.of(ThemePalette.current, LocalDialLight.current)
     val haptic = LocalHapticFeedback.current
     val told by rememberUpdatedState(onStop)
-    val clicks = remember(turn, haptic) { DialClicks(turn, haptic, looks) }
+    val clicks = remember(turn, haptic, voice) { DialClicks(turn, haptic, looks, voice) }
     fun stopped() { clicks.stop(dial.names[turn.index]); told(turn.index) }
     LaunchedEffect(turn, clicks) {
         while (true) {
@@ -142,15 +142,16 @@ internal fun GenreDial(dial: Dial, modifier: Modifier = Modifier, @StringRes say
 /** a finger that has rested so long before it went does not push the drum */
 private const val RESTS_MS = 100L
 
-private class DialClicks(private val turn: DialTurn, private val haptic: HapticFeedback, private val looks: Boolean) {
+private class DialClicks(private val turn: DialTurn, private val haptic: HapticFeedback, private val looks: Boolean, private val voice: DialVoice?) {
     private val ticks = DrumTicks().also { it.pass(turn.index, false, 0) }
     private var count = 0
 
     /** [now]: the time of the frame or of the touch */
-    fun pass(now: Long) { if (ticks.pass(turn.index, turn.turning, now)) { count++; haptic.performHapticFeedback(DRUM_TICK) } }
+    fun pass(now: Long) { if (ticks.pass(turn.index, turn.turning, now)) { count++; haptic.performHapticFeedback(DRUM_TICK); voice?.click(stop = false) } }
 
     fun stop(name: String) {
         haptic.performHapticFeedback(STOP_TICK)
+        voice?.click(stop = true)
         DebugLog.i("UI", "${if (looks) "крутилка видов" else "шкала жанров"}: встала на «$name», щелчков по пути $count")
         count = 0
     }
