@@ -254,6 +254,22 @@ class FilmScreenTest {
         assertEquals("", wrong.take(20).joinToString("\n"))
     }
 
+    @Test fun `the words before the volume begins are whole, upright and on the side`() {
+        open()
+        val wrong = ArrayList<String>()
+        for (l in Language.entries) for (f in listOf(1f, 1.3f, 1.6f)) for (s in listOf(DpSize(384.dp, 832.dp), DpSize(360.dp, 640.dp), DpSize(832.dp, 384.dp), DpSize(640.dp, 360.dp))) for (look in listOf(ClipLook.TALL, ClipLook.WIDE)) for (d in listOf(FilmUi.Draw.WAIT, FilmUi.Draw.LEAD)) {
+            language = l; letters = f; size = s; ui = FilmUi(FilmUi.Step.REVIEW, look = look, draw = d, pickMs = 5_000, lengthMs = 15_000)
+            compose.waitForIdle()
+            val n = compose.onAllNodes(hasTestTag(TAG_WORDS), useUnmergedTree = true).fetchSemanticsNodes().single()
+            val t = ArrayList<androidx.compose.ui.text.TextLayoutResult>()
+            n.config[SemanticsActions.GetTextLayoutResult].action!!(t)
+            // the letters themselves: the room of a line that has been laid out for more is not one of them
+            val over = t.single().let { r -> r.getLineBottom(r.lineCount - 1) > r.size.height + 1 || (0 until r.lineCount).any { r.getLineRight(it) - r.getLineLeft(it) > r.size.width + 1 } }
+            if (over || n.boundsInRoot.height < n.size.height - 1 || n.boundsInRoot.width < n.size.width - 1) wrong += "${l.tag} $f $s $look $d: ${n.size} in ${n.boundsInRoot}, ${t.single().size} ${t.single().getLineBottom(t.single().lineCount - 1)}"
+        }
+        assertEquals("", wrong.take(20).joinToString("\n"))
+    }
+
     @Test fun `a finger along the line goes to a place of the video`() {
         val seen = ArrayList<Long?>()
         open(); ui = FilmUi(FilmUi.Step.REVIEW, lengthMs = 10_000); compose.waitForIdle()

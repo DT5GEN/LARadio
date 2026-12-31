@@ -73,6 +73,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -197,21 +198,29 @@ private fun Over(ui: FilmUi, vm: FilmViewModel, scene: ClipScene, unit: Dp, noCa
             FilmUi.Step.REVIEW -> Mark(if (ui.drawing || ui.pickMs != null) time(ui.songMs) else stringResource(R.string.film_ready))
             else -> Unit
         }
-        if (ui.draw == FilmUi.Draw.LEAD) Soon(R.string.film_volume_soon, Modifier.align(Alignment.Center))
-        if (ui.draw == FilmUi.Draw.WAIT) Text(
-            stringResource(if ((ui.pickMs ?: 0) == 0L) R.string.film_volume_wait else R.string.film_volume_wait_at), color = TextMain, fontSize = 13.sp, textAlign = TextAlign.Center,
-            modifier = Modifier.align(Alignment.Center).padding(horizontal = 12.dp).background(Bg.copy(alpha = 0.8f), RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 6.dp),
-        )
+        // on the side the window is too small for them, they are in the panel then
+        if (controls) VolumeWords(ui, Modifier.align(Alignment.Center))
         if (filming || ui.step == FilmUi.Step.REVIEW) Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(4.dp).background(Bg)) {
             Box(Modifier.fillMaxHeight().fillMaxWidth((ui.songMs.toFloat() / ui.lengthMs.coerceAtLeast(1)).coerceIn(0f, 1f)).background(ErrorRed))
         }
     }
 }
 
+/** What is to be done before the volume is led, and that it begins. */
+@Composable
+private fun VolumeWords(ui: FilmUi, where: Modifier, /** in the narrow panel */ small: Boolean = false) {
+    val most = fixed(14.dp)
+    if (ui.draw == FilmUi.Draw.LEAD) Soon(R.string.film_volume_soon, where.testTag(TAG_WORDS), if (small) 16.dp else 26.dp)
+    if (ui.draw == FilmUi.Draw.WAIT) Text(
+        stringResource(if ((ui.pickMs ?: 0) == 0L) R.string.film_volume_wait else R.string.film_volume_wait_at), color = TextMain, fontSize = if (small && most.value < 13f) most else 13.sp, lineHeight = if (small) fixed(18.dp) else TextUnit.Unspecified, textAlign = TextAlign.Center,
+        modifier = where.padding(horizontal = if (small) 0.dp else 12.dp).background(Bg.copy(alpha = 0.8f), RoundedCornerShape(8.dp)).padding(horizontal = if (small) 2.dp else 10.dp, vertical = 6.dp).testTag(TAG_WORDS),
+    )
+}
+
 /** In a moment it goes. */
 @Composable
-private fun Soon(words: Int, where: Modifier) = Text(
-    stringResource(words), color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = fixed(26.dp), lineHeight = fixed(34.dp), textAlign = TextAlign.Center,
+private fun Soon(words: Int, where: Modifier, high: Dp = 26.dp) = Text(
+    stringResource(words), color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = fixed(high), lineHeight = fixed(high + 8.dp), textAlign = TextAlign.Center,
     modifier = where.background(Bg.copy(alpha = 0.6f), RoundedCornerShape(10.dp)).padding(horizontal = 10.dp, vertical = 8.dp),
 )
 
@@ -282,7 +291,7 @@ private fun Drawing(ui: FilmUi, vm: FilmViewModel, tight: Boolean, aside: Boolea
         }
         Choice(stringResource(R.string.film_cancel), false, each, vm::undraw)
     }
-    if (aside) choices(Modifier.fillMaxWidth()) else Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { choices(Modifier.weight(1f)) }
+    if (aside) { choices(Modifier.fillMaxWidth()); VolumeWords(ui, Modifier.align(Alignment.CenterHorizontally), small = true) } else Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { choices(Modifier.weight(1f)) }
 }
 
 /** One of a few beside each other: they share the width, their letters grow only as far as they fit. */
@@ -490,6 +499,7 @@ internal const val TAG_SLIDER = "film-slider"
 internal const val TAG_VOICE = "film-voice"
 internal const val TAG_READY = "film-done"
 internal const val TAG_LINE = "film-line"
+internal const val TAG_WORDS = "film-words"
 internal const val TAG_CHOICE = "film-choice"
 
 /** letters that have a place of a fixed size do not grow with the others */
