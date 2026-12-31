@@ -77,6 +77,21 @@ class ClipRangeTest {
         assertEquals("a video longer than the song ends with it", ClipRange(0, 180_000), ClipRange.at(180_000, 240_000, 60_000))
     }
 
+    @Test fun `never longer than the video, the edge just stops`() {
+        val r = ClipRange(60_000, 20_000)
+        assertEquals(r, r.until(95_000, 180_000, most = 20_000))
+        assertEquals("the end stays", r, r.from(40_000, 180_000, most = 20_000))
+        assertEquals("shorter it may be", ClipRange(60_000, 12_000), r.until(72_000, 180_000, most = 20_000))
+        assertEquals("no more than a finger wants", ClipRange(65_000, 15_000), r.from(65_000, 180_000, most = 20_000))
+        val short = ClipRange(60_000, 3_000)
+        assertEquals("three seconds of a video, the five do not count", short, short.until(61_000, 180_000, most = 3_000))
+        assertEquals(short, short.from(10_000, 180_000, most = 3_000))
+        assertEquals(r, ClipGrip.END.moved(r, 180_000, 9_000, most = 20_000))
+        assertTrue("it is felt", ClipGrip.END.stuck(r, 180_000, 9_000, most = 20_000))
+        assertFalse(ClipGrip.END.stuck(r, 180_000, -9_000, most = 20_000))
+        assertEquals("moved whole", ClipRange(69_000, 20_000), ClipGrip.ALL.moved(r, 180_000, 9_000, most = 20_000))
+    }
+
     @Test fun `on the track the nearer edge is taken, outside the piece as well`() {
         fun at(x: Float) = ClipGrip.of(x, 100f, 200f)
         for (x in listOf(-28f, 30f, 100f, 149f)) assertEquals("$x", ClipGrip.START, at(x))

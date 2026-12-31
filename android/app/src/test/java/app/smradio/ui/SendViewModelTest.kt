@@ -489,7 +489,7 @@ class SendViewModelTest {
         assertEquals("from the same beginning", ClipRange(60_000, 30_000), now.range)
         vm.edge(first = true, 50_000); vm.start(70_000)
         assertTrue("moved whole it is still free", now.free)
-        vm.own(own.uri); runCurrent()
+        own = own.copy(durationMs = 50_000); vm.own(own.uri); runCurrent()
         around("the video") { vm.byVideo() }
     }
 
@@ -519,6 +519,75 @@ class SendViewModelTest {
         assertFalse(now.cut)
         vm.withoutOwn()
         assertNull(now.byVideo)
+    }
+
+    /** the window of the video with a video of [sec] seconds in it */
+    private fun TestScope.with(sec: Int, photo: Boolean = false) { own = own.copy(photo = photo, durationMs = sec * 1_000L); vm.own(own.uri); runCurrent() }
+
+    @Test fun `the piece is not longer than one's own video, without it it is as it was`() = sending {
+        vm.open(rec); vm.piece(); vm.video(); with(20)
+        assertEquals("the beginning stays", ClipRange(60_000, 20_000), now.range)
+        assertTrue(now.short)
+        vm.make(true); runCurrent()
+        assertEquals("the video that is made", 20_000L, works.orders.single().range.lengthMs)
+        vm.back(); vm.withoutOwn()
+        assertEquals(ClipRange(60_000, 30_000), now.range)
+        assertFalse(now.short)
+        with(20); with(45)
+        assertEquals("another one, counted from what it was before", ClipRange(60_000, 30_000), now.range)
+        with(20); with(0, photo = true)
+        assertEquals("a photo has no length", ClipRange(60_000, 30_000), now.range)
+        assertFalse(now.short)
+        vm.length(60_000)
+        assertEquals(60_000, now.range.lengthMs)
+    }
+
+    @Test fun `every way to change the piece stops at the length of the video`() = sending {
+        vm.open(rec); vm.piece(); vm.length(15_000); vm.start(170_000); vm.video(); with(20)
+        assertEquals("shorter than the video it stays", ClipRange(165_000, 15_000), now.range)
+        vm.length(30_000)
+        assertEquals("at the end of the song it begins earlier", ClipRange(160_000, 20_000), now.range)
+        vm.start(60_000); vm.length(60_000)
+        assertEquals(ClipRange(60_000, 20_000), now.range)
+        vm.whole()
+        assertEquals("from where it was", ClipRange(60_000, 20_000), now.range)
+        vm.edge(false, 100_000); assertEquals(ClipRange(60_000, 20_000), now.range)
+        vm.edge(true, 50_000); assertEquals("the end stays", ClipRange(60_000, 20_000), now.range)
+        vm.edge(false, 72_000); assertEquals(ClipRange(60_000, 12_000), now.range)
+        vm.nudge(1_000); vm.toLine(true)
+        assertEquals(12_000, now.range.lengthMs)
+        vm.length(20_000)
+        assertEquals(20_000, vm.film(false)!!.range.lengthMs)
+    }
+
+    @Test fun `a video of three seconds, and one longer than the song`() = sending {
+        vm.open(rec); vm.piece(); vm.video(); with(3)
+        assertEquals("the five seconds do not count", ClipRange(60_000, 3_000), now.range)
+        vm.edge(false, 62_000)
+        assertEquals(ClipRange(60_000, 3_000), now.range)
+        with(400)
+        assertEquals(ClipRange(60_000, 30_000), now.range)
+        assertFalse(now.short)
+        vm.whole()
+        assertEquals(ClipRange(0, 180_000), now.range)
+        assertTrue(now.whole)
+        vm.withoutOwn()
+        assertEquals("the thirty of before", ClipRange(0, 30_000), now.range)
+    }
+
+    @Test fun `thrown away and back, the length before the video is still known`() = sending {
+        vm.open(rec); vm.piece(); runCurrent(); vm.video(); with(20)
+        val again = model(); runCurrent()
+        assertEquals(ClipRange(60_000, 20_000), again.state.value!!.range)
+        again.withoutOwn()
+        assertEquals(ClipRange(60_000, 30_000), again.state.value!!.range)
+        again.close()
+        // the video is gone meanwhile, or another one lies there now
+        vm.close(); vm.open(rec); vm.piece(); runCurrent(); vm.video(); with(20)
+        own = own.copy(durationMs = 10_000)
+        val third = model(); runCurrent()
+        assertEquals(ClipRange(60_000, 10_000), third.state.value!!.range)
+        third.close()
     }
 
     @Test fun `how long it takes, by what was measured`() = sending {

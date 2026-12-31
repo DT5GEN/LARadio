@@ -79,13 +79,14 @@ class SendWindowTest {
         override fun stop() = Unit
     }
     private val own = OwnMedia(Uri.parse("content://v"), false, 1080, 1920, durationMs = 400_000, sound = true)
+    private var length = 400_000L
     private val shelf by lazy { app.smradio.clip.CarStore(File(folder.root, "cars")) }
     private fun keep(id: String) = shelf.add(MyCar(id, 600, 260, listOf(Spot(110f, 255f), Spot(480f, 255f))), Bitmap.createBitmap(6, 3, Bitmap.Config.ARGB_8888))
     private val vm by lazy {
         SendViewModel(
             SendTools(
                 Works(), files, Ear, ClipWork(), { ClipWords(it.title, it.artist, null, it.stationName, "air") }, { listOf(101_000L to "one", 150_000L to "two") },
-                { Bitmap.createBitmap(9, 16, Bitmap.Config.ARGB_8888) }, { own }, { true }, {}, shelf = shelf,
+                { Bitmap.createBitmap(9, 16, Bitmap.Config.ARGB_8888) }, { own.copy(durationMs = length) }, { true }, {}, shelf = shelf,
             ),
             Dispatchers.Unconfined,
         )
@@ -234,6 +235,25 @@ class SendWindowTest {
         press(R.string.clip_song)
         press(R.string.clip_remove)
         assertNull(now.own)
+    }
+
+    @Test fun `longer than the video there is nothing, and it is told`() {
+        length = 20_000
+        open(); press(R.string.send_piece); press(R.string.send_video, foot = true)
+        vm.own(own.uri); compose.waitForIdle()
+        seen(R.string.clip_song_fits, text(R.string.span_sec, 20))
+        vm.back(); compose.waitForIdle()
+        seen(R.string.clip_song_fits, text(R.string.span_sec, 20))
+        fun dim(id: Int, vararg with: Any) = compose.onNodeWithText(text(id, *with)).fetchSemanticsNode().config.contains(androidx.compose.ui.semantics.SemanticsProperties.StateDescription)
+        assertFalse(dim(R.string.send_seconds, 15))
+        for (s in listOf(30, 60)) assertTrue("$s", dim(R.string.send_seconds, s))
+        assertTrue(dim(R.string.send_all))
+        press(R.string.send_seconds, 30)
+        assertEquals(ClipRange(100_000, 20_000), now.range)
+        drag(125_000, 200_000)
+        assertEquals("the end does not go", ClipRange(100_000, 20_000), now.range)
+        drag(118_000, 110_000)
+        assertTrue("shorter it may be", now.range.lengthMs in 5_000 until 20_000)
     }
 
     @Test fun `the looks are turned one after another, and the choice counts when the dial stands`() {
