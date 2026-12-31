@@ -34,7 +34,7 @@ internal class FilmPlaces(
         /** the system takes a swipe from the bottom edge for itself */
         private const val SWIPE = 40f
         /** the panel of the volume without its name, and the name with letters of the usual size */
-        private const val PANEL = 86f
+        private const val PANEL = 126f
         private const val NAME = 22f
 
         /** [below]: how high is what lies at the bottom; [slider]: it is on the screen now; [covered]: how high is the panel of what is ready. */

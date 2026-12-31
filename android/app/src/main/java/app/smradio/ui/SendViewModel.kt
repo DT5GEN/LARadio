@@ -111,6 +111,8 @@ data class SendUi(
     val cars: MyCars = MyCars(),
     val backdrop: ClipTheme = ClipTheme.SUNSET,
     val own: OwnMedia? = null,
+    /** the piece as it was without a video: without it, or with another one, it is as long again */
+    val before: Before? = null,
     /** the frame chosen by hand; null: by the video */
     val look: ClipLook? = null,
     val shift: Shift = Shift(),
@@ -128,6 +130,9 @@ data class SendUi(
     /** where the pages of the text were opened from */
     val from: Step = Step.PIECE,
 ) {
+    @Serializable
+    data class Before(val lengthMs: Long, val free: Boolean)
+
     enum class Step { CHOICE, PIECE, VIDEO, WORK, DONE, /** the text is put right along this recording */ SYNC, /** a text is looked for */ FIND }
 
     val lines: List<Pair<Long, String>> by lazy(LazyThreadSafetyMode.NONE) { sung.filter { it.second.isNotBlank() } }
@@ -138,12 +143,16 @@ data class SendUi(
     val line: String? get() = ClipRange.lineAt(range, lines)
     val songMs: Long get() = rec.durationSec * 1000L
     val whole: Boolean get() = range == ClipRange.whole(songMs)
+    /** the piece may be so long */
+    val mostMs: Long get() = film?.durationMs?.coerceIn(TINY_MS, ClipRange.MOST_MS) ?: ClipRange.MOST_MS
+    /** the video ends sooner than the song might */
+    val short: Boolean get() = mostMs < minOf(songMs, ClipRange.MOST_MS)
     /** the listener's own video, not a photo: it has a length */
     private val film: OwnMedia? get() = own?.takeIf { !it.photo && it.durationMs > 0 }
     /** the piece that is as long as the video; null: there is no video */
-    val byVideo: ClipRange? get() = film?.let { ClipRange.at(songMs, it.durationMs.coerceAtLeast(1_000), range.startMs) }
+    val byVideo: ClipRange? get() = if (film == null) null else ClipRange.at(songMs, mostMs, range.startMs)
     /** what is made: without the song only the video says how long it is */
-    val made: ClipRange get() = film?.takeIf { sound == ClipSound.NO_SONG }?.let { ClipRange(range.startMs, it.durationMs.coerceIn(1_000, ClipRange.MOST_MS)) } ?: range
+    val made: ClipRange get() = if (film != null && sound == ClipSound.NO_SONG) ClipRange(range.startMs, mostMs) else range
     /** the video goes on when the song is over */
     val cut: Boolean get() = sound != ClipSound.NO_SONG && range == byVideo && range.lengthMs == songMs && (film?.durationMs ?: 0) > songMs
     /** the edge stops here though the song goes on */
@@ -153,7 +162,22 @@ data class SendUi(
     private val drawn: ClipTheme get() = if (theme == ClipTheme.OWN) mine?.ground ?: backdrop else theme
     val scene: ClipScene get() = if (own == null) ClipScene(ClipLook.COVER, words = shown, theme = drawn, mine = mine) else ClipScene(look ?: VideoFit.lookOf(own.width, own.height), song = sound != ClipSound.NO_SONG, words = shown, theme = drawn, mine = mine)
 
-    companion object { const val COLUMNS = 120 }
+    /** With this video or photo, or with none: the piece is not longer than the video, and otherwise as long as it was without one. */
+    fun with(video: OwnMedia?): SendUi {
+        val was = before ?: Before(range.lengthMs, free)
+        val s = copy(own = video)
+        return if (s.film == null) s.copy(range = ClipRange.at(songMs, was.lengthMs, range.startMs), free = was.free, before = null)
+        else minOf(was.lengthMs, s.mostMs).let { s.copy(range = ClipRange.at(songMs, it, range.startMs), free = was.free && it == was.lengthMs, before = was) }
+    }
+
+    /** Not longer than the video, wherever the piece came from. */
+    fun fitted(): SendUi = if (range.lengthMs <= mostMs) this else copy(range = ClipRange.at(songMs, mostMs, range.startMs), free = false)
+
+    companion object {
+        const val COLUMNS = 120
+        /** some pictures at least */
+        private const val TINY_MS = 200L
+    }
 }
 
 /** What the window needs of the phone; fakes in the tests. */
@@ -186,7 +210,7 @@ class SendTools(
 @Serializable
 private data class KeptSend(
     val rec: String, val step: SendUi.Step, val startMs: Long, val lengthMs: Long, val free: Boolean, /** as it was kept before there were looks */ val night: Boolean = false, val own: String?, val look: ClipLook?,
-    val x: Float, val y: Float, val sound: ClipSound, val ownSound: Boolean, val from: SendUi.Step = SendUi.Step.PIECE, val theme: String? = null,
+    val x: Float, val y: Float, val sound: ClipSound, val ownSound: Boolean, val from: SendUi.Step = SendUi.Step.PIECE, val theme: String? = null, val before: SendUi.Before? = null,
 )
 
 /** Sending one recording: whole, a piece of it, or a video (D-242, D-243). A turn of the phone breaks nothing off. */
@@ -223,7 +247,7 @@ class SendViewModel(private val tools: SendTools, private val io: CoroutineDispa
 
     private fun kept(s: SendUi): String {
         val step = when (s.step) { SendUi.Step.WORK, SendUi.Step.DONE -> if (s.video) SendUi.Step.VIDEO else SendUi.Step.PIECE; else -> s.step }
-        return Json.encodeToString(KeptSend(s.rec.id, step, s.range.startMs, s.range.lengthMs, s.free, false, s.own?.uri?.toString(), s.look, s.shift.x, s.shift.y, s.sound, s.ownSound, if (s.from == SendUi.Step.DONE) SendUi.Step.VIDEO else s.from, s.theme.name))
+        return Json.encodeToString(KeptSend(s.rec.id, step, s.range.startMs, s.range.lengthMs, s.free, false, s.own?.uri?.toString(), s.look, s.shift.x, s.shift.y, s.sound, s.ownSound, if (s.from == SendUi.Step.DONE) SendUi.Step.VIDEO else s.from, s.theme.name, s.before))
     }
 
     private suspend fun restore(text: String) {
@@ -233,7 +257,8 @@ class SendViewModel(private val tools: SendTools, private val io: CoroutineDispa
         if (_state.value != null) return
         DebugLog.i(TAG, "окно отправки вернулось после выгрузки: ${rec.fileName}, ${k.step}")
         val s = SendUi(rec, range = ClipRange(k.startMs, k.lengthMs), free = k.free, theme = ClipTheme.of(k.theme, k.night), show = tools.show(), from = k.from, cars = withContext(io) { tools.shelf.cars.value })
-        _state.value = if (own == null) s else s.copy(own = own, look = k.look, shift = Shift(k.x, k.y), sound = k.sound, ownSound = k.ownSound)
+        // the video may be gone by now, or a shorter one lies in its place
+        _state.value = if (own == null) s.copy(before = k.before).with(null) else s.copy(own = own, before = k.before, look = k.look, shift = Shift(k.x, k.y), sound = k.sound, ownSound = k.ownSound).fitted()
         if (k.step == SendUi.Step.CHOICE) return
         piece()
         along.place(k.startMs)
@@ -356,14 +381,14 @@ class SendViewModel(private val tools: SendTools, private val io: CoroutineDispa
         }
     }
 
-    fun length(ms: Long) = range(free = false) { ClipRange.at(it.songMs, ms, it.range.startMs) }
-    fun whole() = range(free = false) { ClipRange.whole(it.songMs) }
+    fun length(ms: Long) = range(free = false) { ClipRange.at(it.songMs, minOf(ms, it.mostMs), it.range.startMs) }
+    fun whole() = range(free = false) { if (it.short) it.byVideo!! else ClipRange.whole(it.songMs) }
     /** As long as the listener's video. */
     fun byVideo() = range(free = false) { it.byVideo ?: it.range }
     fun start(ms: Long) = range { ClipRange.at(it.songMs, it.range.lengthMs, ms) }
 
     /** One edge of the piece goes to [ms], the other one stays. */
-    fun edge(first: Boolean, ms: Long) = range(free = true, end = !first) { if (first) it.range.from(ms, it.songMs) else it.range.until(ms, it.songMs) }
+    fun edge(first: Boolean, ms: Long) = range(free = true, end = !first) { if (first) it.range.from(ms, it.songMs, it.mostMs) else it.range.until(ms, it.songMs, it.mostMs) }
 
     /** A little earlier or later: a finger on the bar is seconds wide. */
     fun nudge(ms: Long) = range { ClipRange.at(it.songMs, it.range.lengthMs, it.range.startMs + ms) }
@@ -465,14 +490,14 @@ class SendViewModel(private val tools: SendTools, private val io: CoroutineDispa
     fun look(look: ClipLook) = changed { it.copy(look = look, shift = Shift()) }
     fun sound(sound: ClipSound) = changed { it.copy(sound = sound) }
     fun ownSound(on: Boolean) = set { it.copy(ownSound = on) }
-    fun withoutOwn() { _state.value?.own?.let { tools.hold(it.uri, false) }; changed { it.copy(own = null, look = null, shift = Shift(), sound = ClipSound.SONG) } }
+    fun withoutOwn() { _state.value?.own?.let { tools.hold(it.uri, false) }; changed { it.with(null).copy(look = null, shift = Shift(), sound = ClipSound.SONG) } }
 
     fun own(uri: Uri) {
         viewModelScope.launch {
             val own = withContext(io) { tools.look(uri) }
             DebugLog.i(TAG, "своё видео: ${own?.let { "${if (it.photo) "фото" else "видео"} ${it.width}×${it.height}, поворот ${it.degrees}, ${it.durationMs / 1000} с, звук ${it.sound}" } ?: "не читается"}")
             if (own != null) tools.hold(uri, true)
-            if (own == null) set { it.copy(problem = ClipProblem.VIDEO) } else changed { it.copy(own = own, look = null, shift = Shift(), sound = if (own.sound) ClipSound.BOTH else ClipSound.SONG) }
+            if (own == null) set { it.copy(problem = ClipProblem.VIDEO) } else changed { it.with(own).copy(look = null, shift = Shift(), sound = if (own.sound) ClipSound.BOTH else ClipSound.SONG) }
         }
     }
 

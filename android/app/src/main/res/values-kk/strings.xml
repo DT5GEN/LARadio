@@ -416,6 +416,7 @@
     <string name="span_min_sec" formatted="true">%1$d\u00a0мин\u00a0%2$d\u00a0с</string>
     <string name="send_most">Он минуттан аспайды.</string>
     <string name="clip_by_video">ВИДЕО БОЙЫНША</string>
+    <string name="clip_song_fits" formatted="true">Видео %1$s: ән одан ұзын емес.</string>
     <string name="clip_cut">Видео әннен ұзын: ол әнмен бірге аяқталады.</string>
     <string name="clip_cost" formatted="true">≈ %1$d МБ, жинау шамамен %2$s</string>
     <string name="clip_long">Instagram 3 минуттан ұзын роликтерді көбіне жазылушыларға көрсетеді.</string>
@@ -532,7 +533,14 @@
     <string name="film_send">ЖІБЕРУ</string>
     <string name="film_volume">ДЫБЫС</string>
     <string name="film_volume_song">ӘННІҢ ДЫБЫСЫ</string>
-    <string name="film_volume_hint">Видео басынан ойнайды: оң жақтағы жүгірткіні жылжыт</string>
+    <string name="film_volume_wait">Басына арналған дыбысты қой да, БАСТАУ түймесін бас</string>
+    <string name="film_volume_wait_at">Орынға екі секунд қалғанда бұрынғыдай естіледі. Осы орынның дыбысын қой да, БАСТАУ түймесін бас</string>
+    <string name="film_volume_start">БАСТАУ</string>
+    <string name="film_volume_soon">БІР СЕКУНДТАН КЕЙІН БАСТАЛАДЫ</string>
+    <string name="film_volume_anew">ҚАЙТАДАН</string>
+    <string name="film_cancel">БАС ТАРТУ</string>
+    <string name="film_from_start">БАСЫНАН</string>
+    <string name="film_place">Роликтегі орын</string>
     <string name="film_volume_back">ҚАЙТАРУ</string>
     <string name="film_quieter">СӨЙЛЕГЕНДЕ БАЯУ</string>
     <string name="film_quieter_weak">АЗДАП</string>

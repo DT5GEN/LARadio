@@ -416,6 +416,7 @@
     <string name="span_min_sec" formatted="true">%1$d\u00a0мин\u00a0%2$d\u00a0с</string>
     <string name="send_most">Не больше десяти минут.</string>
     <string name="clip_by_video">ПО ВИДЕО</string>
+    <string name="clip_song_fits" formatted="true">Видео %1$s: песня не длиннее.</string>
     <string name="clip_cut">Видео длиннее песни: оно закончится вместе с ней.</string>
     <string name="clip_cost" formatted="true">≈ %1$d МБ, сборка около %2$s</string>
     <string name="clip_long">Ролики дольше 3 минут Instagram показывает в основном подписчикам.</string>
@@ -532,7 +533,14 @@
     <string name="film_send">ОТПРАВИТЬ</string>
     <string name="film_volume">ГРОМКОСТЬ</string>
     <string name="film_volume_song">ГРОМКОСТЬ ПЕСНИ</string>
-    <string name="film_volume_hint">Видео играет с начала: двигай ползунок справа</string>
+    <string name="film_volume_wait">Поставь громкость для начала и нажми НАЧАТЬ</string>
+    <string name="film_volume_wait_at">За две секунды до места зазвучит как было. Поставь громкость для этого места и нажми НАЧАТЬ</string>
+    <string name="film_volume_start">НАЧАТЬ</string>
+    <string name="film_volume_soon">ЧЕРЕЗ СЕКУНДУ НАЧНЁТСЯ</string>
+    <string name="film_volume_anew">СНАЧАЛА</string>
+    <string name="film_cancel">ОТМЕНА</string>
+    <string name="film_from_start">С НАЧАЛА</string>
+    <string name="film_place">Место в ролике</string>
     <string name="film_volume_back">ВЕРНУТЬ</string>
     <string name="film_quieter">ТИШЕ, КОГДА ГОВОРЮ</string>
     <string name="film_quieter_weak">СЛАБО</string>

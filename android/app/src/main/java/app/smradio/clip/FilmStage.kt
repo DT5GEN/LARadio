@@ -53,6 +53,10 @@ internal class FilmStage(private val context: Context) : FilmGear {
     private var film: OwnFrames? = null
     private var own: Pair<OwnMedia, Shift>? = null
     private var photo: Int? = null
+    /** the place of the song at the last drawing, where it began to go, and how late the video was since then; for the log */
+    private var wasMs = 0L
+    private var wentMs = -1L
+    private var worstMs = 0L
 
     private class Take(val file: File, val lengthMs: Long, val songUs: (Long) -> Long?, val onEnd: (OwnMedia?) -> Unit, val out: Mp4Writer, val encoder: PictureEncoder, val target: EGLSurface, val width: Int, val height: Int) {
         var lastUs = -1L
@@ -256,6 +260,18 @@ internal class FilmStage(private val context: Context) : FilmGear {
         val seconds = if (scene.theme.festive && pulse != null) ms / 1000f else (SystemClock.uptimeMillis() - begun) / 1000f
         p.draw(scene.at(seconds, bars, bass, pulse?.sung?.invoke()?.at(ms).orEmpty(), (motion?.nod(frame) ?: 0f) * level, (motion?.nod(frame - SoundMotion.LATE) ?: 0f) * level), picture, 0, 0, width, height)
         if (!g.show(s)) screen = null
+        film?.let { late(ms, it.shownUs / 1000) }
+    }
+
+    /** Once for every beginning: how far the picture of the own video was behind the sound in its first second. */
+    private fun late(ms: Long, shownMs: Long) {
+        if (ms < wasMs || ms > wasMs + 1_000) { wentMs = -1; worstMs = 0 }
+        else if (ms > wasMs && wentMs != DONE) {
+            if (wentMs < 0) wentMs = wasMs
+            worstMs = maxOf(worstMs, (pulse?.songMs?.invoke() ?: ms) - shownMs)
+            if (ms - wentMs >= 1_000) { DebugLog.i(ClipMaker.TAG, "видео с $wentMs мс: в первую секунду отстаёт от звука не больше чем на $worstMs мс"); wentMs = DONE }
+        }
+        wasMs = ms
     }
 
     override fun release() {
@@ -273,6 +289,8 @@ internal class FilmStage(private val context: Context) : FilmGear {
     }
 
     private companion object {
+        /** it has been told */
+        const val DONE = Long.MAX_VALUE
         const val FRAME_US = 33_333L
         val STILL = FloatArray(SoundMotion.BARS)
     }

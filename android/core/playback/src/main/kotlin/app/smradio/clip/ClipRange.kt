@@ -4,13 +4,13 @@ package app.smradio.clip
 data class ClipRange(val startMs: Long, val lengthMs: Long) {
     val endMs: Long get() = startMs + lengthMs
 
-    /** The beginning is moved, the end stays. */
-    fun from(ms: Long, songMs: Long): ClipRange = if (songMs <= LEAST_MS) this else ms.coerceIn((endMs - MOST_MS).coerceAtLeast(0), (endMs - LEAST_MS).coerceAtLeast(0)).let { ClipRange(it, endMs - it) }
+    /** The beginning is moved, the end stays; [most]: no longer than this. */
+    fun from(ms: Long, songMs: Long, most: Long = MOST_MS): ClipRange = if (songMs <= least(most)) this else ms.coerceIn((endMs - most).coerceAtLeast(0), (endMs - least(most)).coerceAtLeast(0)).let { ClipRange(it, endMs - it) }
 
     /** The end is moved, the beginning stays. */
-    fun until(ms: Long, songMs: Long): ClipRange = if (songMs <= LEAST_MS) this else {
-        val last = (startMs + MOST_MS).coerceAtMost(songMs)
-        ClipRange(startMs, ms.coerceIn((startMs + LEAST_MS).coerceAtMost(last), last) - startMs)
+    fun until(ms: Long, songMs: Long, most: Long = MOST_MS): ClipRange = if (songMs <= least(most)) this else {
+        val last = (startMs + most).coerceAtMost(songMs)
+        ClipRange(startMs, ms.coerceIn((startMs + least(most)).coerceAtMost(last), last) - startMs)
     }
 
     companion object {
@@ -18,6 +18,8 @@ data class ClipRange(val startMs: Long, val lengthMs: Long) {
         val LENGTHS = listOf(15, 30, 60)
         private const val USUAL_MS = 30_000L
         const val LEAST_MS = 5_000L
+        /** a video may be shorter than that, and the piece with it */
+        fun least(most: Long): Long = minOf(LEAST_MS, most)
         /** a broadcast may be hours long: what is made of it has an end */
         const val MOST_MS = 600_000L
 
@@ -66,14 +68,14 @@ enum class ClipGrip {
     START, END, ALL;
 
     /** The finger has gone [byMs] along the song since it took [piece]. */
-    fun moved(piece: ClipRange, songMs: Long, byMs: Long): ClipRange = when (this) {
-        START -> piece.from(piece.startMs + byMs, songMs)
-        END -> piece.until(piece.endMs + byMs, songMs)
+    fun moved(piece: ClipRange, songMs: Long, byMs: Long, most: Long = ClipRange.MOST_MS): ClipRange = when (this) {
+        START -> piece.from(piece.startMs + byMs, songMs, most)
+        END -> piece.until(piece.endMs + byMs, songMs, most)
         ALL -> ClipRange.at(songMs, piece.lengthMs, piece.startMs + byMs)
     }
 
     /** It may not go as far as the finger. */
-    fun stuck(piece: ClipRange, songMs: Long, byMs: Long): Boolean = moved(piece, songMs, byMs).let {
+    fun stuck(piece: ClipRange, songMs: Long, byMs: Long, most: Long = ClipRange.MOST_MS): Boolean = moved(piece, songMs, byMs, most).let {
         if (this == END) it.endMs != piece.endMs + byMs else it.startMs != piece.startMs + byMs
     }
 

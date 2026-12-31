@@ -416,6 +416,7 @@
     <string name="span_min_sec" formatted="true">%1$d\u00a0min\u00a0%2$d\u00a0s</string>
     <string name="send_most">Diez minutos como máximo.</string>
     <string name="clip_by_video">COMO EL VÍDEO</string>
+    <string name="clip_song_fits" formatted="true">El vídeo dura %1$s: la canción no dura más.</string>
     <string name="clip_cut">El vídeo es más largo que la canción: termina con ella.</string>
     <string name="clip_cost" formatted="true">≈ %1$d MB, tarda unos %2$s</string>
     <string name="clip_long">Instagram muestra los vídeos de más de 3 minutos sobre todo a los seguidores.</string>
@@ -532,7 +533,14 @@
     <string name="film_send">ENVIAR</string>
     <string name="film_volume">VOLUMEN</string>
     <string name="film_volume_song">VOLUMEN DE LA CANCIÓN</string>
-    <string name="film_volume_hint">El vídeo suena desde el principio: mueve el control de la derecha</string>
+    <string name="film_volume_wait">Pon el volumen del comienzo y pulsa EMPEZAR</string>
+    <string name="film_volume_wait_at">Dos segundos antes del lugar suena como estaba. Pon el volumen desde ahí y pulsa EMPEZAR</string>
+    <string name="film_volume_start">EMPEZAR</string>
+    <string name="film_volume_soon">EMPIEZA EN UN SEGUNDO</string>
+    <string name="film_volume_anew">DE NUEVO</string>
+    <string name="film_cancel">CANCELAR</string>
+    <string name="film_from_start">DESDE EL INICIO</string>
+    <string name="film_place">Lugar del vídeo</string>
     <string name="film_volume_back">DESHACER</string>
     <string name="film_quieter">MÁS BAJO CUANDO HABLO</string>
     <string name="film_quieter_weak">POCO</string>

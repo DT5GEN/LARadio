@@ -32,6 +32,11 @@ class VolumeLineTest {
         assertEquals(1f, VolumeLine.gain(7f), 0.001f)
     }
 
+    @Test fun `from a place on it is the same line`() {
+        val line = VolumeLine(listOf(VolumeLine.Point(1_000, 1f), VolumeLine.Point(2_000, 0.2f), VolumeLine.Point(3_000, 0.8f)))
+        for (from in listOf(0L, 500, 1_500, 2_000, 9_000)) for (ms in 0L..4_000 step 125) assertEquals("$from $ms", line.at(from + ms), line.from(from).at(ms), 0.001f)
+    }
+
     @Test fun `a straight full line leaves the song as it is`() {
         val song = tone(500, 0.5f)
         assertTrue(song.samples.contentEquals(ClipMix.of(song, VolumeLine.FULL, null).samples))

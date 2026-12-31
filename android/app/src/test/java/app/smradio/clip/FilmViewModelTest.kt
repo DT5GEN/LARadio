@@ -595,9 +595,9 @@ class FilmViewModelTest {
     @Test fun `the line is drawn anew and given back`() = filming {
         val vm = model(); runCurrent()
         vm.press(); pass(9_000); vm.press(); pass(100)
-        vm.draw(); runCurrent()
+        vm.draw(); vm.begin(); runCurrent()
         assertTrue(vm.state.value.drawing)
-        pass(2_000); vm.level(0.2f)
+        pass(FilmViewModel.LEAD_MS + 2_000L); vm.level(0.2f)
         pass(1_000); vm.level(0.6f)
         pass(10_000)
         assertFalse("over with the video", vm.state.value.drawing)
@@ -612,6 +612,128 @@ class FilmViewModelTest {
         vm.over()
     }
 
+    /** something is filmed, nine seconds long, and seen */
+    private fun TestScope.ready(): FilmViewModel { timer = 0; val vm = model(); runCurrent(); vm.press(); pass(9_900); vm.press(); pass(100); told.clear(); return vm }
+
+    @Test fun `the volume waits until it is said to begin, and is so from the first moment`() = filming {
+        val vm = ready(); val plays = ear.plays
+        vm.draw(); pass(5_000)
+        assertEquals(FilmUi.Draw.WAIT, vm.state.value.draw)
+        assertFalse("nothing is heard", ear.playing); assertEquals(plays, ear.plays)
+        assertEquals("the first picture stands", 0L, gear.pulse!!.songMs())
+        vm.level(0.4f); pass(3_000)
+        vm.begin(); runCurrent()
+        assertEquals(FilmUi.Draw.LEAD, vm.state.value.draw)
+        assertEquals("felt", listOf("feel 1"), told)
+        assertEquals("a second of silence", FilmViewModel.LEAD_MS, ear.lead)
+        assertEquals("the picture waits too", 0L, gear.pulse!!.songMs())
+        pass(400); vm.level(0.3f)
+        assertEquals("heard like this from the beginning", 0.3f, ear.level(0))
+        pass(600)
+        assertEquals(FilmUi.Draw.GO, vm.state.value.draw)
+        pass(2_000); vm.level(0.9f); pass(1_000); vm.draw(); pass(100)
+        assertNull(vm.state.value.draw)
+        val line = vm.state.value.line
+        assertEquals("from 0 ms on", 0.3f, line.at(0), 0.001f)
+        assertEquals(0.3f, line.at(1_500), 0.001f)
+        assertEquals(0.9f, line.at(3_000), 0.001f)
+        assertEquals("the rest is as it was", 1f, line.at(5_000), 0.001f)
+    }
+
+    @Test fun `called off, the line is as it was`() = filming {
+        val vm = ready(); val line = vm.state.value.line
+        for (after in listOf(0L, 500L, 4_000L)) {
+            vm.draw(); vm.level(0.1f); if (after > 0) { vm.begin(); pass(after) }
+            vm.undraw(); pass(100)
+            assertNull(vm.state.value.draw)
+            assertEquals("$after", line, vm.state.value.line)
+            assertFalse(vm.state.value.canReturn)
+            assertTrue("what is ready plays", ear.playing)
+        }
+    }
+
+    @Test fun `anew, the try is thrown away, the slider stays where it was left`() = filming {
+        val vm = ready(); val line = vm.state.value.line
+        vm.draw(); vm.level(0.5f); vm.begin(); pass(3_000); vm.level(0.2f); pass(1_000)
+        vm.anew(); pass(3_000)
+        assertEquals(FilmUi.Draw.WAIT, vm.state.value.draw)
+        assertFalse(ear.playing)
+        assertEquals(line, vm.state.value.line)
+        assertEquals(0.2f, vm.state.value.level)
+        assertEquals(0L, vm.state.value.songMs)
+        vm.begin(); pass(2_000); vm.draw(); pass(100)
+        assertEquals("nothing of the first try", 0.2f, vm.state.value.line.at(500), 0.001f)
+        assertTrue(vm.state.value.canReturn)
+        vm.giveBack(); pass(100)
+        assertEquals(line, vm.state.value.line)
+    }
+
+    @Test fun `one place is put right, before and after it nothing changes`() = filming {
+        val vm = ready()
+        vm.draw(); vm.level(0.8f); vm.begin(); pass(12_000)
+        vm.pick(5_000); pass(1_000)
+        assertFalse("silent under the finger", ear.playing)
+        assertEquals("the video goes there", 5_000L, gear.pulse!!.songMs())
+        assertEquals(5_000L, vm.state.value.songMs)
+        vm.picked(); pass(1_000)
+        assertTrue(ear.playing)
+        assertTrue("on from there: ${vm.state.value.songMs}", vm.state.value.songMs in 5_900..6_000)
+        vm.draw(); runCurrent()
+        assertEquals("two seconds before", 3_000L, gear.pulse!!.songMs())
+        assertEquals("the slider as it is there", 0.8f, vm.state.value.level)
+        vm.level(0.1f); vm.begin(); pass(FilmViewModel.LEAD_MS + 1_000L)
+        assertEquals("the two seconds are heard as they were", 0.8f, ear.level(1_000), 0.001f)
+        assertEquals("from the place on by the slider", 0.1f, ear.level(2_010), 0.001f)
+        assertTrue("${vm.state.value.songMs}", vm.state.value.songMs in 3_900..4_000)
+        pass(2_000); vm.draw(); pass(100)
+        val line = vm.state.value.line
+        for (ms in listOf(0L, 3_500, 4_990, 6_200, 8_000)) assertEquals("$ms", 0.8f, line.at(ms), 0.001f)
+        for (ms in listOf(5_000L, 5_500, 5_900)) assertEquals("$ms", 0.1f, line.at(ms), 0.001f)
+        vm.draw(); assertEquals("the next time from the beginning", 0L, gear.pulse!!.songMs())
+    }
+
+    @Test fun `enough before the place is reached, nothing is changed`() = filming {
+        val vm = ready(); val line = vm.state.value.line
+        vm.pick(5_000); vm.picked(); vm.draw(); vm.level(0f); vm.begin(); pass(2_000); vm.draw(); pass(100)
+        assertEquals(line, vm.state.value.line)
+        assertFalse(vm.state.value.canReturn)
+    }
+
+    @Test fun `from the beginning, picture and sound`() = filming {
+        val vm = ready(); pass(4_000)
+        assertTrue(vm.state.value.songMs > 3_000)
+        vm.fromStart(); pass(500)
+        assertTrue("${vm.state.value.songMs}", vm.state.value.songMs in 1..500)
+        assertTrue(ear.playing)
+        vm.pick(6_000); vm.picked(); pass(200); vm.fromStart(); pass(200)
+        assertNull("no place is chosen any more", vm.state.value.pickMs)
+        vm.draw(); assertEquals(0L, gear.pulse!!.songMs())
+    }
+
+    @Test fun `a call while the volume waits or is led`() = filming {
+        val vm = ready(); val line = vm.state.value.line
+        vm.draw(); vm.level(0f); vm.leave(); pass(100)
+        assertNull(vm.state.value.draw); assertEquals(line, vm.state.value.line); assertFalse(ear.playing)
+        vm.back(); pass(100)
+        vm.draw(); vm.level(0f); vm.begin(); pass(3_000); vm.leave(); pass(100)
+        assertEquals("what was led is kept", 0f, vm.state.value.line.at(1_000), 0.001f)
+        assertEquals(1f, vm.state.value.line.at(8_000), 0.001f)
+        assertFalse(ear.playing)
+    }
+
+    @Test fun `while filming what is set before and in the silent second counts from the first moment`() = filming {
+        timer = 0
+        val vm = model(); runCurrent()
+        vm.level(0.6f); vm.press(); pass(1_500)
+        assertEquals(0.6f, ear.level(0)); pass(4_000); vm.press(); pass(100)
+        assertEquals(0.6f, vm.state.value.line.at(0), 0.001f)
+        vm.again(); runCurrent()
+        vm.level(0.6f); vm.press(); pass(500); vm.level(0.2f)
+        assertEquals(0.2f, ear.level(0)); pass(5_000); vm.press(); pass(100)
+        assertEquals(0.2f, vm.state.value.line.at(0), 0.001f)
+        assertEquals(0.2f, vm.state.value.line.at(3_000), 0.001f)
+    }
+
     @Test fun `a ready file is not made twice, a changed line makes it anew`() = filming {
         val vm = model(); runCurrent()
         vm.press(); pass(9_000); vm.press(); pass(100)
@@ -619,7 +741,7 @@ class FilmViewModelTest {
         assertEquals(true, vm.state.value.saved)
         vm.send(); pass(100)
         assertEquals(1, works.orders.size)
-        vm.draw(); pass(500); vm.level(0f); pass(12_000)
+        vm.draw(); vm.level(0f); vm.begin(); pass(13_000)
         assertNull(vm.state.value.saved)
         vm.send(); pass(100)
         assertEquals(2, works.orders.size)
@@ -655,7 +777,7 @@ class FilmViewModelTest {
         val vm = model(OwnMedia(Uri.parse("content://v"), false, 1080, 1920, durationMs = 5_000, sound = true)); pass(100)
         assertEquals(FilmUi.Step.REVIEW, vm.state.value.step)
         assertEquals(ClipSound.BOTH.level, vm.state.value.line.at(0))
-        vm.draw(); pass(500); vm.level(0.1f); pass(12_000)
+        vm.draw(); vm.level(0.1f); vm.begin(); pass(13_000)
         vm.send(); pass(100)
         assertEquals(ClipSound.BOTH, works.orders.single().sound)
         assertEquals(0.1f, works.orders.single().line.at(5_000), 0.01f)

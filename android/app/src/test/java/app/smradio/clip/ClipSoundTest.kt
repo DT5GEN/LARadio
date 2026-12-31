@@ -137,12 +137,13 @@ class ClipSoundTest {
         assertTrue(loud.joinToString(), loud.count { it > 0 } >= 20)
     }
 
-    @Test fun `the sound of a short video goes around with it`() {
+    @Test fun `the sound of a short video is silent when it is over`() {
         val own = OwnMedia(Uri.parse("content://v"), photo = false, 720, 1280, durationMs = 2_000, sound = true)
         val pcm = maker.voice(own, 5_000) { true }!!
         assertEquals(5_000, pcm.ms)
         near(500, pcm.number(500))
-        near(500, pcm.number(4_500))
+        assertEquals("it does not begin again", 0, pcm.number(2_500))
+        assertEquals(0, pcm.number(4_500))
         CountingFile.mute = true
         assertNull(maker.voice(own, 5_000) { true })
     }
