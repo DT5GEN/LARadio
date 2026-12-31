@@ -367,7 +367,7 @@ private fun Video(ui: SendUi, vm: SendViewModel, recording: Boolean) {
     val at = themes.indexOf(ui.theme)
     val dial = rememberDial(themes.map { stringResource(THEMES.getValue(it)) }, at, DIAL_SCALE)
     LaunchedEffect(ui.theme, dial) { if (!dial.turn.turning && dial.turn.index != at) dial.turn.put(at) }
-    GenreDial(dial, Modifier.testTag(SEND_LOOKS), say = R.string.clip_look_say, log = "крутилка видов") { vm.theme(themes[it]) }
+    GenreDial(dial, Modifier.testTag(SEND_LOOKS), say = R.string.clip_look_say, looks = true) { vm.theme(themes[it]) }
     // pressed while the dial still runs: what is under the needle counts
     fun settled() { if (dial.turn.turning) { dial.turn.put(dial.turn.index); vm.theme(themes[dial.turn.index]) } }
     if (ui.own != null) {
