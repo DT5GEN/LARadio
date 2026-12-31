@@ -37,6 +37,7 @@ class FilmAsk(
     val rec: Recording, val range: ClipRange, val theme: ClipTheme, val words: ClipWords, /** a song is being recorded from the air */ val recording: Boolean,
     val own: OwnMedia? = null, val shift: Shift = Shift(), val look: ClipLook = ClipLook.TALL,
     /** the lines of the text and when they are sung in the recording */ val lines: List<Pair<Long, String>> = emptyList(),
+    /** the listener's own car in this look */ val mine: MyCar? = null,
 )
 
 /** What comes out of the phone now. */
@@ -52,6 +53,7 @@ data class FilmUi(
     val lengthMs: Long = 0,
     val look: ClipLook = ClipLook.TALL,
     val theme: ClipTheme = ClipTheme.SUNSET,
+    val mine: MyCar? = null,
     val front: Boolean = true,
     val mic: Boolean = false,
     /** without headphones: the song is heard in the room and taken out of the voice afterwards; false: it is only in the video */
@@ -95,7 +97,7 @@ data class FilmUi(
     enum class Step { /** the song is being read */ WAIT, READY, COUNT, FILM, /** the song is taken out of the voice */ CLEAN, REVIEW, WORK, /** the text is put right along the recording */ SYNC, /** a text is looked for */ FIND }
 
     /** while it is filmed the lines may be there for the singer only */
-    val scene: ClipScene get() = ClipScene(look, words = sings && (show == LineShow.IN || show == LineShow.ME && step <= Step.FILM), theme = theme)
+    val scene: ClipScene get() = ClipScene(look, words = sings && (show == LineShow.IN || show == LineShow.ME && step <= Step.FILM), theme = theme, mine = mine)
 
     /** without headphones and with the microphone the song may be heard or not */
     val mayBeAloud: Boolean get() = mic && hears == Hears.SPEAKER
@@ -131,7 +133,7 @@ class FilmTools(
 
 /** Filming oneself in the frame along with a piece of a song, and the volume of the song in what is filmed (D-244, D-245). */
 class FilmViewModel(private val ask: FilmAsk, private val tools: FilmTools, private val io: CoroutineDispatcher = Dispatchers.IO) : ViewModel() {
-    private val _state = MutableStateFlow(FilmUi(step = FilmUi.Step.WAIT, look = ask.look, theme = ask.theme, lengthMs = ask.range.lengthMs, recording = ask.recording, given = ask.own != null))
+    private val _state = MutableStateFlow(FilmUi(step = FilmUi.Step.WAIT, look = ask.look, theme = ask.theme, mine = ask.mine, lengthMs = ask.range.lengthMs, recording = ask.recording, given = ask.own != null))
     val state: StateFlow<FilmUi> = _state.asStateFlow()
 
     /** the finger feels it: once for the beginning and every second of the timer, twice for the end */
@@ -585,13 +587,14 @@ class FilmViewModel(private val ask: FilmAsk, private val tools: FilmTools, priv
         old?.delete()
         changed()
         own = null; voice = null; heard = null; played = null; voiceLevel = 1f; cleaning = false; before = null; writer = null; range = ask.range
-        _state.update { FilmUi(FilmUi.Step.READY, look = held, theme = ask.theme, front = it.front, mic = it.mic, aloud = it.aloud, timer = it.timer, force = it.force, level = if (it.mic) WITH_VOICE else 1f, lengthMs = ask.range.lengthMs, recording = it.recording, hears = tools.hears(), show = it.show, sings = it.sings, hasLines = it.hasLines, text = it.text) }
+        _state.update { FilmUi(FilmUi.Step.READY, look = held, theme = ask.theme, mine = ask.mine, front = it.front, mic = it.mic, aloud = it.aloud, timer = it.timer, force = it.force, level = if (it.mic) WITH_VOICE else 1f, lengthMs = ask.range.lengthMs, recording = it.recording, hears = tools.hears(), show = it.show, sings = it.sings, hasLines = it.hasLines, text = it.text) }
         style()
     }
 
     /** The screen is left, a call has come: what is filmed stays. */
     fun leave() {
         away = true
+        tools.gear.seen(false)
         when (_state.value.step) {
             FilmUi.Step.COUNT -> again()
             FilmUi.Step.FILM -> { byHand = false; tools.gear.cut() }
@@ -605,6 +608,7 @@ class FilmViewModel(private val ask: FilmAsk, private val tools: FilmTools, priv
     fun back() {
         if (!away) return
         away = false
+        tools.gear.seen(true)
         if (_state.value.step == FilmUi.Step.REVIEW) review()
     }
 

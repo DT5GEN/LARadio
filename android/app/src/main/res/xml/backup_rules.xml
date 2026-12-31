@@ -6,4 +6,5 @@
     <exclude domain="file" path="xray" />
     <exclude domain="file" path="logs" />
     <exclude domain="file" path="skins/small" />
+    <exclude domain="file" path="cars" />
 </full-backup-content>

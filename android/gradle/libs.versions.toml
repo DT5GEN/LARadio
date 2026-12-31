@@ -23,6 +23,7 @@ kover = "0.9.11"
 [libraries]
 # lyrics translation on the phone (models ~30 MB per language are downloaded on first use)
 mlkit-translate = { module = "com.google.mlkit:translate", version = "17.0.3" }
+mlkit-subject = { module = "com.google.android.gms:play-services-mlkit-subject-segmentation", version = "16.0.0-beta1" }
 mlkit-language-id = { module = "com.google.mlkit:language-id", version = "17.0.6" }
 androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "coreKtx" }
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activityCompose" }

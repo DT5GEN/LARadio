@@ -276,9 +276,10 @@ class RadioActivity : ComponentActivity() {
         val ring by AlarmRing.now.collectAsState()
         val rec by viewModel.rec.collectAsState()
         androidx.compose.runtime.SideEffect { sendViewModel.hush = viewModel::hush; sendViewModel.unhush = viewModel::unhush }
+        if (send != null) app.smradio.ui.Upright()
         val ui = send?.takeIf { ring == null } ?: return
         app.smradio.ui.SendPages(ui, sendViewModel, listenViewModel, savedLyricsViewModel)
-        if (ui.step != app.smradio.ui.SendUi.Step.SYNC && ui.step != app.smradio.ui.SendUi.Step.FIND) app.smradio.ui.SendWindow(ui, sendViewModel, recording = rec.recording)
+        if (ui.step != app.smradio.ui.SendUi.Step.SYNC && ui.step != app.smradio.ui.SendUi.Step.FIND && !app.smradio.ui.CarPages(sendViewModel)) app.smradio.ui.SendWindow(ui, sendViewModel, recording = rec.recording)
     }
 
     /** Why a file does not play; it waits while the alarm rings. */

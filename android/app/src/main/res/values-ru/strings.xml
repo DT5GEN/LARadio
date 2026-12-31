@@ -442,6 +442,39 @@
     <string name="clip_pier">ПИРС</string>
     <string name="clip_disco">ДИСКО</string>
     <string name="clip_snow">СНЕГ</string>
+    <string name="clip_own_car">СВОЁ АВТО</string>
+    <string name="car_put">ПОСТАВИТЬ СВОЮ МАШИНУ</string>
+    <string name="car_gallery">ФОТО ИЗ ГАЛЕРЕИ</string>
+    <string name="car_camera">СФОТОГРАФИРОВАТЬ</string>
+    <string name="car_png">ГОТОВЫЙ PNG БЕЗ ФОНА</string>
+    <string name="car_add">ДОБАВИТЬ МАШИНУ</string>
+    <string name="car_private">Машина вырезается прямо на телефоне: фото никуда не уходит и не хранится.</string>
+    <string name="car_loading" formatted="true">Загружаю то, чем вырезать: %1$d %%. Это один раз.</string>
+    <string name="car_cutting">ВЫРЕЗАЮ…</string>
+    <string name="car_pick">Коснись своей машины</string>
+    <string name="car_other">ДРУГАЯ МАШИНА</string>
+    <string name="car_edge">Сотри пальцем лишнее. Двумя пальцами — ближе.</string>
+    <string name="car_erase">СТЕРЕТЬ</string>
+    <string name="car_restore">ВЕРНУТЬ</string>
+    <string name="car_undo">ОТМЕНИТЬ ШАГ</string>
+    <string name="car_next">ДАЛЬШЕ</string>
+    <string name="car_marks">Поставь кольца под колёса: там будет тень.</string>
+    <string name="car_third">ТРЕТЬЕ КОЛЕСО</string>
+    <string name="car_plate">ЗАКРЫТЬ НОМЕР</string>
+    <string name="car_plate_hint">Двигай табличку и её углы, двумя пальцами — ближе.</string>
+    <string name="car_marks_open">НОМЕР И КОЛЁСА</string>
+    <string name="car_move">Двигай машину пальцем влево и вправо, двумя пальцами меняй размер.</string>
+    <string name="car_size">РАЗМЕР</string>
+    <string name="car_tilt">НАКЛОН</string>
+    <string name="car_mirror">ОТРАЗИТЬ</string>
+    <string name="car_delete_ask">Удалить эту машину?</string>
+    <string name="car_delete">УДАЛИТЬ</string>
+    <string name="car_full">Больше машин не помещается: хранится до шести, и на телефоне нужно место. Удалить машину — долгое нажатие.</string>
+    <string name="car_no_model">Вырезать нечем: нет сервисов Google или их модель не загрузилась. Можно взять PNG с прозрачным фоном.</string>
+    <string name="car_no_photo">Это фото не читается. Выбери другое.</string>
+    <string name="car_nothing">Здесь машины не видно. Коснись другого места или выбери другое фото.</string>
+    <string name="car_say" formatted="true">Моя машина %1$d</string>
+    <string name="clip_look_say" formatted="true">Вид: %1$s, %2$d из %3$d</string>
     <string name="clip_add">ДОБАВИТЬ СВОЁ ВИДЕО</string>
     <string name="clip_remove">УБРАТЬ СВОЁ ВИДЕО</string>
     <string name="clip_tall">ВЕРТИКАЛЬНАЯ</string>

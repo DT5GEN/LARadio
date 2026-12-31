@@ -22,7 +22,8 @@ internal object ClipStill {
         val c = Canvas(out)
         c.scale(scale, scale)
         for (s in sprites) when (s) {
-            is Sprite.Still -> put(c, when (s.what) { Layer.BACK -> art.back; Layer.BODY -> art.body; Layer.FRONT -> art.front; Layer.LINES -> art.lines })
+            is Sprite.Still -> put(c, when (s.what) { Layer.BACK -> art.back; Layer.BODY -> art.body; Layer.PLAYER -> art.player ?: continue; Layer.FRONT -> art.front; Layer.LINES -> art.lines })
+            is Sprite.Car -> put(c, art.car(s.part, s.step), Matrix().apply { setTranslate(s.x, s.y) }, seen(s.shown))
             is Sprite.Wheel -> put(c, art.wheel, Matrix().apply { setRotate(s.degrees); postScale(s.scale, s.scale); postTranslate(s.x, s.y) })
             is Sprite.Cone -> put(c, art.cones[s.index], Matrix().apply { setScale(s.scale, s.scale); postTranslate(s.x, s.y) })
             is Sprite.Stick -> c.drawLine(s.x1, s.y1, s.x2, s.y2, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = s.color?.let { it or (0xFF shl 24) } ?: art.stick; strokeWidth = s.width; strokeCap = Paint.Cap.ROUND })
@@ -67,8 +68,9 @@ internal class ClipStills(private val context: Context) {
     @Synchronized
     fun of(order: ClipOrder): Bitmap {
         val scene = order.style.scene
-        val key = Triple(scene.look to scene.words, scene.song, scene.theme to order.style.palette) to order.words
-        if (key != known) { art?.release(); art = ClipArt(context, order.style, order.words); known = key }
+        val key = listOf(scene.look, scene.words, scene.song, scene.theme, order.style.palette, order.words, scene.mine != null)
+        if (key != known) { known = null; art?.release(); art = null; art = ClipArt(context, order.style, order.words); known = key }
+        scene.place?.let { art?.take(context, it) }
         if (own?.first != order.own) own = order.own?.let { it to OwnMedia.still(context, it, OWN) }
         val picture = own?.second
         val part = order.own?.let { o -> scene.window?.let { VideoFit.part(o.width, o.height, it, order.shift) } } ?: Area(0f, 0f, 1f, 1f)

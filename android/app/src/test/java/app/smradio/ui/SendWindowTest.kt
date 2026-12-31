@@ -3,6 +3,7 @@ package app.smradio.ui
 import android.content.Context
 import android.graphics.Bitmap
 import android.net.Uri
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.geometry.Offset
@@ -28,11 +29,14 @@ import app.smradio.clip.ClipOrder
 import app.smradio.clip.ClipProblem
 import app.smradio.clip.ClipRange
 import app.smradio.clip.ClipSound
+import app.smradio.clip.ClipTheme
 import app.smradio.clip.ClipWork
 import app.smradio.clip.ClipWords
 import app.smradio.clip.ClipWorks
+import app.smradio.clip.MyCar
 import app.smradio.clip.OwnMedia
 import app.smradio.clip.Pcm
+import app.smradio.clip.Spot
 import app.smradio.playback.rec.Recording
 import kotlinx.coroutines.Dispatchers
 import org.junit.After
@@ -75,11 +79,13 @@ class SendWindowTest {
         override fun stop() = Unit
     }
     private val own = OwnMedia(Uri.parse("content://v"), false, 1080, 1920, durationMs = 400_000, sound = true)
+    private val shelf by lazy { app.smradio.clip.CarStore(File(folder.root, "cars")) }
+    private fun keep(id: String) = shelf.add(MyCar(id, 600, 260, listOf(Spot(110f, 255f), Spot(480f, 255f))), Bitmap.createBitmap(6, 3, Bitmap.Config.ARGB_8888))
     private val vm by lazy {
         SendViewModel(
             SendTools(
                 Works(), files, Ear, ClipWork(), { ClipWords(it.title, it.artist, null, it.stationName, "air") }, { listOf(101_000L to "one", 150_000L to "two") },
-                { Bitmap.createBitmap(9, 16, Bitmap.Config.ARGB_8888) }, { own }, { true }, {},
+                { Bitmap.createBitmap(9, 16, Bitmap.Config.ARGB_8888) }, { own }, { true }, {}, shelf = shelf,
             ),
             Dispatchers.Unconfined,
         )
@@ -88,9 +94,16 @@ class SendWindowTest {
 
     private fun open(song: Recording = rec) {
         vm.open(song)
-        compose.setContent { val ui by vm.state.collectAsState(); ui?.let { SendWindow(it, vm, recording = true) } }
+        compose.setContent { val ui by vm.state.collectAsState(); CompositionLocalProvider(LocalNow provides { day }) { ui?.let { SendWindow(it, vm, recording = true) } } }
     }
     @After fun after() = vm.close()
+    /** the last day of the year: PIER, DISCO, SNOW, the cars, SUNSET, NIGHT */
+    private val day = java.time.LocalDate.of(2026, 12, 31).atTime(12, 0).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+    private fun turn(action: Int) {
+        val name = text(action)
+        compose.onNodeWithTag(SEND_LOOKS).performScrollTo().fetchSemanticsNode().config[SemanticsActions.CustomActions].single { it.label == name }.action()
+        compose.waitForIdle()
+    }
 
     private fun text(id: Int, vararg with: Any) = context.getString(id, *with)
     /** [foot]: below what is scrolled */
@@ -205,7 +218,8 @@ class SendWindowTest {
     @Test fun `one's own video, its length and its sound`() {
         open(); press(R.string.send_piece); press(R.string.send_video, foot = true)
         gone(R.string.clip_by_video)
-        press(R.string.clip_night)
+        turn(R.string.dial_next)
+        assertEquals(ClipTheme.NIGHT, now.theme)
         vm.own(own.uri); compose.waitForIdle()
         press(R.string.clip_by_video)
         assertEquals(ClipRange(0, 300_000), now.range)
@@ -220,6 +234,28 @@ class SendWindowTest {
         press(R.string.clip_song)
         press(R.string.clip_remove)
         assertNull(now.own)
+    }
+
+    @Test fun `the looks are turned one after another, and the choice counts when the dial stands`() {
+        vm.open(rec); vm.piece(); vm.video(); vm.theme(ClipTheme.SNOW)
+        compose.setContent { val ui by vm.state.collectAsState(); CompositionLocalProvider(LocalNow provides { day }) { ui?.let { SendWindow(it, vm, recording = false) } } }
+        val dial = compose.onNodeWithTag(SEND_LOOKS)
+        dial.performScrollTo()
+        fun told(id: Int, at: Int) = compose.onNodeWithContentDescription(text(R.string.clip_look_say, text(id), at, 9)).assertExists()
+        told(R.string.clip_snow, 3)
+        for ((i, t) in listOf(ClipTheme.DRIFT to R.string.clip_drift, ClipTheme.ROOX to R.string.clip_roox, ClipTheme.DELICA to R.string.clip_delica).withIndex()) { turn(R.string.dial_next); assertEquals(t.first, now.theme); told(t.second, 4 + i) }
+        turn(R.string.dial_before); assertEquals(ClipTheme.ROOX, now.theme)
+        // a finger: nothing is chosen until it is lifted; every name is 48 points wide here, 18 go before it is a drag
+        dial.performTouchInput { down(center); for (i in 1..6) moveBy(Offset(-11f, 0f)) }
+        compose.waitForIdle()
+        assertEquals(ClipTheme.ROOX, now.theme)
+        dial.performTouchInput { advanceEventTime(300); up() }; compose.waitForIdle()
+        assertEquals(ClipTheme.DELICA, now.theme)
+        // up and down it is the window that moves
+        dial.performTouchInput { down(center); for (i in 1..8) moveBy(Offset(0f, -10f)); up() }; compose.waitForIdle()
+        assertEquals(ClipTheme.DELICA, now.theme)
+        // changed by something else
+        vm.theme(ClipTheme.PIER); compose.waitForIdle(); told(R.string.clip_pier, 1)
     }
 
     @Test fun `made, saved and closed`() {
@@ -239,4 +275,78 @@ class SendWindowTest {
     }
 
     @Test fun `every reason has its words`() = assertEquals(ClipProblem.entries.size, ClipProblem.entries.map(::wordsOf).toSet().size)
+
+    @Test fun `from a ready car to the own one, and what was behind it stays`() {
+        open()
+        press(R.string.send_piece); press(R.string.send_video, foot = true)
+        for ((ready, ground) in listOf(ClipTheme.DRIFT to ClipTheme.DISCO, ClipTheme.ROOX to ClipTheme.PIER, ClipTheme.DELICA to ClipTheme.SNOW)) {
+            compose.runOnIdle { vm.theme(ready) }
+            press(R.string.car_put)
+            assertEquals(ClipTheme.OWN, now.theme)
+            assertEquals(ground, now.scene.theme)
+            // there is none yet: the page where it is made
+            assertTrue(vm.studio.state.value != null)
+            compose.runOnIdle { vm.back() }
+            assertTrue(vm.studio.state.value == null && now.step == SendUi.Step.VIDEO)
+        }
+        gone(R.string.car_put)
+        seen(R.string.car_add)
+    }
+
+    @Test fun `the own car goes left and right only, bigger with two fingers, and is kept`() {
+        keep("a"); keep("b")
+        open()
+        press(R.string.send_piece); press(R.string.send_video, foot = true)
+        compose.runOnIdle { vm.theme(ClipTheme.OWN) }
+        compose.waitForIdle()
+        assertEquals("b", now.mine!!.id)
+        val ground = now.scene.place!!.ground
+        fun still() = compose.onNodeWithTag(SEND_STILL)
+        still().performTouchInput { down(center); repeat(10) { moveBy(Offset(4f, 1f)) }; up() }
+        assertTrue("${now.mine!!.aside}", now.mine!!.aside > 5)
+        assertEquals(ground, now.scene.place!!.ground, 0f)
+        still().performTouchInput { down(center); repeat(100) { moveBy(Offset(-9f, 0f)) }; up() }
+        now.scene.place!!.let { assertEquals("a third of it is gone at most", -it.width / 3, it.left, 0.1f) }
+        val size = now.mine!!.size
+        still().performTouchInput { down(0, center - Offset(20f, 0f)); down(1, center + Offset(20f, 0f)); repeat(5) { updatePointerBy(0, Offset(-3f, 0f)); updatePointerBy(1, Offset(3f, 0f)); move() }; up(0); up(1) }
+        assertTrue(now.mine!!.size > size)
+        press(R.string.car_mirror)
+        assertTrue(now.mine!!.mirrored)
+        press(R.string.clip_disco)
+        assertEquals(ClipTheme.DISCO, now.scene.theme)
+        compose.onNodeWithContentDescription(text(R.string.car_say, 1)).performScrollTo().performClick()
+        assertEquals("a", now.mine!!.id)
+        // closed at once: what was changed is written down all the same
+        vm.close()
+        app.smradio.clip.CarStore(File(folder.root, "cars")).cars.value.let { assertEquals("a", it.now!!.id); assertTrue(it.cars[1].mirrored) }
+    }
+
+    @Config(qualifiers = "w360dp-h780dp-mdpi")
+    @Test fun `the own car is seen while the sliders below it are led`() {
+        keep("a")
+        open()
+        press(R.string.send_piece); press(R.string.send_video, foot = true)
+        compose.runOnIdle { vm.theme(ClipTheme.OWN) }
+        compose.onNodeWithTag(CAR_TILT).performScrollTo().performTouchInput { down(center); moveBy(Offset(60f, 0f)); up() }
+        assertTrue("${now.mine!!.tilt}", now.mine!!.tilt > 1)
+        // all of it, not only its lower edge
+        compose.onNodeWithTag(SEND_STILL).fetchSemanticsNode().let { assertEquals("all of the picture", it.size.height.toFloat(), it.boundsInRoot.height, 1f) }
+        seen(R.string.clip_make)
+    }
+
+    @Test fun `a car is deleted by a long press and a yes`() {
+        keep("a")
+        open()
+        press(R.string.send_piece); press(R.string.send_video, foot = true)
+        compose.runOnIdle { vm.theme(ClipTheme.OWN) }
+        fun long() { compose.onNodeWithContentDescription(text(R.string.car_say, 1)).performScrollTo().performSemanticsAction(SemanticsActions.OnLongClick); compose.waitForIdle() }
+        long(); press(R.string.update_cancel)
+        assertEquals(1, now.cars.cars.size)
+        long()
+        // it is told which one
+        compose.onNodeWithText("${text(R.string.car_say, 1)}. ${text(R.string.car_delete_ask)}").assertExists()
+        press(R.string.car_delete)
+        assertNull(now.mine)
+        assertTrue(shelf.cars.value.cars.isEmpty())
+    }
 }

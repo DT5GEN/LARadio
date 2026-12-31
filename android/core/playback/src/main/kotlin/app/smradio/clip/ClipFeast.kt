@@ -27,7 +27,8 @@ class Lamp(val x: Float, val y: Float, val color: Int, val size: Float, val glow
  * seeds that stay the same, so the window, the filming and the ready file show the same picture.
  */
 internal class ClipFeast(private val scene: ClipScene) {
-    private val theme = scene.theme
+    private val theme = scene.theme.ground
+    private val car = scene.place != null
     private val look = scene.look
     private val cover = look == ClipLook.COVER
     /** what the words and the video stand on */
@@ -44,6 +45,8 @@ internal class ClipFeast(private val scene: ClipScene) {
     }
     private fun moon(x: Float, y: Float, k: Float) = listOf(Put("halo", 0f, 0f, x, y, k, blur = 3f), Put("moon", 0f, 0f, x, y, k))
 
+    /** under the wide frame its place is taken by the car */
+    private val hasTree = theme == ClipTheme.SNOW && !(car && look == ClipLook.WIDE)
     private val tree = when (look) { ClipLook.COVER -> Put("tree", 97f, 150f, 97f, 150f); ClipLook.TALL -> Put("tree", 97f, 150f, 101f, 62f, 0.85f); ClipLook.WIDE -> Put("tree", 97f, 150f, 99f, 152f, 0.62f) }
 
     /** before the wheel, behind the player */
@@ -54,16 +57,16 @@ internal class ClipFeast(private val scene: ClipScene) {
             add(if (cover) Put("palm1", 0f, 0f, 0f, 0f) else Put("palm1", 102f, 141f, 102f, 59f, 0.95f))
         }
         shore?.let(::add)
-        if (theme == ClipTheme.SNOW) add(tree)
+        if (hasTree) add(tree)
         if (cover) add(Put("dunes", 0f, 0f, 0f, 66f))
-        if (theme == ClipTheme.SNOW) add(tree.copy(group = "star", fromX = 97f))
+        if (hasTree) add(tree.copy(group = "star", fromX = 97f))
     }
 
     /** on the lit frame */
     val ledge: Put? = if (theme != ClipTheme.SNOW) null else if (cover) Put("ledge", 0f, 31f, 0f, inside.top) else Put("ledge", 54f, 31f, (inside.left + inside.right) / 2, inside.top, (inside.width + 2.8f) / 92.8f, 0.6f)
 
     /** before the sand in front of the player */
-    val front: List<Put> = if (theme != ClipTheme.SNOW) emptyList() else {
+    val front: List<Put> = if (theme != ClipTheme.SNOW || car) emptyList() else {
         val (x, y, k) = when (look) { ClipLook.COVER -> Triple(19f, 149f, 1f); ClipLook.TALL -> Triple(14.5f, 171f, 0.85f); ClipLook.WIDE -> Triple(12f, 166f, 0.72f) }
         listOf(Put("snowman", 0f, 0f, x, y, k), Put("drift", 0f, 0f, x, y, k, blur = 0.35f))
     }
@@ -78,19 +81,21 @@ internal class ClipFeast(private val scene: ClipScene) {
             add(Garland(inside.left, y, middle, y - 0.4f, 2f, lamps, 1, glow = 0.5f)); add(Garland(middle, y - 0.4f, inside.right, y, 2f, lamps, 4, glow = 0.5f))
         }
         ClipTheme.DISCO -> List(3) { i -> Garland(i * 36f, -1f, i * 36f + 36, -1f, if (cover && !scene.words) 6f else 3f, 6, i * 2) }
-        ClipTheme.SNOW -> listOf(Triple(112f, 4f, 0), Triple(122f, 5f, 2), Triple(132f, 5.5f, 4)).map { (y, w, k) ->
+        ClipTheme.SNOW -> if (!hasTree) emptyList() else listOf(Triple(112f, 4f, 0), Triple(122f, 5f, 2), Triple(132f, 5.5f, 4)).map { (y, w, k) ->
             fun x(v: Float) = tree.x + (v - tree.fromX) * tree.wide
             fun y(v: Float) = tree.y + (v - tree.fromY) * tree.wide
             Garland(x(96 - w), y(y), x(96.5f + w), y(y + 3), 1.6f * tree.wide, 4, k, tree.wide)
         }
         else -> emptyList()
     }
-    private val lamps: List<Lamp> = garlands.flatMap { it.lit } + if (theme != ClipTheme.SNOW) emptyList() else
+    private val lamps: List<Lamp> = garlands.flatMap { it.lit } + if (!hasTree) emptyList() else
         listOf(-12f to 3f, -7f to -3f, 0f to -5f, 8f to -2f, 10f to 4f).mapIndexed { i, (x, y) -> Lamp(tree.x + (94 + x - tree.fromX) * tree.wide, tree.y + (106 + y + 2.5f - tree.fromY) * tree.wide, i, tree.wide, 1f) }
             .filter { it.x < inside.left - 4 || it.x > inside.right + 4 || it.y > inside.bottom + 4 || it.y < inside.top - 4 }
 
     // things that move
 
+    /** under the wide frame its place is taken by the car */
+    private val hasBall = theme == ClipTheme.DISCO && !(car && look == ClipLook.WIDE)
     private val ballX: Float
     private val ballY: Float
     private val ballR: Float
@@ -128,23 +133,25 @@ internal class ClipFeast(private val scene: ClipScene) {
     }
 
     /** Behind the player and the frame. */
-    fun beams(t: Float): List<Sprite> = if (theme != ClipTheme.DISCO) emptyList() else List(7) { i ->
+    fun beams(t: Float): List<Sprite> = if (!hasBall) emptyList() else List(7) { i ->
         Sprite.Piece(Bit.BEAM, ballX, ballY, if (cover) 1f else 2f, 1f, degrees = 20 + i * 24 + 8 * sin(t * 1.4f + i), shown = 0.225f, color = LAMPS[i % LAMPS.size], adds = true)
     }
 
-    /** Before everything but the lines of the screen; [nod], [late]: the bass, calmed down, now and a moment ago. */
-    fun near(t: Float, bass: Float, nod: Float, late: Float): List<Sprite> = buildList {
+    /** The lamps, the ball and its light. */
+    fun shine(t: Float, bass: Float): List<Sprite> = buildList {
         for ((i, l) in lamps.withIndex()) {
             val on = 0.5f + 0.5f * sin(t * 4 + i * 2.1f)
             val k = l.size * l.glow
             add(Sprite.Piece(Bit.GLOW, l.x, l.y, k, k, shown = 0.56f * (0.35f + 0.65f * on), color = LAMPS[l.color], adds = true))
             add(Sprite.Piece(Bit.BULB, l.x, l.y, l.size, l.size, kind = l.color, shown = 0.35f + 0.65f * (0.35f + 0.65f * on)))
         }
-        if (theme == ClipTheme.SNOW) (2.3f * tree.wide).let { add(Sprite.Piece(Bit.GLOW, tree.x + (94 - 97) * tree.wide, tree.y - 50 * tree.wide, it, it, shown = 0.56f, color = GOLD, adds = true)) }
-        if (theme == ClipTheme.DISCO) { lights(t, bass); ball(t, bass) }
-        if (theme == ClipTheme.PIER) santa(t, nod, late)
-        fall(t)
+        if (hasTree) (2.3f * tree.wide).let { add(Sprite.Piece(Bit.GLOW, tree.x + (94 - 97) * tree.wide, tree.y - 50 * tree.wide, it, it, shown = 0.56f, color = GOLD, adds = true)) }
+        if (theme == ClipTheme.DISCO) lights(t, bass)
+        if (hasBall) ball(t, bass)
     }
+
+    /** [nod], [late]: the bass, calmed down, now and a moment ago. */
+    fun guest(t: Float, nod: Float, late: Float): List<Sprite> = buildList { if (theme == ClipTheme.PIER) santa(t, nod, late) }
 
     private fun MutableList<Sprite>.lights(t: Float, bass: Float) {
         val top = if (look == ClipLook.WIDE) 122f else 134f
@@ -154,7 +161,7 @@ internal class ClipFeast(private val scene: ClipScene) {
             val k = s.size * (1 + s.y * 0.5f)
             val room = room(x, y, k + 1)
             // they lie on the sand, not on the player
-            val onPlayer = !cover && x in scene.boxX + 22 * scene.boxScale..scene.boxX + 84 * scene.boxScale && y < scene.boxY + 76 * scene.boxScale
+            val onPlayer = !cover && !car && x in scene.boxX + 22 * scene.boxScale..scene.boxX + 84 * scene.boxScale && y < scene.boxY + 76 * scene.boxScale
             if (room > 0 && !onPlayer) add(Sprite.Piece(Bit.SPOT, x, y, k, k / 2, shown = room * (0.3f + 0.3f * bass), color = s.color, adds = true))
         }
     }
@@ -209,14 +216,15 @@ internal class ClipFeast(private val scene: ClipScene) {
         head(Bit.HAT, 1f, -6.4f, s.hat)
     }
 
-    private fun MutableList<Sprite>.fall(t: Float) {
+    /** Before everything but the lines of the screen. */
+    fun fall(t: Float): List<Sprite> = buildList {
         for (f in flakes) {
             val y = (f.y + t * f.fall).mod(196f) - 2
             val x = (f.x + 2.2f * sin(t * 0.9f + f.turn)).mod(108f)
             val room = room(x, y, 0f)
             if (room == 0f) continue
             when {
-                theme == ClipTheme.DISCO -> add(Sprite.Piece(Bit.PAPER, x, y, 1f, abs(cos(t * 3 + f.turn)), (f.turn * 57 + t * 160).mod(360f), shown = room, color = LAMPS[(f.turn * 10).toInt() % LAMPS.size]))
+                theme == ClipTheme.DISCO && !car -> add(Sprite.Piece(Bit.PAPER, x, y, 1f, abs(cos(t * 3 + f.turn)), (f.turn * 57 + t * 160).mod(360f), shown = room, color = LAMPS[(f.turn * 10).toInt() % LAMPS.size]))
                 f.size > 1 -> add(Sprite.Piece(Bit.FLAKE, x, y, f.size * 1.7f, f.size * 1.7f, shown = room))
                 else -> add(Sprite.Piece(Bit.DOT, x, y, f.size * 0.75f, f.size * 0.75f, shown = room * if (f.size > 0.7f) 0.95f else 0.55f))
             }
