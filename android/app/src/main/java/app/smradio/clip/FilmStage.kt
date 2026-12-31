@@ -36,7 +36,7 @@ internal class FilmStage(private val context: Context) : FilmGear {
     private var art: ClipArt? = null
     private var style: ClipStyle? = null
     private var pulse: FilmPulse? = null
-    private var screen: EGLSurface? = null
+    private val screen = ScreenPlace<Surface, EGLSurface>({ place -> gl!!.surface(place).also { gl?.current(it); gl?.hurry() } }, { gl?.drop(it) })
     private var width = 0
     private var height = 0
     private var begun = SystemClock.uptimeMillis()
@@ -98,9 +98,8 @@ internal class FilmStage(private val context: Context) : FilmGear {
     fun screen(surface: Surface?, width: Int, height: Int, done: () -> Unit = {}) {
         hand.post {
             if (!gone) try {
-                screen?.let { gl?.drop(it) }
-                screen = surface?.let { gl?.surface(it) }?.also { gl?.current(it); gl?.hurry() }
                 this.width = width; this.height = height
+                if (!screen.put(surface, SystemClock.uptimeMillis())) DebugLog.w(ClipMaker.TAG, "экран съёмки ещё не готов")
             } catch (e: Exception) { DebugLog.w(ClipMaker.TAG, "экран съёмки: ${e.message}") }
             done()
         }
@@ -161,7 +160,7 @@ internal class FilmStage(private val context: Context) : FilmGear {
             DebugLog.e(ClipMaker.TAG, "кадр не записан: ${e.message}")
             finish()
         } finally {
-            g.current(screen)
+            g.current(screen.at(SystemClock.uptimeMillis()))
             t.busy(now)
         }
     }
@@ -198,7 +197,7 @@ internal class FilmStage(private val context: Context) : FilmGear {
             DebugLog.e(ClipMaker.TAG, "съёмка не закончена: ${e.message}")
         }
         gl?.drop(t.target)
-        gl?.current(screen)
+        gl?.current(screen.at(SystemClock.uptimeMillis()))
         t.encoder.release()
         t.out.drop()
         if (!whole) t.file.delete()
@@ -218,7 +217,7 @@ internal class FilmStage(private val context: Context) : FilmGear {
 
     private fun draw() {
         val g = gl ?: return
-        val s = screen ?: return
+        val s = screen.at(SystemClock.uptimeMillis()) ?: return
         val p = painter ?: return
         val scene = style?.scene ?: return
         val ms = pulse?.songMs?.invoke() ?: -1
@@ -241,7 +240,7 @@ internal class FilmStage(private val context: Context) : FilmGear {
         // what is seen while it is filmed is what will be in the video
         val seconds = if (scene.theme.festive && pulse != null) ms / 1000f else (SystemClock.uptimeMillis() - begun) / 1000f
         p.draw(scene.at(seconds, bars, bass, pulse?.sung?.invoke()?.at(ms).orEmpty(), (motion?.nod(frame) ?: 0f) * level, (motion?.nod(frame - SoundMotion.LATE) ?: 0f) * level), picture, 0, 0, width, height)
-        if (!g.show(s)) screen = null
+        if (!g.show(s)) { DebugLog.w(ClipMaker.TAG, "кадр не показан, экран беру заново"); screen.lost(SystemClock.uptimeMillis()) }
     }
 
     override fun release() {
@@ -252,7 +251,7 @@ internal class FilmStage(private val context: Context) : FilmGear {
             painter?.release()
             art?.release()
             camera?.let { it.surface.release(); it.picture.release() }
-            screen?.let { gl?.drop(it) }
+            screen.put(null, 0)
             gl?.release()
             thread.quitSafely()
         }
