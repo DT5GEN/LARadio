@@ -120,8 +120,8 @@ class ClipCarTest {
 
     @Test fun `the cars come after the looks of the feast, and before them when it is over`() {
         val feast = listOf(ClipTheme.PIER, ClipTheme.DISCO, ClipTheme.SNOW); val days = listOf(ClipTheme.SUNSET, ClipTheme.NIGHT)
-        for ((m, d) in listOf(12 to 1, 12 to 31, 1 to 15)) assertEquals(feast + cars + days, ClipTheme.order(m, d))
-        for ((m, d) in listOf(1 to 16, 7 to 1, 11 to 30)) assertEquals(days + cars + feast, ClipTheme.order(m, d))
+        for ((m, d) in listOf(12 to 1, 12 to 31, 1 to 15)) assertEquals(feast + cars + days + ClipTheme.OWN, ClipTheme.order(m, d))
+        for ((m, d) in listOf(1 to 16, 7 to 1, 11 to 30)) assertEquals(days + cars + feast + ClipTheme.OWN, ClipTheme.order(m, d))
         for (t in ClipTheme.entries) assertEquals(t, ClipTheme.of(t.name))
     }
 }
