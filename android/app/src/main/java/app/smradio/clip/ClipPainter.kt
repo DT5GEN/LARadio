@@ -30,6 +30,9 @@ internal class ClipPainter(private val art: ClipArt) {
     private val wheel = Gl.texture(art.wheel.bitmap)
     private val lit = Gl.texture(art.lit.bitmap)
     private val cones = art.cones.map { Gl.texture(it.bitmap) }
+    private val lines = lazy { Gl.texture(art.lines.bitmap) }
+    private val sheet = lazy { art.bits.sheet().let { s -> (Gl.texture(s.bitmap) to s.places).also { s.bitmap.recycle() } } }
+    private val batch by lazy { Batch() }
     private val shade = lazy { Gl.texture(art.shade.bitmap) }
     /** only what is seen now: a song has a hundred lines */
     private val words = HashMap<SungLines.Card, Int>()
@@ -51,8 +54,14 @@ internal class ClipPainter(private val art: ClipArt) {
         GLES20.glEnableVertexAttribArray(0)
         GLES20.glVertexAttribPointer(0, 2, GLES20.GL_FLOAT, false, 0, corners)
         GLES20.glBlendFunc(GLES20.GL_ONE, GLES20.GL_ONE_MINUS_SRC_ALPHA)
-        for (s in sprites) when (s) {
-            is Sprite.Still -> { blend(s.what != Layer.BACK); picture(when (s.what) { Layer.BACK -> back; Layer.BODY -> body; Layer.FRONT -> front }, art.back.area) }
+        for ((i, s) in sprites.withIndex()) when (s) {
+            is Sprite.Piece -> {
+                val (texture, places) = sheet.value
+                batch.add(s, places.getValue(s.bit to s.kind))
+                // one after the other they go together
+                if (sprites.getOrNull(i + 1) !is Sprite.Piece) { blend(true); batch.draw(texture); GLES20.glVertexAttribPointer(0, 2, GLES20.GL_FLOAT, false, 0, corners) }
+            }
+            is Sprite.Still -> { blend(s.what != Layer.BACK); picture(when (s.what) { Layer.BACK -> back; Layer.BODY -> body; Layer.FRONT -> front; Layer.LINES -> lines.value }, art.back.area) }
             is Sprite.Wheel -> { blend(true); picture(wheel, art.wheel.area, s.x, s.y, s.scale, s.degrees) }
             is Sprite.Cone -> { blend(true); picture(cones[s.index], art.cones[s.index].area, s.x, s.y, s.scale) }
             is Sprite.Lit -> {
@@ -109,7 +118,7 @@ internal class ClipPainter(private val art: ClipArt) {
         GLES20.glUniformMatrix3fv(GLES20.glGetUniformLocation(line, "cut"), 1, false, floatArrayOf(area.width, 0f, 0f, 0f, area.height, 0f, area.left, area.top, 1f), 0)
         GLES20.glUniform4f(GLES20.glGetUniformLocation(line, "ends"), s.x1, s.y1, s.x2, s.y2)
         GLES20.glUniform1f(GLES20.glGetUniformLocation(line, "wide"), s.width / 2)
-        val c = art.stick
+        val c = s.color ?: art.stick
         GLES20.glUniform3f(GLES20.glGetUniformLocation(line, "color"), (c shr 16 and 0xFF) / 255f, (c shr 8 and 0xFF) / 255f, (c and 0xFF) / 255f)
         GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
     }
@@ -129,11 +138,64 @@ internal class ClipPainter(private val art: ClipArt) {
     }
 
     fun release() {
-        val all = intArrayOf(back, body, front, wheel, lit) + cones + words.values + if (shade.isInitialized()) listOf(shade.value) else emptyList()
+        val all = intArrayOf(back, body, front, wheel, lit) + cones + words.values + listOfNotNull(if (shade.isInitialized()) shade.value else null, if (lines.isInitialized()) lines.value else null, if (sheet.isInitialized()) sheet.value.first else null)
         GLES20.glDeleteTextures(all.size, all, 0)
     }
 
+    /** Hundreds of small pictures out of one sheet with one call. */
+    private inner class Batch {
+        private val id = Gl.program(MANY, MANY_COLORS)
+        private val room = ByteBuffer.allocateDirect(MOST * CORNERS * NUMBERS * 4).order(ByteOrder.nativeOrder()).asFloatBuffer()
+        private val one = FloatArray(CORNERS * NUMBERS)
+        private var count = 0
+
+        fun add(s: Sprite.Piece, place: Pair<Area, Area>) {
+            if (count == MOST || s.shown <= 0f) return
+            val (a, uv) = place
+            val r = Math.toRadians(s.degrees.toDouble())
+            val c = cos(r).toFloat()
+            val n = sin(r).toFloat()
+            val red = (s.color shr 16 and 0xFF) / 255f * s.shown
+            val green = (s.color shr 8 and 0xFF) / 255f * s.shown
+            val blue = (s.color and 0xFF) / 255f * s.shown
+            var k = 0
+            for (corner in ORDER) {
+                val right = corner and 1 == 1
+                val low = corner and 2 == 2
+                val x = (if (right) a.right else a.left) * s.wide
+                val y = (if (low) a.bottom else a.top) * s.high
+                one[k++] = (x * c - y * n + s.x) * 2 / ClipScene.WIDTH - 1
+                one[k++] = 1 - (x * n + y * c + s.y) * 2 / ClipScene.HEIGHT
+                one[k++] = if (right) uv.right else uv.left
+                one[k++] = if (low) uv.bottom else uv.top
+                one[k++] = red; one[k++] = green; one[k++] = blue
+                // what shines covers nothing
+                one[k++] = if (s.adds) 0f else s.shown
+            }
+            room.put(one)
+            count++
+        }
+
+        fun draw(texture: Int) {
+            GLES20.glUseProgram(id)
+            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, texture)
+            for ((i, size, from) in PARTS) { room.position(from); GLES20.glEnableVertexAttribArray(i); GLES20.glVertexAttribPointer(i, size, GLES20.GL_FLOAT, false, NUMBERS * 4, room) }
+            GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, count * CORNERS)
+            GLES20.glDisableVertexAttribArray(1); GLES20.glDisableVertexAttribArray(2)
+            room.clear()
+            count = 0
+        }
+    }
+
     private companion object {
+        const val MOST = 700
+        const val CORNERS = 6
+        const val NUMBERS = 8
+        val ORDER = intArrayOf(0, 1, 2, 1, 3, 2)
+        /** the place, the place on the sheet, the colour */
+        val PARTS = listOf(Triple(0, 2, 0), Triple(1, 2, 2), Triple(2, 4, 4))
+        const val MANY = "attribute vec2 at; attribute vec2 on; attribute vec4 tint; varying vec2 uv; varying vec4 color;\nvoid main() { gl_Position = vec4(at, 0.0, 1.0); uv = on; color = tint; }"
+        const val MANY_COLORS = "precision mediump float; uniform sampler2D pic; varying vec2 uv; varying vec4 color;\nvoid main() { gl_FragColor = texture2D(pic, uv) * color; }"
         const val VERTEX = "attribute vec2 at; uniform mat3 place; uniform mat3 cut; varying vec2 uv;\n" +
             "void main() { gl_Position = vec4((place * vec3(at, 1.0)).xy, 0.0, 1.0); uv = (cut * vec3(at, 1.0)).xy; }"
 

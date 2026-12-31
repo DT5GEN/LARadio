@@ -439,6 +439,9 @@
     <string name="send_video">VÍDEO</string>
     <string name="clip_sunset">PÔR DO SOL</string>
     <string name="clip_night">NOITE</string>
+    <string name="clip_pier">PÍER</string>
+    <string name="clip_disco">DISCO</string>
+    <string name="clip_snow">NEVE</string>
     <string name="clip_add">ADICIONAR O TEU VÍDEO</string>
     <string name="clip_remove">TIRAR O TEU VÍDEO</string>
     <string name="clip_tall">VERTICAL</string>

@@ -439,6 +439,9 @@
     <string name="send_video">ВИДЕО</string>
     <string name="clip_sunset">КҮН БАТУ</string>
     <string name="clip_night">ТҮН</string>
+    <string name="clip_pier">ПИРС</string>
+    <string name="clip_disco">ДИСКО</string>
+    <string name="clip_snow">ҚАР</string>
     <string name="clip_add">ӨЗ ВИДЕОҢДЫ ҚОСУ</string>
     <string name="clip_remove">ӨЗ ВИДЕОҢДЫ АЛЫП ТАСТАУ</string>
     <string name="clip_tall">ТІК</string>

@@ -25,6 +25,7 @@ import app.smradio.clip.ClipService
 import app.smradio.clip.ClipSound
 import app.smradio.clip.ClipStills
 import app.smradio.clip.ClipStyle
+import app.smradio.clip.ClipTheme
 import app.smradio.clip.ClipWords
 import app.smradio.clip.ClipWork
 import app.smradio.clip.ClipWorks
@@ -96,7 +97,7 @@ data class SendUi(
     val playing: Boolean = false,
     /** how much of the piece has been heard */
     val heardMs: Long = 0,
-    val night: Boolean = false,
+    val theme: ClipTheme = ClipTheme.SUNSET,
     val own: OwnMedia? = null,
     /** the frame chosen by hand; null: by the video */
     val look: ClipLook? = null,
@@ -135,7 +136,7 @@ data class SendUi(
     val cut: Boolean get() = sound != ClipSound.NO_SONG && range == byVideo && range.lengthMs == songMs && (film?.durationMs ?: 0) > songMs
     /** the edge stops here though the song goes on */
     val most: Boolean get() = made.lengthMs == ClipRange.MOST_MS && (if (made === range) songMs else film?.durationMs ?: 0) > ClipRange.MOST_MS
-    val scene: ClipScene get() = if (own == null) ClipScene(ClipLook.COVER, words = shown) else ClipScene(look ?: VideoFit.lookOf(own.width, own.height), song = sound != ClipSound.NO_SONG, words = shown)
+    val scene: ClipScene get() = if (own == null) ClipScene(ClipLook.COVER, words = shown, theme = theme) else ClipScene(look ?: VideoFit.lookOf(own.width, own.height), song = sound != ClipSound.NO_SONG, words = shown, theme = theme)
 
     companion object { const val COLUMNS = 120 }
 }
@@ -160,13 +161,15 @@ class SendTools(
     val hold: (Uri, Boolean) -> Unit = { _, _ -> },
     /** the lines of the song in the video, as it was chosen last */
     val show: () -> LineShow = { LineShow.IN }, val keepShow: (LineShow) -> Unit = {},
+    /** the look, as it was chosen last */
+    val theme: () -> ClipTheme = { ClipTheme.SUNSET }, val keepTheme: (ClipTheme) -> Unit = {},
 )
 
 /** What brings the window back when the phone has thrown the app away meanwhile. */
 @Serializable
 private data class KeptSend(
-    val rec: String, val step: SendUi.Step, val startMs: Long, val lengthMs: Long, val free: Boolean, val night: Boolean, val own: String?, val look: ClipLook?,
-    val x: Float, val y: Float, val sound: ClipSound, val ownSound: Boolean, val from: SendUi.Step = SendUi.Step.PIECE,
+    val rec: String, val step: SendUi.Step, val startMs: Long, val lengthMs: Long, val free: Boolean, /** as it was kept before there were looks */ val night: Boolean = false, val own: String?, val look: ClipLook?,
+    val x: Float, val y: Float, val sound: ClipSound, val ownSound: Boolean, val from: SendUi.Step = SendUi.Step.PIECE, val theme: String? = null,
 )
 
 /** Sending one recording: whole, a piece of it, or a video (D-242, D-243). A turn of the phone breaks nothing off. */
@@ -199,7 +202,7 @@ class SendViewModel(private val tools: SendTools, private val io: CoroutineDispa
 
     private fun kept(s: SendUi): String {
         val step = when (s.step) { SendUi.Step.WORK, SendUi.Step.DONE -> if (s.video) SendUi.Step.VIDEO else SendUi.Step.PIECE; else -> s.step }
-        return Json.encodeToString(KeptSend(s.rec.id, step, s.range.startMs, s.range.lengthMs, s.free, s.night, s.own?.uri?.toString(), s.look, s.shift.x, s.shift.y, s.sound, s.ownSound, if (s.from == SendUi.Step.DONE) SendUi.Step.VIDEO else s.from))
+        return Json.encodeToString(KeptSend(s.rec.id, step, s.range.startMs, s.range.lengthMs, s.free, false, s.own?.uri?.toString(), s.look, s.shift.x, s.shift.y, s.sound, s.ownSound, if (s.from == SendUi.Step.DONE) SendUi.Step.VIDEO else s.from, s.theme.name))
     }
 
     private suspend fun restore(text: String) {
@@ -208,7 +211,7 @@ class SendViewModel(private val tools: SendTools, private val io: CoroutineDispa
         val own = k.own?.let { uri -> withContext(io) { tools.look(Uri.parse(uri)) } }
         if (_state.value != null) return
         DebugLog.i(TAG, "окно отправки вернулось после выгрузки: ${rec.fileName}, ${k.step}")
-        val s = SendUi(rec, range = ClipRange(k.startMs, k.lengthMs), free = k.free, night = k.night, show = tools.show(), from = k.from)
+        val s = SendUi(rec, range = ClipRange(k.startMs, k.lengthMs), free = k.free, theme = ClipTheme.of(k.theme, k.night), show = tools.show(), from = k.from)
         _state.value = if (own == null) s else s.copy(own = own, look = k.look, shift = Shift(k.x, k.y), sound = k.sound, ownSound = k.ownSound)
         if (k.step == SendUi.Step.CHOICE) return
         piece()
@@ -219,7 +222,7 @@ class SendViewModel(private val tools: SendTools, private val io: CoroutineDispa
 
     fun open(rec: Recording) {
         DebugLog.i(TAG, "окно отправки: ${rec.fileName}, ${rec.durationSec} с")
-        _state.value = SendUi(rec, show = tools.show())
+        _state.value = SendUi(rec, show = tools.show(), theme = tools.theme())
         viewModelScope.launch(io) { tools.files.tidy() }
     }
 
@@ -400,7 +403,7 @@ class SendViewModel(private val tools: SendTools, private val io: CoroutineDispa
     }
 
     fun video() { silence(); set { it.copy(step = SendUi.Step.VIDEO, problem = null) }; still() }
-    fun night(on: Boolean) = changed { it.copy(night = on) }
+    fun theme(theme: ClipTheme) { tools.keepTheme(theme); changed { it.copy(theme = theme) } }
     fun look(look: ClipLook) = changed { it.copy(look = look, shift = Shift()) }
     fun sound(sound: ClipSound) = changed { it.copy(sound = sound) }
     fun ownSound(on: Boolean) = set { it.copy(ownSound = on) }
@@ -424,7 +427,7 @@ class SendViewModel(private val tools: SendTools, private val io: CoroutineDispa
 
     private fun changed(f: (SendUi) -> SendUi) { set { f(it).copy(problem = null) }; still() }
 
-    fun order(s: SendUi) = ClipOrder(s.rec, s.made, ClipStyle(s.scene, s.night, tools.palette()), tools.words(s.rec), s.own, s.shift, s.sound, s.ownSound, sung = if (s.scene.words) s.piece else SungLines.NONE)
+    fun order(s: SendUi) = ClipOrder(s.rec, s.made, ClipStyle(s.scene, tools.palette()), tools.words(s.rec), s.own, s.shift, s.sound, s.ownSound, sung = if (s.scene.words) s.piece else SungLines.NONE)
 
     /** Drawn anew after every change; while one is being drawn the changes wait, and the last of them counts. */
     private fun still() {
@@ -449,7 +452,7 @@ class SendViewModel(private val tools: SendTools, private val io: CoroutineDispa
         val s = _state.value ?: return null
         silence()
         hush()
-        return FilmAsk(s.rec, s.range, s.night, tools.words(s.rec), recording, s.own, s.shift, if (s.own == null) ClipLook.TALL else s.scene.look, s.sung)
+        return FilmAsk(s.rec, s.range, s.theme, tools.words(s.rec), recording, s.own, s.shift, if (s.own == null) ClipLook.TALL else s.scene.look, s.sung)
     }
 
     fun make(video: Boolean) {
@@ -537,7 +540,7 @@ class SendViewModel(private val tools: SendTools, private val io: CoroutineDispa
                             // not every app that gives a video allows it; then it is only gone after the phone has thrown us away
                             try { if (on) app.contentResolver.takePersistableUriPermission(uri, may) else app.contentResolver.releasePersistableUriPermission(uri, may) } catch (_: SecurityException) {}
                         },
-                        show = c.clip::show, keepShow = c.clip::keepShow,
+                        show = c.clip::show, keepShow = c.clip::keepShow, theme = c.clip::theme, keepTheme = c.clip::keepTheme,
                     ),
                     saved = createSavedStateHandle(),
                 )

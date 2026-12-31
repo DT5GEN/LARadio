@@ -439,6 +439,9 @@
     <string name="send_video">ВИДЕО</string>
     <string name="clip_sunset">ЗАКАТ</string>
     <string name="clip_night">НОЧЬ</string>
+    <string name="clip_pier">ПИРС</string>
+    <string name="clip_disco">ДИСКО</string>
+    <string name="clip_snow">СНЕГ</string>
     <string name="clip_add">ДОБАВИТЬ СВОЁ ВИДЕО</string>
     <string name="clip_remove">УБРАТЬ СВОЁ ВИДЕО</string>
     <string name="clip_tall">ВЕРТИКАЛЬНАЯ</string>

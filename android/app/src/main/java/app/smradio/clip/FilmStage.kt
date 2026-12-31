@@ -78,7 +78,7 @@ internal class FilmStage(private val context: Context) : FilmGear {
     }
 
     override fun style(style: ClipStyle, words: ClipWords) = on {
-        if (style.scene.look == this.style?.scene?.look && style.night == this.style?.night && style.scene.words == this.style?.scene?.words) return@on
+        if (style.scene.look == this.style?.scene?.look && style.scene.theme == this.style?.scene?.theme && style.scene.words == this.style?.scene?.words) return@on
         painter?.release(); art?.release()
         val a = ClipArt(context, style, words)
         art = a
@@ -231,7 +231,9 @@ internal class FilmStage(private val context: Context) : FilmGear {
             else -> camera?.takeIf { it.came }?.let { seen(it, window) }
         }
         g.current(s)
-        p.draw(scene.at((SystemClock.uptimeMillis() - begun) / 1000f, bars, bass, pulse?.sung?.invoke()?.at(ms).orEmpty()), picture, 0, 0, width, height)
+        // what is seen while it is filmed is what will be in the video
+        val seconds = if (scene.theme.festive && pulse != null) ms / 1000f else (SystemClock.uptimeMillis() - begun) / 1000f
+        p.draw(scene.at(seconds, bars, bass, pulse?.sung?.invoke()?.at(ms).orEmpty(), (motion?.nod(frame) ?: 0f) * level, (motion?.nod(frame - SoundMotion.LATE) ?: 0f) * level), picture, 0, 0, width, height)
         if (!g.show(s)) screen = null
     }
 

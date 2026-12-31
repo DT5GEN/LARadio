@@ -18,6 +18,13 @@ class SoundMotion(val fps: Int, private val bars: Array<FloatArray>, private val
     /** 0..1: how far the speakers are pushed out */
     fun bass(frame: Int): Float = bass.getOrElse(frame) { 0f }
 
+    /** The bass without its jerks: as much of what comes as of what was. */
+    fun nod(frame: Int): Float {
+        var sum = 0f
+        for (d in -SOFT..SOFT) sum += bass(frame + d) * (SOFT + 1 - kotlin.math.abs(d))
+        return sum / ((SOFT + 1) * (SOFT + 1))
+    }
+
     /** The song is turned down: what moves by it calms down too. */
     fun along(line: VolumeLine): SoundMotion {
         if (line == VolumeLine.FULL) return this
@@ -30,6 +37,10 @@ class SoundMotion(val fps: Int, private val bars: Array<FloatArray>, private val
         const val MINI = 5
         const val FPS = 30
         private const val WINDOW = 2048
+        /** frames */
+        private const val SOFT = 4
+        /** the hat is so many frames behind the head */
+        const val LATE = 4
         private const val LOW_HZ = 40.0
         private const val HIGH_HZ = 9_000.0
         private const val BAR_FALL = 0.07f

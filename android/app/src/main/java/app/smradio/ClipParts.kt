@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModelStore
 import app.smradio.clip.ClipFiles
 import app.smradio.clip.ClipMaker
 import app.smradio.clip.ClipPace
+import app.smradio.clip.ClipTheme
 import app.smradio.clip.ClipWork
 import app.smradio.clip.ClipWorks
 import app.smradio.clip.FilmAsk
@@ -26,6 +27,8 @@ class ClipParts(context: Context) {
     fun keepForce(force: Quieter.Force) = prefs.edit { putString("quieter", force.name) }
     fun show(): LineShow = LineShow.entries.find { it.name == prefs.getString("words", null) } ?: LineShow.IN
     fun keepShow(show: LineShow) = prefs.edit { putString("words", show.name) }
+    fun theme(): ClipTheme = ClipTheme.of(prefs.getString("look", null))
+    fun keepTheme(theme: ClipTheme) = prefs.edit { putString("look", theme.name) }
     fun timer(): Int = prefs.getInt("timer", 0).takeIf { it in FilmViewModel.TIMERS } ?: 0
     fun keepTimer(seconds: Int) = prefs.edit { putInt("timer", seconds) }
 
