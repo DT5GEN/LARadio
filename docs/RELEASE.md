@@ -40,7 +40,7 @@
 **До тега обязательна релизная сборка здесь** (R8, два файла), той же командой, что в `release.yml`:
 ```
 cd E:\santa-monica-radio-pwa\android
-.\gradlew.bat testDebugUnitTest assembleRelease -PtwoFiles "-PversionName=0.8.0"
+.\gradlew.bat testDebugUnitTest assembleRelease -PtwoFiles "-PversionName=0.9.0"
 ```
 Её же без ключа делает проверка каждого PR (`android.yml`, шаг «Release build, unsigned»): код новой версии не должен встречаться с R8 впервые в день
 выпуска (D-233). Если следующий выпуск проверяют обновлением из приложения, на телефон эту сборку не ставят: её номер больше.

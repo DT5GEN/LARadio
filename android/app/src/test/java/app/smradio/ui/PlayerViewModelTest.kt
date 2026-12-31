@@ -69,6 +69,7 @@ class PlayerViewModelTest {
         override fun goLive() { calls += "live" }
         override fun stop() { calls += "stop"; playWhenReady = false; state = State.IDLE }
         override fun setShuffle(on: Boolean) { shuffled = on }
+        override fun setVolume(v: Float) { calls += "volume $v" }
     }
 
     private class FakeSession : PlayerSession {

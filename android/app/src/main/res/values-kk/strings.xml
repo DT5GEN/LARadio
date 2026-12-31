@@ -405,6 +405,83 @@
     <string name="share_preparing">Жазбаларды жіберуге дайындаудамын…</string>
     <string name="share_too_many" formatted="true">Бір жолы ең көбі %1$d жазба жіберуге болады</string>
     <string name="share_failed">Жіберу терезесі ашылмады</string>
+    <string name="clip_from_air">Эфирден жазылған</string>
+    <string name="send_whole">ӘН ТОЛЫҒЫМЕН</string>
+    <string name="send_piece">ҮЗІНДІ</string>
+    <string name="send_piece_hint">Кез келген ұзындықтағы үзінді немесе бүкіл ән: дыбыс не күн батқандағы магнитоламен видео.</string>
+    <string name="send_seconds" formatted="true">%1$d С</string>
+    <string name="send_all">ТОЛЫҚ</string>
+    <string name="span_sec" formatted="true">%1$d\u00a0с</string>
+    <string name="span_min" formatted="true">%1$d\u00a0мин</string>
+    <string name="span_min_sec" formatted="true">%1$d\u00a0мин\u00a0%2$d\u00a0с</string>
+    <string name="send_most">Он минуттан аспайды.</string>
+    <string name="clip_by_video">ВИДЕО БОЙЫНША</string>
+    <string name="clip_cut">Видео әннен ұзын: ол әнмен бірге аяқталады.</string>
+    <string name="clip_cost" formatted="true">≈ %1$d МБ, жинау шамамен %2$s</string>
+    <string name="clip_long">Instagram 3 минуттан ұзын роликтерді көбіне жазылушыларға көрсетеді.</string>
+    <string name="send_start">Үзіндінің басы</string>
+    <string name="send_begins" formatted="true">Мына сөздерден басталады: «%1$s»</string>
+    <string name="send_second_back">Бір секунд ерте</string>
+    <string name="send_second_on">Бір секунд кеш</string>
+    <string name="send_line_back">Алдыңғы жол</string>
+    <string name="send_line_on">Келесі жол</string>
+    <string name="send_listen">▶ ТЫҢДАУ</string>
+    <string name="send_stop">■ ТОҚТАТУ</string>
+    <string name="send_rec_goes">● REC жүріп жатыр: жазба үзілмейді, үзінді ойнағанда радио тек үнсіз болады.</string>
+    <string name="send_sound">ДЫБЫС</string>
+    <string name="send_video">ВИДЕО</string>
+    <string name="clip_sunset">КҮН БАТУ</string>
+    <string name="clip_night">ТҮН</string>
+    <string name="clip_add">ӨЗ ВИДЕОҢДЫ ҚОСУ</string>
+    <string name="clip_remove">ӨЗ ВИДЕОҢДЫ АЛЫП ТАСТАУ</string>
+    <string name="clip_tall">ТІК</string>
+    <string name="clip_wide">КЕҢ</string>
+    <string name="clip_move">Маңызды жері кесілсе, видеоны саусақпен жылжыт.</string>
+    <string name="clip_song">ӘН</string>
+    <string name="clip_both">ӘН ЖӘНЕ ВИДЕО ДЫБЫСЫ</string>
+    <string name="clip_no_song">ӘНСІЗ</string>
+    <string name="clip_no_song_hint">Жариялау үшін: әнді әлеуметтік желінің өз музыкасынан қос — сонда дыбыс өшірілмейді.</string>
+    <string name="clip_own_sound">ВИДЕО ДЫБЫСЫ</string>
+    <string name="clip_make">ВИДЕОНЫ ЖИНАУ</string>
+    <string name="clip_making" formatted="true">Видео жиналуда: %1$d %%</string>
+    <string name="clip_sound_making">Дыбыс дайындалуда…</string>
+    <string name="clip_leave">Қолданбадан шыға беруге болады: жинау жалғасады.</string>
+    <string name="clip_ready" formatted="true">Дайын: %1$s МБ</string>
+    <string name="clip_note">Әлеуметтік желі музыканы өшіріп тастауы мүмкін. Жазбалар — өзіңе және достарыңа.</string>
+    <string name="clip_gallery">ГАЛЕРЕЯҒА САҚТАУ</string>
+    <string name="clip_saved">Галереяға сақталды</string>
+    <string name="clip_not_saved">Галереяға сақталмады</string>
+    <string name="clip_no_space">Телефонда орын жетпейді. Аздап босатып, қайта байқап көр.</string>
+    <string name="clip_no_codec">Телефон қазір видео жинай алмайды. Басқа видео қолданбаларды жауып, қайта байқап көр.</string>
+    <string name="clip_no_sound">Бұл жазба оқылмайды.</string>
+    <string name="clip_no_video">Бұл видео оқылмайды. Басқасын таңда.</string>
+    <string name="clip_failed">Болмады. Қайта байқап көр.</string>
+    <string name="clip_channel">Жіберуге арналған видео</string>
+    <string name="film_now">ҚАЗІР ТҮСІРУ</string>
+    <string name="film_camera">КАМЕРА ⟳</string>
+    <string name="film_mic_on">МИК ҚОСУЛЫ</string>
+    <string name="film_mic_off">МИК ӨШІРУЛІ</string>
+    <string name="film_press">МАГНИТОЛАНЫ БАС</string>
+    <string name="film_begins">ЖАЗУ БАСТАЛАДЫ</string>
+    <string name="film_timer">ТАЙМЕР</string>
+    <string name="film_timer_on" formatted="true">ТАЙМЕР %1$d</string>
+    <string name="film_start">Түсіруді бастау</string>
+    <string name="film_stop">Түсіруді аяқтау</string>
+    <string name="film_headphones">Құлаққап ки, әйтпесе ән екі рет жазылады</string>
+    <string name="film_bluetooth">Bluetooth құлаққап кешігуі мүмкін: ән ерін қимылынан сәл ауытқуы мүмкін</string>
+    <string name="film_no_camera">Камераға рұқсат жоқ. Оны телефон баптауларында беруге болады, қалғаны онсыз да жұмыс істейді.</string>
+    <string name="film_no_mic">Микрофонға рұқсат жоқ: видеода тек ән болады</string>
+    <string name="film_voice_shut">Видеода дауыс жоқ: микрофонды басқа қолданба алып тұр немесе ол телефонда өшірулі</string>
+    <string name="film_voice_lost">Дауысты әнмен қосу мүмкін болмады. Қайта түсіріп көр</string>
+    <string name="film_ready">ДАЙЫН</string>
+    <string name="film_again">ҚАЙТА ТҮСІРУ</string>
+    <string name="film_gallery">ГАЛЕРЕЯҒА</string>
+    <string name="film_send">ЖІБЕРУ</string>
+    <string name="film_volume">ДЫБЫС</string>
+    <string name="film_volume_song">ӘННІҢ ДЫБЫСЫ</string>
+    <string name="film_volume_hint">Видео басынан ойнайды: оң жақтағы жүгірткіні жылжыт</string>
+    <string name="film_volume_back">ҚАЙТАРУ</string>
+    <string name="film_quieter">СӨЙЛЕГЕНДЕ БАЯУ</string>
     <string name="recs_selected" formatted="true">Таңдалды: %1$s</string>
     <string name="recs_select_all">БӘРІ</string>
     <string name="recs_share">⇪ ЖІБЕРУ</string>

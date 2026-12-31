@@ -217,4 +217,15 @@ class OtherAudioWatcherTest {
         after(1_000)
         assertEquals(listOf("pause"), radio.told)
     }
+
+    @Test fun `the own second sound of the app is not another app`() {
+        // a piece of a song is listened to while the radio is muted for a recording (D-242)
+        OwnSound.active = true
+        try {
+            val music = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build()
+            audio.setActivePlaybackConfigurationsFor(listOf(music, music), true)
+            after(2_000)
+            assertEquals(emptyList<String>(), radio.told)
+        } finally { OwnSound.active = false }
+    }
 }

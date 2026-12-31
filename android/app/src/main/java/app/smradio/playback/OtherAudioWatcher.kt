@@ -171,7 +171,8 @@ class OtherAudioWatcher(
     /** "is it music" of every sounding player but the radio's own; null: the system does not tell */
     private fun foreign(): List<Boolean>? {
         val all = try { audio.activePlaybackConfigurations.filter(::counts).map(::isMusic) } catch (_: Throwable) { return null }
-        return if (player.isPlaying) all - true else all
+        val others = if (player.isPlaying) all - true else all
+        return if (OwnSound.active) others - true else others
     }
 
     fun stop() {

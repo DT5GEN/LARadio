@@ -405,6 +405,83 @@
     <string name="share_preparing">A preparar as gravações para enviar…</string>
     <string name="share_too_many" formatted="true">Só é possível enviar %1$d gravações de uma vez</string>
     <string name="share_failed">Não foi possível abrir o envio</string>
+    <string name="clip_from_air">Gravado da rádio</string>
+    <string name="send_whole">A MÚSICA INTEIRA</string>
+    <string name="send_piece">UM TRECHO</string>
+    <string name="send_piece_hint">Um trecho de qualquer duração ou a música inteira: som ou vídeo com o rádio gravador ao pôr do sol.</string>
+    <string name="send_seconds" formatted="true">%1$d S</string>
+    <string name="send_all">INTEIRA</string>
+    <string name="span_sec" formatted="true">%1$d\u00a0s</string>
+    <string name="span_min" formatted="true">%1$d\u00a0min</string>
+    <string name="span_min_sec" formatted="true">%1$d\u00a0min\u00a0%2$d\u00a0s</string>
+    <string name="send_most">Dez minutos no máximo.</string>
+    <string name="clip_by_video">COMO O VÍDEO</string>
+    <string name="clip_cut">O vídeo é mais longo do que a música: termina com ela.</string>
+    <string name="clip_cost" formatted="true">≈ %1$d MB, demora cerca de %2$s</string>
+    <string name="clip_long">O Instagram mostra os vídeos com mais de 3 minutos sobretudo aos seguidores.</string>
+    <string name="send_start">Início do trecho</string>
+    <string name="send_begins" formatted="true">Começa com: “%1$s”</string>
+    <string name="send_second_back">Um segundo antes</string>
+    <string name="send_second_on">Um segundo depois</string>
+    <string name="send_line_back">Verso anterior</string>
+    <string name="send_line_on">Verso seguinte</string>
+    <string name="send_listen">▶ OUVIR</string>
+    <string name="send_stop">■ PARAR</string>
+    <string name="send_rec_goes">● REC está ligado: a gravação continua, a rádio só se cala enquanto o trecho toca.</string>
+    <string name="send_sound">SOM</string>
+    <string name="send_video">VÍDEO</string>
+    <string name="clip_sunset">PÔR DO SOL</string>
+    <string name="clip_night">NOITE</string>
+    <string name="clip_add">ADICIONAR O TEU VÍDEO</string>
+    <string name="clip_remove">TIRAR O TEU VÍDEO</string>
+    <string name="clip_tall">VERTICAL</string>
+    <string name="clip_wide">LARGA</string>
+    <string name="clip_move">Move o vídeo com o dedo se algo importante ficar cortado.</string>
+    <string name="clip_song">MÚSICA</string>
+    <string name="clip_both">MÚSICA E SOM DO VÍDEO</string>
+    <string name="clip_no_song">SEM MÚSICA</string>
+    <string name="clip_no_song_hint">Para publicar: junta a música na rede social, a partir da música dela, e o som não será cortado.</string>
+    <string name="clip_own_sound">SOM DO VÍDEO</string>
+    <string name="clip_make">CRIAR O VÍDEO</string>
+    <string name="clip_making" formatted="true">A criar o vídeo: %1$d%%</string>
+    <string name="clip_sound_making">A preparar o som…</string>
+    <string name="clip_leave">Podes sair da app: continua sozinha.</string>
+    <string name="clip_ready" formatted="true">Pronto: %1$s MB</string>
+    <string name="clip_note">Uma rede social pode cortar a música. As gravações são para ti e para os amigos.</string>
+    <string name="clip_gallery">GUARDAR NA GALERIA</string>
+    <string name="clip_saved">Guardado na galeria</string>
+    <string name="clip_not_saved">Não foi possível guardar na galeria</string>
+    <string name="clip_no_space">Não há espaço suficiente no telefone. Liberta algum e tenta de novo.</string>
+    <string name="clip_no_codec">O telefone não consegue criar o vídeo agora. Fecha outras apps de vídeo e tenta de novo.</string>
+    <string name="clip_no_sound">Não é possível ler esta gravação.</string>
+    <string name="clip_no_video">Não é possível ler este vídeo. Escolhe outro.</string>
+    <string name="clip_failed">Não deu certo. Tenta de novo.</string>
+    <string name="clip_channel">Vídeos para enviar</string>
+    <string name="film_now">FILMAR AGORA</string>
+    <string name="film_camera">CÂMARA ⟳</string>
+    <string name="film_mic_on">MIC SIM</string>
+    <string name="film_mic_off">MIC NÃO</string>
+    <string name="film_press">TOCA NO RÁDIO</string>
+    <string name="film_begins">A GRAVAÇÃO COMEÇA</string>
+    <string name="film_timer">TEMPORIZADOR</string>
+    <string name="film_timer_on" formatted="true">TEMPORIZADOR %1$d</string>
+    <string name="film_start">Começar a filmar</string>
+    <string name="film_stop">Parar de filmar</string>
+    <string name="film_headphones">Põe auscultadores, senão a música grava-se duas vezes</string>
+    <string name="film_bluetooth">Os auscultadores Bluetooth podem atrasar-se: a música pode não bater certo com os lábios</string>
+    <string name="film_no_camera">Não há acesso à câmara. Podes permiti-lo nas definições do telefone; o resto funciona sem ela.</string>
+    <string name="film_no_mic">Não há acesso ao microfone: no vídeo só haverá a música</string>
+    <string name="film_voice_shut">Não há voz no vídeo: o microfone está ocupado por outra aplicação ou desligado no telefone</string>
+    <string name="film_voice_lost">Não foi possível juntar a voz à música. Filma outra vez</string>
+    <string name="film_ready">PRONTO</string>
+    <string name="film_again">REPETIR</string>
+    <string name="film_gallery">PARA A GALERIA</string>
+    <string name="film_send">ENVIAR</string>
+    <string name="film_volume">VOLUME</string>
+    <string name="film_volume_song">VOLUME DA MÚSICA</string>
+    <string name="film_volume_hint">O vídeo toca desde o início: move o controlo da direita</string>
+    <string name="film_volume_back">DESFAZER</string>
+    <string name="film_quieter">MAIS BAIXO QUANDO FALO</string>
     <string name="recs_selected" formatted="true">Escolhidas: %1$s</string>
     <string name="recs_select_all">TODAS</string>
     <string name="recs_share">⇪ ENVIAR</string>

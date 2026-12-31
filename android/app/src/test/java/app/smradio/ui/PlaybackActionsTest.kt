@@ -32,6 +32,7 @@ class PlaybackActionsTest {
         override fun stop() { calls += "stop"; state = State.IDLE }
         var shuffled = false
         override fun setShuffle(on: Boolean) { shuffled = on }
+        override fun setVolume(v: Float) { calls += "volume $v" }
     }
 
     private val player = FakePlayer()
@@ -40,6 +41,35 @@ class PlaybackActionsTest {
     @Test fun `a station plays inside its list so prev and next stay in it`() {
         assertTrue(actions.playList(listOf("a", "b", "c"), "b"))
         assertEquals(listOf("set a,b,c @1 from live", "prepare", "play"), player.calls)
+    }
+
+    @Test fun `hushed for another sound of the app and on from the same place`() {
+        player.currentId = "a"; player.playWhenReady = true; player.state = RadioPlayer.State.READY
+        actions.hush(recording = false)
+        player.playWhenReady = false
+        actions.hush(recording = false)
+        actions.unhush()
+        actions.unhush()
+        assertEquals(listOf("pause", "play"), player.calls)
+    }
+
+    @Test fun `a song being recorded is not broken off by a pause`() {
+        player.currentId = "a"; player.playWhenReady = true
+        actions.hush(recording = true)
+        actions.unhush()
+        assertEquals(listOf("volume 0.0", "volume 1.0"), player.calls)
+    }
+
+    @Test fun `what was silent stays silent, and so does what is chosen meanwhile`() {
+        player.currentId = "a"
+        actions.hush(recording = false)
+        actions.unhush()
+        assertTrue(player.calls.isEmpty())
+        player.playWhenReady = true
+        actions.hush(recording = false)
+        player.playWhenReady = false; player.currentId = "b"
+        actions.unhush()
+        assertEquals(listOf("pause"), player.calls)
     }
 
     @Test fun `a station missing from the list is not sent`() {

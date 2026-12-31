@@ -24,7 +24,7 @@ object AacToM4a {
     /** The repacked file in [dir] (made once per recording and reused). */
     fun convert(context: Context, rec: Recording, dir: File): File {
         val folder = File(dir, rec.id).apply { mkdirs() }
-        val out = File(folder, fileName(rec))
+        val out = File(folder, nameOf(rec, ".m4a"))
         if (out.isFile && out.length() > 0) return out
         val tmp = File(folder, "repack.tmp")
         val extractor = MediaExtractor()
@@ -66,8 +66,9 @@ object AacToM4a {
         dir.listFiles()?.forEach { if (now - it.lastModified() > 24 * 3_600_000L) it.deleteRecursively() }
     }
 
-    private fun fileName(rec: Recording): String {
+    /** "Artist - Title" and [ending], as another app will see it. */
+    fun nameOf(rec: Recording, ending: String): String {
         val name = listOfNotNull(rec.artist?.takeIf { it.isNotBlank() }, rec.title).joinToString(" - ")
-        return name.replace(Regex("""[\\/:*?"<>|\u0000-\u001f]"""), "_").trim().take(100).ifEmpty { "song" } + ".m4a"
+        return name.replace(Regex("""[\\/:*?"<>|\u0000-\u001f]"""), "_").trim().take(100).ifEmpty { "song" } + ending
     }
 }

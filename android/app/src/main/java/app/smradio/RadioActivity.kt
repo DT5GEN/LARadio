@@ -67,6 +67,7 @@ class RadioActivity : ComponentActivity() {
     private val sharedStationViewModel: app.smradio.ui.SharedStationViewModel by viewModels { app.smradio.ui.SharedStationViewModel.factory((application as App).container) }
     private val openedFilesViewModel: app.smradio.ui.OpenedFilesViewModel by viewModels { app.smradio.ui.OpenedFilesViewModel.factory((application as App).container) }
     private val settingsCopyViewModel: app.smradio.ui.SettingsCopyViewModel by viewModels { app.smradio.ui.SettingsCopyViewModel.factory(application as App) }
+    private val sendViewModel: app.smradio.ui.SendViewModel by viewModels { app.smradio.ui.SendViewModel.factory(application as App) }
     private val headerSkinViewModel: app.smradio.ui.HeaderSkinViewModel by viewModels { app.smradio.ui.HeaderSkinViewModel.factory((application as App).container) }
 
     /** keeps the screen on while playing on the charger or in landscape, brighter on the charger (D-125) */
@@ -121,7 +122,7 @@ class RadioActivity : ComponentActivity() {
                 val updateTools = app.smradio.ui.Updates(updates, if (!BuildConfig.DEBUG) null else app.smradio.ui.HiddenSwitch(fakeUpdate) { fakeUpdate = it; updateStore.fake = it; if (it) updates.lookNow() else updates.forget() })
                 val canUndoCopy by settingsCopyViewModel.canUndo.collectAsState()
                 val copyButtons = app.smradio.ui.rememberCopyButtons(settingsCopyViewModel, canUndoCopy, ::startAnew)
-                CompositionLocalProvider(app.smradio.ui.LocalCopyButtons provides copyButtons, app.smradio.ui.LocalUpdates provides updateTools, LocalSegments provides segments, app.smradio.ui.LocalDialLight provides dial, app.smradio.ui.LocalHearts provides hearts, app.smradio.ui.LocalOnScreen provides (application as App).container.visibility.visible, app.smradio.ui.LocalBackdrop provides remember { app.smradio.ui.Backdrop() }) {
+                CompositionLocalProvider(app.smradio.ui.LocalSendSong provides sendViewModel::open, app.smradio.ui.LocalCopyButtons provides copyButtons, app.smradio.ui.LocalUpdates provides updateTools, LocalSegments provides segments, app.smradio.ui.LocalDialLight provides dial, app.smradio.ui.LocalHearts provides hearts, app.smradio.ui.LocalOnScreen provides (application as App).container.visibility.visible, app.smradio.ui.LocalBackdrop provides remember { app.smradio.ui.Backdrop() }) {
                     Box(Modifier.fillMaxSize()) {
                         val behind = remember { app.smradio.ui.BehindGlass() }
                         val backdrop = app.smradio.ui.LocalBackdrop.current
@@ -218,6 +219,7 @@ class RadioActivity : ComponentActivity() {
                         SharedStation()
                         FilesProblem()
                         SettingsCopy()
+                        SendSong()
                         UpdateOffer()
                         // the weather glass lies over every screen, the settings and the weather test included
                         val weather by weatherViewModel.state.collectAsState()
@@ -265,6 +267,16 @@ class RadioActivity : ComponentActivity() {
         val copy by settingsCopyViewModel.state.collectAsState()
         val ring by AlarmRing.now.collectAsState()
         copy?.takeIf { ring == null }?.let { app.smradio.ui.CopyWindow(it, { settingsCopyViewModel.restore(::startAnew) }, { settingsCopyViewModel.undo(::startAnew) }, settingsCopyViewModel::close) }
+    }
+
+    /** Sending a recording; it waits while the alarm rings. */
+    @androidx.compose.runtime.Composable
+    private fun SendSong() {
+        val send by sendViewModel.state.collectAsState()
+        val ring by AlarmRing.now.collectAsState()
+        val rec by viewModel.rec.collectAsState()
+        androidx.compose.runtime.SideEffect { sendViewModel.hush = viewModel::hush; sendViewModel.unhush = viewModel::unhush }
+        send?.takeIf { ring == null }?.let { app.smradio.ui.SendWindow(it, sendViewModel, recording = rec.recording) }
     }
 
     /** Why a file does not play; it waits while the alarm rings. */
@@ -353,6 +365,8 @@ class RadioActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        // the icon of the app has thrown the filming away from above this screen
+        (application as App).container.clip.takeIf { it.ask != null }?.let { app.smradio.clip.FilmActivity.again(this) }
         // back from the settings of the phone, where the install is allowed
         (application as App).container.updates.back()
         // or where the notifications are

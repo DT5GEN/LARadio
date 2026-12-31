@@ -1,0 +1,112 @@
+package app.smradio.clip
+
+import kotlin.math.roundToInt
+
+/** What the video looks like: the song alone, or a frame around a video, upright or lying. */
+enum class ClipLook { COVER, TALL, WIDE }
+
+/** What is drawn, from the back to the front. The pictures that stand still are drawn once, only the rest is anew (D-243). */
+sealed interface Sprite {
+    /** a picture as big as the whole frame */
+    data class Still(val what: Layer) : Sprite
+    /** the video in its window */
+    data class Video(val window: Area) : Sprite
+    data class Wheel(val x: Float, val y: Float, val scale: Float, val degrees: Float) : Sprite
+    /** a ring of a speaker, [x], [y]: its middle; [scale] with the size of the player on the sand */
+    data class Cone(val index: Int, val x: Float, val y: Float, val scale: Float) : Sprite
+    /** a small bar of the player on the sand, round at its ends */
+    data class Stick(val x1: Float, val y1: Float, val x2: Float, val y2: Float, val width: Float) : Sprite
+    /** a part of the picture where all big bars are lit */
+    data class Lit(val area: Area) : Sprite
+}
+
+enum class Layer { BACK, BODY, FRONT }
+
+/** Where everything stands, in units of a tenth of the width of a 1080 × 1920 video less one: 108 × 192. */
+class ClipScene(val look: ClipLook, /** the name, the artist and the frequency are shown */ val song: Boolean = true) {
+    /** the line between the sky and the sea */
+    val horizon: Float = if (look == ClipLook.COVER) 123.5f else 46f
+    val sunShift: Float = when (look) { ClipLook.COVER -> 0f; ClipLook.TALL -> 24f; ClipLook.WIDE -> 6f }
+    private val wheelX = when (look) { ClipLook.COVER -> WHEEL_X; ClipLook.TALL -> 15f; ClipLook.WIDE -> 30f }
+    private val wheelY = when (look) { ClipLook.COVER -> WHEEL_Y + 66; ClipLook.TALL -> 33f; ClipLook.WIDE -> 31f }
+    private val wheelScale = if (look == ClipLook.TALL) 0.92f else 1f
+    /** the player on the sand: its left top corner and its size */
+    val boxScale: Float = if (look == ClipLook.WIDE) 1.15f else 1f
+    val boxX: Float = 54 - 54 * boxScale
+    val boxY: Float = when (look) { ClipLook.COVER -> 66f; ClipLook.TALL -> 109.5f; ClipLook.WIDE -> 79f }
+
+    /** the lit frame around the video and the words under it */
+    val frame: Area? = when (look) {
+        ClipLook.COVER -> null
+        ClipLook.TALL -> Area(19f, 16f, 89f, 130f + cap())
+        ClipLook.WIDE -> Area(5f, 48f, 103f, 104f + cap())
+    }
+    /** the hole in it */
+    val window: Area? = when (look) {
+        ClipLook.COVER -> null
+        ClipLook.TALL -> Area(22f, 19f, 86f, 130f)
+        ClipLook.WIDE -> Area(8f, 51f, 100f, 104f)
+    }
+
+    private fun cap() = if (song) 13f else 3f
+
+    fun wheel(seconds: Float) = Sprite.Wheel(wheelX, wheelY, wheelScale, seconds * DEGREES_A_SECOND % 360)
+
+    /** Everything at [seconds]; [bars]: 0..1 each, [bass]: 0..1. */
+    fun at(seconds: Float, bars: FloatArray, bass: Float): List<Sprite> = buildList {
+        add(Sprite.Still(Layer.BACK))
+        add(wheel(seconds))
+        window?.let { add(Sprite.Video(it)) }
+        add(Sprite.Still(Layer.BODY))
+        for ((i, c) in CONES.withIndex()) {
+            // the middle goes further than the rings
+            val inner = 1 - c.part
+            add(Sprite.Cone(i, boxX + c.x * boxScale, boxY + (c.y - bass * 0.25f * inner) * boxScale, boxScale * (1 + bass * (0.05f + 0.24f * inner))))
+        }
+        for ((i, level) in SoundMotion.mini(bars).withIndex()) {
+            val (x, y) = STICKS[i]
+            val high = STICK_LOW + (STICK_HIGH - STICK_LOW) * level
+            add(Sprite.Stick(boxX + x * boxScale, boxY + y * boxScale, boxX + (x - high * 0.015f) * boxScale, boxY + (y - high) * boxScale, STICK_WIDTH * boxScale))
+        }
+        if (look == ClipLook.COVER) for (i in bars.indices) {
+            val lit = (bars[i] * SEGMENTS).roundToInt()
+            if (lit > 0) add(Sprite.Lit(bar(i, lit)))
+        }
+        add(Sprite.Still(Layer.FRONT))
+    }
+
+    /** Is the player on the sand under the finger. */
+    fun onPlayer(x: Float, y: Float): Boolean = x in boxX + 26 * boxScale..boxX + 80 * boxScale && y in boxY + 34 * boxScale..boxY + 84 * boxScale
+
+    /** [x], [y]: the middle; [part]: how wide it is against the rim, which stands still. */
+    class Ring(val x: Float, val y: Float, val part: Float)
+
+    companion object {
+        const val WIDTH = 108f
+        const val HEIGHT = 192f
+        const val WHEEL_X = 44.5f
+        const val WHEEL_Y = 38.5f
+        const val DEGREES_A_SECOND = 7f
+
+        const val SEGMENTS = 9
+        /** where the big bars stand on the panel of the song */
+        val PANEL_BARS = Area(14f, 54f, 94f, 67f)
+
+        /** the lowest [lit] pieces of the big bar [i] */
+        fun bar(i: Int, lit: Int): Area {
+            val step = PANEL_BARS.width / SoundMotion.BARS
+            val left = PANEL_BARS.left + i * step
+            return Area(left, PANEL_BARS.bottom - 1 - (lit - 1) * 1.5f, left + step * 0.8f, PANEL_BARS.bottom)
+        }
+
+        /** the rings of the left speaker and of the right one, as in the pictures "cone0".."cone5" */
+        val CONES = listOf(
+            Ring(42.66f, 70.39f, 0.856f), Ring(42.75f, 70.41f, 0.577f), Ring(42.8f, 70.41f, 0.309f),
+            Ring(69.04f, 67.47f, 0.855f), Ring(69.1f, 67.49f, 0.577f), Ring(69.13f, 67.5f, 0.31f),
+        )
+        private val STICKS = listOf(38.48f to 61.35f, 40.49f to 61.2f, 42.46f to 61.06f, 44.4f to 60.93f, 46.31f to 60.79f)
+        private const val STICK_LOW = 0.2f
+        private const val STICK_HIGH = 3.3f
+        private const val STICK_WIDTH = 1.7f
+    }
+}

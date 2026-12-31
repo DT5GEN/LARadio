@@ -22,7 +22,7 @@ import kotlinx.coroutines.launch
 
 /**
  * Manual dependency container (the project is small, no DI framework needed). What belongs together is in parts:
- * [network], [songs], [recording], [header]; here are the settings and what lives as long as the process.
+ * [network], [songs], [recording], [clip], [header]; here are the settings and what lives as long as the process.
  */
 class AppContainer(context: Context) {
     private val app = context.applicationContext
@@ -33,6 +33,7 @@ class AppContainer(context: Context) {
     val network = NetworkParts(app)
     val songs = SongParts(app, network)
     val recording = RecordingParts(app, network.http, songs, appScope)
+    val clip by lazy { ClipParts(app) }
 
     val prefs = Prefs(app)
     val displayPrefs = DisplayPrefs(app)

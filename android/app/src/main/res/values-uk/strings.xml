@@ -405,6 +405,83 @@
     <string name="share_preparing">Готую записи до надсилання…</string>
     <string name="share_too_many" formatted="true">За раз можна надіслати не більше %1$d записів</string>
     <string name="share_failed">Не вдалося відкрити надсилання</string>
+    <string name="clip_from_air">Запис з ефіру</string>
+    <string name="send_whole">ПІСНЯ ПОВНІСТЮ</string>
+    <string name="send_piece">УРИВОК</string>
+    <string name="send_piece_hint">Уривок будь-якої довжини або вся пісня: звуком або відео з магнітолою на заході сонця.</string>
+    <string name="send_seconds" formatted="true">%1$d С</string>
+    <string name="send_all">УСЯ</string>
+    <string name="span_sec" formatted="true">%1$d\u00a0с</string>
+    <string name="span_min" formatted="true">%1$d\u00a0хв</string>
+    <string name="span_min_sec" formatted="true">%1$d\u00a0хв\u00a0%2$d\u00a0с</string>
+    <string name="send_most">Не більше десяти хвилин.</string>
+    <string name="clip_by_video">ЯК ВІДЕО</string>
+    <string name="clip_cut">Відео довше за пісню: воно закінчиться разом із нею.</string>
+    <string name="clip_cost" formatted="true">≈ %1$d МБ, збирання близько %2$s</string>
+    <string name="clip_long">Ролики, довші за 3 хвилини, Instagram показує переважно підписникам.</string>
+    <string name="send_start">Початок уривка</string>
+    <string name="send_begins" formatted="true">Починається зі слів: «%1$s»</string>
+    <string name="send_second_back">На секунду раніше</string>
+    <string name="send_second_on">На секунду пізніше</string>
+    <string name="send_line_back">Попередній рядок</string>
+    <string name="send_line_on">Наступний рядок</string>
+    <string name="send_listen">▶ ПОСЛУХАТИ</string>
+    <string name="send_stop">■ СТОП</string>
+    <string name="send_rec_goes">Триває ● REC: запис не перерветься, радіо лише замовкне, доки грає уривок.</string>
+    <string name="send_sound">ЗВУК</string>
+    <string name="send_video">ВІДЕО</string>
+    <string name="clip_sunset">ЗАХІД СОНЦЯ</string>
+    <string name="clip_night">НІЧ</string>
+    <string name="clip_add">ДОДАТИ СВОЄ ВІДЕО</string>
+    <string name="clip_remove">ПРИБРАТИ СВОЄ ВІДЕО</string>
+    <string name="clip_tall">ВЕРТИКАЛЬНА</string>
+    <string name="clip_wide">ШИРОКА</string>
+    <string name="clip_move">Посунь відео пальцем, якщо важливе обрізано.</string>
+    <string name="clip_song">ПІСНЯ</string>
+    <string name="clip_both">ПІСНЯ І ЗВУК ВІДЕО</string>
+    <string name="clip_no_song">БЕЗ ПІСНІ</string>
+    <string name="clip_no_song_hint">Для публікації: пісню додай уже в соцмережі з її музики — тоді звук не заглушать.</string>
+    <string name="clip_own_sound">ЗВУК ВІДЕО</string>
+    <string name="clip_make">ЗІБРАТИ ВІДЕО</string>
+    <string name="clip_making" formatted="true">Збираю відео: %1$d %%</string>
+    <string name="clip_sound_making">Готую звук…</string>
+    <string name="clip_leave">Можна вийти із застосунку: збирання триватиме.</string>
+    <string name="clip_ready" formatted="true">Готово: %1$s МБ</string>
+    <string name="clip_note">Соцмережа може заглушити музику. Записи — для себе й друзів.</string>
+    <string name="clip_gallery">ЗБЕРЕГТИ В ГАЛЕРЕЮ</string>
+    <string name="clip_saved">Збережено в галерею</string>
+    <string name="clip_not_saved">У галерею зберегти не вдалося</string>
+    <string name="clip_no_space">На телефоні бракує місця. Звільни трохи і спробуй ще раз.</string>
+    <string name="clip_no_codec">Телефон зараз не може зібрати відео. Закрий інші застосунки з відео і спробуй ще раз.</string>
+    <string name="clip_no_sound">Цей запис не читається.</string>
+    <string name="clip_no_video">Це відео не читається. Вибери інше.</string>
+    <string name="clip_failed">Не вийшло. Спробуй ще раз.</string>
+    <string name="clip_channel">Відео для надсилання</string>
+    <string name="film_now">ЗНЯТИ ЗАРАЗ</string>
+    <string name="film_camera">КАМЕРА ⟳</string>
+    <string name="film_mic_on">МІК УВІМК</string>
+    <string name="film_mic_off">МІК ВИМК</string>
+    <string name="film_press">НАТИСНИ НА МАГНІТОЛУ</string>
+    <string name="film_begins">ЗАПИС ПОЧИНАЄТЬСЯ</string>
+    <string name="film_timer">ТАЙМЕР</string>
+    <string name="film_timer_on" formatted="true">ТАЙМЕР %1$d</string>
+    <string name="film_start">Почати знімання</string>
+    <string name="film_stop">Закінчити знімання</string>
+    <string name="film_headphones">Одягни навушники, інакше пісня запишеться двічі</string>
+    <string name="film_bluetooth">Bluetooth-навушники можуть запізнюватися: пісня може трохи розійтися з губами</string>
+    <string name="film_no_camera">Немає доступу до камери. Його можна дати в налаштуваннях телефона, решта працює і без нього.</string>
+    <string name="film_no_mic">Немає доступу до мікрофона: у відео буде лише пісня</string>
+    <string name="film_voice_shut">Голосу у відео немає: мікрофон зайнятий іншим застосунком або вимкнений у телефоні</string>
+    <string name="film_voice_lost">Голос не вдалося поєднати з піснею. Спробуй перезняти</string>
+    <string name="film_ready">ГОТОВО</string>
+    <string name="film_again">ПЕРЕЗНЯТИ</string>
+    <string name="film_gallery">У ГАЛЕРЕЮ</string>
+    <string name="film_send">НАДІСЛАТИ</string>
+    <string name="film_volume">ГУЧНІСТЬ</string>
+    <string name="film_volume_song">ГУЧНІСТЬ ПІСНІ</string>
+    <string name="film_volume_hint">Відео грає з початку: рухай повзунок праворуч</string>
+    <string name="film_volume_back">ПОВЕРНУТИ</string>
+    <string name="film_quieter">ТИХІШЕ, КОЛИ ГОВОРЮ</string>
     <string name="recs_selected" formatted="true">Вибрано: %1$s</string>
     <string name="recs_select_all">УСІ</string>
     <string name="recs_share">⇪ НАДІСЛАТИ</string>

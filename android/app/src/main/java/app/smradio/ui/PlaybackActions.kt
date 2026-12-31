@@ -109,6 +109,30 @@ class PlaybackActions(private val player: RadioPlayer) {
         return true
     }
 
+    /** what was paused for another sound of the app, and is it only muted */
+    private var hushed: String? = null
+    private var muted = false
+
+    /**
+     * Silence for a while: a piece of a song is listened to, or a video is filmed. [recording]: a song is being
+     * recorded from the air, a pause would break it off, so the radio only loses its voice.
+     */
+    fun hush(recording: Boolean) {
+        if (hushed != null || muted || !sounds()) return
+        if (recording) { muted = true; player.setVolume(0f) } else { hushed = player.currentId; player.pause() }
+    }
+
+    /** ...and on from the same place, unless the listener has chosen something else meanwhile. */
+    fun unhush() {
+        if (muted) player.setVolume(1f)
+        val id = hushed
+        muted = false
+        hushed = null
+        if (id == null || id != player.currentId || player.playWhenReady) return
+        if (player.state == RadioPlayer.State.IDLE) player.prepare()
+        player.play()
+    }
+
     /** "✕ РАДИО": leave the recordings; the last station comes back paused, or the player is emptied. */
     fun backToRadio(plan: LastStation.Restore?) {
         player.pause()

@@ -2,13 +2,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- to find out whether Telegram is installed (recordings are sent there directly) -->
-    <queries>
-        <package android:name="org.telegram.messenger" />
-        <package android:name="org.telegram.messenger.web" />
-        <package android:name="org.thunderdog.challegram" />
-        <package android:name="org.telegram.plus" />
-    </queries>
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
@@ -29,6 +22,11 @@
     <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
     <!-- "breathe on the glass" (weather glass): a few seconds when asked, nothing is recorded -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- only for filming oneself in the frame of a video (D-244); asked there, everything else works without it -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.camera.any" android:required="false" />
+    <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
 
     <application
         android:name=".App"
@@ -191,6 +189,19 @@
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
+
+        <!-- filming oneself in the frame, and the volume of the song in a video (D-244, D-245) -->
+        <activity
+            android:name=".clip.FilmActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|uiMode|density"
+            android:exported="false"
+            android:screenOrientation="sensor" />
+
+        <!-- a video to send is made while the listener is elsewhere (D-243) -->
+        <service
+            android:name=".clip.ClipService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
 
         <!-- the download of an update goes on without the screen -->
         <service

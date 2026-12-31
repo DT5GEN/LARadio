@@ -317,6 +317,14 @@ class PlayerViewModel(
         }
     }
 
+    /** Another sound of the app is heard now, see [PlaybackActions.hush]. */
+    fun hush() {
+        DebugLog.i("UI", "радио или запись замолкает на время" + if (recorder.state.value.recording) ", идёт REC — без паузы" else "")
+        actions?.hush(recorder.state.value.recording)
+    }
+
+    fun unhush() { actions?.unhush() }
+
     fun toggleRecPlay() { actions?.toggleRecording() }
     fun seekRec(f: Float) { actions?.seekFraction(f) }
     fun nextRec() { actions?.next() }

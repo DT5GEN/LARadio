@@ -44,7 +44,7 @@ android {
         targetSdk = 35
         // CI passes the version from the release tag (v0.3.0 → 0.3.0)
         versionCode = buildNumber
-        versionName = "${(project.findProperty("versionName") as String?) ?: "0.8.0"}-$buildNumber"
+        versionName = "${(project.findProperty("versionName") as String?) ?: "0.9.0"}-$buildNumber"
         buildConfigField("String", "COMMIT", "\"$commit\"")
         // the Xray core is ~33 MB per processor: only phones (no x86 emulators)
         if (!twoFiles) ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
@@ -150,6 +150,9 @@ dependencies {
     implementation(libs.media3.exoplayer.hls)
     implementation(libs.media3.session)
     implementation(libs.media3.datasource.okhttp)
+    implementation(libs.camera.core)
+    implementation(libs.camera.camera2)
+    implementation(libs.camera.lifecycle)
     implementation(libs.okhttp)
 
     implementation(libs.kotlinx.serialization.json)

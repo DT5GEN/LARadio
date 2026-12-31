@@ -405,6 +405,83 @@
     <string name="share_preparing">Preparando las grabaciones para enviar…</string>
     <string name="share_too_many" formatted="true">No se pueden enviar más de %1$d grabaciones a la vez</string>
     <string name="share_failed">No se pudo abrir el envío</string>
+    <string name="clip_from_air">Grabado de la radio</string>
+    <string name="send_whole">LA CANCIÓN ENTERA</string>
+    <string name="send_piece">UN FRAGMENTO</string>
+    <string name="send_piece_hint">Un fragmento de cualquier duración o la canción entera: sonido o vídeo con el radiocasete al atardecer.</string>
+    <string name="send_seconds" formatted="true">%1$d S</string>
+    <string name="send_all">ENTERA</string>
+    <string name="span_sec" formatted="true">%1$d\u00a0s</string>
+    <string name="span_min" formatted="true">%1$d\u00a0min</string>
+    <string name="span_min_sec" formatted="true">%1$d\u00a0min\u00a0%2$d\u00a0s</string>
+    <string name="send_most">Diez minutos como máximo.</string>
+    <string name="clip_by_video">COMO EL VÍDEO</string>
+    <string name="clip_cut">El vídeo es más largo que la canción: termina con ella.</string>
+    <string name="clip_cost" formatted="true">≈ %1$d MB, tarda unos %2$s</string>
+    <string name="clip_long">Instagram muestra los vídeos de más de 3 minutos sobre todo a los seguidores.</string>
+    <string name="send_start">Inicio del fragmento</string>
+    <string name="send_begins" formatted="true">Empieza con: «%1$s»</string>
+    <string name="send_second_back">Un segundo antes</string>
+    <string name="send_second_on">Un segundo después</string>
+    <string name="send_line_back">Verso anterior</string>
+    <string name="send_line_on">Verso siguiente</string>
+    <string name="send_listen">▶ ESCUCHAR</string>
+    <string name="send_stop">■ PARAR</string>
+    <string name="send_rec_goes">● REC está activo: la grabación sigue, la radio solo calla mientras suena el fragmento.</string>
+    <string name="send_sound">SONIDO</string>
+    <string name="send_video">VÍDEO</string>
+    <string name="clip_sunset">ATARDECER</string>
+    <string name="clip_night">NOCHE</string>
+    <string name="clip_add">AÑADIR TU VÍDEO</string>
+    <string name="clip_remove">QUITAR TU VÍDEO</string>
+    <string name="clip_tall">VERTICAL</string>
+    <string name="clip_wide">ANCHO</string>
+    <string name="clip_move">Mueve el vídeo con el dedo si se corta algo importante.</string>
+    <string name="clip_song">CANCIÓN</string>
+    <string name="clip_both">CANCIÓN Y SONIDO DEL VÍDEO</string>
+    <string name="clip_no_song">SIN CANCIÓN</string>
+    <string name="clip_no_song_hint">Para publicar: añade la canción en la red social desde su propia música y no la silenciarán.</string>
+    <string name="clip_own_sound">SONIDO DEL VÍDEO</string>
+    <string name="clip_make">CREAR EL VÍDEO</string>
+    <string name="clip_making" formatted="true">Creando el vídeo: %1$d %%</string>
+    <string name="clip_sound_making">Preparando el sonido…</string>
+    <string name="clip_leave">Puedes salir de la app: sigue sola.</string>
+    <string name="clip_ready" formatted="true">Listo: %1$s MB</string>
+    <string name="clip_note">Una red social puede silenciar la música. Las grabaciones son para ti y tus amigos.</string>
+    <string name="clip_gallery">GUARDAR EN LA GALERÍA</string>
+    <string name="clip_saved">Guardado en la galería</string>
+    <string name="clip_not_saved">No se pudo guardar en la galería</string>
+    <string name="clip_no_space">No hay espacio suficiente en el teléfono. Libera un poco e inténtalo de nuevo.</string>
+    <string name="clip_no_codec">El teléfono no puede crear el vídeo ahora. Cierra otras apps de vídeo e inténtalo de nuevo.</string>
+    <string name="clip_no_sound">Esta grabación no se puede leer.</string>
+    <string name="clip_no_video">Este vídeo no se puede leer. Elige otro.</string>
+    <string name="clip_failed">No ha salido. Inténtalo de nuevo.</string>
+    <string name="clip_channel">Vídeos para enviar</string>
+    <string name="film_now">GRABAR AHORA</string>
+    <string name="film_camera">CÁMARA ⟳</string>
+    <string name="film_mic_on">MIC SÍ</string>
+    <string name="film_mic_off">MIC NO</string>
+    <string name="film_press">TOCA EL RADIOCASETE</string>
+    <string name="film_begins">EMPIEZA LA GRABACIÓN</string>
+    <string name="film_timer">TEMPORIZADOR</string>
+    <string name="film_timer_on" formatted="true">TEMPORIZADOR %1$d</string>
+    <string name="film_start">Empezar a grabar</string>
+    <string name="film_stop">Terminar de grabar</string>
+    <string name="film_headphones">Ponte auriculares o la canción se grabará dos veces</string>
+    <string name="film_bluetooth">Los auriculares Bluetooth pueden ir con retraso: la canción puede no coincidir del todo con los labios</string>
+    <string name="film_no_camera">No hay acceso a la cámara. Se puede permitir en los ajustes del teléfono; lo demás funciona sin ella.</string>
+    <string name="film_no_mic">No hay acceso al micrófono: en el vídeo solo sonará la canción</string>
+    <string name="film_voice_shut">No hay voz en el vídeo: el micrófono lo usa otra aplicación o está desactivado en el teléfono</string>
+    <string name="film_voice_lost">No se pudo unir la voz con la canción. Graba otra vez</string>
+    <string name="film_ready">LISTO</string>
+    <string name="film_again">REPETIR</string>
+    <string name="film_gallery">A LA GALERÍA</string>
+    <string name="film_send">ENVIAR</string>
+    <string name="film_volume">VOLUMEN</string>
+    <string name="film_volume_song">VOLUMEN DE LA CANCIÓN</string>
+    <string name="film_volume_hint">El vídeo suena desde el principio: mueve el control de la derecha</string>
+    <string name="film_volume_back">DESHACER</string>
+    <string name="film_quieter">MÁS BAJO CUANDO HABLO</string>
     <string name="recs_selected" formatted="true">Elegidas: %1$s</string>
     <string name="recs_select_all">TODAS</string>
     <string name="recs_share">⇪ ENVIAR</string>
