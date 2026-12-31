@@ -135,6 +135,8 @@ fun LyricsScreen(
     tap: LyricsTap = LyricsTap(),
     /** portrait: the way into the car with this text; null: no button (the text is not of the song that sounds) */
     onCar: (() -> Unit)? = null,
+    /** where the way back leads, written out; the sung line may be held as well as tapped */
+    backTo: String? = null,
 ) {
     val zoom = if (landscape && big) BIG_ZOOM else 1f
     val currentPosition by rememberUpdatedState(position)
@@ -274,7 +276,7 @@ fun LyricsScreen(
         }
         val close: @Composable () -> Unit = {
             Text(
-                stringResource(R.string.lyrics_close), color = Sand, fontWeight = FontWeight.Bold, fontSize = 20.sp,
+                backTo ?: stringResource(R.string.lyrics_close), color = Sand, fontWeight = FontWeight.Bold, fontSize = if (backTo == null) 20.sp else 14.sp, maxLines = 1,
                 modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onBack).padding(horizontal = 12.dp, vertical = 4.dp),
             )
         }
@@ -302,7 +304,8 @@ fun LyricsScreen(
                 fontSize = 18.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
             )
             close()
-        } else ScreenHeader(
+        } else if (backTo != null) ScreenHeader(stringResource(R.string.lyrics_title), onBack, Modifier.overMargins(16.dp).then(dragToClose), back = backTo)
+        else ScreenHeader(
             stringResource(R.string.lyrics_title), onBack, Modifier.overMargins(16.dp).then(dragToClose),
             start = { Box(Modifier.padding(start = 4.dp)) { star() } }, end = close,
         )
@@ -425,7 +428,7 @@ fun LyricsScreen(
                         }
                         if (!landscape) hint()
                         val holdSung: (Int) -> Unit = { i -> heard?.let { onSetOffset(lines[i].timeMs - it) } }
-                        val onHold = if (listening) holdSung else null
+                        val onHold = if (listening || backTo != null) holdSung else null
                         SyncedLines(lines, if (reader && !listening) null else shown, now, Modifier.weight(1f), overrides, busyLines, plain = false, onLineHold = onHold, bottomPad = footerDp, follow = playingNow && !translateMode, focus = if (landscape) TEXT_FOCUS else null, timing = offsetMs to tapped, indent = textIndent, zoom = zoom) { i ->
                             lineTapped()
                             val lineAt = lines[i].timeMs

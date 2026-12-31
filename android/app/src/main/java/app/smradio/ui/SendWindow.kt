@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -30,9 +31,11 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,10 +43,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
@@ -54,6 +61,7 @@ import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -85,7 +93,8 @@ internal fun SendWindow(ui: SendUi, vm: SendViewModel, recording: Boolean) = Ret
     onDismissRequest = vm::back,
     title = { Text(listOf(ui.rec.artist, ui.rec.title).filterNot { it.isNullOrBlank() }.joinToString(" — "), color = TextMain, fontSize = 16.sp, lineHeight = 21.sp, maxLines = 2, overflow = TextOverflow.Ellipsis) },
     text = {
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
             when (ui.step) {
                 SendUi.Step.CHOICE -> Choice(ui, vm)
                 SendUi.Step.PIECE -> Piece(ui, vm, recording)
@@ -98,8 +107,16 @@ internal fun SendWindow(ui: SendUi, vm: SendViewModel, recording: Boolean) = Ret
                     }
                 }
                 SendUi.Step.DONE -> Done(ui, vm)
+                // a page of its own ([SendPages])
+                SendUi.Step.SYNC, SendUi.Step.FIND -> Unit
             }
             ui.problem?.let { Said(stringResource(wordsOf(it)), warn = true) }
+        }
+        // what the window is for is seen on a low screen and with big letters too
+        if (ui.step == SendUi.Step.PIECE) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box(Modifier.weight(1f)) { WindowButton(stringResource(R.string.send_sound), true) { vm.make(video = false) } }
+            Box(Modifier.weight(1f)) { WindowButton(stringResource(R.string.send_video), true, vm::video) }
+        }
         }
     },
     confirmButton = {
@@ -142,10 +159,22 @@ private fun Piece(ui: SendUi, vm: SendViewModel, recording: Boolean) {
     if (ui.lines.isNotEmpty()) Sides(stringResource(R.string.send_line_back), stringResource(R.string.send_line_on), { vm.toLine(false) }, { vm.toLine(true) }) {
         Said(ui.line?.let { stringResource(R.string.send_begins, it) } ?: "…")
     }
+    Words(ui.words, vm)
     if (recording) Said(stringResource(R.string.send_rec_goes), warn = true)
     WindowButton(stringResource(if (ui.playing) R.string.send_stop else R.string.send_listen), false, vm::listen)
-    WindowButton(stringResource(R.string.send_sound), true) { vm.make(video = false) }
-    WindowButton(stringResource(R.string.send_video), true, vm::video)
+}
+
+/** The way to put the text right along this recording, or to find one. */
+@Composable
+private fun Words(words: RecText?, vm: SendViewModel) = when {
+    words == null -> Unit
+    words.timed -> {
+        if (words.offsetMs == null) Text(stringResource(R.string.send_words_off), color = Muted, fontSize = 12.sp, textAlign = TextAlign.Center)
+        FilterChip(stringResource(R.string.send_sync), false, Sand, vm::sync)
+    }
+    words.lyrics != null -> Said(stringResource(R.string.send_no_times))
+    words.song != null -> FilterChip(stringResource(R.string.send_find_text), false, Sand, vm::findText)
+    else -> Unit
 }
 
 /** As long as the listener's own video. */
@@ -188,76 +217,137 @@ private fun Side(sign: String, name: String, onStep: () -> Unit) {
 }
 private const val HELD_MS = 450L
 
-/** How loud the song is along its length; the piece is lit, a finger moves it or one of its edges. */
+/** The song and the piece of it: how high the finger comes down decides what moves, an edge on the track or the whole piece on the line under it. */
 @Composable
-private fun LoudBar(ui: SendUi, onStart: (Long) -> Unit, onEdge: (first: Boolean, ms: Long) -> Unit) {
-    val now by rememberUpdatedState(ui)
-    val name = stringResource(R.string.send_start)
-    val far = (ui.songMs - ui.range.lengthMs).coerceAtLeast(0).toFloat()
-    Canvas(
-        Modifier.fillMaxWidth().height(72.dp)
-            .semantics {
-                contentDescription = name
-                progressBarRangeInfo = ProgressBarRangeInfo(ui.range.startMs.toFloat(), 0f..far)
-                setProgress { onStart(it.toLong()); true }
-            }
-            .pointerInput(Unit) {
-                awaitEachGesture {
-                    val down = awaitFirstDown()
-                    val around = ClipGrip.AROUND.dp.toPx()
-                    val wide = size.width - around * 2
-                    val msAPoint = now.songMs / wide
-                    fun ms(x: Float) = (x - around) * msAPoint
-                    val at = ms(down.position.x)
-                    val piece = now.range
-                    fun dp(ms: Float) = ms / msAPoint / density
-                    val grip = ClipGrip.of(dp(at), dp(piece.startMs.toFloat()), dp(piece.endMs.toFloat()), wide / density)
-                    if (grip == ClipGrip.START || grip == ClipGrip.END) {
-                        val first = grip == ClipGrip.START
-                        fun edge() = if (first) now.range.startMs else now.range.endMs
-                        val off = at - edge()
-                        down.consume()
-                        horizontalDrag(down.id) {
-                            it.consume()
-                            val to = (ms(it.position.x) - off).toLong()
-                            if (abs(to - edge()) > msAPoint) onEdge(first, to)
-                        }
-                        return@awaitEachGesture
-                    }
-                    // taken by the piece it goes along from where it was, elsewhere it jumps under the finger
-                    val hold = if (grip == ClipGrip.MIDDLE) at - piece.startMs else piece.lengthMs / 2f
-                    down.consume()
-                    if (grip == ClipGrip.NOTHING) onStart((at - hold).toLong())
-                    horizontalDrag(down.id) {
-                        it.consume()
-                        val to = (ms(it.position.x) - hold).toLong()
-                        // a finger that rests trembles a little
-                        if (abs(to - now.range.startMs) > msAPoint) onStart(to)
-                    }
-                }
-            },
-    ) {
-        val song = ui.songMs.coerceAtLeast(1).toFloat()
-        val around = ClipGrip.AROUND.dp.toPx()
-        val wide = size.width - around * 2
-        val from = around + ui.range.startMs / song * wide
-        val to = around + ui.range.endMs / song * wide
-        drawRect(Panel2, Offset(from, 0f), Size(to - from, size.height))
-        val step = wide / ui.loud.size
-        for ((i, level) in ui.loud.withIndex()) {
-            val x = around + i * step
-            val high = (size.height * 0.86f * level).coerceAtLeast(2.dp.toPx())
-            val inside = x + step / 2 in from..to
-            drawRect(if (inside) Lit else Dim, Offset(x + step * 0.15f, (size.height - high) / 2), Size(step * 0.7f, high))
+private fun LoudBar(ui: SendUi, onStart: (Long) -> Unit, onEdge: (first: Boolean, ms: Long) -> Unit) = Column(Modifier.fillMaxWidth()) {
+    var held by remember { mutableStateOf<ClipGrip?>(null) }
+    // nowhere to go: the piece is the whole song
+    val moves = ui.range.lengthMs < ui.songMs
+    fun move(grip: ClipGrip, to: ClipRange) = when (grip) { ClipGrip.START -> onEdge(true, to.startMs); ClipGrip.END -> onEdge(false, to.endMs); ClipGrip.ALL -> onStart(to.startMs) }
+    Box(Modifier.fillMaxWidth().height(72.dp)) {
+        Track(ui, held, Modifier.matchParentSize().testTag(SEND_TRACK).takes(ui, true, { held = it }, ::move) { x, from, to -> ClipGrip.of(x, from, to) })
+        // for the one who does not see the bar: each edge is a thing of its own
+        val middle = ((ui.range.startMs + ui.range.endMs) / 2f / ui.songMs.coerceAtLeast(1)).coerceIn(0.1f, 0.9f)
+        Row(Modifier.matchParentSize()) {
+            val r = ui.range
+            Box(Modifier.weight(middle).fillMaxHeight().slides(stringResource(R.string.send_start), r.startMs, (r.endMs - ClipRange.MOST_MS).coerceAtLeast(0), r.endMs - ClipRange.LEAST_MS) { onEdge(true, it) })
+            Box(Modifier.weight(1 - middle).fillMaxHeight().slides(stringResource(R.string.send_end), r.endMs, r.startMs + ClipRange.LEAST_MS, (r.startMs + ClipRange.MOST_MS).coerceAtMost(ui.songMs)) { onEdge(false, it) })
         }
-        for ((x, side) in listOf(from to -1, to to 1)) {
-            drawRect(Lit, Offset(x - 1.dp.toPx(), 0f), Size(2.dp.toPx(), size.height))
-            // something to take hold of, outside the piece
-            val knob = Size(9.dp.toPx(), 26.dp.toPx())
-            drawRoundRect(Lit, Offset(if (side < 0) x - knob.width else x, (size.height - knob.height) / 2), knob, CornerRadius(4.dp.toPx()))
-        }
-        if (ui.playing) drawRect(Sand, Offset(from + (to - from) * (ui.heardMs.toFloat() / ui.range.lengthMs.coerceAtLeast(1)).coerceIn(0f, 1f), 0f), Size(2.dp.toPx(), size.height))
     }
+    WholeLine(
+        ui, held == ClipGrip.ALL, moves,
+        Modifier.fillMaxWidth().height(48.dp).testTag(SEND_LINE)
+            .slides(stringResource(R.string.send_frame), ui.range.startMs, 0, ui.songMs - ui.range.lengthMs, onStart)
+            .takes(ui, moves, { held = it }, ::move) { _, _, _ -> ClipGrip.ALL },
+    )
+}
+
+internal const val SEND_TRACK = "send-track"
+internal const val SEND_LINE = "send-line"
+
+/** For TalkBack: a slider that says the time it stands at. */
+private fun Modifier.slides(name: String, ms: Long, from: Long, to: Long, onMove: (Long) -> Unit) = semantics {
+    contentDescription = name
+    stateDescription = timeOf(ms)
+    progressBarRangeInfo = ProgressBarRangeInfo(ms.toFloat(), from.toFloat()..to.coerceAtLeast(from).toFloat())
+    setProgress { onMove(it.toLong()); true }
+}
+
+/**
+ * What the finger took at its first touch goes with it until it is lifted, wherever it goes. A touch that does not move
+ * changes nothing; a short shake says that something is taken, and that it can go no further.
+ */
+@Composable
+private fun Modifier.takes(ui: SendUi, on: Boolean, onHeld: (ClipGrip?) -> Unit, move: (ClipGrip, ClipRange) -> Unit, what: (x: Float, from: Float, to: Float) -> ClipGrip): Modifier {
+    val now by rememberUpdatedState(ui)
+    val go by rememberUpdatedState(move)
+    val haptic = LocalHapticFeedback.current
+    if (!on) return this
+    return pointerInput(Unit) {
+        awaitEachGesture {
+            val down = awaitFirstDown()
+            down.consume()
+            val around = ClipGrip.AROUND.dp.toPx()
+            val song = now.songMs
+            val msAPoint = song / (size.width - around * 2)
+            val piece = now.range
+            fun dp(ms: Long) = ms / msAPoint / density
+            val grip = what((down.position.x - around) / density, dp(piece.startMs), dp(piece.endMs))
+            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+            onHeld(grip)
+            try {
+                var moved = false
+                var last = piece
+                var stuck = false
+                horizontalDrag(down.id) {
+                    it.consume()
+                    val x = it.position.x - down.position.x
+                    // a finger that rests trembles a little
+                    if (!moved && abs(x) < STILL_DP.dp.toPx()) return@horizontalDrag
+                    moved = true
+                    val by = (x * msAPoint).toLong()
+                    val to = grip.moved(piece, song, by)
+                    if (to != last) go(grip, to)
+                    last = to
+                    val end = grip.stuck(piece, song, by)
+                    if (end && !stuck) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    stuck = end
+                }
+            } finally { onHeld(null) }
+        }
+    }
+}
+private const val STILL_DP = 3f
+
+/** How loud the song is along its length; the piece is lit, what is held is yellow. */
+@Composable
+private fun Track(ui: SendUi, held: ClipGrip?, modifier: Modifier) = Canvas(modifier) {
+    val song = ui.songMs.coerceAtLeast(1).toFloat()
+    val around = ClipGrip.AROUND.dp.toPx()
+    val wide = size.width - around * 2
+    val from = around + ui.range.startMs / song * wide
+    val to = around + ui.range.endMs / song * wide
+    drawRect(Panel2, Offset(from, 0f), Size(to - from, size.height))
+    val step = wide / ui.loud.size
+    for ((i, level) in ui.loud.withIndex()) {
+        val x = around + i * step
+        val high = (size.height * 0.86f * level).coerceAtLeast(2.dp.toPx())
+        val inside = x + step / 2 in from..to
+        drawRect(if (inside) Lit else Dim, Offset(x + step * 0.15f, (size.height - high) / 2), Size(step * 0.7f, high))
+    }
+    for ((x, edge) in listOf(from to ClipGrip.START, to to ClipGrip.END)) {
+        val color = if (held == edge || held == ClipGrip.ALL) Sand else Lit
+        drawRect(color, Offset(x - 1.dp.toPx(), 0f), Size(2.dp.toPx(), size.height))
+        // something to take hold of, outside the piece
+        val knob = Size(9.dp.toPx(), 26.dp.toPx())
+        drawRoundRect(color, Offset(if (edge == ClipGrip.START) x - knob.width else x, (size.height - knob.height) / 2), knob, CornerRadius(4.dp.toPx()))
+    }
+    if (ui.playing) drawRect(Sand, Offset(from + (to - from) * (ui.heardMs.toFloat() / ui.range.lengthMs.coerceAtLeast(1)).coerceIn(0f, 1f), 0f), Size(2.dp.toPx(), size.height))
+}
+
+/** The arrow under the piece, from its beginning to its end, with a handle in the middle; a short piece has the handle only. */
+@Composable
+private fun WholeLine(ui: SendUi, held: Boolean, moves: Boolean, modifier: Modifier) = Canvas(modifier) {
+    val color = if (!moves) Dim else if (held) Sand else Lit
+    val around = ClipGrip.AROUND.dp.toPx()
+    val wide = size.width - around * 2
+    val song = ui.songMs.coerceAtLeast(1).toFloat()
+    val from = ui.range.startMs / song * wide
+    val to = ui.range.endMs / song * wide
+    val y = size.height / 2
+    // where it can go
+    val rail = 3.dp.toPx()
+    drawRoundRect(Dim, Offset(around, y - rail / 2), Size(wide, rail), CornerRadius(rail / 2))
+    if (ClipGrip.arrows(from / density, to / density)) {
+        drawRect(color, Offset(around + from, y - 1.dp.toPx()), Size(to - from, 2.dp.toPx()))
+        for ((x, side) in listOf(around + from to 1, around + to to -1)) drawPath(
+            Path().apply { moveTo(x, y); lineTo(x + side * 8.dp.toPx(), y - 6.dp.toPx()); lineTo(x + side * 8.dp.toPx(), y + 6.dp.toPx()); close() }, color,
+        )
+    }
+    val middle = around + ClipGrip.handle(from / density, to / density, wide / density) * density
+    val handle = Size(ClipGrip.HANDLE.dp.toPx(), 22.dp.toPx())
+    drawRoundRect(color, Offset(middle - handle.width / 2, y - handle.height / 2), handle, CornerRadius(6.dp.toPx()))
+    for (i in -1..1) drawRect(Bg, Offset(middle + (i * 7 - 1).dp.toPx(), y - 5.dp.toPx()), Size(2.dp.toPx(), 10.dp.toPx()))
 }
 
 @Composable
@@ -356,7 +446,7 @@ private fun spanOf(ms: Long): String {
     }
 }
 
-private fun timeOf(ms: Long) = "%d:%02d".format(Locale.ROOT, ms / 60_000, ms / 1000 % 60)
+internal fun timeOf(ms: Long) = "%d:%02d".format(Locale.ROOT, ms / 60_000, ms / 1000 % 60)
 
 internal fun wordsOf(p: ClipProblem) = when (p) {
     ClipProblem.SPACE -> R.string.clip_no_space

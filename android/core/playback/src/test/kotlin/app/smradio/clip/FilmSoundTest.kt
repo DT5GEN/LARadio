@@ -72,12 +72,36 @@ class FilmSoundTest {
         assertFalse("shut only at first", VoiceTake.silent(wrap(ShortArray(rate).also { a -> for (i in rate / 2 until rate) a[i] = (i % 30).toShort() })))
     }
 
-    @Test fun `a quiet voice is brought up, noise is not blown up without end`() {
-        val quiet = ShortArray(rate) { (sin(2 * PI * 200 * it / rate) * 4_000).toInt().toShort() }
-        val up = VoiceTake.placed(wrap(quiet), rate, 0, 1_000_000, rate).peak()
-        assertTrue("$up", up in 0.4f..0.55f)
-        val noise = ShortArray(rate) { (Random(it).nextInt(-60, 60)).toShort() }
-        assertTrue(VoiceTake.placed(wrap(noise), rate, 0, 1_000_000, rate).peak() < 0.01f)
+    /** syllables between 1 and 2 s, a quiet room around them */
+    private fun spoken(loud: Int, room: Int = 60) = Random(4).let { r -> ShortArray(rate * 3) { val t = it.toDouble() / rate; (r.nextInt(-room, room) + if (t in 1.0..2.0) sin(2 * PI * 200 * t) * loud * abs(sin(2 * PI * 3 * t)) else 0.0).toInt().toShort() } }
+    private fun Pcm.top(from: Double, to: Double): Int { val n = ((to - from) * this@FilmSoundTest.rate).toInt(); val a = ShortArray(n * 2); read((from * this@FilmSoundTest.rate).toInt(), a, n); return a.maxOf { abs(it.toInt()) } }
+
+    @Test fun `a quiet voice is brought up, the room between the words is not`() {
+        val v = VoiceTake.placed(wrap(spoken(3_000)), rate, 0, 3_000_000, rate * 3)
+        assertTrue("${v.top(1.0, 2.0)}", v.top(1.0, 2.0) in 20_000..27_000)
+        assertTrue("${v.top(0.0, 0.7)}", v.top(0.0, 0.7) <= 60)
+        assertTrue("${v.top(2.7, 3.0)}", v.top(2.7, 3.0) <= 60)
+    }
+
+    @Test fun `nobody speaks, nothing is louder`() {
+        val street = ShortArray(rate * 3) { Random(it).nextInt(-2_000, 2_000).toShort() }
+        assertTrue(VoiceTake.placed(wrap(street), rate, 0, 3_000_000, rate * 3).top(0.0, 3.0) <= 2_000)
+        // what is left of the song is no voice either
+        val left = FloatArray(150) { 0.2f }
+        assertTrue(VoiceTake.placed(wrap(spoken(3_000)), rate, 0, 3_000_000, rate * 3, left).top(1.0, 2.0) <= 3_100)
+    }
+
+    @Test fun `how loud the voice is may be changed while it is heard`() {
+        val v = Pcm(rate, ShortArray(rate * 2) { 10_000 })
+        var level = 1f
+        val led = v.led { level }
+        val two = ShortArray(200)
+        led.read(0, two, 100); assertEquals(10_000, two[199].toInt())
+        level = 0f
+        led.read(100, two, 100)
+        assertTrue("softly, without a click", two[2] > 9_000)
+        led.read(200, two, 100); assertEquals(0, two[0].toInt())
+        assertEquals("a video that is made at zero has no voice", 0, v.led { 0f }.top(0.0, 0.9))
     }
 
     @Test fun `the line is drawn anew only where the slider was touched`() {
@@ -101,14 +125,25 @@ class FilmSoundTest {
             sound[f * 2] = s; sound[f * 2 + 1] = s
         }
         val voice = Pcm(rate, sound)
-        val line = Quieter.under(voice, VolumeLine.FULL)
+        val line = Quieter.under(voice, VolumeLine.FULL, Quieter.Force.STRONG)
         assertEquals(1f, line.at(1_000), 0.01f)
         assertTrue("already down at the first word", line.at(2_050) < 0.5f)
         assertTrue("a breath between the words is no end", line.at(3_150) < 0.5f)
         assertEquals(1f, line.at(5_500), 0.01f)
         val low = VolumeLine.flat(0.5f)
-        assertTrue("what the listener has drawn stays under it", Quieter.under(voice, low).at(2_500) < 0.25f)
+        assertTrue("what the listener has drawn stays under it", Quieter.under(voice, low, Quieter.Force.STRONG).at(2_500) < 0.25f)
         assertEquals(0.5f, Quieter.under(voice, low).at(1_000), 0.01f)
+    }
+
+    @Test fun `three ways to be quieter, counted from what the listener has drawn`() {
+        val sound = ShortArray(rate * 4 * 2) { val t = it / 2 / rate.toFloat(); ((if (t in 1f..3f) sin(2 * PI * 180 * t) * 9_000 else 0.0) + (it / 2 % 7) * 10).toInt().toShort() }
+        val voice = Pcm(rate, sound)
+        for ((force, db) in listOf(Quieter.Force.WEAK to 4.2, Quieter.Force.USUAL to 8.6, Quieter.Force.STRONG to 15.1)) for (drawn in listOf(1f, 0.6f)) {
+            val line = Quieter.under(voice, VolumeLine(listOf(VolumeLine.Point(0, 1f), VolumeLine.Point(1_500, drawn), VolumeLine.Point(4_000, drawn))), force)
+            fun db(level: Float) = -20 * kotlin.math.log10(VolumeLine.gain(level)).toDouble()
+            assertEquals("$force under $drawn", db + db(drawn), db(line.at(2_000)), 0.1)
+            assertEquals("after the words as it was drawn", drawn, line.at(3_900), 0.01f)
+        }
     }
 
     @Test fun `no words, nothing goes down`() {

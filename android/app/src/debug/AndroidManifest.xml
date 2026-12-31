@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- measuring how much of the song is taken out of the microphone; only adb may ask for it -->
+        <receiver android:name="app.smradio.clip.VoiceProbe" android:exported="true" android:permission="android.permission.DUMP">
+            <intent-filter><action android:name="app.smradio.VOICE_PROBE" /></intent-filter>
+        </receiver>
+    </application>
+</manifest>

@@ -3,8 +3,10 @@ package app.smradio.ui
 import android.graphics.Bitmap
 import android.net.Uri
 import androidx.core.content.FileProvider
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
@@ -33,9 +35,11 @@ import app.smradio.clip.PcmPlayer
 import app.smradio.clip.Shift
 import app.smradio.clip.VideoFit
 import app.smradio.debug.DebugLog
+import app.smradio.lyrics.Lyrics
 import app.smradio.lyrics.PrefsRecOffsets
 import app.smradio.lyrics.RecLyricsKeeper
 import app.smradio.lyrics.SavedLyrics
+import app.smradio.lyrics.Song
 import app.smradio.playback.rec.Recording
 import app.smradio.share.Sending
 import java.io.File
@@ -47,10 +51,30 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+
+/** What is known of the words of a recording. */
+class RecText(
+    /** null: its name does not say what song it is */
+    val song: Song?,
+    /** null: no text of it is kept */
+    val lyrics: Lyrics?,
+    /** where in the text the recording begins, as the listener has set it; null: not touched yet */
+    val offsetMs: Long?,
+) {
+    /** it is known when the lines are sung */
+    val timed: Boolean get() = lyrics?.lines.orEmpty().any { it.text.isNotBlank() }
+}
 
 /** What the window "send" shows. */
 data class SendUi(
@@ -63,6 +87,8 @@ data class SendUi(
     val loud: FloatArray = FloatArray(COLUMNS),
     /** the lines of the text and when they are sung in this recording; empty: not known */
     val lines: List<Pair<Long, String>> = emptyList(),
+    /** null: not looked for yet */
+    val words: RecText? = null,
     val playing: Boolean = false,
     /** how much of the piece has been heard */
     val heardMs: Long = 0,
@@ -83,7 +109,7 @@ data class SendUi(
     /** put into the gallery; null: not asked for */
     val saved: Boolean? = null,
 ) {
-    enum class Step { CHOICE, PIECE, VIDEO, WORK, DONE }
+    enum class Step { CHOICE, PIECE, VIDEO, WORK, DONE, /** the text is put right along this recording */ SYNC, /** a text is looked for */ FIND }
 
     /** the words the piece begins with */
     val line: String? get() = ClipRange.lineAt(range, lines)
@@ -117,10 +143,22 @@ class SendTools(
     val gallery: (File) -> Boolean,
     val stayAlive: () -> Unit,
     val palette: () -> UiPalette = { ThemePalette.current },
+    val text: (Recording) -> RecText = { RecText(null, null, null) },
+    /** a recording by its id, as soon as they are read */
+    val find: suspend (String) -> Recording? = { null },
+    /** the listener's video may be read after the app was thrown away as well; false: it is not needed any more */
+    val hold: (Uri, Boolean) -> Unit = { _, _ -> },
+)
+
+/** What brings the window back when the phone has thrown the app away meanwhile. */
+@Serializable
+private data class KeptSend(
+    val rec: String, val step: SendUi.Step, val startMs: Long, val lengthMs: Long, val free: Boolean, val night: Boolean, val own: String?, val look: ClipLook?,
+    val x: Float, val y: Float, val sound: ClipSound, val ownSound: Boolean,
 )
 
 /** Sending one recording: whole, a piece of it, or a video (D-242, D-243). A turn of the phone breaks nothing off. */
-class SendViewModel(private val tools: SendTools, private val io: CoroutineDispatcher = Dispatchers.IO) : ViewModel() {
+class SendViewModel(private val tools: SendTools, private val io: CoroutineDispatcher = Dispatchers.IO, private val saved: SavedStateHandle = SavedStateHandle()) : ViewModel() {
     private val _state = MutableStateFlow<SendUi?>(null)
     val state: StateFlow<SendUi?> = _state.asStateFlow()
 
@@ -135,6 +173,34 @@ class SendViewModel(private val tools: SendTools, private val io: CoroutineDispa
 
     private fun set(f: (SendUi) -> SendUi) = _state.update { it?.let(f) }
 
+    init {
+        val kept = saved.get<String>(KEPT)
+        viewModelScope.launch {
+            if (kept != null) restore(kept)
+            _state.map { s -> s?.let(::kept) }.distinctUntilChanged().collect { saved[KEPT] = it }
+        }
+    }
+
+    private fun kept(s: SendUi): String {
+        val step = when (s.step) { SendUi.Step.WORK, SendUi.Step.DONE -> if (s.video) SendUi.Step.VIDEO else SendUi.Step.PIECE; else -> s.step }
+        return Json.encodeToString(KeptSend(s.rec.id, step, s.range.startMs, s.range.lengthMs, s.free, s.night, s.own?.uri?.toString(), s.look, s.shift.x, s.shift.y, s.sound, s.ownSound))
+    }
+
+    private suspend fun restore(text: String) {
+        val k = try { Json.decodeFromString<KeptSend>(text) } catch (_: IllegalArgumentException) { return }
+        val rec = tools.find(k.rec) ?: return
+        val own = k.own?.let { uri -> withContext(io) { tools.look(Uri.parse(uri)) } }
+        if (_state.value != null) return
+        DebugLog.i(TAG, "окно отправки вернулось после выгрузки: ${rec.fileName}, ${k.step}")
+        val s = SendUi(rec, range = ClipRange(k.startMs, k.lengthMs), free = k.free, night = k.night)
+        _state.value = if (own == null) s else s.copy(own = own, look = k.look, shift = Shift(k.x, k.y), sound = k.sound, ownSound = k.ownSound)
+        if (k.step == SendUi.Step.CHOICE) return
+        piece()
+        placeMs = k.startMs
+        set { it.copy(step = k.step) }
+        if (k.step == SendUi.Step.VIDEO) still()
+    }
+
     fun open(rec: Recording) {
         DebugLog.i(TAG, "окно отправки: ${rec.fileName}, ${rec.durationSec} с")
         _state.value = SendUi(rec)
@@ -148,6 +214,7 @@ class SendViewModel(private val tools: SendTools, private val io: CoroutineDispa
         listOf(loudJob, earJob, stillJob).forEach { it?.cancel() }
         tools.ear.stop()
         tools.works.forget()
+        s.own?.let { tools.hold(it.uri, false) }
         forget(s)
         _state.value = null
         unhush()
@@ -166,15 +233,84 @@ class SendViewModel(private val tools: SendTools, private val io: CoroutineDispa
             SendUi.Step.WORK -> Unit
             SendUi.Step.CHOICE -> close()
             SendUi.Step.PIECE -> close()
+            SendUi.Step.SYNC, SendUi.Step.FIND -> { silence(); set { it.copy(step = SendUi.Step.PIECE) }; words() }
             SendUi.Step.VIDEO -> set { it.copy(step = SendUi.Step.PIECE, problem = null) }
             SendUi.Step.DONE -> { forget(s); set { it.copy(step = if (s.video) SendUi.Step.VIDEO else SendUi.Step.PIECE, file = null, saved = null) } }
+        }
+    }
+
+    /** The words of this recording, by the place in the text that is set now. */
+    private fun words() {
+        val rec = _state.value?.rec ?: return
+        viewModelScope.launch {
+            val (lines, text) = withContext(io) { tools.lines(rec) to tools.text(rec) }
+            set { it.copy(lines = lines, words = text) }
+        }
+    }
+
+    /** The text or its place has been changed elsewhere. */
+    fun refresh() { if (_state.value?.words != null) words() }
+
+    /** The text is put right: this very recording is heard from where the piece begins, on to its end. */
+    fun sync() {
+        val s = _state.value ?: return
+        silence()
+        DebugLog.i(TAG, "синхронизация текста: запись ${s.rec.id}, с ${s.range.startMs} мс, сдвиг ${s.words?.offsetMs}")
+        placeMs = s.range.startMs
+        set { it.copy(step = SendUi.Step.SYNC, problem = null) }
+        goOn(0)
+    }
+
+    fun findText() { silence(); set { it.copy(step = SendUi.Step.FIND) } }
+
+    /** where in the recording it stands or was begun from */
+    private var placeMs = 0L
+    @Volatile private var sounding = false
+    /** The place of the recording that is heard. */
+    fun placeMs(): Long = placeMs + if (sounding) tools.ear.heardMs.coerceAtLeast(0) else 0
+
+    /** Goes on, or stops where it is. */
+    fun syncPlay() { if (_state.value?.playing == true) hold() else goOn(0) }
+
+    private fun hold() { val at = placeMs(); silence(); placeMs = at }
+
+    fun seek(ms: Long) {
+        val s = _state.value ?: return
+        val plays = s.playing
+        silence()
+        placeMs = ms.coerceIn(0, s.songMs)
+        if (plays) goOn(SEEK_REST_MS)
+    }
+
+    private fun goOn(rest: Long) {
+        val s = _state.value ?: return
+        if (placeMs > s.songMs - ClipRange.LEAST_MS / 10) placeMs = 0
+        val range = ClipRange(placeMs, (s.songMs - placeMs).coerceIn(0, ClipRange.MOST_MS))
+        earJob?.cancel()
+        set { it.copy(playing = true, problem = null) }
+        earJob = viewModelScope.launch {
+            val job = coroutineContext
+            delay(rest)
+            hush()
+            val first = CompletableDeferred<Pcm?>()
+            launch(io) { tools.works.listen(s.rec, range, { job.isActive }, first::complete); first.complete(null) }
+            val pcm = first.await()
+            if (pcm == null) { set { it.copy(playing = false, problem = ClipProblem.SONG) }; return@launch }
+            var over = false
+            tools.ear.play(pcm) { over = true }
+            sounding = true
+            var at = placeMs()
+            while (!over) { delay(TICK_MS); if (!over) at = placeMs() }
+            sounding = false
+            placeMs = if (tools.ear.taken) at else range.endMs
+            set { it.copy(playing = false) }
         }
     }
 
     fun piece() {
         set { it.copy(step = SendUi.Step.PIECE) }
         val rec = _state.value?.rec ?: return
-        viewModelScope.launch { val lines = withContext(io) { tools.lines(rec) }; set { it.copy(lines = lines) } }
+        words()
         loudJob?.cancel()
         loudJob = viewModelScope.launch {
             val job = coroutineContext
@@ -254,6 +390,7 @@ class SendViewModel(private val tools: SendTools, private val io: CoroutineDispa
 
     private fun silence() {
         earJob?.cancel()
+        sounding = false
         tools.ear.stop()
         set { it.copy(playing = false, heardMs = 0) }
     }
@@ -263,12 +400,13 @@ class SendViewModel(private val tools: SendTools, private val io: CoroutineDispa
     fun look(look: ClipLook) = changed { it.copy(look = look, shift = Shift()) }
     fun sound(sound: ClipSound) = changed { it.copy(sound = sound) }
     fun ownSound(on: Boolean) = set { it.copy(ownSound = on) }
-    fun withoutOwn() = changed { it.copy(own = null, look = null, shift = Shift(), sound = ClipSound.SONG) }
+    fun withoutOwn() { _state.value?.own?.let { tools.hold(it.uri, false) }; changed { it.copy(own = null, look = null, shift = Shift(), sound = ClipSound.SONG) } }
 
     fun own(uri: Uri) {
         viewModelScope.launch {
             val own = withContext(io) { tools.look(uri) }
             DebugLog.i(TAG, "своё видео: ${own?.let { "${if (it.photo) "фото" else "видео"} ${it.width}×${it.height}, поворот ${it.degrees}, ${it.durationMs / 1000} с, звук ${it.sound}" } ?: "не читается"}")
+            if (own != null) tools.hold(uri, true)
             if (own == null) set { it.copy(problem = ClipProblem.VIDEO) } else changed { it.copy(own = own, look = null, shift = Shift(), sound = if (own.sound) ClipSound.BOTH else ClipSound.SONG) }
         }
     }
@@ -307,7 +445,7 @@ class SendViewModel(private val tools: SendTools, private val io: CoroutineDispa
         val s = _state.value ?: return null
         silence()
         hush()
-        return FilmAsk(s.rec, s.range, s.night, tools.words(s.rec), recording, s.own, s.shift, if (s.own == null) ClipLook.TALL else s.scene.look)
+        return FilmAsk(s.rec, s.range, s.night, tools.words(s.rec), recording, s.own, s.shift, if (s.own == null) ClipLook.TALL else s.scene.look, s.lines)
     }
 
     fun make(video: Boolean) {
@@ -364,6 +502,10 @@ class SendViewModel(private val tools: SendTools, private val io: CoroutineDispa
 
     companion object {
         const val TAG = "Clip"
+        private const val KEPT = "send"
+        /** a finger on the bar of the recording is over soon */
+        private const val SEEK_REST_MS = 150L
+        private const val FIND_MS = 10_000L
         private const val TICK_MS = 80L
         /** the finger stands so long before the piece is heard */
         const val REST_MS = 400L
@@ -385,7 +527,15 @@ class SendViewModel(private val tools: SendTools, private val io: CoroutineDispa
                         look = { OwnMedia.look(app, it) },
                         gallery = { ClipGallery.save(app, it) },
                         stayAlive = { ClipService.start(app) },
+                        text = { r -> textOf(r, c.songs.savedLyrics.items.value, offsets.all()[r.id]) },
+                        find = { id -> withTimeoutOrNull(FIND_MS) { c.recording.store.items.mapNotNull { all -> all.find { it.id == id } }.first() } },
+                        hold = { uri, on ->
+                            val may = android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
+                            // not every app that gives a video allows it; then it is only gone after the phone has thrown us away
+                            try { if (on) app.contentResolver.takePersistableUriPermission(uri, may) else app.contentResolver.releasePersistableUriPermission(uri, may) } catch (_: SecurityException) {}
+                        },
                     ),
+                    saved = createSavedStateHandle(),
                 )
             }
         }
@@ -397,6 +547,11 @@ class SendViewModel(private val tools: SendTools, private val io: CoroutineDispa
             if (r.partial && offsetMs == null) return emptyList()
             val song = RecLyricsKeeper.songs(listOf(r)).firstOrNull()?.song ?: return emptyList()
             return SavedLyrics.find(texts, song)?.lines.orEmpty().filter { it.text.isNotBlank() }.map { it.t - (offsetMs ?: 0) to it.text }
+        }
+
+        fun textOf(r: Recording, texts: List<SavedLyrics>, offsetMs: Long?): RecText {
+            val song = RecLyricsKeeper.songs(listOf(r)).firstOrNull()?.song
+            return RecText(song, song?.let { SavedLyrics.find(texts, it) }?.lyrics, offsetMs)
         }
 
         /** Hands [file] over to the window of the phone; an error text or null. */

@@ -15,8 +15,13 @@ import app.smradio.clip.ClipWords
 import app.smradio.clip.ClipWorks
 import app.smradio.clip.OwnMedia
 import app.smradio.clip.Pcm
+import app.smradio.lyrics.LrcLine
+import app.smradio.lyrics.Lyrics
 import app.smradio.lyrics.SavedLine
+import app.smradio.lyrics.RecOffsets
 import app.smradio.lyrics.SavedLyrics
+import app.smradio.lyrics.Song
+import androidx.lifecycle.SavedStateHandle
 import app.smradio.playback.rec.Recording
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -28,6 +33,7 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -71,10 +77,11 @@ class SendViewModelTest {
     }
 
     private class Ear : ClipEar {
+        override var muted = false
         var end: (() -> Unit)? = null
         var plays = 0
         override var taken = false
-        override fun play(song: Pcm, voice: Pcm?, leadMs: Int, level: (Long) -> Float, onEnd: () -> Unit) { end = onEnd; plays++ }
+        override fun play(song: Pcm, voice: Pcm?, leadMs: Int, level: (Long) -> Float, keep: java.nio.ShortBuffer?, onEnd: () -> Unit) { end = onEnd; plays++ }
         override fun songUs(nanos: Long): Long? = null
         override fun stop() { end = null }
         override val heardMs = 5L
@@ -88,15 +95,20 @@ class SendViewModelTest {
     private var lines = listOf(59_000L to "one", 70_000L to "two", 119_000L to "three")
     private var own = OwnMedia(Uri.parse("content://v"), false, 1080, 1920, durationMs = 5_000, sound = true)
     private val radio = mutableListOf<String>()
-    private val vm by lazy {
+    private val song = Song("Somebody", "Song")
+    private var text = RecText(song, Lyrics(listOf(LrcLine(0, "one")), null, false), null)
+    private val saved = SavedStateHandle()
+    private val held = mutableListOf<String>()
+    private val vm by lazy { model() }
+    private fun model() =
         SendViewModel(
             SendTools(
                 works, files, ear, work, { ClipWords(it.title, it.artist, null, it.stationName, "air") }, { lines },
                 { Bitmap.createBitmap(9, 16, Bitmap.Config.ARGB_8888) }, { own.takeIf { _ -> it.toString() == "content://v" } }, { true }, { alive++ },
+                text = { text }, find = { id -> rec.takeIf { it.id == id } }, hold = { uri, on -> held += "$uri $on" },
             ),
-            main,
+            main, saved,
         ).apply { hush = { radio += "hush" }; unhush = { radio += "unhush" } }
-    }
     private val now get() = vm.state.value!!
     private fun left() = folder.root.walk().filter { it.isFile }.toList()
 
@@ -271,6 +283,94 @@ class SendViewModelTest {
         assertEquals(emptyList<Pair<Long, String>>(), SendViewModel.linesOf(rec.copy(partial = true), listOf(text), null))
         assertEquals(60_000L to "three", SendViewModel.linesOf(rec.copy(partial = true), listOf(text), 70_000).last())
         assertEquals(emptyList<Pair<Long, String>>(), SendViewModel.linesOf(rec, emptyList(), null))
+    }
+
+    @Test fun `a recording from the middle has no lines yet, but its text may be put right`() = sending {
+        lines = emptyList()
+        vm.open(rec.copy(partial = true)); vm.piece(); runCurrent()
+        assertEquals(emptyList<Pair<Long, String>>(), now.lines)
+        assertTrue(now.words!!.timed)
+        assertNull(now.words!!.offsetMs)
+        val texts = listOf(SavedLyrics("k", "Somebody", "Song", lines = listOf(SavedLine(0, "one"))))
+        assertTrue(SendViewModel.textOf(rec.copy(partial = true), texts, null).timed)
+        assertEquals(700L, SendViewModel.textOf(rec, texts, 700).offsetMs)
+        val plain = SendViewModel.textOf(rec, listOf(texts[0].copy(lines = emptyList(), plain = "one")), null)
+        assertFalse(plain.timed); assertNotNull(plain.lyrics)
+        assertNull(SendViewModel.textOf(rec, emptyList(), null).lyrics)
+        assertNull("a name without an artist has no text", SendViewModel.textOf(rec.copy(artist = null, title = "x"), texts, null).song)
+    }
+
+    @Test fun `two recordings of one song, each has its own place in the text`() {
+        val store = object : RecOffsets {
+            val kept = HashMap<String, Long>()
+            override fun all() = kept.toMap()
+            override fun save(recordingId: String, offsetMs: Long) { kept[recordingId] = offsetMs }
+            override fun remove(recordingIds: Set<String>) { kept -= recordingIds }
+        }
+        val texts = listOf(SavedLyrics("k", "Somebody", "Song", lines = listOf(SavedLine(20_000, "one"))))
+        ListenViewModel(store).apply { set("1", 1_000); set("2", 20_000) }
+        assertEquals(19_000L, SendViewModel.linesOf(rec, texts, store.all()["1"]).single().first)
+        assertEquals(0L, SendViewModel.linesOf(rec.copy(id = "2"), texts, store.all()["2"]).single().first)
+    }
+
+    @Test fun `the text is put right along this very recording, the window waits as it was`() = sending {
+        vm.open(rec); vm.piece(); runCurrent(); vm.edge(false, 77_000); vm.night(true); vm.own(own.uri); runCurrent()
+        val before = now
+        vm.sync(); testScheduler.advanceTimeBy(500)
+        assertEquals(SendUi.Step.SYNC, now.step)
+        assertEquals("heard at once from where the piece begins, to the end of the song", ClipRange(60_000, 120_000), works.heard.last())
+        assertTrue(now.playing)
+        assertEquals("hush", radio.last())
+        assertEquals(60_005L, vm.placeMs())
+        vm.syncPlay()
+        assertFalse(now.playing); assertNull(ear.end)
+        vm.seek(100_000); testScheduler.advanceTimeBy(1_000)
+        assertFalse("a pause stays a pause", now.playing)
+        assertEquals(100_000L, vm.placeMs())
+        vm.syncPlay(); testScheduler.advanceTimeBy(500)
+        assertEquals(100_000L, works.heard.last().startMs)
+        vm.seek(30_000); vm.seek(20_000); testScheduler.advanceTimeBy(1_000)
+        assertEquals(listOf(100_000L, 20_000L), works.heard.takeLast(2).map { it.startMs })
+        ear.end!!(); testScheduler.advanceTimeBy(500)
+        assertFalse("over", now.playing)
+        assertEquals(180_000L, vm.placeMs())
+        // moved while it was heard
+        lines = listOf(58_000L to "one", 69_000L to "two"); text = RecText(song, text.lyrics, 1_000)
+        vm.back(); runCurrent()
+        assertEquals(SendUi.Step.PIECE, now.step)
+        assertEquals("by the new place at once", lines, now.lines)
+        assertEquals(1_000L, now.words!!.offsetMs)
+        assertEquals(listOf(before.range, before.free, before.night, before.own, before.scene.look), listOf(now.range, now.free, now.night, now.own, now.scene.look))
+        assertFalse(now.playing)
+        assertFalse("the radio waits until the window is closed", "unhush" in radio)
+    }
+
+    @Test fun `the phone has thrown the app away, the window is there again`() = sending {
+        vm.open(rec); vm.piece(); runCurrent(); vm.own(own.uri); runCurrent(); vm.edge(true, 40_000); vm.look(ClipLook.WIDE); vm.night(true); vm.drag(0.2f, 0f); vm.sound(ClipSound.SONG); runCurrent()
+        val before = now
+        vm.sync(); runCurrent()
+        val again = model(); runCurrent()
+        val back = again.state.value!!
+        assertEquals("where it was, but silent", SendUi.Step.SYNC, back.step)
+        assertFalse(back.playing)
+        assertEquals(before.range.startMs, again.placeMs())
+        again.back(); testScheduler.advanceTimeBy(500)
+        val s = again.state.value!!
+        assertEquals(listOf(before.range, true, true, own, ClipLook.WIDE, before.shift, ClipSound.SONG), listOf(s.range, s.free, s.night, s.own, s.look, s.shift, s.sound))
+        assertEquals(before.lines, s.lines)
+        again.close(); vm.close(); runCurrent()
+        assertNull("closed it does not come back", model().also { runCurrent() }.state.value)
+        assertTrue("content://v true" in held && "content://v false" in held)
+    }
+
+    @Test fun `no text, it is looked for and the way back is the same`() = sending {
+        text = RecText(song, null, null)
+        vm.open(rec); vm.piece(); runCurrent()
+        vm.findText(); assertEquals(SendUi.Step.FIND, now.step)
+        text = RecText(song, Lyrics(listOf(LrcLine(0, "one")), null, false), null)
+        vm.back(); runCurrent()
+        assertEquals(SendUi.Step.PIECE, now.step)
+        assertTrue(now.words!!.timed)
     }
 
     @Test fun `old files are tidied away, a fresh one is not`() {

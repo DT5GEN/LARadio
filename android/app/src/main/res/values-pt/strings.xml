@@ -420,11 +420,18 @@
     <string name="clip_cost" formatted="true">≈ %1$d MB, demora cerca de %2$s</string>
     <string name="clip_long">O Instagram mostra os vídeos com mais de 3 minutos sobretudo aos seguidores.</string>
     <string name="send_start">Início do trecho</string>
+    <string name="send_end">Fim do trecho</string>
+    <string name="send_frame">O trecho inteiro</string>
     <string name="send_begins" formatted="true">Começa com: “%1$s”</string>
     <string name="send_second_back">Um segundo antes</string>
     <string name="send_second_on">Um segundo depois</string>
     <string name="send_line_back">Verso anterior</string>
     <string name="send_line_on">Verso seguinte</string>
+    <string name="send_sync">SINCRONIZAR A LETRA</string>
+    <string name="send_words_off">As palavras não coincidem? Sincronize</string>
+    <string name="send_no_times">Esta letra não tem os tempos dos versos</string>
+    <string name="send_find_text">PROCURAR A LETRA</string>
+    <string name="send_back_to_video">‹ VOLTAR AO VÍDEO</string>
     <string name="send_listen">▶ OUVIR</string>
     <string name="send_stop">■ PARAR</string>
     <string name="send_rec_goes">● REC está ligado: a gravação continua, a rádio só se cala enquanto o trecho toca.</string>
@@ -467,7 +474,14 @@
     <string name="film_timer_on" formatted="true">TEMPORIZADOR %1$d</string>
     <string name="film_start">Começar a filmar</string>
     <string name="film_stop">Parar de filmar</string>
-    <string name="film_headphones">Põe auscultadores, senão a música grava-se duas vezes</string>
+    <string name="film_aloud">A música toca em voz alta e nós tiramo-la da tua voz. Com auscultadores fica ainda mais limpo</string>
+    <string name="film_silent">A música estará no vídeo, mas não toca: assim a voz fica limpa. Para a ouvir, põe auscultadores</string>
+    <string name="film_aloud_yes">EM VOZ ALTA: SIM</string>
+    <string name="film_aloud_no">EM VOZ ALTA: NÃO</string>
+    <string name="film_cleaning" formatted="true">A LIMPAR A VOZ… %1$d%%</string>
+    <string name="film_voice">VOZ</string>
+    <string name="film_dirty">A música ouve-se na voz. Grava com auscultadores ou tira a voz</string>
+    <string name="film_clean">TIRAR A MÚSICA DA VOZ</string>
     <string name="film_bluetooth">Os auscultadores Bluetooth podem atrasar-se: a música pode não bater certo com os lábios</string>
     <string name="film_no_camera">Não há acesso à câmara. Podes permiti-lo nas definições do telefone; o resto funciona sem ela.</string>
     <string name="film_no_mic">Não há acesso ao microfone: no vídeo só haverá a música</string>
@@ -482,6 +496,9 @@
     <string name="film_volume_hint">O vídeo toca desde o início: move o controlo da direita</string>
     <string name="film_volume_back">DESFAZER</string>
     <string name="film_quieter">MAIS BAIXO QUANDO FALO</string>
+    <string name="film_quieter_weak">POUCO</string>
+    <string name="film_quieter_usual">MÉDIO</string>
+    <string name="film_quieter_strong">MUITO</string>
     <string name="recs_selected" formatted="true">Escolhidas: %1$s</string>
     <string name="recs_select_all">TODAS</string>
     <string name="recs_share">⇪ ENVIAR</string>

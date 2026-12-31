@@ -61,37 +61,37 @@ data class ClipRange(val startMs: Long, val lengthMs: Long) {
     }
 }
 
-/** Which part of the piece a finger has taken on the bar of the song; everything in dp from the beginning of the song. */
+/** What of the piece a finger has taken: one of its edges on the track, all of it on the line under the track (D-256). Places in dp from the beginning of the song. */
 enum class ClipGrip {
-    START, MIDDLE, END, NOTHING;
+    START, END, ALL;
+
+    /** The finger has gone [byMs] along the song since it took [piece]. */
+    fun moved(piece: ClipRange, songMs: Long, byMs: Long): ClipRange = when (this) {
+        START -> piece.from(piece.startMs + byMs, songMs)
+        END -> piece.until(piece.endMs + byMs, songMs)
+        ALL -> ClipRange.at(songMs, piece.lengthMs, piece.startMs + byMs)
+    }
+
+    /** It may not go as far as the finger. */
+    fun stuck(piece: ClipRange, songMs: Long, byMs: Long): Boolean = moved(piece, songMs, byMs).let {
+        if (this == END) it.endMs != piece.endMs + byMs else it.startMs != piece.startMs + byMs
+    }
 
     companion object {
         /** so far beyond both ends of the song the bar still feels the finger */
         const val AROUND = 28f
-        private const val EDGE = 40f
-        private const val INSIDE = 10f
-        private const val LEAST_MIDDLE = 8f
+        /** how wide the handle of the whole piece is */
+        const val HANDLE = 40f
+        private const val ARROW = 9f
 
-        /**
-         * The piece is [from]..[to] on a bar [width] wide. An edge has [EDGE] for the finger, most of it outside the piece,
-         * where its knob is drawn; where the song ends there is less room outside, and it takes more of the inside.
-         */
-        fun of(x: Float, from: Float, to: Float, width: Float): ClipGrip {
-            val spare = (to - from - LEAST_MIDDLE).coerceAtLeast(0f)
-            // what is wanted inside: more where the outside is short
-            val wantFirst = maxOf(INSIDE, EDGE - from - AROUND)
-            val wantLast = maxOf(INSIDE, EDGE - (width - to) - AROUND)
-            val first = if (wantFirst >= wantLast) minOf(wantFirst, maxOf(spare / 2, spare - wantLast, if (wantFirst > wantLast) spare else 0f)) else minOf(wantFirst, (spare - wantLast).coerceAtLeast(0f))
-            val last = minOf(wantLast, spare - first)
-            val before = minOf(EDGE - first, from + AROUND)
-            val after = minOf(EDGE - last, width + AROUND - to)
-            return when {
-                x < from - before || x > to + after -> NOTHING
-                x <= from + first -> START
-                x >= to - last -> END
-                else -> MIDDLE
-            }
-        }
+        /** The nearer edge of the piece [from]..[to], outside of it as well. */
+        fun of(x: Float, from: Float, to: Float): ClipGrip = if (x < (from + to) / 2) START else END
+
+        /** The middle of the handle: under the piece, but all of it on the screen; the song is [width] wide. */
+        fun handle(from: Float, to: Float, width: Float): Float = ((from + to) / 2).coerceIn(HANDLE / 2 - AROUND, width + AROUND - HANDLE / 2)
+
+        /** There is room for the arrows beside the handle. */
+        fun arrows(from: Float, to: Float): Boolean = to - from >= HANDLE + ARROW * 2
     }
 }
 
@@ -109,6 +109,6 @@ object ClipCost {
     fun bytes(ms: Long, own: Boolean): Long = ms * (bits(ms, own) + SOUND_BITS) / 8_000
     fun soundBytes(ms: Long): Long = ms * SOUND_BITS / 8_000
 
-    /** Everything that lies on the phone at once when so much is filmed and then made: the raw video, the voice, the ready file. */
-    fun filming(ms: Long): Long = ms * rawBits(ms) / 8_000 + ms * 90 + bytes(ms, own = true)
+    /** Everything that lies on the phone at once when so much is filmed and then made: the raw video, the voice and what it takes to clean it, the ready file. */
+    fun filming(ms: Long): Long = ms * rawBits(ms) / 8_000 + ms * 90 * 5 + bytes(ms, own = true)
 }

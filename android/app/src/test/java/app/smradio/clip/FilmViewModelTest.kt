@@ -4,6 +4,7 @@ import android.media.AudioDeviceInfo
 import android.net.Uri
 import app.smradio.playback.rec.Recording
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.resetMain
@@ -37,6 +38,7 @@ class FilmViewModelTest {
 
     /** plays by the clock of the test */
     private inner class Ear : ClipEar {
+        override var muted = false
         var begun = 0L
         var length = 0L
         var lead = 0
@@ -45,8 +47,14 @@ class FilmViewModelTest {
         var plays = 0
         var end: () -> Unit = {}
         var level: (Long) -> Float = { 1f }
-        override fun play(song: Pcm, voice: Pcm?, leadMs: Int, level: (Long) -> Float, onEnd: () -> Unit) {
-            begun = main.scheduler.currentTime; length = song.ms; lead = leadMs; playing = true; end = onEnd; this.level = level; plays++
+        var keep: ShortBuffer? = null
+        var mutedAtStart = false
+        var soft = 0
+        override fun softer() { soft++ }
+        override fun play(song: Pcm, voice: Pcm?, leadMs: Int, level: (Long) -> Float, keep: java.nio.ShortBuffer?, onEnd: () -> Unit) {
+            begun = main.scheduler.currentTime; length = song.ms; lead = leadMs; playing = true; end = onEnd; this.level = level; plays++; mutedAtStart = muted
+            if (keep != null) this.keep = keep
+            if (keep != null) for (i in 0 until minOf(keep.limit() - rate * lead / 1000, song.frames)) keep.put(rate * lead / 1000 + i, noise(i))
         }
         override fun stop() { playing = false }
         override val heardMs: Long get() {
@@ -66,9 +74,17 @@ class FilmViewModelTest {
         var hears: ShortArray? = ShortArray(rate * 3) { 5_000 }
         var since = 0L
         var most = 0L
-        override fun start(mostMs: Long) { on = true; most = mostMs; since = main.scheduler.currentTime * 1_000_000 }
+        var raw = false
+        var onEdge: () -> Unit = {}
+        override fun start(mostMs: Long, raw: Boolean, onEdge: () -> Unit) { on = true; most = mostMs; this.raw = raw; this.onEdge = onEdge; since = main.scheduler.currentTime * 1_000_000 }
         override fun stop(): Said? = if (!on) null else { on = false; hears?.let { Said(ShortBuffer.wrap(it), since, since + it.size * 1_000_000_000L / rate) } }
     }
+
+    /** a song that is never the same */
+    private val noises = java.util.Random(1).let { r -> ShortArray(65_536) { (r.nextGaussian() * 4_000).toInt().coerceIn(-32_000, 32_000).toShort() } }
+    private fun noise(i: Int): Short = noises[(i + i / 65_536 * 777) and 65_535]
+    /** what the microphone hears of it from the loudspeaker, and two words over it */
+    private fun echo(seconds: Int, lead: Int) = ShortArray(rate * seconds) { val i = it - rate * lead / 1000 - 500; val t = it / rate.toDouble(); ((if (i < 0) 0 else noise(i) / 2) + (if (t % 3 > 2) kotlin.math.sin(it * 0.05) * 3_000 * kotlin.math.abs(kotlin.math.sin(t * 12)) else 0.0)).toInt().toShort() }
 
     private inner class Gear : FilmGear {
         val looks = mutableListOf<ClipLook>()
@@ -104,10 +120,16 @@ class FilmViewModelTest {
     private var chosen = false
     private var timer = 3
     private val told = mutableListOf<String>()
+    private var aloud = true
+    /** no place on the disk for what is played */
+    private var full = false
+    private var force = Quieter.Force.USUAL
+    /** the phone is turned up */
+    private var loud = false
 
     private fun model(own: OwnMedia? = null) = FilmViewModel(
-        FilmAsk(rec, ClipRange(60_000, 10_000), night = false, ClipWords("Song", null, null, "KJLH", "air"), recording = false, own = own),
-        FilmTools(works, files, ear, mic, gear, ClipWork(), { hears }, { true }, {}, wantsMic = { chosen }, keepMic = { chosen = it }, timer = { timer }, keepTimer = { timer = it }, click = { told += "click" + if (mic.on) " into the microphone" else "" }), main,
+        FilmAsk(rec, ClipRange(60_000, 10_000), night = false, ClipWords("Song", null, null, "KJLH", "air"), recording = false, own = own, lines = listOf(0L to "long ago", 60_000L to "first words", 63_000L to "second words")),
+        FilmTools(works, files, ear, mic, gear, ClipWork(), { hears }, { true }, {}, wantsMic = { chosen }, keepMic = { chosen = it }, timer = { timer }, keepTimer = { timer = it }, aloud = { aloud }, keepAloud = { aloud = it }, loud = { loud }, force = { force }, keepForce = { force = it }, room = { n -> if (full) throw java.io.IOException("full") else ShortBuffer.allocate(n) }, click = { told += "click" + if (mic.on) " into the microphone" else "" }), main,
     ).apply { onFile = { sent += it }; onFeel = { told += "feel $it" }; models += this }
 
     /** whatever happens the models come to their end: they play around without one, and the test would never be over */
@@ -290,14 +312,186 @@ class FilmViewModelTest {
         assertFalse("refused", chosen)
     }
 
-    @Test fun `quieter under the words only with headphones`() = filming {
-        for ((h, offered) in listOf(Hears.WIRE to true, Hears.BLUETOOTH to true, Hears.SPEAKER to false)) {
-            hears = h
-            val vm = model(); runCurrent()
-            vm.mic(true); vm.press(); pass(6_000); vm.press(); pass(100)
-            assertEquals("$h", if (offered) false else null, vm.state.value.quieter)
+    private suspend fun TestScope.filmed(vm: FilmViewModel, seconds: Int = 8) { runCurrent(); vm.mic(true); vm.press(); pass(3_000L + seconds * 1_000); vm.press(); pass(100) }
+
+    @Test fun `without headphones the song is aloud and taken out of the voice`() = filming {
+        hears = Hears.SPEAKER
+        mic.hears = echo(9, FilmViewModel.LEAD_MS)
+        val vm = model(); filmed(vm)
+        assertTrue("the microphone is as it is", mic.raw)
+        assertNotNull("what was played is known", ear.keep)
+        assertFalse(ear.mutedAtStart)
+        val s = vm.state.value
+        assertEquals(FilmUi.Step.REVIEW, s.step)
+        assertNull("${s.dirty}", s.dirty)
+        assertEquals("the voice is clean, it may lead the song", false, s.quieter)
+        assertEquals(1f, s.voice)
+        vm.send(); pass(100)
+        val voice = works.orders.single().voice!!
+        val a = ShortArray(rate)
+        voice.read(rate * 5 / 2, a, rate / 2)   // nobody speaks there
+        assertTrue("${a.maxOf { kotlin.math.abs(it.toInt()) }}", kotlin.math.sqrt(a.sumOf { it.toDouble() * it } / a.size) < 300)
+    }
+
+    @Test fun `not waited for, the voice stays as it was and can be cleaned later`() = filming {
+        hears = Hears.SPEAKER
+        mic.hears = echo(9, FilmViewModel.LEAD_MS)
+        val vm = model(); runCurrent(); vm.mic(true); vm.press(); pass(9_000)
+        var seen: OwnMedia? = null
+        vm.state.onEachStep(FilmUi.Step.CLEAN) { seen = gear.shown; vm.cancel() }
+        vm.press(); pass(100)
+        assertEquals(FilmUi.Step.REVIEW, vm.state.value.step)
+        assertNotNull("what was filmed is seen meanwhile", seen)
+        assertEquals(Dirty.GIVEN_UP, vm.state.value.dirty)
+        assertNull(vm.state.value.quieter)
+        assertNotNull(vm.state.value.voice)
+        watching?.cancel()
+        vm.cleanAgain(); pass(100)
+        assertNull(vm.state.value.dirty)
+        assertEquals(false, vm.state.value.quieter)
+    }
+    private var watching: kotlinx.coroutines.Job? = null
+    /** at the very moment when this step begins, on whatever thread */
+    private fun kotlinx.coroutines.flow.StateFlow<FilmUi>.onEachStep(step: FilmUi.Step, what: () -> Unit) {
+        watching = kotlinx.coroutines.CoroutineScope(Dispatchers.Unconfined).launch { collect { if (it.step == step) what() } }
+    }
+
+    @Test fun `not aloud, the room is quiet and the words are seen`() = filming {
+        hears = Hears.SPEAKER
+        val vm = model(); runCurrent(); vm.mic(true)
+        assertTrue(vm.state.value.mayBeAloud && vm.state.value.aloud)
+        vm.aloud(false)
+        assertFalse("remembered", aloud)
+        vm.press(); pass(4_500)
+        assertTrue(ear.muted)
+        assertNull("nothing to take out", ear.keep)
+        assertFalse(mic.raw)
+        assertEquals("first words", vm.state.value.words)
+        pass(3_000)
+        assertEquals("second words", vm.state.value.words)
+        vm.press(); pass(100)
+        assertFalse("what came of it is heard", ear.muted)
+        assertEquals(false, vm.state.value.quieter)
+        assertNull(vm.state.value.dirty)
+        assertFalse(model().state.value.aloud)
+    }
+
+    @Test fun `without the microphone it is aloud whatever was chosen`() = filming {
+        hears = Hears.SPEAKER; aloud = false
+        val vm = model(); runCurrent(); vm.press(); pass(5_000)
+        assertFalse(ear.muted)
+        assertFalse(vm.state.value.mayBeAloud)
+    }
+
+    @Test fun `headphones pulled out, the song does not break out`() = filming {
+        val vm = model(); runCurrent(); vm.mic(true); vm.press(); pass(6_000)
+        assertNull("nothing to take out of the voice with headphones", ear.keep)
+        assertFalse(ear.muted)
+        vm.unplugged()
+        assertTrue(ear.muted)
+        vm.press(); pass(100)
+        assertEquals("the voice goes along", false, vm.state.value.quieter)
+    }
+
+    @Test fun `bluetooth may be a loudspeaker, only what is heard tells`() = filming {
+        hears = Hears.BLUETOOTH
+        val vm = model(); filmed(vm, 5)
+        assertFalse(mic.raw)
+        assertNotNull(ear.keep)
+        assertNull("headphones: no song in the voice", vm.state.value.dirty)
+        assertEquals(false, vm.state.value.quieter)
+    }
+
+    @Test fun `too loud for the microphone, it is played softer`() = filming {
+        hears = Hears.SPEAKER
+        val vm = model(); runCurrent(); vm.mic(true); vm.press(); pass(5_000)
+        mic.onEdge()
+        assertEquals(1, ear.soft)
+    }
+
+    @Test fun `filmed for a second only, the song goes out of the voice or it is told`() = filming {
+        hears = Hears.SPEAKER; timer = 0
+        val other = java.util.Random(9)
+        for ((said, dirty) in listOf(echo(3, FilmViewModel.LEAD_MS).copyOf(rate * 2) to null, ShortArray(rate * 2) { (other.nextGaussian() * 3_000).toInt().toShort() } to Dirty.BADLY)) {
+            mic.hears = said
+            val vm = model(); runCurrent(); vm.mic(true); vm.press(); pass(2_150); vm.press(); pass(100)
+            assertEquals(FilmUi.Step.REVIEW, vm.state.value.step)
+            assertTrue("${vm.state.value.lengthMs}", vm.state.value.lengthMs < 1_500)
+            assertEquals(dirty, vm.state.value.dirty)
+            assertEquals(if (dirty == null) false else null, vm.state.value.quieter)
             vm.over()
         }
+    }
+
+    @Test fun `long enough and no song is heard, nothing is told`() = filming {
+        hears = Hears.SPEAKER
+        val other = java.util.Random(9)
+        mic.hears = ShortArray(rate * 9) { (other.nextGaussian() * 3_000).toInt().toShort() }
+        val vm = model(); filmed(vm)
+        assertNull(vm.state.value.dirty)
+    }
+
+    @Test fun `a phone that is turned up, the highs go from the first note on`() = filming {
+        loud = true
+        val wire = model(); runCurrent(); wire.mic(true); wire.press(); pass(2_100)
+        assertEquals("headphones", 0, ear.soft)
+        wire.over()
+        hears = Hears.SPEAKER
+        val vm = model(); runCurrent(); vm.mic(true); vm.press(); pass(2_100)
+        assertTrue("in the silence before the song", ear.heardMs < 0)
+        assertEquals(1, ear.soft)
+    }
+
+    @Test fun `a shout into the microphone, the song in the headphones stays as loud`() = filming {
+        fun shout(what: String) { val vm = model(); runCurrent(); vm.mic(true); vm.press(); pass(5_000); mic.onEdge(); assertEquals(what, 0, ear.soft); vm.over() }
+        shout("headphones")
+        hears = Hears.BLUETOOTH; shout("bluetooth")
+        hears = Hears.SPEAKER; aloud = false; shout("not aloud")
+        aloud = true; full = true; shout("nothing is taken out of it")
+    }
+
+    @Test fun `no place for what is played, it is told that the song is in the voice`() = filming {
+        hears = Hears.SPEAKER; full = true
+        mic.hears = echo(9, FilmViewModel.LEAD_MS)
+        val vm = model(); filmed(vm)
+        assertNull(ear.keep)
+        assertEquals("there is nothing to clean it with", Dirty.BADLY, vm.state.value.dirty)
+        assertNull("and it must not lead the song", vm.state.value.quieter)
+        assertNotNull(vm.state.value.voice)
+    }
+
+    @Test fun `how much quieter under the words, seen, heard, made and remembered`() = filming {
+        mic.hears = echo(9, FilmViewModel.LEAD_BLUETOOTH_MS).also { a -> for (i in a.indices) if (i / rate.toDouble() % 3 <= 2) a[i] = (i % 5).toShort() }
+        val vm = model(); filmed(vm)
+        assertEquals("nothing goes down until it is asked for", null, vm.state.value.under)
+        vm.quieter(true); pass(100)
+        val word = (0L..8_000 step 20).minBy { vm.state.value.under!!.at(it) }
+        fun part(line: VolumeLine) = line.at(word) / vm.state.value.line.at(word)
+        assertEquals("as before nothing was chosen", 0.55f, part(vm.state.value.under!!), 0.01f)
+        for (f in Quieter.Force.entries) {
+            vm.force(f); pass(100)
+            assertEquals(f, force)
+            assertEquals("$f", f.under, part(vm.state.value.under!!), 0.01f)
+            vm.send(); pass(100)
+            assertEquals("the file is the same", vm.state.value.under, works.orders.last().line)
+        }
+        assertEquals(Quieter.Force.STRONG, model().state.value.force)
+        vm.quieter(false); pass(100)
+        assertNull(vm.state.value.under)
+    }
+
+    @Test fun `the voice is taken away without filming again`() = filming {
+        val vm = model(); filmed(vm)
+        assertEquals(1f, vm.state.value.voice)
+        vm.voice(0f); runCurrent()
+        assertEquals(0f, vm.state.value.voice)
+        vm.send(); pass(100)
+        assertEquals(0f, works.orders.last().voice!!.peak())
+        vm.voice(1f); vm.send(); pass(100)
+        assertEquals("made anew", 2, works.orders.size)
+        assertTrue(works.orders.last().voice!!.peak() > 0.1f)
+        vm.again(); pass(100)
+        assertNull(vm.state.value.voice)
     }
 
     @Test fun `a call or another app, what is filmed stays`() = filming {

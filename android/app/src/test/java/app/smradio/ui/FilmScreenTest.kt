@@ -68,14 +68,15 @@ class FilmScreenTest {
     @get:Rule val compose = createComposeRule()
 
     private object Ear : ClipEar {
-        override fun play(song: Pcm, voice: Pcm?, leadMs: Int, level: (Long) -> Float, onEnd: () -> Unit) = Unit
+        override var muted = false
+        override fun play(song: Pcm, voice: Pcm?, leadMs: Int, level: (Long) -> Float, keep: java.nio.ShortBuffer?, onEnd: () -> Unit) = Unit
         override val heardMs = 0L
         override fun songUs(nanos: Long): Long? = null
         override fun stop() = Unit
     }
     private object Nothing : ClipMic, FilmGear, ClipWorks {
         override val allowed = true
-        override fun start(mostMs: Long) = Unit
+        override fun start(mostMs: Long, raw: Boolean, onEdge: () -> Unit) = Unit
         override fun stop(): Said? = null
         override fun style(style: ClipStyle, words: ClipWords) = Unit
         override fun pulse(pulse: FilmPulse?) = Unit
@@ -118,6 +119,8 @@ class FilmScreenTest {
         for (look in listOf(ClipLook.TALL, ClipLook.WIDE)) {
             put("ready $look", FilmUi(look = look))
             put("ready with a voice $look", FilmUi(look = look, mic = true, recording = true))
+            put("ready, not aloud $look", FilmUi(look = look, mic = true, aloud = false, recording = true))
+            put("the words are seen $look", FilmUi(FilmUi.Step.FILM, look = look, mic = true, aloud = false, words = "And I would never ask you, I just kept it to myself, and I would never tell", lengthMs = 15_000))
             put("ready with bluetooth $look", FilmUi(look = look, mic = true, hears = Hears.BLUETOOTH, recording = true))
             put("not filmed $look", FilmUi(look = look, problem = ClipProblem.CODEC))
             put("count $look", FilmUi(FilmUi.Step.COUNT, count = 2, look = look))

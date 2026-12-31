@@ -420,11 +420,18 @@
     <string name="clip_cost" formatted="true">≈ %1$d MB, tarda unos %2$s</string>
     <string name="clip_long">Instagram muestra los vídeos de más de 3 minutos sobre todo a los seguidores.</string>
     <string name="send_start">Inicio del fragmento</string>
+    <string name="send_end">Fin del fragmento</string>
+    <string name="send_frame">Todo el fragmento</string>
     <string name="send_begins" formatted="true">Empieza con: «%1$s»</string>
     <string name="send_second_back">Un segundo antes</string>
     <string name="send_second_on">Un segundo después</string>
     <string name="send_line_back">Verso anterior</string>
     <string name="send_line_on">Verso siguiente</string>
+    <string name="send_sync">SINCRONIZAR LA LETRA</string>
+    <string name="send_words_off">¿Las palabras no coinciden? Sincronícelas</string>
+    <string name="send_no_times">Esta letra no tiene los tiempos de los versos</string>
+    <string name="send_find_text">BUSCAR LA LETRA</string>
+    <string name="send_back_to_video">‹ VOLVER AL VÍDEO</string>
     <string name="send_listen">▶ ESCUCHAR</string>
     <string name="send_stop">■ PARAR</string>
     <string name="send_rec_goes">● REC está activo: la grabación sigue, la radio solo calla mientras suena el fragmento.</string>
@@ -467,7 +474,14 @@
     <string name="film_timer_on" formatted="true">TEMPORIZADOR %1$d</string>
     <string name="film_start">Empezar a grabar</string>
     <string name="film_stop">Terminar de grabar</string>
-    <string name="film_headphones">Ponte auriculares o la canción se grabará dos veces</string>
+    <string name="film_aloud">La canción suena en voz alta y la quitamos de tu voz. Con auriculares queda aún más limpio</string>
+    <string name="film_silent">La canción estará en el vídeo, pero no suena: así la voz queda limpia. Para oírla, ponte auriculares</string>
+    <string name="film_aloud_yes">EN ALTO: SÍ</string>
+    <string name="film_aloud_no">EN ALTO: NO</string>
+    <string name="film_cleaning" formatted="true">LIMPIANDO LA VOZ… %1$d %%</string>
+    <string name="film_voice">VOZ</string>
+    <string name="film_dirty">La canción se oye en la voz. Graba con auriculares o quita la voz</string>
+    <string name="film_clean">QUITAR LA CANCIÓN DE LA VOZ</string>
     <string name="film_bluetooth">Los auriculares Bluetooth pueden ir con retraso: la canción puede no coincidir del todo con los labios</string>
     <string name="film_no_camera">No hay acceso a la cámara. Se puede permitir en los ajustes del teléfono; lo demás funciona sin ella.</string>
     <string name="film_no_mic">No hay acceso al micrófono: en el vídeo solo sonará la canción</string>
@@ -482,6 +496,9 @@
     <string name="film_volume_hint">El vídeo suena desde el principio: mueve el control de la derecha</string>
     <string name="film_volume_back">DESHACER</string>
     <string name="film_quieter">MÁS BAJO CUANDO HABLO</string>
+    <string name="film_quieter_weak">POCO</string>
+    <string name="film_quieter_usual">MEDIO</string>
+    <string name="film_quieter_strong">MUCHO</string>
     <string name="recs_selected" formatted="true">Elegidas: %1$s</string>
     <string name="recs_select_all">TODAS</string>
     <string name="recs_share">⇪ ENVIAR</string>

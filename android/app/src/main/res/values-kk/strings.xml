@@ -420,11 +420,18 @@
     <string name="clip_cost" formatted="true">≈ %1$d МБ, жинау шамамен %2$s</string>
     <string name="clip_long">Instagram 3 минуттан ұзын роликтерді көбіне жазылушыларға көрсетеді.</string>
     <string name="send_start">Үзіндінің басы</string>
+    <string name="send_end">Үзіндінің соңы</string>
+    <string name="send_frame">Бүкіл үзінді</string>
     <string name="send_begins" formatted="true">Мына сөздерден басталады: «%1$s»</string>
     <string name="send_second_back">Бір секунд ерте</string>
     <string name="send_second_on">Бір секунд кеш</string>
     <string name="send_line_back">Алдыңғы жол</string>
     <string name="send_line_on">Келесі жол</string>
+    <string name="send_sync">МӘТІНДІ СӘЙКЕСТЕНДІРУ</string>
+    <string name="send_words_off">Сөздер сәйкес келмей ме? Сәйкестендіріңіз</string>
+    <string name="send_no_times">Бұл мәтінде жолдардың уақыты жоқ</string>
+    <string name="send_find_text">МӘТІНДІ ТАБУ</string>
+    <string name="send_back_to_video">‹ ВИДЕОҒА ОРАЛУ</string>
     <string name="send_listen">▶ ТЫҢДАУ</string>
     <string name="send_stop">■ ТОҚТАТУ</string>
     <string name="send_rec_goes">● REC жүріп жатыр: жазба үзілмейді, үзінді ойнағанда радио тек үнсіз болады.</string>
@@ -467,7 +474,14 @@
     <string name="film_timer_on" formatted="true">ТАЙМЕР %1$d</string>
     <string name="film_start">Түсіруді бастау</string>
     <string name="film_stop">Түсіруді аяқтау</string>
-    <string name="film_headphones">Құлаққап ки, әйтпесе ән екі рет жазылады</string>
+    <string name="film_aloud">Ән дауыстап ойнайды, оны даусыңнан алып тастаймыз. Құлаққаппен одан да таза</string>
+    <string name="film_silent">Ән видеода болады, бірақ дауыстап ойнамайды: дауыс таза шығады. Естігің келсе, құлаққап ки</string>
+    <string name="film_aloud_yes">ДАУЫСТАП: ИӘ</string>
+    <string name="film_aloud_no">ДАУЫСТАП: ЖОҚ</string>
+    <string name="film_cleaning" formatted="true">ДАУЫСТЫ ТАЗАЛАУ… %1$d %%</string>
+    <string name="film_voice">ДАУЫС</string>
+    <string name="film_dirty">Дауыста ән естіледі. Құлаққаппен түсір немесе дауысты алып таста</string>
+    <string name="film_clean">ӘНДІ ДАУЫСТАН АЛУ</string>
     <string name="film_bluetooth">Bluetooth құлаққап кешігуі мүмкін: ән ерін қимылынан сәл ауытқуы мүмкін</string>
     <string name="film_no_camera">Камераға рұқсат жоқ. Оны телефон баптауларында беруге болады, қалғаны онсыз да жұмыс істейді.</string>
     <string name="film_no_mic">Микрофонға рұқсат жоқ: видеода тек ән болады</string>
@@ -482,6 +496,9 @@
     <string name="film_volume_hint">Видео басынан ойнайды: оң жақтағы жүгірткіні жылжыт</string>
     <string name="film_volume_back">ҚАЙТАРУ</string>
     <string name="film_quieter">СӨЙЛЕГЕНДЕ БАЯУ</string>
+    <string name="film_quieter_weak">АЗДАП</string>
+    <string name="film_quieter_usual">ОРТАША</string>
+    <string name="film_quieter_strong">ҚАТТЫ</string>
     <string name="recs_selected" formatted="true">Таңдалды: %1$s</string>
     <string name="recs_select_all">БӘРІ</string>
     <string name="recs_share">⇪ ЖІБЕРУ</string>

@@ -12,6 +12,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.horizontalDrag
 import androidx.compose.foundation.gestures.verticalDrag
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -28,8 +29,10 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.systemGestureExclusion
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -76,9 +79,11 @@ import app.smradio.R
 import app.smradio.clip.ClipGallery
 import app.smradio.clip.ClipLook
 import app.smradio.clip.ClipScene
+import app.smradio.clip.Dirty
 import app.smradio.clip.FilmUi
 import app.smradio.clip.FilmViewModel
 import app.smradio.clip.Hears
+import app.smradio.clip.Quieter
 import app.smradio.clip.VoiceLost
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
@@ -118,7 +123,7 @@ internal fun FilmScreen(ui: FilmUi, vm: FilmViewModel, noCamera: Boolean, onScre
         when {
             noCamera -> Panel(words) { Said(stringResource(R.string.film_no_camera), warn = true); WindowButton(stringResource(R.string.close), false, onClose) }
             ui.drawing -> Panel(words.then(measured).testTag(TAG_BELOW), PaddingValues(12.dp, 8.dp, 12.dp, if (aside) 8.dp else 24.dp)) { Drawing(ui, vm, places.tight) }
-            ui.step == FilmUi.Step.REVIEW || ui.step == FilmUi.Step.WORK -> Panel(words) { Ready(ui, vm) }
+            ui.step == FilmUi.Step.CLEAN || ui.step == FilmUi.Step.REVIEW || ui.step == FilmUi.Step.WORK -> Panel(words.testTag(TAG_READY), scrolls = true) { Ready(ui, vm) }
             ui.step == FilmUi.Step.READY -> Column(
                 // under the wide frame the slider has the right side for itself down to the bottom
                 (if (aside || ui.look == ClipLook.TALL) words.then(measured) else words.padding(end = maxWidth - places.sliderLeft.dp)).padding(8.dp).testTag(TAG_BELOW), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -138,7 +143,7 @@ internal fun FilmScreen(ui: FilmUi, vm: FilmViewModel, noCamera: Boolean, onScre
 
 @Composable
 private fun warnings(ui: FilmUi): List<String> = buildList {
-    if (ui.mic && ui.hears == Hears.SPEAKER) add(stringResource(R.string.film_headphones))
+    if (ui.mayBeAloud) add(stringResource(if (ui.aloud) R.string.film_aloud else R.string.film_silent))
     if (ui.hears == Hears.BLUETOOTH) add(stringResource(R.string.film_bluetooth))
     if (ui.recording) add(stringResource(R.string.send_rec_goes))
 }
@@ -190,6 +195,10 @@ private fun Over(ui: FilmUi, vm: FilmViewModel, scene: ClipScene, unit: Dp, noCa
             FilmUi.Step.FILM -> {
                 Box(Modifier.fillMaxSize().border(3.dp, ErrorRed, RoundedCornerShape(unit * 2.4f)))
                 Mark("● " + time(ui.songMs))
+                if (ui.words != null) Text(
+                    ui.words, color = Lit, fontSize = fixed(16.dp), lineHeight = fixed(20.dp), textAlign = TextAlign.Center, maxLines = 3, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.align(Alignment.BottomCenter).padding(12.dp).background(Bg.copy(alpha = 0.7f), RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 5.dp),
+                )
             }
             FilmUi.Step.REVIEW -> Mark(if (ui.drawing) time(ui.songMs) else stringResource(R.string.film_ready))
             else -> Unit
@@ -215,6 +224,7 @@ private fun Choices(ui: FilmUi, vm: FilmViewModel, onMic: () -> Unit) {
     Chip(stringResource(R.string.film_camera), false, vm::turnCamera)
     Chip(if (ui.timer == 0) stringResource(R.string.film_timer) else stringResource(R.string.film_timer_on, ui.timer), ui.timer > 0, vm::timer)
     Chip(stringResource(if (ui.mic) R.string.film_mic_on else R.string.film_mic_off), ui.mic, onMic) { MicSign(ui.mic) }
+    if (ui.mayBeAloud) Chip(stringResource(if (ui.aloud) R.string.film_aloud_yes else R.string.film_aloud_no), ui.aloud, { vm.aloud(!ui.aloud) })
 }
 
 /** Over a picture of any brightness it has a ground of its own. */
@@ -245,8 +255,8 @@ private fun MicSign(on: Boolean) = Canvas(Modifier.size(12.dp, 18.dp)) {
 }
 
 @Composable
-private fun Panel(where: Modifier, inside: PaddingValues = PaddingValues(12.dp), content: @Composable () -> Unit) =
-    Column(where.background(Bg.copy(alpha = 0.92f)).padding(inside), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) { content() }
+private fun Panel(where: Modifier, inside: PaddingValues = PaddingValues(12.dp), scrolls: Boolean = false, content: @Composable () -> Unit) =
+    Column(where.background(Bg.copy(alpha = 0.92f)).then(if (scrolls) Modifier.verticalScroll(rememberScrollState()) else Modifier).padding(inside), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) { content() }
 
 /** The volume is led anew: low, all the room is the slider's. */
 @Composable
@@ -260,8 +270,8 @@ private fun Drawing(ui: FilmUi, vm: FilmViewModel, tight: Boolean) = Column(Modi
 
 @Composable
 private fun Ready(ui: FilmUi, vm: FilmViewModel) {
-    if (ui.step == FilmUi.Step.WORK) {
-        Said(stringResource(R.string.clip_making, ui.percent))
+    if (ui.step == FilmUi.Step.WORK || ui.step == FilmUi.Step.CLEAN) {
+        Said(stringResource(if (ui.step == FilmUi.Step.CLEAN) R.string.film_cleaning else R.string.clip_making, ui.percent))
         LinearProgressIndicator({ ui.percent / 100f }, Modifier.fillMaxWidth(), color = Lit, trackColor = Panel2)
         return WindowWord(stringResource(R.string.update_cancel), vm::cancel)
     }
@@ -271,7 +281,17 @@ private fun Ready(ui: FilmUi, vm: FilmViewModel) {
         Chip(stringResource(R.string.film_volume), false, vm::draw)
     }
     Line(ui)
-    if (ui.quieter != null) Chip((if (ui.quieter) "✓ " else "") + stringResource(R.string.film_quieter), ui.quieter, { vm.quieter(!ui.quieter) })
+    ui.voice?.let { Voice(it, vm::voice) }
+    ui.dirty?.let {
+        Said(stringResource(R.string.film_dirty), warn = true)
+        if (it == Dirty.GIVEN_UP) Chip(stringResource(R.string.film_clean), false, vm::cleanAgain)
+    }
+    if (ui.quieter != null) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Chip((if (ui.quieter) "✓ " else "") + stringResource(R.string.film_quieter), ui.quieter, { vm.quieter(!ui.quieter) })
+        if (ui.quieter == true) Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            for ((force, name) in FORCES) Chip(stringResource(name), ui.force == force, { vm.force(force) })
+        }
+    }
     ui.voiceLost?.let { Said(stringResource(if (it == VoiceLost.SHUT) R.string.film_voice_shut else R.string.film_voice_lost), warn = true) }
     WindowButton(stringResource(R.string.film_send), true, vm::send)
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -282,16 +302,48 @@ private fun Ready(ui: FilmUi, vm: FilmViewModel) {
     ui.problem?.let { Said(stringResource(wordsOf(it)), warn = true) }
 }
 
+/** How loud the voice is: at nothing only the song is left, and nothing has to be filmed again. */
+@Composable
+private fun Voice(level: Float, onLevel: (Float) -> Unit) {
+    val told by rememberUpdatedState(onLevel)
+    val name = stringResource(R.string.film_voice)
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(name, color = TextMain, fontFamily = FontFamily.Monospace, fontSize = 12.sp, maxLines = 1)
+        Canvas(
+            Modifier.weight(1f).height(40.dp).systemGestureExclusion().testTag(TAG_VOICE)
+                .semantics { contentDescription = name; progressBarRangeInfo = ProgressBarRangeInfo(level, 0f..1f); setProgress { onLevel(it); true } }
+                .pointerInput(Unit) {
+                    val edge = 9.dp.toPx()
+                    fun at(x: Float) = ((x - edge) / (size.width - 2 * edge)).coerceIn(0f, 1f)
+                    awaitEachGesture {
+                        val down = awaitFirstDown()
+                        down.consume()
+                        told(at(down.position.x))
+                        horizontalDrag(down.id) { it.consume(); told(at(it.position.x)) }
+                    }
+                },
+        ) {
+            val edge = 9.dp.toPx()
+            val step = (size.width - 2 * edge) / PIECES
+            for (i in 0 until PIECES) drawRect(if ((i + 0.5f) / PIECES <= level) Lit else Dim.copy(alpha = 0.5f), Offset(edge + i * step + step * 0.2f, size.height * 0.3f), Size(step * 0.6f, size.height * 0.4f))
+            drawRoundRect(TextMain, Offset(level * (size.width - 2 * edge), size.height * 0.15f), Size(2 * edge, size.height * 0.7f), CornerRadius(5.dp.toPx()))
+        }
+        Text("${(level * 100).roundToInt()}%", color = Lit, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 12.sp, textAlign = TextAlign.End, maxLines = 1, modifier = Modifier.width(44.dp))
+    }
+}
+
 /** The volume of the song along the video. */
 @Composable
 private fun Line(ui: FilmUi) = Canvas(Modifier.fillMaxWidth().height(44.dp)) {
     val length = ui.lengthMs.coerceAtLeast(1)
+    // under the words it is lower than it was drawn
+    val shown = ui.under?.takeIf { !ui.drawing } ?: ui.line
     fun y(level: Float) = size.height - 2.dp.toPx() - level * (size.height - 4.dp.toPx())
     val path = Path()
     val steps = 160
     for (i in 0..steps) {
         val x = size.width * i / steps
-        val level = ui.line.at(length * i / steps)
+        val level = shown.at(length * i / steps)
         if (i == 0) path.moveTo(x, y(level)) else path.lineTo(x, y(level))
     }
     val under = Path().apply { addPath(path); lineTo(size.width, size.height); lineTo(0f, size.height); close() }
@@ -356,6 +408,7 @@ private fun Slider(level: Float, onLevel: (Float) -> Unit, where: Modifier) {
 
 private fun time(ms: Long) = "%d:%02d".format(java.util.Locale.ROOT, ms / 60_000, ms / 1000 % 60)
 
+private val FORCES = listOf(Quieter.Force.WEAK to R.string.film_quieter_weak, Quieter.Force.USUAL to R.string.film_quieter_usual, Quieter.Force.STRONG to R.string.film_quieter_strong)
 private const val PIECES = 22
 private val EDGE = FilmPlaces.EDGE.dp
 /** between the two of the end */
@@ -365,6 +418,8 @@ internal const val TAG_ROOT = "film"
 internal const val TAG_PICTURE = "film-picture"
 internal const val TAG_BELOW = "film-below"
 internal const val TAG_SLIDER = "film-slider"
+internal const val TAG_VOICE = "film-voice"
+internal const val TAG_READY = "film-done"
 
 /** letters that have a place of a fixed size do not grow with the others */
 @Composable

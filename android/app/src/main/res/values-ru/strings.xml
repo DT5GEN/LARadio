@@ -420,11 +420,18 @@
     <string name="clip_cost" formatted="true">≈ %1$d МБ, сборка около %2$s</string>
     <string name="clip_long">Ролики дольше 3 минут Instagram показывает в основном подписчикам.</string>
     <string name="send_start">Начало отрывка</string>
+    <string name="send_end">Конец отрывка</string>
+    <string name="send_frame">Весь отрывок</string>
     <string name="send_begins" formatted="true">Начинается со слов: «%1$s»</string>
     <string name="send_second_back">На секунду раньше</string>
     <string name="send_second_on">На секунду позже</string>
     <string name="send_line_back">Предыдущая строка</string>
     <string name="send_line_on">Следующая строка</string>
+    <string name="send_sync">СИНХРОНИЗИРОВАТЬ ТЕКСТ</string>
+    <string name="send_words_off">Слова не совпадают? Синхронизируй</string>
+    <string name="send_no_times">В этом тексте нет времени строк</string>
+    <string name="send_find_text">НАЙТИ ТЕКСТ</string>
+    <string name="send_back_to_video">‹ НАЗАД К ВИДЕО</string>
     <string name="send_listen">▶ ПОСЛУШАТЬ</string>
     <string name="send_stop">■ СТОП</string>
     <string name="send_rec_goes">Идёт ● REC: запись не прервётся, радио только замолчит, пока играет отрывок.</string>
@@ -467,7 +474,14 @@
     <string name="film_timer_on" formatted="true">ТАЙМЕР %1$d</string>
     <string name="film_start">Начать съёмку</string>
     <string name="film_stop">Закончить съёмку</string>
-    <string name="film_headphones">Надень наушники, иначе песня запишется дважды</string>
+    <string name="film_aloud">Песня играет вслух, из голоса мы её уберём. В наушниках ещё чище</string>
+    <string name="film_silent">Песня будет в видео, но не вслух: так голос чистый. Хочешь её слышать — надень наушники</string>
+    <string name="film_aloud_yes">ВСЛУХ: ДА</string>
+    <string name="film_aloud_no">ВСЛУХ: НЕТ</string>
+    <string name="film_cleaning" formatted="true">ЧИЩУ ГОЛОС… %1$d %%</string>
+    <string name="film_voice">ГОЛОС</string>
+    <string name="film_dirty">Песня слышна в голосе. Сними в наушниках или убери голос</string>
+    <string name="film_clean">УБРАТЬ ПЕСНЮ ИЗ ГОЛОСА</string>
     <string name="film_bluetooth">Bluetooth-наушники могут запаздывать: песня может чуть разойтись с губами</string>
     <string name="film_no_camera">Нет доступа к камере. Его можно дать в настройках телефона, остальное работает и без него.</string>
     <string name="film_no_mic">Нет доступа к микрофону: в видео будет только песня</string>
@@ -482,6 +496,9 @@
     <string name="film_volume_hint">Видео играет с начала: двигай ползунок справа</string>
     <string name="film_volume_back">ВЕРНУТЬ</string>
     <string name="film_quieter">ТИШЕ, КОГДА ГОВОРЮ</string>
+    <string name="film_quieter_weak">СЛАБО</string>
+    <string name="film_quieter_usual">СРЕДНЕ</string>
+    <string name="film_quieter_strong">СИЛЬНО</string>
     <string name="recs_selected" formatted="true">Выбрано: %1$s</string>
     <string name="recs_select_all">ВСЕ</string>
     <string name="recs_share">⇪ ОТПРАВИТЬ</string>
