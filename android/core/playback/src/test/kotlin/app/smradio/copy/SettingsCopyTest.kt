@@ -29,6 +29,8 @@ class SettingsCopyTest {
     private fun read(text: String) = SettingsCopy.read(text) { true }
     private fun why(text: String) = (read(text) as SettingsCopy.Read.Bad).why
 
+    @Test fun `the side of the buttons goes with the other looks`() = assertTrue(SettingsCopy.KEYS.any { it.id == "display.buttons_left" })
+
     @Test fun `what is written is read again, all of it`() {
         assertEquals(SettingsCopy.Read.Good(copy), read(copy.encode()))
         assertEquals(2, copy.favorites)

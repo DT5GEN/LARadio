@@ -3,6 +3,12 @@ package app.smradio.ui
 import app.smradio.clip.LineShow
 import android.content.ContextWrapper
 import android.content.res.Configuration
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.runtime.CompositionLocalProvider
@@ -12,6 +18,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -35,6 +42,7 @@ import app.smradio.clip.ClipOrder
 import app.smradio.clip.ClipProblem
 import app.smradio.clip.ClipRange
 import app.smradio.clip.ClipScene
+import app.smradio.clip.ClipSight
 import app.smradio.clip.ClipStyle
 import app.smradio.clip.ClipTheme
 import app.smradio.clip.ClipWork
@@ -55,6 +63,7 @@ import app.smradio.clip.Shift
 import app.smradio.playback.rec.Recording
 import app.smradio.text.Language
 import app.smradio.text.speaking
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -68,7 +77,7 @@ import java.io.File
 /** The slider of the volume is seen whole wherever it stands (D-247). */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], application = android.app.Application::class, qualifiers = "ru-w900dp-h900dp-mdpi")
+@Config(sdk = [34], application = android.app.Application::class, qualifiers = "ru-w1000dp-h1000dp-mdpi")
 class FilmScreenTest {
     @get:Rule val compose = createComposeRule()
 
@@ -115,9 +124,13 @@ class FilmScreenTest {
         val spoken = base.speaking(language)
         val context = object : ContextWrapper(base) { override fun getResources() = spoken.resources }
         CompositionLocalProvider(LocalContext provides context, LocalResources provides spoken.resources, LocalConfiguration provides Configuration(spoken.resources.configuration), LocalDensity provides Density(1f, letters), LocalInspectionMode provides still) {
-            Box(Modifier.requiredSize(size)) { key(language, size, letters) { FilmScreen(ui, vm, noCamera = false, onScreen = { _, _, _, done -> done() }, onMic = {}, onClose = {}, onPick = { picks(it) }) } }
+            Box(Modifier.requiredSize(size)) { key(language, size, letters) { FilmScreen(ui, vm, noCamera = false, onScreen = { _, _, _, done -> done() }, onMic = {}, onClose = {}, onPick = { picks(it) }, onPart = { part = it }) } }
         }
     }
+
+    /** what of the frame is seen */
+    private var part = ClipSight.WHOLE
+    @After fun after() { ButtonSide.left = false; ButtonSide.keep = {} }
 
     private fun bounds(tag: String): Rect? = compose.onAllNodes(hasTestTag(tag), useUnmergedTree = true).fetchSemanticsNodes().firstOrNull()?.boundsInRoot
     private fun Rect.hits(b: Rect) = !b.isEmpty && left < b.right - 0.5f && b.left < right - 0.5f && top < b.bottom - 0.5f && b.top < bottom - 0.5f
@@ -158,8 +171,8 @@ class FilmScreenTest {
         open()
         val wrong = ArrayList<String>()
         val phone = DpSize(384.dp, 832.dp)
-        val rounds = Language.entries.flatMap { l -> listOf(1f, 1.3f).flatMap { f -> listOf(Triple(l, f, phone), Triple(l, f, DpSize(832.dp, 384.dp))) } } +
-            listOf(DpSize(360.dp, 640.dp), DpSize(360.dp, 740.dp), DpSize(412.dp, 915.dp), DpSize(640.dp, 360.dp), DpSize(600.dp, 960.dp)).map { Triple(Language.RU, 1.3f, it) }
+        val rounds = Language.entries.flatMap { l -> listOf(1f, 1.3f).map { f -> Triple(l, f, phone) } } +
+            listOf(DpSize(360.dp, 640.dp), DpSize(360.dp, 740.dp), DpSize(412.dp, 915.dp), DpSize(600.dp, 960.dp)).map { Triple(Language.RU, 1.3f, it) }
         for ((l, f, s) in rounds) for ((name, state) in states) {
             language = l; letters = f; size = s; ui = state
             compose.waitForIdle()
@@ -202,7 +215,7 @@ class FilmScreenTest {
     @Test fun `the small player before a car is under the finger, nothing lies over it`() {
         open()
         val wrong = ArrayList<String>()
-        for (look in listOf(ClipLook.TALL, ClipLook.WIDE)) for (theme in listOf(ClipTheme.DRIFT, ClipTheme.ROOX, ClipTheme.DELICA)) for (f in listOf(1f, 1.3f)) for (s in listOf(DpSize(384.dp, 832.dp), DpSize(360.dp, 640.dp), DpSize(832.dp, 384.dp), DpSize(640.dp, 360.dp))) {
+        for (look in listOf(ClipLook.TALL, ClipLook.WIDE)) for (theme in listOf(ClipTheme.DRIFT, ClipTheme.ROOX, ClipTheme.DELICA)) for (f in listOf(1f, 1.3f)) for (s in listOf(DpSize(384.dp, 832.dp), DpSize(360.dp, 640.dp))) {
             letters = f; size = s
             for (state in listOf(FilmUi(look = look, theme = theme, mic = true, aloud = false, recording = true, hears = Hears.BLUETOOTH), FilmUi(FilmUi.Step.FILM, look = look, theme = theme, songMs = 3_000, lengthMs = 15_000))) {
                 ui = state; compose.waitForIdle()
@@ -215,6 +228,84 @@ class FilmScreenTest {
             }
         }
         assertEquals("", wrong.take(20).joinToString("\n"))
+    }
+
+    /** not cut off by what it lies in */
+    private fun whole(n: SemanticsNode) = Rect(n.positionInRoot, Size(n.size.width.toFloat(), n.size.height.toFloat()))
+    private fun nodes(what: SemanticsMatcher) = compose.onAllNodes(what, useUnmergedTree = true).fetchSemanticsNodes()
+    private val pressed = SemanticsMatcher.keyIsDefined(SemanticsActions.OnClick)
+    private val sides = listOf(DpSize(640.dp, 320.dp), DpSize(832.dp, 384.dp), DpSize(915.dp, 412.dp))
+
+    @Test fun `on its side everything is on the screen, and what it is for stands below`() {
+        open()
+        val wrong = ArrayList<String>()
+        for (l in Language.entries) for (f in listOf(1f, 1.3f)) for (s in sides) for (left in listOf(false, true)) for ((name, state) in states + ("review" to FilmUi(FilmUi.Step.REVIEW, look = ClipLook.WIDE, sings = true, lengthMs = 15_000, voice = 1f, quieter = true, canReturn = true)) + ("work" to FilmUi(FilmUi.Step.WORK, percent = 40))) {
+            language = l; letters = f; size = s; ButtonSide.left = left; ui = state
+            compose.waitForIdle()
+            val at = "$name, ${l.tag}, letters $f, $s, left $left"
+            val root = bounds(TAG_ROOT)!!
+            val picture = bounds(SIDE_PICTURE)!!
+            val controls = bounds(SIDE_CONTROLS)!!
+            if (controls.width < 280 || controls.hits(picture) || (controls.left < picture.left) != left || controls.width + picture.width < root.width - 1) wrong += "$at: the sides $picture $controls"
+            val middle = nodes(hasTestTag(SIDE_MIDDLE)).singleOrNull()?.boundsInRoot
+            if (middle != null && middle.height < 56) wrong += "$at: nothing is left for the middle, $middle"
+            val slider = bounds(TAG_SLIDER)
+            if (slider != null) {
+                val edge = if (left) slider.left - root.left else root.right - slider.right
+                if (edge < 11.5f || edge > 13) wrong += "$at: the volume is $edge from the edge"
+                if (slider.height - 2 * FilmPlaces.EDGE < 150 || slider.bottom > root.bottom - 8) wrong += "$at: the volume $slider"
+            }
+            for (n in nodes(pressed)) {
+                val b = whole(n)
+                // what of the frame is over the edge is not pressed; what is in the middle is scrolled
+                val inPicture = b.center.x in picture.left..picture.right
+                val scrolled = middle != null && generateSequence(n) { it.parent }.any { it.config.getOrNull(SemanticsProperties.TestTag) == SIDE_MIDDLE }
+                if (!inPicture && !scrolled && (b.left < controls.left - 0.5f || b.right > controls.right + 0.5f || b.top < root.top - 0.5f || b.bottom > root.bottom + 0.5f)) wrong += "$at: over the edge $b"
+                if (!inPicture && slider != null && slider.hits(n.boundsInRoot)) wrong += "$at: under the volume $b"
+                if (!inPicture && !scrolled) n.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.let { get -> val t = ArrayList<androidx.compose.ui.text.TextLayoutResult>(); get.action!!(t); if (t.single().hasVisualOverflow) wrong += "$at: cut off ${t.single().layoutInput.text}" }
+            }
+            nodes(hasTestTag(TAG_SHUTTER)).singleOrNull()?.let { whole(it) }?.let {
+                if (it.width !in 88f..96f || it.height !in 88f..96f || it.bottom > root.bottom) wrong += "$at: the button $it"
+                if (slider?.hits(it) == true) wrong += "$at: the button is under the volume"
+            }
+        }
+        assertEquals("", wrong.distinct().take(25).joinToString("\n"))
+    }
+
+    @Test fun `on its side only the time, the stop and the volume are left, where they were`() {
+        open(); size = sides[2]
+        for (left in listOf(false, true)) for (look in listOf(ClipLook.TALL, ClipLook.WIDE)) {
+            ButtonSide.left = left
+            ui = FilmUi(look = look, mic = true, hears = Hears.BLUETOOTH, recording = true, lengthMs = 30_000); compose.waitForIdle()
+            val before = bounds(TAG_SLIDER)!! to bounds(TAG_SHUTTER)!!
+            ui = ui.copy(step = FilmUi.Step.COUNT, count = 3); compose.waitForIdle()
+            assertEquals(before, bounds(TAG_SLIDER) to bounds(TAG_SHUTTER))
+            ui = ui.copy(step = FilmUi.Step.FILM, songMs = 8_000); compose.waitForIdle()
+            assertEquals(before, bounds(TAG_SLIDER) to bounds(TAG_SHUTTER))
+            assertEquals("the button and the player in the frame", setOf(TAG_SHUTTER, TAG_PLAYER), nodes(pressed).map { it.config.getOrNull(SemanticsProperties.TestTag) }.toSet())
+            assertEquals(1, nodes(hasText("0:08")).size)
+            assertEquals(1, nodes(hasText("из 0:30")).size)
+        }
+    }
+
+    @Test fun `close or all of the video, the one side or the other`() {
+        open(); size = sides[2]; ui = FilmUi(look = ClipLook.WIDE); compose.waitForIdle()
+        assertTrue("the filming begins close: $part", part.height < ClipScene.HEIGHT / 2)
+        compose.onNodeWithTag(SIDE_CLOSE).performClick(); compose.waitForIdle()
+        assertEquals(ClipScene.HEIGHT, part.height, 0.01f)
+        // the player is seen whole then, and is pressed as before
+        val player = whole(nodes(hasTestTag(TAG_PLAYER)).single())
+        assertTrue("$player", player.width >= 71.5f && player.top >= bounds(TAG_ROOT)!!.top && player.bottom <= bounds(TAG_ROOT)!!.bottom)
+        var kept: Boolean? = null
+        ButtonSide.keep = { kept = it }
+        val swap = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>().getString(R.string.side_swap)
+        compose.onNodeWithContentDescription(swap).performClick(); compose.waitForIdle()
+        assertEquals(true, kept)
+        assertTrue(bounds(SIDE_CONTROLS)!!.left < bounds(SIDE_PICTURE)!!.left)
+        assertEquals("the look at it stays", ClipScene.HEIGHT, part.height, 0.01f)
+        // upright it is always all of it
+        compose.onNodeWithTag(SIDE_CLOSE).performClick(); size = DpSize(412.dp, 915.dp); compose.waitForIdle()
+        assertEquals(ClipSight.WHOLE, part)
     }
 
     @Test fun `it does not move when the filming begins`() {
@@ -256,7 +347,7 @@ class FilmScreenTest {
             language = l; letters = f; size = s; ui = FilmUi(FilmUi.Step.REVIEW, look = if (s.width > s.height) ClipLook.WIDE else ClipLook.TALL, draw = d, lengthMs = 15_000)
             compose.waitForIdle()
             val root = bounds(TAG_ROOT)!!
-            val below = bounds(TAG_BELOW)!!
+            val below = bounds(TAG_BELOW) ?: bounds(SIDE_FOOT)!!
             val at = "${l.tag} $f $s $d"
             if (below.top < root.top || below.bottom > root.bottom) wrong += "$at: off the screen $below"
             for (n in compose.onAllNodes(hasTestTag(TAG_CHOICE), useUnmergedTree = true).fetchSemanticsNodes()) {
