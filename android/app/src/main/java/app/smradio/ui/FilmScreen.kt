@@ -58,6 +58,7 @@ import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
@@ -150,7 +151,7 @@ private fun warnings(ui: FilmUi): List<String> = buildList {
 }
 
 @Composable
-private fun Picture(onScreen: (Surface?, Int, Int, () -> Unit) -> Unit) = AndroidView(
+private fun Picture(onScreen: (Surface?, Int, Int, () -> Unit) -> Unit) = if (LocalInspectionMode.current) Unit else AndroidView(
     { context ->
         TextureView(context).apply {
             surfaceTextureListener = object : TextureView.SurfaceTextureListener {

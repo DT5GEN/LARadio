@@ -15,8 +15,10 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -102,6 +104,8 @@ class FilmScreenTest {
     }
 
     private var ui by mutableStateOf(FilmUi())
+    /** the place of the camera cannot be drawn into a picture */
+    private var still = false
     private var size by mutableStateOf(DpSize(384.dp, 832.dp))
     private var letters by mutableStateOf(1f)
     private var language by mutableStateOf(Language.RU)
@@ -110,7 +114,7 @@ class FilmScreenTest {
         val base = LocalContext.current
         val spoken = base.speaking(language)
         val context = object : ContextWrapper(base) { override fun getResources() = spoken.resources }
-        CompositionLocalProvider(LocalContext provides context, LocalResources provides spoken.resources, LocalConfiguration provides Configuration(spoken.resources.configuration), LocalDensity provides Density(1f, letters)) {
+        CompositionLocalProvider(LocalContext provides context, LocalResources provides spoken.resources, LocalConfiguration provides Configuration(spoken.resources.configuration), LocalDensity provides Density(1f, letters), LocalInspectionMode provides still) {
             Box(Modifier.requiredSize(size)) { key(language, size, letters) { FilmScreen(ui, vm, noCamera = false, onScreen = { _, _, _, done -> done() }, onMic = {}, onClose = {}, onPick = { picks(it) }) } }
         }
     }
@@ -136,6 +140,18 @@ class FilmScreenTest {
                 put("volume $d of an own video $look", FilmUi(FilmUi.Step.REVIEW, look = look, draw = d, pickMs = 5_000, given = true, canReturn = true, lengthMs = 15_000))
             }
         }
+    }
+
+    @Test fun `upright everything stands where it stood`() {
+        still = true
+        open()
+        val wrong = ArrayList<String>()
+        for ((name, state) in states) for (f in if (name.startsWith("ready TALL") || name.startsWith("volume GO")) listOf(1f, 1.3f) else listOf(1f)) {
+            letters = f; ui = state; compose.waitForIdle()
+            Golden.differs("film-" + name.replace(Regex("[^A-Za-z]+"), "-") + "-$f", compose.onNodeWithTag(TAG_ROOT).captureToImage())?.let { wrong += it }
+        }
+        for (look in listOf(ClipLook.TALL, ClipLook.WIDE)) { ui = FilmUi(FilmUi.Step.REVIEW, look = look, sings = true, lengthMs = 15_000, songMs = 4_000, voice = 1f, quieter = true); compose.waitForIdle(); Golden.differs("film-review-$look", compose.onNodeWithTag(TAG_ROOT).captureToImage())?.let { wrong += it } }
+        assertEquals("", wrong.joinToString("\n"))
     }
 
     @Test fun `the slider is seen whole in every state`() {

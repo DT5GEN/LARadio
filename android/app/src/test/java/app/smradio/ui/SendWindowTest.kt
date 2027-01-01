@@ -8,6 +8,8 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -50,6 +52,7 @@ import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 import java.io.File
 import kotlin.math.abs
 
@@ -292,6 +295,22 @@ class SendWindowTest {
         assertEquals(SendUi.Step.DONE, now.step)
         compose.onNodeWithText(text(R.string.close)).performClick()
         assertNull(vm.state.value)
+    }
+
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = "ru-w384dp-h832dp-mdpi")
+    @Test fun `upright everything stands where it stood`() {
+        keep("a")
+        open()
+        val wrong = ArrayList<String>()
+        fun shot(name: String) { compose.waitForIdle(); Golden.differs("send-$name", compose.onNode(isDialog()).captureToImage())?.let { wrong += it } }
+        compose.runOnIdle { vm.piece() }; shot("piece")
+        compose.runOnIdle { vm.video(); vm.theme(ClipTheme.SUNSET) }; shot("video")
+        compose.runOnIdle { vm.theme(ClipTheme.DRIFT) }; shot("car")
+        compose.runOnIdle { vm.theme(ClipTheme.OWN) }; shot("own-car")
+        compose.runOnIdle { vm.theme(ClipTheme.PIER); vm.own(own.uri) }; shot("own-video")
+        compose.runOnIdle { vm.withoutOwn(); vm.make(video = true) }; shot("done")
+        assertEquals("", wrong.joinToString("\n"))
     }
 
     @Test fun `every reason has its words`() = assertEquals(ClipProblem.entries.size, ClipProblem.entries.map(::wordsOf).toSet().size)
