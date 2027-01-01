@@ -143,7 +143,8 @@ internal fun LandscapeShell(
 /**
  * The time as high as the play button and the battery under it: in the car the phone covers the car's own clock and
  * is read from 80-90 cm (the weather is in the status line). The digits shrink when the panel is narrow or low.
- * The car screen in landscape has it at the top of its right column.
+ * The car screen in landscape has it at the top of its right column. Too low for the two, they stand in one line as beside
+ * "back"; lower still, there is only the time (D-269).
  */
 @Composable
 internal fun BigClock(
@@ -155,7 +156,11 @@ internal fun BigClock(
     val now = clockAndBattery()
     BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         val wide = maxWidth
-        val high = minOf(most, maxHeight - CLOCK_INFO_HEIGHT - 4.dp).coerceAtLeast(CLOCK_LEAST_HEIGHT)
+        val high = minOf(most, maxHeight - CLOCK_INFO_HEIGHT - 4.dp)
+        if (high < CLOCK_LEAST_HEIGHT) {
+            if (maxHeight >= CLOCK_ALONE_LEAST) ClockRow(now, minOf(maxHeight, CLOCK_ROW_HEIGHT), wide, if (onPress == null) Modifier else Modifier.pressClock(onPress), alone = maxHeight < CLOCK_LEAST_HEIGHT)
+            return@BoxWithConstraints
+        }
         Column(if (onPress == null) Modifier else Modifier.pressClock(onPress), horizontalAlignment = Alignment.CenterHorizontally) {
             ClockDigits(now, high, wide)
             Box(Modifier.padding(top = 4.dp).height(CLOCK_INFO_HEIGHT), contentAlignment = Alignment.Center) {
@@ -210,7 +215,7 @@ internal enum class ClockRowFit {
 
 /** The sign of an update, the time, the battery and the percent in one line, no wider than [wide]; the battery is lower than the digits, as under [BigClock]. */
 @Composable
-internal fun ClockRow(now: ClockAndBattery, high: Dp, wide: Dp, modifier: Modifier = Modifier) {
+internal fun ClockRow(now: ClockAndBattery, high: Dp, wide: Dp, modifier: Modifier = Modifier, /** nothing but the time */ alone: Boolean = false) {
     val d = LocalDensity.current
     val sign = minOf(BATTERY_HIGH, high * 0.55f)
     val gap = high * 0.5f
@@ -220,7 +225,7 @@ internal fun ClockRow(now: ClockAndBattery, high: Dp, wide: Dp, modifier: Modifi
     val measurer = rememberTextMeasurer()
     val font = LocalTextStyle.current.merge(TextStyle(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = percent))
     var used = timeWide(high, wide)
-    val fit = now.battery?.let { charge ->
+    val fit = now.battery?.takeIf { !alone }?.let { charge ->
         val glyph = Glyph.battery(3)
         // whole pixels for each dot, as in [Dots]
         val battery = with(d) { ((sign.toPx() / glyph.size).roundToInt().coerceAtLeast(1) * glyph[0].length).toDp() }
@@ -230,11 +235,11 @@ internal fun ClockRow(now: ClockAndBattery, high: Dp, wide: Dp, modifier: Modifi
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         // the clock and the battery are more important
         val update = with(d) { updateSignWide(sign.roundToPx()).toDp() } + gap
-        if (used + update <= wide) {
+        if (!alone && used + update <= wide) {
             UpdateInRow(sign, Modifier.padding(end = gap))
             if (LocalUpdateSign.current != null) used += update
         }
-        if (used + gap + with(d) { bellWide(sign.roundToPx()).toDp() } <= wide) BellInRow(sign, Modifier.padding(end = gap))
+        if (!alone && used + gap + with(d) { bellWide(sign.roundToPx()).toDp() } <= wide) BellInRow(sign, Modifier.padding(end = gap))
         ClockDigits(now, high, wide)
         if (fit != ClockRowFit.TIME) BatterySign(now, sign, near, percent.takeIf { fit == ClockRowFit.PERCENT }, Modifier.padding(start = gap))
     }
@@ -292,7 +297,10 @@ private val LIST_SIDE = 16.dp
 private val CLOCK_HEIGHT = 52.dp
 private val CLOCK_INFO_HEIGHT = 24.dp
 private val CLOCK_LEAST_HEIGHT = 20.dp
+private val CLOCK_ALONE_LEAST = 10.dp
 private val CLOCK_OVER_BACK_LEAST = 20.dp
+/** in one line: so high that the battery and the percent fit beside the time */
+private val CLOCK_ROW_HEIGHT = 28.dp
 /** the battery beside or under the time and its percent */
 private val BATTERY_HIGH = 16.dp
 private const val PERCENT_TO_SIGN = 17f / 16
