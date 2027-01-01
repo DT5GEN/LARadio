@@ -61,11 +61,21 @@ class UpdateInfoTest {
         }
     }
 
-    @Test fun `only a higher build number is an update`() {
-        val u = UpdateInfo.parse(json())!!
-        assertTrue(u.newerThan(899))
-        assertFalse(u.newerThan(900))
-        assertFalse(u.newerThan(901))
+    @Test fun `an update has a higher version, and a higher build number too or the phone would not install it`() {
+        fun newer(version: String, code: Long, than: String, mine: Long) = UpdateInfo.parse(json(code = code, version = version))!!.newerThan(than, mine)
+        assertTrue(newer("0.8.0", 900, "0.7.0-899", 899))
+        assertFalse("a build of the branch of this very version", newer("0.11.0", 999, "0.11.0-998", 998))
+        assertFalse(newer("0.8.0", 900, "0.7.0", 900))
+        assertFalse(newer("0.8.0", 900, "0.7.0", 901))
+        assertFalse(newer("0.8.0", 900, "0.9.0-850", 850))
+    }
+
+    @Test fun `versions are compared as numbers`() {
+        fun newer(version: String, than: String) = UpdateInfo.parse(json(version = version))!!.newerThan(than, 1)
+        val line = listOf("0.9.1", "0.10.0", "0.11.0", "0.11.1", "1.0", "1.0.0.1")
+        for ((i, a) in line.withIndex()) for ((k, b) in line.withIndex()) assertEquals("$a over $b", i > k, newer(a, "$b-7-dev"))
+        assertFalse("the same, shorter", newer("1.0.0", "1.0"))
+        assertTrue("without a version of one's own only the build number is left", newer("0.8.0", ""))
     }
 
     @Test fun `the file is of the kind that is installed`() {
