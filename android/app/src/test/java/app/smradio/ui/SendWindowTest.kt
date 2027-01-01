@@ -20,6 +20,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.isDialog
@@ -98,6 +99,7 @@ class SendWindowTest {
     }
     private val own = OwnMedia(Uri.parse("content://v"), false, 1080, 1920, durationMs = 400_000, sound = true)
     private var length = 400_000L
+    private val handed = ArrayList<String>()
     private val orders = java.util.Collections.synchronizedList(ArrayList<ClipOrder>())
     private val shelf by lazy { app.smradio.clip.CarStore(File(folder.root, "cars")) }
     private fun keep(id: String) = shelf.add(MyCar(id, 600, 260, listOf(Spot(110f, 255f), Spot(480f, 255f))), Bitmap.createBitmap(6, 3, Bitmap.Config.ARGB_8888))
@@ -105,7 +107,7 @@ class SendWindowTest {
         SendViewModel(
             SendTools(
                 Works(), files, Ear, ClipWork(), { ClipWords(it.title, it.artist, null, it.stationName, "air") }, { listOf(101_000L to "one", 150_000L to "two") },
-                { orders += it; Bitmap.createBitmap(9, 16, Bitmap.Config.ARGB_8888) }, { own.copy(durationMs = length) }, { true }, {}, shelf = shelf,
+                { orders += it; Bitmap.createBitmap(9, 16, Bitmap.Config.ARGB_8888) }, { own.copy(durationMs = length) }, { true }, {}, shelf = shelf, hand = { _, f -> handed += f.name; null },
             ),
             Dispatchers.Unconfined,
         )
@@ -204,10 +206,57 @@ class SendWindowTest {
     @Config(qualifiers = "w800dp-h360dp-land-mdpi", fontScale = 1.5f)
     @Test fun `on a low screen with big letters the buttons are seen without scrolling`() {
         open(); press(R.string.send_piece)
-        for (id in listOf(R.string.send_sound, R.string.send_video)) compose.onNodeWithText(text(id)).assertIsDisplayed()
+        for (id in listOf(R.string.send_sound, R.string.back_caps)) compose.onNodeWithText(text(id)).assertIsDisplayed()
         compose.onNodeWithContentDescription(text(R.string.close)).assertIsDisplayed()
         press(R.string.send_seconds, 15)
         assertEquals(15_000, now.range.lengthMs)
+    }
+
+    private fun told(id: Int) = compose.onNodeWithText(text(id)).fetchSemanticsNode().config[SemanticsProperties.Text].joinToString(", ")
+
+    @Test fun `each of the three says what the other app gets`() {
+        open(rec.copy(fileName = "a.mp3", sizeBytes = 8_500_000))
+        assertEquals("${text(R.string.send_whole)}, ${text(R.string.send_whole_is)} · MP3 · ${text(R.string.send_mb, "8.5")}", told(R.string.send_whole))
+        assertEquals("${text(R.string.send_piece)}, ${text(R.string.send_piece_is)} · M4A", told(R.string.send_piece))
+        assertEquals("${text(R.string.send_video)}, ${text(R.string.send_video_is)} · MP4", told(R.string.send_video))
+        compose.runOnIdle { vm.close(); vm.open(rec.copy(fileName = "a", sizeBytes = 0)) }
+        assertEquals("what is not known is not written", "${text(R.string.send_whole)}, ${text(R.string.send_whole_is)}", told(R.string.send_whole))
+    }
+
+    @Test fun `the kind is the one that is sent`() {
+        fun of(name: String) = RecShare.formatOf(rec.copy(fileName = name))
+        assertEquals(listOf("MP3", "M4A", "M4A", "OGG", null, null), listOf("a.mp3", "a.aac", "a.M4A", "a.ogg", "a", "a.b.tmp").map(::of))
+    }
+
+    @Test fun `to another piece for the video and back, the look and the own video stay`() {
+        open(); press(R.string.send_video)
+        compose.runOnIdle { vm.theme(ClipTheme.DISCO); vm.own(own.uri) }; compose.waitForIdle()
+        fun chip(len: Int, range: String) = text(R.string.clip_piece, text(R.string.span_sec, len), range)
+        compose.onNodeWithText(chip(30, "1:40 – 2:10")).performScrollTo().performClick(); compose.waitForIdle()
+        assertEquals(SendUi.Step.PIECE, now.step)
+        gone(R.string.send_sound)
+        press(R.string.send_seconds, 15)
+        press(R.string.film_ready, foot = true)
+        assertEquals(SendUi.Step.VIDEO, now.step)
+        compose.onNodeWithText(chip(15, "1:40 – 1:55")).assertExists()
+        assertEquals(ClipTheme.DISCO, now.theme); assertEquals(own.uri, now.own!!.uri)
+    }
+
+    @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(qualifiers = "w360dp-h640dp-mdpi")
+    @Test fun `the three are whole in every language with big letters`() {
+        openSide(); compose.runOnIdle { vm.back() }
+        val wrong = ArrayList<String>()
+        for (l in Language.entries) for (f in listOf(1f, 1.3f)) {
+            language = l; letters = f; compose.waitForIdle()
+            val all = compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult), useUnmergedTree = true).fetchSemanticsNodes()
+            if (all.size != 8) wrong += "${l.tag} $f: ${all.size} texts"
+            for (n in all) {
+                val t = ArrayList<androidx.compose.ui.text.TextLayoutResult>(); n.config[SemanticsActions.GetTextLayoutResult].action!!(t)
+                val r = t.single()
+                if (r.lineCount > 2 || n.boundsInRoot.height < n.size.height - 1 || (0 until r.lineCount).any { r.getLineRight(it) - r.getLineLeft(it) > r.size.width + 1 }) wrong += "${l.tag} $f: ${r.layoutInput.text}"
+            }
+        }
+        assertEquals("", wrong.joinToString("\n"))
     }
 
     private var letters by mutableStateOf(1f)
@@ -288,16 +337,16 @@ class SendWindowTest {
     }
 
     @Test fun `all of a long broadcast, the limit is told`() {
-        open(rec.copy(durationSec = 3_600)); press(R.string.send_piece); press(R.string.send_all)
+        open(rec.copy(durationSec = 3_600)); press(R.string.send_video); compose.runOnIdle { vm.pieceOfVideo() }; press(R.string.send_all)
         assertEquals(600_000, now.range.lengthMs)
         seen(R.string.send_most)
-        press(R.string.send_video, foot = true)
+        press(R.string.film_ready, foot = true)
         seen(R.string.clip_long)
         seen(R.string.clip_cost, 201, text(R.string.span_min_sec, 2, 20))
     }
 
     @Test fun `one's own video, its length and its sound`() {
-        open(); press(R.string.send_piece); press(R.string.send_video, foot = true)
+        open(); press(R.string.send_video)
         gone(R.string.clip_by_video)
         turn(R.string.dial_next)
         assertEquals(ClipTheme.NIGHT, now.theme)
@@ -319,10 +368,10 @@ class SendWindowTest {
 
     @Test fun `longer than the video there is nothing, and it is told`() {
         length = 20_000
-        open(); press(R.string.send_piece); press(R.string.send_video, foot = true)
+        open(); press(R.string.send_video)
         vm.own(own.uri); compose.waitForIdle()
         seen(R.string.clip_song_fits, text(R.string.span_sec, 20))
-        vm.back(); compose.waitForIdle()
+        vm.pieceOfVideo(); compose.waitForIdle()
         seen(R.string.clip_song_fits, text(R.string.span_sec, 20))
         fun dim(id: Int, vararg with: Any) = compose.onNodeWithText(text(id, *with)).fetchSemanticsNode().config.contains(androidx.compose.ui.semantics.SemanticsProperties.StateDescription)
         assertFalse(dim(R.string.send_seconds, 15))
@@ -359,7 +408,7 @@ class SendWindowTest {
     }
 
     @Test fun `made, saved and closed`() {
-        open(); press(R.string.send_piece); press(R.string.send_video, foot = true); press(R.string.clip_make)
+        open(); press(R.string.send_video); press(R.string.clip_make)
         seen(R.string.clip_ready, "0.0")
         press(R.string.clip_gallery)
         seen(R.string.clip_saved)
@@ -368,7 +417,8 @@ class SendWindowTest {
         problem = ClipProblem.CODEC
         press(R.string.clip_make)
         seen(R.string.clip_no_codec)
-        press(R.string.back_caps, foot = true); press(R.string.send_sound, foot = true)
+        press(R.string.back_caps, foot = true); press(R.string.send_piece); press(R.string.send_sound, foot = true)
+        assertEquals("the phone asks for the other app at once", listOf("song.m4a"), handed)
         assertEquals(SendUi.Step.DONE, now.step)
         compose.onNodeWithText(text(R.string.close)).performClick()
         assertNull(vm.state.value)
@@ -381,6 +431,7 @@ class SendWindowTest {
         open()
         val wrong = ArrayList<String>()
         fun shot(name: String) { compose.waitForIdle(); Golden.differs("send-$name", compose.onNode(isDialog()).captureToImage())?.let { wrong += it } }
+        shot("choice")
         compose.runOnIdle { vm.piece() }; shot("piece")
         compose.runOnIdle { vm.video(); vm.theme(ClipTheme.SUNSET) }; shot("video")
         compose.runOnIdle { vm.theme(ClipTheme.DRIFT) }; shot("car")
@@ -394,7 +445,7 @@ class SendWindowTest {
 
     @Test fun `from a ready car to the own one, and what was behind it stays`() {
         open()
-        press(R.string.send_piece); press(R.string.send_video, foot = true)
+        press(R.string.send_video)
         for ((ready, ground) in listOf(ClipTheme.DRIFT to ClipTheme.DISCO, ClipTheme.ROOX to ClipTheme.PIER, ClipTheme.DELICA to ClipTheme.SNOW)) {
             compose.runOnIdle { vm.theme(ready) }
             press(R.string.car_put)
@@ -412,7 +463,7 @@ class SendWindowTest {
     @Test fun `the own car goes left and right only, bigger with two fingers, and is kept`() {
         keep("a"); keep("b")
         open()
-        press(R.string.send_piece); press(R.string.send_video, foot = true)
+        press(R.string.send_video)
         compose.runOnIdle { vm.theme(ClipTheme.OWN) }
         compose.waitForIdle()
         assertEquals("b", now.mine!!.id)
@@ -441,7 +492,7 @@ class SendWindowTest {
     @Test fun `the own car is seen while the sliders below it are led`() {
         keep("a")
         open()
-        press(R.string.send_piece); press(R.string.send_video, foot = true)
+        press(R.string.send_video)
         compose.runOnIdle { vm.theme(ClipTheme.OWN) }
         compose.onNodeWithTag(CAR_TILT).performScrollTo().performTouchInput { down(center); moveBy(Offset(60f, 0f)); up() }
         assertTrue("${now.mine!!.tilt}", now.mine!!.tilt > 1)
@@ -453,7 +504,7 @@ class SendWindowTest {
     @Test fun `a car is deleted by a long press and a yes`() {
         keep("a")
         open()
-        press(R.string.send_piece); press(R.string.send_video, foot = true)
+        press(R.string.send_video)
         compose.runOnIdle { vm.theme(ClipTheme.OWN) }
         fun long() { compose.onNodeWithContentDescription(text(R.string.car_say, 1)).performScrollTo().performSemanticsAction(SemanticsActions.OnLongClick); compose.waitForIdle() }
         long(); press(R.string.update_cancel)
