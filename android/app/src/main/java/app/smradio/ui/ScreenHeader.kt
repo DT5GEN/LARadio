@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
@@ -47,15 +46,19 @@ internal val LocalCameraRects = compositionLocalOf<List<IntRect>?> { null }
 
 @Composable
 internal fun cameraRects(): List<IntRect> {
-    LocalCameraRects.current?.let { return it }
+    val above = LocalBarAbove.current
+    LocalCameraRects.current?.let { return it.under(above) }
     val view = LocalView.current
     // the inset is a state: the holes are read again when the window gets its insets or is turned
     val inset = WindowInsets.displayCutout.getTop(LocalDensity.current)
     val turned = LocalConfiguration.current
     return remember(view, inset, turned) {
         ViewCompat.getRootWindowInsets(view)?.displayCutout?.boundingRects.orEmpty().map { IntRect(it.left, it.top, it.right, it.bottom) }
-    }
+    }.under(above)
 }
+
+/** As the content sees them that begins [above] pixels lower. */
+private fun List<IntRect>.under(above: Int) = if (above == 0) this else mapNotNull { r -> r.translate(0, -above).takeIf { it.bottom > 0 }?.let { it.copy(top = it.top.coerceAtLeast(0)) } }
 
 @Composable
 internal fun isLandscape(): Boolean = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
@@ -89,9 +92,9 @@ internal fun ScreenHeader(
     val font = LocalTextStyle.current
     val rects = cameraRects()
     val clock = LocalClockPlace.current
-    val d = LocalDensity.current
-    val statusBar = WindowInsets.statusBars.getTop(d)
-    val inset = maxOf(statusBar, WindowInsets.displayCutout.getTop(d), rects.maxOfOrNull { it.bottom } ?: 0)
+    // the bar of the system is either gone or above all of this ([UnderSystemBar])
+    val statusBar = 0
+    val inset = maxOf(cameraTop(), rects.maxOfOrNull { it.bottom } ?: 0)
     SubcomposeLayout(modifier.fillMaxWidth()) { limits ->
         val free = Constraints(maxWidth = limits.maxWidth)
         val left = subcompose("start") { Box(Modifier.heightIn(min = LINE).padding(start = SIDE_START), contentAlignment = Alignment.Center) { begin() } }.map { it.measure(free) }

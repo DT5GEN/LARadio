@@ -33,7 +33,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -186,7 +185,7 @@ internal fun CarPages(vm: SendViewModel): Boolean {
 @Composable
 internal fun CarPage(ui: CarUi, studio: CarStudio, back: () -> Unit, done: () -> Unit) = Over(back) {
     var erases by rememberSaveable { mutableStateOf(true) }
-    Column(Modifier.weight(1f).fillMaxWidth().statusBarsPadding().padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(Modifier.weight(1f).fillMaxWidth().padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             WindowWord(stringResource(R.string.back_caps), back)
             Text(stringResource(R.string.clip_own_car), color = TextMain, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 16.sp, textAlign = TextAlign.End, modifier = Modifier.weight(1f).padding(end = 12.dp))

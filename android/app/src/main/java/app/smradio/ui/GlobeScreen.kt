@@ -27,7 +27,7 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -166,7 +166,7 @@ internal fun GlobeScreen(
     }
     val typing = keyboardOpen()
     val d = LocalDensity.current
-    val insets = WindowInsets.systemBars.union(WindowInsets.displayCutout).union(WindowInsets.ime)
+    val insets = WindowInsets.navigationBars.union(WindowInsets.displayCutout).union(WindowInsets.ime)
     val screen = Modifier.fillMaxSize().background(Bg)
     // on its side everything is a little smaller, as on the other screens
     CompositionLocalProvider(LocalDensity provides if (landscape) Density(d.density * 0.85f, d.fontScale) else d) {

@@ -123,7 +123,7 @@ class RadioActivity : ComponentActivity() {
                 val canUndoCopy by settingsCopyViewModel.canUndo.collectAsState()
                 val copyButtons = app.smradio.ui.rememberCopyButtons(settingsCopyViewModel, canUndoCopy, ::startAnew)
                 CompositionLocalProvider(app.smradio.ui.LocalSendSong provides sendViewModel::open, app.smradio.ui.LocalCopyButtons provides copyButtons, app.smradio.ui.LocalUpdates provides updateTools, LocalSegments provides segments, app.smradio.ui.LocalDialLight provides dial, app.smradio.ui.LocalHearts provides hearts, app.smradio.ui.LocalOnScreen provides (application as App).container.visibility.visible, app.smradio.ui.LocalBackdrop provides remember { app.smradio.ui.Backdrop() }) {
-                    Box(Modifier.fillMaxSize()) {
+                    app.smradio.ui.UnderSystemBar {
                         val behind = remember { app.smradio.ui.BehindGlass() }
                         val backdrop = app.smradio.ui.LocalBackdrop.current
                         Box(Modifier.fillMaxSize().behindGlass(behind)) {
