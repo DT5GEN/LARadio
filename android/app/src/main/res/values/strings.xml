@@ -406,9 +406,13 @@
     <string name="share_too_many" formatted="true">No more than %1$d recordings can be sent at once</string>
     <string name="share_failed">Could not open sharing</string>
     <string name="clip_from_air">From the air</string>
-    <string name="send_whole">THE WHOLE SONG</string>
-    <string name="send_piece">A PIECE</string>
-    <string name="send_piece_hint">A piece of any length, or all of it: a sound or a video with the boombox at sunset.</string>
+    <string name="send_whole">THE WHOLE AUDIO</string>
+    <string name="send_piece">A PIECE OF AUDIO</string>
+    <string name="send_whole_is">the whole song</string>
+    <string name="send_piece_is">from 5 seconds</string>
+    <string name="send_video_is">a cover, your own video or filming</string>
+    <string name="send_mb" formatted="true">%1$s MB</string>
+    <string name="clip_piece" formatted="true">PIECE: %1$s · %2$s</string>
     <string name="send_seconds" formatted="true">%1$d S</string>
     <string name="send_all">ALL OF IT</string>
     <string name="span_sec" formatted="true">%1$d\u00a0s</string>
@@ -436,7 +440,7 @@
     <string name="send_listen">▶ LISTEN</string>
     <string name="send_stop">■ STOP</string>
     <string name="send_rec_goes">● REC is on: the recording goes on, the radio is only silent while the piece plays.</string>
-    <string name="send_sound">SOUND</string>
+    <string name="send_sound">SEND THE AUDIO</string>
     <string name="send_video">VIDEO</string>
     <string name="clip_sunset">SUNSET</string>
     <string name="clip_night">NIGHT</string>

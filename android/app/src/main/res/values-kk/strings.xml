@@ -406,9 +406,13 @@
     <string name="share_too_many" formatted="true">Бір жолы ең көбі %1$d жазба жіберуге болады</string>
     <string name="share_failed">Жіберу терезесі ашылмады</string>
     <string name="clip_from_air">Эфирден жазылған</string>
-    <string name="send_whole">ӘН ТОЛЫҒЫМЕН</string>
-    <string name="send_piece">ҮЗІНДІ</string>
-    <string name="send_piece_hint">Кез келген ұзындықтағы үзінді немесе бүкіл ән: дыбыс не күн батқандағы магнитоламен видео.</string>
+    <string name="send_whole">АУДИО ТОЛЫҒЫМЕН</string>
+    <string name="send_piece">АУДИО ҮЗІНДІ</string>
+    <string name="send_whole_is">бүкіл ән</string>
+    <string name="send_piece_is">5 секундтан бастап</string>
+    <string name="send_video_is">мұқаба, өз видеоңыз немесе түсірілім</string>
+    <string name="send_mb" formatted="true">%1$s МБ</string>
+    <string name="clip_piece" formatted="true">ҮЗІНДІ: %1$s · %2$s</string>
     <string name="send_seconds" formatted="true">%1$d С</string>
     <string name="send_all">ТОЛЫҚ</string>
     <string name="span_sec" formatted="true">%1$d\u00a0с</string>
@@ -436,7 +440,7 @@
     <string name="send_listen">▶ ТЫҢДАУ</string>
     <string name="send_stop">■ ТОҚТАТУ</string>
     <string name="send_rec_goes">● REC жүріп жатыр: жазба үзілмейді, үзінді ойнағанда радио тек үнсіз болады.</string>
-    <string name="send_sound">ДЫБЫС</string>
+    <string name="send_sound">АУДИОНЫ ЖІБЕРУ</string>
     <string name="send_video">ВИДЕО</string>
     <string name="clip_sunset">КҮН БАТУ</string>
     <string name="clip_night">ТҮН</string>

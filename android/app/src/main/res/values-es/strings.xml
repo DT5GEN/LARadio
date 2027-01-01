@@ -406,9 +406,13 @@
     <string name="share_too_many" formatted="true">No se pueden enviar más de %1$d grabaciones a la vez</string>
     <string name="share_failed">No se pudo abrir el envío</string>
     <string name="clip_from_air">Grabado de la radio</string>
-    <string name="send_whole">LA CANCIÓN ENTERA</string>
-    <string name="send_piece">UN FRAGMENTO</string>
-    <string name="send_piece_hint">Un fragmento de cualquier duración o la canción entera: sonido o vídeo con el radiocasete al atardecer.</string>
+    <string name="send_whole">AUDIO COMPLETO</string>
+    <string name="send_piece">FRAGMENTO DE AUDIO</string>
+    <string name="send_whole_is">toda la canción</string>
+    <string name="send_piece_is">desde 5 segundos</string>
+    <string name="send_video_is">carátula, su vídeo o grabación</string>
+    <string name="send_mb" formatted="true">%1$s MB</string>
+    <string name="clip_piece" formatted="true">FRAGMENTO: %1$s · %2$s</string>
     <string name="send_seconds" formatted="true">%1$d S</string>
     <string name="send_all">ENTERA</string>
     <string name="span_sec" formatted="true">%1$d\u00a0s</string>
@@ -436,7 +440,7 @@
     <string name="send_listen">▶ ESCUCHAR</string>
     <string name="send_stop">■ PARAR</string>
     <string name="send_rec_goes">● REC está activo: la grabación sigue, la radio solo calla mientras suena el fragmento.</string>
-    <string name="send_sound">SONIDO</string>
+    <string name="send_sound">ENVIAR EL AUDIO</string>
     <string name="send_video">VÍDEO</string>
     <string name="clip_sunset">ATARDECER</string>
     <string name="clip_night">NOCHE</string>

@@ -406,9 +406,13 @@
     <string name="share_too_many" formatted="true">За один раз можно отправить не больше %1$d записей</string>
     <string name="share_failed">Не удалось открыть отправку</string>
     <string name="clip_from_air">Запись с эфира</string>
-    <string name="send_whole">ПЕСНЯ ЦЕЛИКОМ</string>
-    <string name="send_piece">ОТРЫВОК</string>
-    <string name="send_piece_hint">Отрывок любой длины или вся песня: звуком или видео с магнитолой на закате.</string>
+    <string name="send_whole">АУДИО ЦЕЛИКОМ</string>
+    <string name="send_piece">АУДИО ОТРЫВОК</string>
+    <string name="send_whole_is">вся песня</string>
+    <string name="send_piece_is">от 5 секунд</string>
+    <string name="send_video_is">обложка, своё видео или съёмка</string>
+    <string name="send_mb" formatted="true">%1$s МБ</string>
+    <string name="clip_piece" formatted="true">ОТРЫВОК: %1$s · %2$s</string>
     <string name="send_seconds" formatted="true">%1$d С</string>
     <string name="send_all">ВСЯ</string>
     <string name="span_sec" formatted="true">%1$d\u00a0с</string>
@@ -436,7 +440,7 @@
     <string name="send_listen">▶ ПОСЛУШАТЬ</string>
     <string name="send_stop">■ СТОП</string>
     <string name="send_rec_goes">Идёт ● REC: запись не прервётся, радио только замолчит, пока играет отрывок.</string>
-    <string name="send_sound">ЗВУК</string>
+    <string name="send_sound">ОТПРАВИТЬ АУДИО</string>
     <string name="send_video">ВИДЕО</string>
     <string name="clip_sunset">ЗАКАТ</string>
     <string name="clip_night">НОЧЬ</string>

@@ -48,6 +48,10 @@ object RecShare {
         }
     }
 
+    /** The kind of the file the other app gets, "MP3"; null: its name does not say. */
+    fun formatOf(rec: Recording): String? = if (AacToM4a.needed(rec)) "M4A" else rec.fileName.substringAfterLast('.', "").uppercase().takeIf { it in KINDS }
+    private val KINDS = setOf("MP3", "M4A", "OGG", "OPUS", "FLAC")
+
     /** At least one song will be repacked first (worth a "preparing…" note). */
     fun needsRepack(recs: List<Recording>): Boolean = recs.any { AacToM4a.needed(it) }
 }

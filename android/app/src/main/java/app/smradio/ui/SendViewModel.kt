@@ -129,6 +129,8 @@ data class SendUi(
     val saved: Boolean? = null,
     /** where the pages of the text were opened from */
     val from: Step = Step.PIECE,
+    /** the piece is chosen for the video and leads back to it */
+    val forVideo: Boolean = false,
 ) {
     @Serializable
     data class Before(val lengthMs: Long, val free: Boolean)
@@ -202,6 +204,8 @@ class SendTools(
     val show: () -> LineShow = { LineShow.IN }, val keepShow: (LineShow) -> Unit = {},
     /** the look, as it was chosen last */
     val theme: () -> ClipTheme = { ClipTheme.SUNSET }, val keepTheme: (ClipTheme) -> Unit = {},
+    /** the window of the phone where another app is chosen; an error text or null */
+    val hand: (android.content.Context, File) -> String? = { context, file -> SendViewModel.send(context, file) },
     /** the listener's own cars, what cuts them out of a photo, and the photo */
     val shelf: CarShelf = NoCars, val cutter: CarCutter = NoCars, val photo: (Uri) -> Bitmap? = { null },
 )
@@ -210,7 +214,7 @@ class SendTools(
 @Serializable
 private data class KeptSend(
     val rec: String, val step: SendUi.Step, val startMs: Long, val lengthMs: Long, val free: Boolean, /** as it was kept before there were looks */ val night: Boolean = false, val own: String?, val look: ClipLook?,
-    val x: Float, val y: Float, val sound: ClipSound, val ownSound: Boolean, val from: SendUi.Step = SendUi.Step.PIECE, val theme: String? = null, val before: SendUi.Before? = null,
+    val x: Float, val y: Float, val sound: ClipSound, val ownSound: Boolean, val from: SendUi.Step = SendUi.Step.PIECE, val theme: String? = null, val before: SendUi.Before? = null, val forVideo: Boolean = false,
 )
 
 /** Sending one recording: whole, a piece of it, or a video (D-242, D-243). A turn of the phone breaks nothing off. */
@@ -247,7 +251,7 @@ class SendViewModel(private val tools: SendTools, private val io: CoroutineDispa
 
     private fun kept(s: SendUi): String {
         val step = when (s.step) { SendUi.Step.WORK, SendUi.Step.DONE -> if (s.video) SendUi.Step.VIDEO else SendUi.Step.PIECE; else -> s.step }
-        return Json.encodeToString(KeptSend(s.rec.id, step, s.range.startMs, s.range.lengthMs, s.free, false, s.own?.uri?.toString(), s.look, s.shift.x, s.shift.y, s.sound, s.ownSound, if (s.from == SendUi.Step.DONE) SendUi.Step.VIDEO else s.from, s.theme.name, s.before))
+        return Json.encodeToString(KeptSend(s.rec.id, step, s.range.startMs, s.range.lengthMs, s.free, false, s.own?.uri?.toString(), s.look, s.shift.x, s.shift.y, s.sound, s.ownSound, if (s.from == SendUi.Step.DONE) SendUi.Step.VIDEO else s.from, s.theme.name, s.before, s.forVideo))
     }
 
     private suspend fun restore(text: String) {
@@ -256,13 +260,14 @@ class SendViewModel(private val tools: SendTools, private val io: CoroutineDispa
         val own = k.own?.let { uri -> withContext(io) { tools.look(Uri.parse(uri)) } }
         if (_state.value != null) return
         DebugLog.i(TAG, "окно отправки вернулось после выгрузки: ${rec.fileName}, ${k.step}")
-        val s = SendUi(rec, range = ClipRange(k.startMs, k.lengthMs), free = k.free, theme = ClipTheme.of(k.theme, k.night), show = tools.show(), from = k.from, cars = withContext(io) { tools.shelf.cars.value })
+        val s = SendUi(rec, range = ClipRange(k.startMs, k.lengthMs), free = k.free, theme = ClipTheme.of(k.theme, k.night), show = tools.show(), from = k.from, forVideo = k.forVideo, cars = withContext(io) { tools.shelf.cars.value })
         // the video may be gone by now, or a shorter one lies in its place
         _state.value = if (own == null) s.copy(before = k.before).with(null) else s.copy(own = own, before = k.before, look = k.look, shift = Shift(k.x, k.y), sound = k.sound, ownSound = k.ownSound).fitted()
         if (k.step == SendUi.Step.CHOICE) return
-        piece()
+        words()
         along.place(k.startMs)
         set { it.copy(step = k.step) }
+        if (k.step == SendUi.Step.PIECE) loud()
         if (k.step == SendUi.Step.VIDEO) still()
     }
 
@@ -277,6 +282,7 @@ class SendViewModel(private val tools: SendTools, private val io: CoroutineDispa
         val s = _state.value ?: return
         workJob?.cancel()
         listOf(loudJob, earJob, stillJob).forEach { it?.cancel() }
+        loudJob = null
         along.stop()
         studio.close()
         if (keepJob?.isActive == true) { keepJob?.cancel(); tools.shelf.keep() }
@@ -300,9 +306,9 @@ class SendViewModel(private val tools: SendTools, private val io: CoroutineDispa
         when (s.step) {
             SendUi.Step.WORK -> Unit
             SendUi.Step.CHOICE -> close()
-            SendUi.Step.PIECE -> close()
+            SendUi.Step.PIECE -> if (s.forVideo) video() else { silence(); set { it.copy(step = SendUi.Step.CHOICE, problem = null) } }
             SendUi.Step.SYNC, SendUi.Step.FIND -> { silence(); if (s.from == SendUi.Step.DONE) words { toReady() } else { set { it.copy(step = s.from) }; words() } }
-            SendUi.Step.VIDEO -> set { it.copy(step = SendUi.Step.PIECE, problem = null) }
+            SendUi.Step.VIDEO -> set { it.copy(step = SendUi.Step.CHOICE, problem = null) }
             SendUi.Step.DONE -> { forget(s); set { it.copy(step = if (s.video) SendUi.Step.VIDEO else SendUi.Step.PIECE, file = null, saved = null) } }
         }
     }
@@ -363,11 +369,16 @@ class SendViewModel(private val tools: SendTools, private val io: CoroutineDispa
     fun syncPlay() { _state.value?.let { along.press(it.rec) } }
     fun seek(ms: Long) { _state.value?.let { along.seek(it.rec, ms) } }
 
-    fun piece() {
-        set { it.copy(step = SendUi.Step.PIECE) }
+    /** A piece to send as a sound. */
+    fun piece() { set { it.copy(step = SendUi.Step.PIECE, forVideo = false, problem = null) }; words(); loud() }
+
+    /** Another piece of the song for the video; its look and the listener's own video stay. */
+    fun pieceOfVideo() { set { it.copy(step = SendUi.Step.PIECE, forVideo = true, problem = null) }; loud() }
+
+    private fun loud() {
         val rec = _state.value?.rec ?: return
-        words()
-        loudJob?.cancel()
+        // it is read once for a window
+        if (loudJob != null) return
         loudJob = viewModelScope.launch {
             val job = coroutineContext
             val loud = try {
@@ -375,6 +386,7 @@ class SendViewModel(private val tools: SendTools, private val io: CoroutineDispa
             } catch (e: Exception) {
                 if (!isActive) throw e
                 DebugLog.w(TAG, "громкость не прочитана: ${e.message}")
+                loudJob = null
                 return@launch
             }
             set { it.copy(loud = loud) }
@@ -451,7 +463,7 @@ class SendViewModel(private val tools: SendTools, private val io: CoroutineDispa
         set { it.copy(playing = false, heardMs = 0, problem = problem) }
     }
 
-    fun video() { silence(); set { it.copy(step = SendUi.Step.VIDEO, problem = null) }; still() }
+    fun video() { silence(); set { it.copy(step = SendUi.Step.VIDEO, problem = null) }; if (_state.value?.words == null) words(); still() }
     fun theme(theme: ClipTheme) { tools.keepTheme(theme); changed { it.copy(theme = theme) } }
 
     /** To the listener's own car, in the look that is seen now. */
@@ -570,6 +582,7 @@ class SendViewModel(private val tools: SendTools, private val io: CoroutineDispa
                 tools.work.percent.value = null
                 if (!isActive) file?.let(tools.files::delete)
             }
+            offer = !video && file != null
             set { if (file != null) it.copy(step = SendUi.Step.DONE, file = file) else it.copy(step = if (video) SendUi.Step.VIDEO else SendUi.Step.PIECE, problem = problem) }
         }
     }
@@ -581,6 +594,16 @@ class SendViewModel(private val tools: SendTools, private val io: CoroutineDispa
         tools.work.percent.value = null
         set { it.copy(step = if (it.video) SendUi.Step.VIDEO else SendUi.Step.PIECE) }
     }
+
+    /** Hands the ready file over to the window of the phone; an error text or null. */
+    fun hand(context: android.content.Context): String? {
+        offer = false
+        return tools.hand(context, _state.value?.file ?: return null).also { if (it == null) handedOver() }
+    }
+
+    /** A sound is sent by the button it was made with: once, not again after a turn of the phone. */
+    val offers: Boolean get() = offer
+    private var offer = false
 
     /** The file has gone to the window of the phone: the other app reads it when it likes. */
     fun handedOver() { sent = true }

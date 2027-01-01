@@ -406,9 +406,13 @@
     <string name="share_too_many" formatted="true">Só é possível enviar %1$d gravações de uma vez</string>
     <string name="share_failed">Não foi possível abrir o envio</string>
     <string name="clip_from_air">Gravado da rádio</string>
-    <string name="send_whole">A MÚSICA INTEIRA</string>
-    <string name="send_piece">UM TRECHO</string>
-    <string name="send_piece_hint">Um trecho de qualquer duração ou a música inteira: som ou vídeo com o rádio gravador ao pôr do sol.</string>
+    <string name="send_whole">ÁUDIO COMPLETO</string>
+    <string name="send_piece">TRECHO DE ÁUDIO</string>
+    <string name="send_whole_is">a música inteira</string>
+    <string name="send_piece_is">a partir de 5 segundos</string>
+    <string name="send_video_is">capa, o seu vídeo ou filmagem</string>
+    <string name="send_mb" formatted="true">%1$s MB</string>
+    <string name="clip_piece" formatted="true">TRECHO: %1$s · %2$s</string>
     <string name="send_seconds" formatted="true">%1$d S</string>
     <string name="send_all">INTEIRA</string>
     <string name="span_sec" formatted="true">%1$d\u00a0s</string>
@@ -436,7 +440,7 @@
     <string name="send_listen">▶ OUVIR</string>
     <string name="send_stop">■ PARAR</string>
     <string name="send_rec_goes">● REC está ligado: a gravação continua, a rádio só se cala enquanto o trecho toca.</string>
-    <string name="send_sound">SOM</string>
+    <string name="send_sound">ENVIAR O ÁUDIO</string>
     <string name="send_video">VÍDEO</string>
     <string name="clip_sunset">PÔR DO SOL</string>
     <string name="clip_night">NOITE</string>

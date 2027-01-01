@@ -406,9 +406,13 @@
     <string name="share_too_many" formatted="true">За раз можна надіслати не більше %1$d записів</string>
     <string name="share_failed">Не вдалося відкрити надсилання</string>
     <string name="clip_from_air">Запис з ефіру</string>
-    <string name="send_whole">ПІСНЯ ПОВНІСТЮ</string>
-    <string name="send_piece">УРИВОК</string>
-    <string name="send_piece_hint">Уривок будь-якої довжини або вся пісня: звуком або відео з магнітолою на заході сонця.</string>
+    <string name="send_whole">АУДІО ПОВНІСТЮ</string>
+    <string name="send_piece">АУДІО УРИВОК</string>
+    <string name="send_whole_is">уся пісня</string>
+    <string name="send_piece_is">від 5 секунд</string>
+    <string name="send_video_is">обкладинка, своє відео або зйомка</string>
+    <string name="send_mb" formatted="true">%1$s МБ</string>
+    <string name="clip_piece" formatted="true">УРИВОК: %1$s · %2$s</string>
     <string name="send_seconds" formatted="true">%1$d С</string>
     <string name="send_all">УСЯ</string>
     <string name="span_sec" formatted="true">%1$d\u00a0с</string>
@@ -436,7 +440,7 @@
     <string name="send_listen">▶ ПОСЛУХАТИ</string>
     <string name="send_stop">■ СТОП</string>
     <string name="send_rec_goes">Триває ● REC: запис не перерветься, радіо лише замовкне, доки грає уривок.</string>
-    <string name="send_sound">ЗВУК</string>
+    <string name="send_sound">НАДІСЛАТИ АУДІО</string>
     <string name="send_video">ВІДЕО</string>
     <string name="clip_sunset">ЗАХІД СОНЦЯ</string>
     <string name="clip_night">НІЧ</string>

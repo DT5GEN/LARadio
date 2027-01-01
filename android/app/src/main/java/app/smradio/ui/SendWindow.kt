@@ -6,9 +6,12 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.BackHandler
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculatePan
@@ -51,9 +54,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
@@ -138,7 +144,7 @@ private fun SendDialog(ui: SendUi, vm: SendViewModel, recording: Boolean) = Retr
             ui.problem?.let { Said(stringResource(wordsOf(it)), warn = true) }
         }
         // what the window is for is seen on a low screen and with big letters too
-        if (ui.step == SendUi.Step.PIECE) PieceGo(vm)
+        if (ui.step == SendUi.Step.PIECE) PieceGo(ui, vm)
         }
     },
     confirmButton = {
@@ -147,7 +153,7 @@ private fun SendDialog(ui: SendUi, vm: SendViewModel, recording: Boolean) = Retr
             else -> WindowWord(stringResource(R.string.close), vm::close)
         }
     },
-    dismissButton = if (ui.step == SendUi.Step.VIDEO || ui.step == SendUi.Step.DONE) ({ WindowWord(stringResource(R.string.back_caps), vm::back) }) else null,
+    dismissButton = if (ui.step == SendUi.Step.PIECE || ui.step == SendUi.Step.VIDEO || ui.step == SendUi.Step.DONE) ({ WindowWord(stringResource(R.string.back_caps), vm::back) }) else null,
 )
 
 /**
@@ -171,7 +177,7 @@ private fun SendSide(ui: SendUi, vm: SendViewModel, recording: Boolean, close: B
             SendUi.Step.VIDEO -> SideColumn(top, foot = { SideFoot(vm::back) { MakeVideo(vm, looks) } }) { problem(); VideoChoices(ui, vm, recording, looks!!); VideoOwn(ui, vm, recording, looks) }
             SendUi.Step.WORK -> SideColumn(top, foot = { WindowButton(stringResource(R.string.update_cancel), false, vm::cancel) }) { Work(ui) }
             SendUi.Step.DONE -> SideColumn(top, foot = { SideFoot(vm::back) { DoneSend(ui, vm) } }) { DoneSaid(ui); Done(ui, vm); problem() }
-            else -> SideColumn(top, foot = { PieceGo(vm) }) { problem(); PieceChoices(ui, vm, recording) }
+            else -> SideColumn(top, foot = { SideFoot(vm::back) { PieceGo(ui, vm) } }) { problem(); PieceChoices(ui, vm, recording) }
         }
     }
 }
@@ -192,27 +198,75 @@ private fun Work(ui: SendUi) {
     }
 }
 
+/** The piece goes as a sound, or back to the video it was chosen for. */
 @Composable
-private fun PieceGo(vm: SendViewModel) = Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-    Box(Modifier.weight(1f)) { WindowButton(stringResource(R.string.send_sound), true) { vm.make(video = false) } }
-    Box(Modifier.weight(1f)) { WindowButton(stringResource(R.string.send_video), true, vm::video) }
-}
+private fun PieceGo(ui: SendUi, vm: SendViewModel) =
+    if (ui.forVideo) WindowButton(stringResource(R.string.film_ready), true, vm::video) else WindowButton(stringResource(R.string.send_sound), true) { vm.make(video = false) }
 
 @Composable
 private fun Choice(ui: SendUi, vm: SendViewModel) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val preparing = stringResource(R.string.share_preparing)
-    WindowButton(stringResource(R.string.send_whole), true) {
+    val format = RecShare.formatOf(ui.rec)
+    val size = ui.rec.sizeBytes.takeIf { it >= 50_000 }?.let { stringResource(R.string.send_mb, megabytes(it)) }
+    SendKind(stringResource(R.string.send_whole), listOfNotNull(stringResource(R.string.send_whole_is), format, size), true, { whole(it) }) {
         if (RecShare.needsRepack(listOf(ui.rec))) Toast.makeText(context, preparing, Toast.LENGTH_SHORT).show()
         scope.launch {
             RecShare.share(context, listOf(ui.rec))?.let { Toast.makeText(context, it, Toast.LENGTH_LONG).show() }
             vm.close()
         }
     }
-    WindowButton(stringResource(R.string.send_piece), false, vm::piece)
-    Said(stringResource(R.string.send_piece_hint))
+    SendKind(stringResource(R.string.send_piece), listOf(stringResource(R.string.send_piece_is), "M4A"), false, { cut(it) }, vm::piece)
+    SendKind(stringResource(R.string.send_video), listOf(stringResource(R.string.send_video_is), "MP4"), false, { film(it) }, vm::video)
 }
+
+/** What can be sent, and what the other app gets: read out together. */
+@Composable
+private fun SendKind(name: String, what: List<String>, main: Boolean, sign: DrawScope.(Color) -> Unit, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(12.dp)
+    Row(
+        Modifier.fillMaxWidth().clip(shape).background(if (main) Lit else Panel2).border(BorderStroke(1.dp, if (main) Lit else Line), shape)
+            .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 14.dp, vertical = 11.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        val color = if (main) Bg else Sand
+        Canvas(Modifier.size(24.dp)) { sign(color) }
+        Column(Modifier.weight(1f)) {
+            Text(name, color = color, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+            Text(what.joinToString(" · "), color = if (main) Bg else Muted, fontSize = 12.sp, lineHeight = 16.sp)
+        }
+    }
+}
+
+/** How loud it is, as on a tape. */
+private fun DrawScope.whole(color: Color) = bars(color, listOf(0.25f, 0.55f, 1f, 0.45f, 0.75f, 0.3f), 0f, 1f)
+
+private fun DrawScope.bars(color: Color, high: List<Float>, from: Float, to: Float) {
+    val step = size.width * (to - from) / high.size
+    for ((i, h) in high.withIndex()) drawRect(color, Offset(size.width * from + i * step + step * 0.2f, size.height * (1 - h * 0.9f) / 2), Size(step * 0.6f, size.height * h * 0.9f))
+}
+
+/** The same between two edges, and a little of what is left out. */
+private fun DrawScope.cut(color: Color) {
+    val w = size.width
+    bars(color, listOf(0.6f, 0.9f, 0.5f), 0.3f, 0.7f)
+    for (x in listOf(0.22f, 0.78f)) drawRect(color, Offset(w * x - 1.dp.toPx(), size.height * 0.08f), Size(2.dp.toPx(), size.height * 0.84f))
+    for (x in listOf(0f, 0.86f)) drawRect(color, Offset(w * x, size.height / 2 - 1.dp.toPx()), Size(w * 0.14f, 2.dp.toPx()))
+}
+
+/** A screen with the sign of playing. */
+private fun DrawScope.film(color: Color) {
+    val line = 2.dp.toPx()
+    val w = size.width
+    val h = size.height
+    drawRoundRect(color, Offset(line / 2, h * 0.12f), Size(w - line, h * 0.76f), CornerRadius(3.dp.toPx()), style = Stroke(line))
+    drawPath(Path().apply { moveTo(w * 0.4f, h * 0.32f); lineTo(w * 0.7f, h * 0.5f); lineTo(w * 0.4f, h * 0.68f); close() }, color)
+}
+
+/** "8,5" in the letters of the language. */
+@Composable
+private fun megabytes(bytes: Long): String = "%.1f".format(LocalConfiguration.current.locales[0], bytes / 1_000_000f)
 
 @Composable
 private fun Piece(ui: SendUi, vm: SendViewModel, recording: Boolean) {
@@ -506,7 +560,9 @@ private fun VideoChoices(ui: SendUi, vm: SendViewModel, recording: Boolean, look
         if (ui.lines.isNotEmpty() && ui.show == LineShow.IN) FilterChip(stringResource(R.string.send_sync), false, Sand, vm::sync)
         ByVideo(ui, vm)
     }
-    Said((if (ui.sound == ClipSound.NO_SONG) "" else "${timeOf(ui.made.startMs)} – ${timeOf(ui.made.endMs)} · ") + spanOf(ui.made.lengthMs))
+    // without the song only the video says how long it is
+    if (ui.sound == ClipSound.NO_SONG) Said(spanOf(ui.made.lengthMs))
+    else FilterChip(stringResource(R.string.clip_piece, spanOf(ui.made.lengthMs), "${timeOf(ui.made.startMs)} – ${timeOf(ui.made.endMs)}"), false, Sand) { looks.settled(); vm.pieceOfVideo() }
     Limits(ui)
     if (ui.made.lengthMs > LONG_MS) Said(stringResource(R.string.clip_long))
     Said(stringResource(R.string.clip_cost, (ClipCost.bytes(ui.made.lengthMs, ui.own != null, ui.scene.theme.festive) / 1_000_000).toInt().coerceAtLeast(1), spanOf(aboutSec(vm.workSec(ui)) * 1000L)))
@@ -585,16 +641,16 @@ private fun Modifier.moves(ui: SendUi, vm: SendViewModel, part: Area): Modifier 
 }
 
 @Composable
-private fun DoneSaid(ui: SendUi) { ui.file?.let { Said(stringResource(R.string.clip_ready, "%.1f".format(LocalConfiguration.current.locales[0], it.length() / 1_000_000f))) } }
+private fun DoneSaid(ui: SendUi) { ui.file?.let { Said(stringResource(R.string.clip_ready, megabytes(it.length()))) } }
 
 @Composable
 private fun DoneSend(ui: SendUi, vm: SendViewModel) {
     val context = LocalContext.current
-    val file = ui.file ?: return
-    WindowButton(stringResource(R.string.recs_share), true) {
-        val error = SendViewModel.send(context, file)
-        if (error == null) vm.handedOver() else Toast.makeText(context, error, Toast.LENGTH_LONG).show()
-    }
+    if (ui.file == null) return
+    fun hand() { vm.hand(context)?.let { Toast.makeText(context, it, Toast.LENGTH_LONG).show() } }
+    // "send the audio" was pressed already
+    LaunchedEffect(ui.file) { if (vm.offers) hand() }
+    WindowButton(stringResource(R.string.recs_share), true, ::hand)
 }
 
 @Composable
