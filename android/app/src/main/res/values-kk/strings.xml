@@ -527,6 +527,12 @@
     <string name="film_no_mic">Микрофонға рұқсат жоқ: видеода тек ән болады</string>
     <string name="film_voice_shut">Видеода дауыс жоқ: микрофонды басқа қолданба алып тұр немесе ол телефонда өшірулі</string>
     <string name="film_voice_lost">Дауысты әнмен қосу мүмкін болмады. Қайта түсіріп көр</string>
+    <string name="side_swap">Жақтарын ауыстыру</string>
+    <string name="side_right">Түймелер оң жақта</string>
+    <string name="side_left">Түймелер сол жақта</string>
+    <string name="view_close">ЖАҚЫННАН</string>
+    <string name="view_whole">БҮКІЛ ВИДЕО</string>
+    <string name="film_of" formatted="true">%1$s ішінен</string>
     <string name="film_ready">ДАЙЫН</string>
     <string name="film_again">ҚАЙТА ТҮСІРУ</string>
     <string name="film_gallery">ГАЛЕРЕЯҒА</string>

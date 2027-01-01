@@ -74,7 +74,7 @@ internal class ClipStills(private val context: Context) {
         if (own?.first != order.own) own = order.own?.let { it to OwnMedia.still(context, it, OWN) }
         val picture = own?.second
         val part = order.own?.let { o -> scene.window?.let { VideoFit.part(o.width, o.height, it, order.shift) } } ?: Area(0f, 0f, 1f, 1f)
-        return ClipStill.draw(art!!, scene.at(scene.theme.sample, BARS, 0f, listOfNotNull(order.sung.sample?.let { SungLines.Seen(it, 1f) })), WIDTH, picture, part)
+        return ClipStill.draw(art!!, scene.at(scene.theme.sample, BARS, 0f, listOfNotNull(order.sung.sample?.let { SungLines.Seen(it, 1f) })), if (order.fine) 2 * WIDTH else WIDTH, picture, part)
     }
 
     private companion object {

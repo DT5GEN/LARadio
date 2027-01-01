@@ -96,6 +96,7 @@ class RadioActivity : ComponentActivity() {
         requestNotificationPermissionIfNeeded()
         // the interface colour before the first frame, so the app does not flash green first
         app.smradio.ui.ThemePalette.current = displayPrefs.palette
+        app.smradio.ui.ButtonSide.apply { val kept = displayPrefs; left = kept.buttonsLeft; keep = { kept.buttonsLeft = it } }
         setContent {
             RetroTheme {
                 // the segment display style: numbers in the DSEG font
@@ -276,7 +277,6 @@ class RadioActivity : ComponentActivity() {
         val ring by AlarmRing.now.collectAsState()
         val rec by viewModel.rec.collectAsState()
         androidx.compose.runtime.SideEffect { sendViewModel.hush = viewModel::hush; sendViewModel.unhush = viewModel::unhush }
-        if (send != null) app.smradio.ui.Upright()
         val ui = send?.takeIf { ring == null } ?: return
         app.smradio.ui.SendPages(ui, sendViewModel, listenViewModel, savedLyricsViewModel)
         if (ui.step != app.smradio.ui.SendUi.Step.SYNC && ui.step != app.smradio.ui.SendUi.Step.FIND && !app.smradio.ui.CarPages(sendViewModel)) app.smradio.ui.SendWindow(ui, sendViewModel, recording = rec.recording)

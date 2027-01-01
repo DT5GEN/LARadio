@@ -4,7 +4,7 @@ import app.smradio.clip.ClipLook
 import app.smradio.clip.ClipScene
 
 /**
- * Where the picture and the slider of the volume stand on the screen of the filming, in dp (D-247). The slider takes the
+ * Where the picture and the slider of the volume stand on the upright screen of the filming, in dp (D-247); on its side it is [FilmSide]. The slider takes the
  * room that is free: between the frame and what lies at the bottom.
  */
 internal class FilmPlaces(
@@ -24,8 +24,6 @@ internal class FilmPlaces(
         const val COLUMN = 40f
         /** so near to the edge of the screen a finger would mean "back" */
         const val AWAY = 12f
-        /** the cross that closes the screen, in the right top corner */
-        private const val CROSS = 57f
         /** the way of the knob ends so far from both ends of the column: the note and the per cents stand there */
         const val EDGE = 34f
         /** a shorter way is hard to lead */
@@ -43,19 +41,11 @@ internal class FilmPlaces(
             val unit = wide / ClipScene.WIDTH
             val left = (width - wide) / 2
             val middle = (height - unit * ClipScene.HEIGHT) / 2
-            // the words are beside the picture then, and so is the slider
             fun with(center: Float, top: Float, from: Float, high: Float, tight: Boolean): FilmPlaces {
                 val c = minOf(center, width - AWAY - COLUMN / 2)
                 val touch = (2 * (width - c)).coerceAtMost(TOUCH)
                 return FilmPlaces(wide, left, top, c - touch / 2, touch, from, high, tight)
             }
-            if (width > height) {
-                // near the edge of the screen, but beside the cross and not over the picture
-                val center = maxOf(width - CROSS - TOUCH / 2, left + wide + minOf(left / 2, TOUCH / 2 + GAP))
-                val from = if (center + TOUCH / 2 > width - CROSS) CROSS + GAP else height * 0.1f
-                return with(center, middle, from, height * 0.9f - from, height < 300)
-            }
-
             val frame = scene.frame ?: return with(width, middle, middle, WAY + 2 * EDGE, false)
             if (covered > 0) {
                 // the lines of the song stay above the panel, or it would not be seen what the buttons do; the frame stays on the screen

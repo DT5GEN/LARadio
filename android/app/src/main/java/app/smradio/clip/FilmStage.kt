@@ -10,6 +10,7 @@ import android.view.Choreographer
 import android.view.Surface
 import app.smradio.debug.DebugLog
 import java.io.File
+import kotlin.math.roundToInt
 
 /** What moves the picture: asked for every frame. */
 class FilmPulse(/** null: it is not known yet */ val motion: () -> SoundMotion?, /** the place of the song that is heard now, less than 0: it has not begun */ val songMs: () -> Long, /** the lines of the song */ val sung: () -> SungLines, /** 0..1 */ val level: (Long) -> Float)
@@ -40,6 +41,7 @@ internal class FilmStage(private val context: Context) : FilmGear {
     private var pulse: FilmPulse? = null
     private var screen: EGLSurface? = null
     private var width = 0
+    private var part = ClipSight.WHOLE
     private var height = 0
     private var begun = SystemClock.uptimeMillis()
     private val beat = FrameBeat()
@@ -123,6 +125,9 @@ internal class FilmStage(private val context: Context) : FilmGear {
             done()
         }
     }
+
+    /** What of the frame is seen on the screen; the file has all of it. */
+    fun part(part: Area) = on { this.part = part }
 
     /** A place for the pictures of the camera, [width] by [height] as its sensor gives them; [ready] comes on another thread. */
     fun camera(width: Int, height: Int, ready: (Surface) -> Unit) = on {
@@ -256,9 +261,12 @@ internal class FilmStage(private val context: Context) : FilmGear {
             else -> camera?.takeIf { it.came }?.let { seen(it, window) }
         }
         g.current(s)
+        // all of the frame as big as its seen part fills the screen: what is over the edges is not drawn
+        val wide = width * ClipScene.WIDTH / part.width
+        val high = height * ClipScene.HEIGHT / part.height
         // what is seen while it is filmed is what will be in the video
         val seconds = if (scene.theme.festive && pulse != null) ms / 1000f else (SystemClock.uptimeMillis() - begun) / 1000f
-        p.draw(scene.at(seconds, bars, bass, pulse?.sung?.invoke()?.at(ms).orEmpty(), (motion?.nod(frame) ?: 0f) * level, (motion?.nod(frame - SoundMotion.LATE) ?: 0f) * level), picture, 0, 0, width, height)
+        p.draw(scene.at(seconds, bars, bass, pulse?.sung?.invoke()?.at(ms).orEmpty(), (motion?.nod(frame) ?: 0f) * level, (motion?.nod(frame - SoundMotion.LATE) ?: 0f) * level), picture, (-part.left * wide / ClipScene.WIDTH).roundToInt(), ((part.bottom - ClipScene.HEIGHT) * high / ClipScene.HEIGHT).roundToInt(), wide.roundToInt(), high.roundToInt())
         if (!g.show(s)) screen = null
         film?.let { late(ms, it.shownUs / 1000) }
     }

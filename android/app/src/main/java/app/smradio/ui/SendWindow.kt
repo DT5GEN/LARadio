@@ -3,10 +3,12 @@ package app.smradio.ui
 import android.content.pm.PackageManager
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.BackHandler
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculatePan
@@ -15,15 +17,18 @@ import androidx.compose.foundation.gestures.horizontalDrag
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -37,6 +42,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
@@ -45,6 +51,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -68,9 +75,12 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.smradio.R
+import app.smradio.clip.Area
 import app.smradio.clip.ClipCost
 import app.smradio.clip.ClipGallery
 import app.smradio.clip.ClipGrip
@@ -78,6 +88,7 @@ import app.smradio.clip.ClipLook
 import app.smradio.clip.ClipProblem
 import app.smradio.clip.ClipRange
 import app.smradio.clip.ClipScene
+import app.smradio.clip.ClipSight
 import app.smradio.clip.ClipSound
 import app.smradio.clip.ClipTheme
 import app.smradio.clip.FilmActivity
@@ -87,6 +98,7 @@ import java.time.Instant
 import java.time.ZoneId
 import java.util.Locale
 import kotlin.math.abs
+import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -95,9 +107,19 @@ internal val LocalSendSong = staticCompositionLocalOf<((Recording) -> Unit)?> { 
 
 /** "Send": the whole song, a piece of it as a sound or as a video (D-242, D-243). */
 @Composable
-internal fun SendWindow(ui: SendUi, vm: SendViewModel, recording: Boolean) = RetroDialog(
+internal fun SendWindow(ui: SendUi, vm: SendViewModel, recording: Boolean) {
+    // what has a picture or the track of the song needs all of a screen that lies on its side
+    val side = isLandscape() && (ui.step == SendUi.Step.PIECE || ui.step == SendUi.Step.VIDEO || ui.video && (ui.step == SendUi.Step.WORK || ui.step == SendUi.Step.DONE))
+    // all of the video first: that is what is chosen
+    var close by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(side && close) { vm.fine(side && close) }
+    if (side) SendSide(ui, vm, recording, close) { close = it } else SendDialog(ui, vm, recording)
+}
+
+@Composable
+private fun SendDialog(ui: SendUi, vm: SendViewModel, recording: Boolean) = RetroDialog(
     onDismissRequest = vm::back,
-    title = { Text(listOf(ui.rec.artist, ui.rec.title).filterNot { it.isNullOrBlank() }.joinToString(" — "), color = TextMain, fontSize = 16.sp, lineHeight = 21.sp, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+    title = { SongName(ui) },
     text = {
         // an own car is seen while it is put right below; on a low screen the picture is scrolled away as usual
         val stays = ui.step == SendUi.Step.VIDEO && ui.mine != null && LocalConfiguration.current.screenHeightDp >= HIGH_DP
@@ -108,24 +130,15 @@ internal fun SendWindow(ui: SendUi, vm: SendViewModel, recording: Boolean) = Ret
                 SendUi.Step.CHOICE -> Choice(ui, vm)
                 SendUi.Step.PIECE -> Piece(ui, vm, recording)
                 SendUi.Step.VIDEO -> Video(ui, vm, recording, still = !stays)
-                SendUi.Step.WORK -> {
-                    Said(if (ui.video) stringResource(R.string.clip_making, ui.percent) else stringResource(R.string.clip_sound_making))
-                    if (ui.video) {
-                        LinearProgressIndicator({ ui.percent / 100f }, Modifier.fillMaxWidth(), color = Lit, trackColor = Panel2)
-                        Said(stringResource(R.string.clip_leave))
-                    }
-                }
-                SendUi.Step.DONE -> Done(ui, vm)
+                SendUi.Step.WORK -> Work(ui)
+                SendUi.Step.DONE -> { DoneSaid(ui); DoneSend(ui, vm); Done(ui, vm) }
                 // a page of its own ([SendPages])
                 SendUi.Step.SYNC, SendUi.Step.FIND -> Unit
             }
             ui.problem?.let { Said(stringResource(wordsOf(it)), warn = true) }
         }
         // what the window is for is seen on a low screen and with big letters too
-        if (ui.step == SendUi.Step.PIECE) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Box(Modifier.weight(1f)) { WindowButton(stringResource(R.string.send_sound), true) { vm.make(video = false) } }
-            Box(Modifier.weight(1f)) { WindowButton(stringResource(R.string.send_video), true, vm::video) }
-        }
+        if (ui.step == SendUi.Step.PIECE) PieceGo(vm)
         }
     },
     confirmButton = {
@@ -136,6 +149,54 @@ internal fun SendWindow(ui: SendUi, vm: SendViewModel, recording: Boolean) = Ret
     },
     dismissButton = if (ui.step == SendUi.Step.VIDEO || ui.step == SendUi.Step.DONE) ({ WindowWord(stringResource(R.string.back_caps), vm::back) }) else null,
 )
+
+/**
+ * On its side (D-270): the frame of the video or the track of the song, and beside it all that is pressed. What the step is
+ * for stands at the bottom and is never scrolled away.
+ */
+@Composable
+private fun SendSide(ui: SendUi, vm: SendViewModel, recording: Boolean, close: Boolean, onClose: (Boolean) -> Unit) {
+    BackHandler(onBack = vm::back)
+    val looks = if (ui.step == SendUi.Step.VIDEO) rememberLooks(ui, vm) else null
+    BothSides(
+        picture = {
+            if (ui.step == SendUi.Step.PIECE) Column(Modifier.fillMaxSize().background(Bg).verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 10.dp), Arrangement.spacedBy(6.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) { SongName(ui); PieceTrack(ui, vm) }
+            else SideStill(ui, vm, close)
+        },
+        modifier = Modifier.keepTaps(),
+    ) {
+        val top = @Composable { SideTop(close.takeIf { ui.step != SendUi.Step.PIECE }, onClose, vm::close) }
+        val problem = @Composable { ui.problem?.let { Said(stringResource(wordsOf(it)), warn = true) } ?: Unit }
+        when (ui.step) {
+            SendUi.Step.VIDEO -> SideColumn(top, foot = { SideFoot(vm::back) { MakeVideo(vm, looks) } }) { problem(); VideoChoices(ui, vm, recording, looks!!); VideoOwn(ui, vm, recording, looks) }
+            SendUi.Step.WORK -> SideColumn(top, foot = { WindowButton(stringResource(R.string.update_cancel), false, vm::cancel) }) { Work(ui) }
+            SendUi.Step.DONE -> SideColumn(top, foot = { SideFoot(vm::back) { DoneSend(ui, vm) } }) { DoneSaid(ui); Done(ui, vm); problem() }
+            else -> SideColumn(top, foot = { PieceGo(vm) }) { problem(); PieceChoices(ui, vm, recording) }
+        }
+    }
+}
+
+/** "Back" and what the step is for. */
+@Composable
+private fun SideFoot(back: () -> Unit, main: @Composable () -> Unit) = Row(verticalAlignment = Alignment.CenterVertically) { WindowWord(stringResource(R.string.back_caps), back); Box(Modifier.weight(1f)) { main() } }
+
+@Composable
+private fun SongName(ui: SendUi) = Text(listOf(ui.rec.artist, ui.rec.title).filterNot { it.isNullOrBlank() }.joinToString(" — "), color = TextMain, fontSize = 16.sp, lineHeight = 21.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+
+@Composable
+private fun Work(ui: SendUi) {
+    Said(if (ui.video) stringResource(R.string.clip_making, ui.percent) else stringResource(R.string.clip_sound_making))
+    if (ui.video) {
+        LinearProgressIndicator({ ui.percent / 100f }, Modifier.fillMaxWidth(), color = Lit, trackColor = Panel2)
+        Said(stringResource(R.string.clip_leave))
+    }
+}
+
+@Composable
+private fun PieceGo(vm: SendViewModel) = Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Box(Modifier.weight(1f)) { WindowButton(stringResource(R.string.send_sound), true) { vm.make(video = false) } }
+    Box(Modifier.weight(1f)) { WindowButton(stringResource(R.string.send_video), true, vm::video) }
+}
 
 @Composable
 private fun Choice(ui: SendUi, vm: SendViewModel) {
@@ -155,11 +216,25 @@ private fun Choice(ui: SendUi, vm: SendViewModel) {
 
 @Composable
 private fun Piece(ui: SendUi, vm: SendViewModel, recording: Boolean) {
+    PieceLengths(ui, vm)
+    PieceTrack(ui, vm)
+    PieceWords(ui, vm, recording)
+}
+
+@Composable
+private fun PieceChoices(ui: SendUi, vm: SendViewModel, recording: Boolean) { PieceLengths(ui, vm); PieceWords(ui, vm, recording) }
+
+@Composable
+private fun PieceLengths(ui: SendUi, vm: SendViewModel) =
     Chips {
         for (sec in ClipRange.LENGTHS) FilterChip(stringResource(R.string.send_seconds, sec), !ui.free && ui.range.lengthMs == sec * 1000L, Lit, { vm.length(sec * 1000L) }, tooLong(ui, sec * 1000L))
         FilterChip(stringResource(R.string.send_all), !ui.free && ui.whole, Lit, vm::whole, tooLong(ui, ui.songMs))
         ByVideo(ui, vm)
     }
+
+/** The place of the piece in the song, and its words. */
+@Composable
+private fun PieceTrack(ui: SendUi, vm: SendViewModel) {
     LoudBar(ui, vm::start, vm::edge)
     Sides(stringResource(R.string.send_second_back), stringResource(R.string.send_second_on), { vm.nudge(-1_000) }, { vm.nudge(1_000) }) {
         Text("${timeOf(ui.range.startMs)} – ${timeOf(ui.range.endMs)} · ${spanOf(ui.range.lengthMs)}", color = Lit, fontFamily = FontFamily.Monospace, fontSize = 13.sp, textAlign = TextAlign.Center)
@@ -168,6 +243,10 @@ private fun Piece(ui: SendUi, vm: SendViewModel, recording: Boolean) {
     if (ui.lines.isNotEmpty()) Sides(stringResource(R.string.send_line_back), stringResource(R.string.send_line_on), { vm.toLine(false) }, { vm.toLine(true) }) {
         Said(ui.line?.let { stringResource(R.string.send_begins, it) } ?: "…")
     }
+}
+
+@Composable
+private fun PieceWords(ui: SendUi, vm: SendViewModel, recording: Boolean) {
     Words(ui.words, vm)
     if (recording) Said(stringResource(R.string.send_rec_goes), warn = true)
     WindowButton(stringResource(if (ui.playing) R.string.send_stop else R.string.send_listen), false, vm::listen)
@@ -372,20 +451,39 @@ private fun WholeLine(ui: SendUi, held: Boolean, moves: Boolean, modifier: Modif
 
 @Composable
 private fun Video(ui: SendUi, vm: SendViewModel, recording: Boolean, still: Boolean) {
-    val context = LocalContext.current
-    val pick = rememberLauncherForActivityResult(PickVisualMedia()) { it?.let(vm::own) }
+    val looks = rememberLooks(ui, vm)
     if (still) Still(ui, vm)
-    if (ui.own != null) Said(stringResource(R.string.clip_move))
-    if (ui.mine != null) Said(stringResource(R.string.car_move))
+    VideoChoices(ui, vm, recording, looks)
+    MakeVideo(vm, looks)
+    VideoOwn(ui, vm, recording, looks)
+}
+
+/** The dial of the looks. */
+private class Looks(val themes: List<ClipTheme>, val dial: Dial, private val vm: SendViewModel) {
+    /** pressed while the dial still runs: what is under the needle counts */
+    fun settled() { if (dial.turn.turning) { dial.turn.put(dial.turn.index); vm.theme(themes[dial.turn.index]) } }
+}
+
+@Composable
+private fun rememberLooks(ui: SendUi, vm: SendViewModel): Looks {
     val now = LocalNow.current
     val themes = remember { Instant.ofEpochMilli(now()).atZone(ZoneId.systemDefault()).let { ClipTheme.order(it.monthValue, it.dayOfMonth) } }
     val at = themes.indexOf(ui.theme)
     val dial = rememberDial(themes.map { stringResource(THEMES.getValue(it)) }, at, DIAL_SCALE)
     LaunchedEffect(ui.theme, dial) { if (!dial.turn.turning && dial.turn.index != at) dial.turn.put(at) }
-    GenreDial(dial, Modifier.testTag(SEND_LOOKS), say = R.string.clip_look_say, looks = true, voice = rememberDialSound()) { vm.theme(themes[it]) }
-    // pressed while the dial still runs: what is under the needle counts
-    fun settled() { if (dial.turn.turning) { dial.turn.put(dial.turn.index); vm.theme(themes[dial.turn.index]) } }
-    if (ui.theme.car != null) WindowButton(stringResource(R.string.car_put), false) { settled(); vm.ownCar() }
+    return Looks(themes, dial, vm)
+}
+
+@Composable
+private fun MakeVideo(vm: SendViewModel, looks: Looks?) = WindowButton(stringResource(R.string.clip_make), true) { looks?.settled(); vm.make(video = true) }
+
+@Composable
+private fun VideoChoices(ui: SendUi, vm: SendViewModel, recording: Boolean, looks: Looks) {
+    val context = LocalContext.current
+    if (ui.own != null) Said(stringResource(R.string.clip_move))
+    if (ui.mine != null) Said(stringResource(R.string.car_move))
+    GenreDial(looks.dial, Modifier.testTag(SEND_LOOKS), say = R.string.clip_look_say, looks = true, voice = rememberDialSound()) { vm.theme(looks.themes[it]) }
+    if (ui.theme.car != null) WindowButton(stringResource(R.string.car_put), false) { looks.settled(); vm.ownCar() }
     if (ui.theme == ClipTheme.OWN) OwnCar(ui, vm)
     if (ui.own != null) {
         Chips {
@@ -397,7 +495,7 @@ private fun Video(ui: SendUi, vm: SendViewModel, recording: Boolean, still: Bool
             if (ui.own.sound) FilterChip(stringResource(R.string.clip_both), ui.sound == ClipSound.BOTH, Lit) { vm.sound(ClipSound.BOTH) }
             FilterChip(stringResource(R.string.clip_no_song), ui.sound == ClipSound.NO_SONG, Lit) { vm.sound(ClipSound.NO_SONG) }
         }
-        if (ui.sound == ClipSound.BOTH) WindowButton(stringResource(R.string.film_volume_song), false) { settled(); vm.film(recording)?.let { FilmActivity.open(context, it) } }
+        if (ui.sound == ClipSound.BOTH) WindowButton(stringResource(R.string.film_volume_song), false) { looks.settled(); vm.film(recording)?.let { FilmActivity.open(context, it) } }
         if (ui.sound == ClipSound.NO_SONG) {
             Said(stringResource(R.string.clip_no_song_hint))
             if (ui.own.sound) FilterChip((if (ui.ownSound) "✓ " else "✕ ") + stringResource(R.string.clip_own_sound), ui.ownSound, Lit) { vm.ownSound(!ui.ownSound) }
@@ -412,28 +510,54 @@ private fun Video(ui: SendUi, vm: SendViewModel, recording: Boolean, still: Bool
     Limits(ui)
     if (ui.made.lengthMs > LONG_MS) Said(stringResource(R.string.clip_long))
     Said(stringResource(R.string.clip_cost, (ClipCost.bytes(ui.made.lengthMs, ui.own != null, ui.scene.theme.festive) / 1_000_000).toInt().coerceAtLeast(1), spanOf(aboutSec(vm.workSec(ui)) * 1000L)))
-    WindowButton(stringResource(R.string.clip_make), true) { settled(); vm.make(video = true) }
+}
+
+/** The listener's own video, or the way to it. */
+@Composable
+private fun VideoOwn(ui: SendUi, vm: SendViewModel, recording: Boolean, looks: Looks) {
+    val context = LocalContext.current
+    val pick = rememberLauncherForActivityResult(PickVisualMedia()) { it?.let(vm::own) }
     if (ui.own == null) {
         WindowButton(stringResource(R.string.clip_add), false) { pick.launch(PickVisualMediaRequest(PickVisualMedia.ImageAndVideo)) }
-        if (remember { context.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY) }) WindowButton(stringResource(R.string.film_now), false) { settled(); vm.film(recording)?.let { FilmActivity.open(context, it) } }
+        if (remember { context.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY) }) WindowButton(stringResource(R.string.film_now), false) { looks.settled(); vm.film(recording)?.let { FilmActivity.open(context, it) } }
     }
     else WindowButton(stringResource(R.string.clip_remove), false, vm::withoutOwn)
 }
 
-/** One frame of what will be; a finger moves the listener's video in it, and under the video the listener's car; two make the car bigger. */
+/** One frame of what will be. */
 @Composable
 private fun Still(ui: SendUi, vm: SendViewModel) {
-    val now by rememberUpdatedState(ui)
     val shape = RoundedCornerShape(8.dp)
     val place = Modifier.heightIn(max = 340.dp).aspectRatio(9f / 16).clip(shape)
     val still = ui.still ?: return Canvas(place) { drawRect(Panel2) }
-    Image(
-        still.asImageBitmap(), null,
-        place.testTag(SEND_STILL).pointerInput(Unit) {
+    Image(still.asImageBitmap(), null, place.testTag(SEND_STILL).moves(ui, vm, ClipSight.WHOLE))
+}
+
+/** The same frame on a screen on its side, all of it or what is in the light of the frame. */
+@Composable
+private fun SideStill(ui: SendUi, vm: SendViewModel, close: Boolean) = BoxWithConstraints(Modifier.fillMaxSize()) {
+    val part = ClipSight.of(ui.scene, maxWidth.value, maxHeight.value, close)
+    val still = ui.still?.let { remember(it) { it.asImageBitmap() } }
+    val nothing = Panel2
+    Canvas(Modifier.fillMaxSize().testTag(SEND_STILL).moves(ui, vm, part)) {
+        val unit = size.width / part.width
+        val at = Offset(-part.left * unit, -part.top * unit)
+        val all = Size(ClipScene.WIDTH * unit, ClipScene.HEIGHT * unit)
+        if (still == null) drawRect(nothing, at, all)
+        else drawImage(still, dstOffset = IntOffset(at.x.roundToInt(), at.y.roundToInt()), dstSize = IntSize(all.width.roundToInt(), all.height.roundToInt()), filterQuality = FilterQuality.Medium)
+    }
+}
+
+/** A finger moves the listener's video in the frame, and under the video the listener's car; two make the car bigger. [part]: what of the frame is seen. */
+@Composable
+private fun Modifier.moves(ui: SendUi, vm: SendViewModel, part: Area): Modifier {
+    val now by rememberUpdatedState(ui)
+    val seen by rememberUpdatedState(part)
+    return pointerInput(Unit) {
             awaitEachGesture {
                 val down = awaitFirstDown()
                 val hole = now.scene.window
-                val car = now.mine != null && (hole == null || down.position.y / size.height * ClipScene.HEIGHT > now.scene.above)
+                val car = now.mine != null && (hole == null || seen.top + down.position.y / size.height * seen.height > now.scene.above)
                 if (!car && hole == null) return@awaitEachGesture
                 var moved = false
                 var gone = Offset.Zero
@@ -448,28 +572,33 @@ private fun Still(ui: SendUi, vm: SendViewModel) {
                         if (!moved && !two && abs(gone.x) < viewConfiguration.touchSlop) continue
                         moved = true
                         if (two) now.mine?.let { vm.sizeCar(it.size * e.calculateZoom()) }
-                        if (by.x != 0f) vm.moveCar(by.x / size.width * ClipScene.WIDTH)
+                        if (by.x != 0f) vm.moveCar(by.x / size.width * seen.width)
                     } else if (hole != null) {
                         if (!moved && gone.getDistance() < viewConfiguration.touchSlop) continue
                         moved = true
-                        vm.drag(by.x / size.width * ClipScene.WIDTH / hole.width, by.y / size.height * ClipScene.HEIGHT / hole.height)
+                        vm.drag(by.x / size.width * seen.width / hole.width, by.y / size.height * seen.height / hole.height)
                     }
                     e.changes.forEach { it.consume() }
                 } while (e.changes.any { it.pressed })
             }
-        },
-    )
+        }
 }
 
 @Composable
-private fun Done(ui: SendUi, vm: SendViewModel) {
+private fun DoneSaid(ui: SendUi) { ui.file?.let { Said(stringResource(R.string.clip_ready, "%.1f".format(LocalConfiguration.current.locales[0], it.length() / 1_000_000f))) } }
+
+@Composable
+private fun DoneSend(ui: SendUi, vm: SendViewModel) {
     val context = LocalContext.current
     val file = ui.file ?: return
-    Said(stringResource(R.string.clip_ready, "%.1f".format(LocalConfiguration.current.locales[0], file.length() / 1_000_000f)))
     WindowButton(stringResource(R.string.recs_share), true) {
         val error = SendViewModel.send(context, file)
         if (error == null) vm.handedOver() else Toast.makeText(context, error, Toast.LENGTH_LONG).show()
     }
+}
+
+@Composable
+private fun Done(ui: SendUi, vm: SendViewModel) {
     // the words are not where they are sung: put right, and made anew
     if (ui.video && ui.scene.words) FilterChip(stringResource(R.string.send_sync), false, Sand, vm::sync)
     if (ui.video && ClipGallery.possible) {

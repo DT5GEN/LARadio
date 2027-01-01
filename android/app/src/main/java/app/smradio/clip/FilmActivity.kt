@@ -110,7 +110,7 @@ class FilmActivity : ComponentActivity() {
                     if (ui.step != FilmUi.Step.SYNC && ui.step != FilmUi.Step.FIND) FilmScreen(
                         ui, model, noCamera = allowed == false, onScreen = gear::screen,
                         onMic = { if (ui.mic) model.mic(false) else if (may(Manifest.permission.RECORD_AUDIO)) model.mic(true) else askMic.launch(Manifest.permission.RECORD_AUDIO) },
-                        onClose = ::close,
+                        onClose = ::close, onPart = gear::part,
                     )
                 }
             }

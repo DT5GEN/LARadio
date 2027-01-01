@@ -527,6 +527,12 @@
     <string name="film_no_mic">Não há acesso ao microfone: no vídeo só haverá a música</string>
     <string name="film_voice_shut">Não há voz no vídeo: o microfone está ocupado por outra aplicação ou desligado no telefone</string>
     <string name="film_voice_lost">Não foi possível juntar a voz à música. Filma outra vez</string>
+    <string name="side_swap">Trocar de lado</string>
+    <string name="side_right">Botões à direita</string>
+    <string name="side_left">Botões à esquerda</string>
+    <string name="view_close">DE PERTO</string>
+    <string name="view_whole">VÍDEO INTEIRO</string>
+    <string name="film_of" formatted="true">de %1$s</string>
     <string name="film_ready">PRONTO</string>
     <string name="film_again">REPETIR</string>
     <string name="film_gallery">PARA A GALERIA</string>

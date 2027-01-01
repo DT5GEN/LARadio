@@ -508,9 +508,13 @@ class SendViewModel(private val tools: SendTools, private val io: CoroutineDispa
         if (own == null || window == null) s else s.copy(shift = VideoFit.dragged(s.shift, dx, dy, own.width, own.height, window))
     }
 
+    /** The frame is seen close, or not any more: it is drawn as fine as it has to be. */
+    fun fine(on: Boolean) { if (fine != on) { fine = on; if (_state.value?.step == SendUi.Step.VIDEO) still() } }
+    private var fine = false
+
     private fun changed(f: (SendUi) -> SendUi) { set { f(it).copy(problem = null) }; still() }
 
-    fun order(s: SendUi) = ClipOrder(s.rec, s.made, ClipStyle(s.scene, tools.palette()), tools.words(s.rec), s.own, s.shift, s.sound, s.ownSound, sung = if (s.scene.words) s.piece else SungLines.NONE)
+    fun order(s: SendUi) = ClipOrder(s.rec, s.made, ClipStyle(s.scene, tools.palette()), tools.words(s.rec), s.own, s.shift, s.sound, s.ownSound, sung = if (s.scene.words) s.piece else SungLines.NONE, fine = fine)
 
     /** Drawn anew after every change; while one is being drawn the changes wait, and the last of them counts. */
     private fun still() {

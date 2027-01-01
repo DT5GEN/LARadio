@@ -38,11 +38,13 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -79,9 +81,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import app.smradio.R
+import app.smradio.clip.Area
 import app.smradio.clip.ClipGallery
 import app.smradio.clip.ClipLook
 import app.smradio.clip.ClipScene
+import app.smradio.clip.ClipSight
 import app.smradio.clip.Dirty
 import app.smradio.clip.FilmUi
 import app.smradio.clip.FilmViewModel
@@ -95,7 +99,7 @@ import kotlinx.coroutines.launch
 
 /** The frame over the whole screen: filming, and what came of it (D-244, D-245). [onScreen]: the place where the frame is drawn; null: it is going away. */
 @Composable
-internal fun FilmScreen(ui: FilmUi, vm: FilmViewModel, noCamera: Boolean, onScreen: (Surface?, Int, Int, () -> Unit) -> Unit, onMic: () -> Unit, onClose: () -> Unit, /** a finger on the line of the volume; null: it is lifted */ onPick: (Long?) -> Unit = { if (it == null) vm.picked() else vm.pick(it) }) {
+internal fun FilmScreen(ui: FilmUi, vm: FilmViewModel, noCamera: Boolean, onScreen: (Surface?, Int, Int, () -> Unit) -> Unit, onMic: () -> Unit, onClose: () -> Unit, /** a finger on the line of the volume; null: it is lifted */ onPick: (Long?) -> Unit = { if (it == null) vm.picked() else vm.pick(it) }, /** what of the frame is seen */ onPart: (Area) -> Unit = {}) {
     BackHandler { if (ui.step == FilmUi.Step.COUNT || ui.step == FilmUi.Step.FILM) vm.press() else if (ui.drawing) vm.undraw() else onClose() }
     val scene = ui.scene
     val haptic = rememberFeltHaptics()
@@ -104,9 +108,12 @@ internal fun FilmScreen(ui: FilmUi, vm: FilmViewModel, noCamera: Boolean, onScre
         vm.onFeel = { times -> scope.launch { repeat(times) { haptic.performHapticFeedback(CHOICE_TICK); delay(TWICE_MS) } } }
         onDispose { vm.onFeel = {} }
     }
+    // on its side: the lit frame as big as it gets, or all of the video
+    var close by rememberSaveable { mutableStateOf(true) }
     BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black).testTag(TAG_ROOT)) {
-        val aside = maxWidth > maxHeight
         val slider = ui.step <= FilmUi.Step.FILM && ui.step != FilmUi.Step.WAIT && !noCamera && !ui.given || ui.drawing
+        if (maxWidth > maxHeight) return@BoxWithConstraints FilmSide(ui, vm, noCamera, slider, close, { close = it }, FilmDoor(onScreen, onPart, onMic, onClose, onPick))
+        SideEffect { onPart(ClipSight.WHOLE) }
         val density = LocalDensity.current
         // how high is what lies at the bottom; while it is filmed there is nothing, but the slider must not move under the finger
         var below by remember { mutableStateOf(0.dp) }
@@ -118,24 +125,23 @@ internal fun FilmScreen(ui: FilmUi, vm: FilmViewModel, noCamera: Boolean, onScre
         val left = places.left.dp
         val top by animateDpAsState(places.top.dp, label = "picture")
         Box(Modifier.align(Alignment.TopStart).offset(left, top).size(wide, unit * ClipScene.HEIGHT).testTag(TAG_PICTURE)) {
-            Picture(onScreen)
-            Over(ui, vm, scene, unit, noCamera, controls = !aside, onMic)
+            FilmPicture(onScreen)
+            FilmOver(ui, vm, scene, unit, noCamera, side = false, press = true, onMic)
         }
-        val words = if (aside) Modifier.align(Alignment.TopStart).padding(top = 24.dp).offset(x = if (left > 240.dp) 36.dp else 8.dp).width((left - if (left > 240.dp) 48.dp else 16.dp).coerceAtLeast(120.dp)) else Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+        val words = Modifier.align(Alignment.BottomCenter).fillMaxWidth()
         when {
             noCamera -> Panel(words) { Said(stringResource(R.string.film_no_camera), warn = true); WindowButton(stringResource(R.string.close), false, onClose) }
-            ui.drawing -> Panel(words.then(measured).testTag(TAG_BELOW), if (places.tight) PaddingValues(12.dp, 4.dp, 12.dp, if (aside) 8.dp else 16.dp) else PaddingValues(12.dp, 8.dp, 12.dp, if (aside) 8.dp else 24.dp)) { Drawing(ui, vm, places.tight, aside) }
+            ui.drawing -> Panel(words.then(measured).testTag(TAG_BELOW), if (places.tight) PaddingValues(12.dp, 4.dp, 12.dp, 16.dp) else PaddingValues(12.dp, 8.dp, 12.dp, 24.dp)) { Drawing(ui, vm, places.tight) }
             ui.step == FilmUi.Step.CLEAN || ui.step == FilmUi.Step.REVIEW || ui.step == FilmUi.Step.WORK -> Panel(words.onSizeChanged { ready = with(density) { it.height.toDp() } }.testTag(TAG_READY), scrolls = true) { Ready(ui, vm, onPick) }
             ui.step == FilmUi.Step.READY -> Column(
                 // under the wide frame the slider has the right side for itself down to the bottom
-                (if (aside || ui.look == ClipLook.TALL) words.then(measured) else words.padding(end = maxWidth - places.sliderLeft.dp)).padding(8.dp).testTag(TAG_BELOW), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (aside) Choices(ui, vm, onMic)
+                (if (ui.look == ClipLook.TALL) words.then(measured) else words.padding(end = maxWidth - places.sliderLeft.dp)).padding(8.dp).testTag(TAG_BELOW), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 for (said in warnings(ui)) Box(Modifier.background(Bg.copy(alpha = 0.8f), RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 4.dp)) { Said(said, warn = true) }
                 if (ui.problem != null) Said(stringResource(wordsOf(ui.problem)), warn = true)
             }
         }
         // above everything else
-        if (slider) Slider(ui.level, vm::level, Modifier.align(Alignment.TopStart).offset(places.sliderLeft.dp, places.sliderTop.dp).size(places.sliderWidth.dp, places.sliderHeight.dp))
+        if (slider) FilmSlider(ui.level, vm::level, Modifier.align(Alignment.TopStart).offset(places.sliderLeft.dp, places.sliderTop.dp).size(places.sliderWidth.dp, places.sliderHeight.dp))
         if (ui.step != FilmUi.Step.COUNT && ui.step != FilmUi.Step.FILM) {
             val name = stringResource(R.string.close)
             Text("✕", color = Sand, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.TopEnd).semantics { contentDescription = name }.clickable(onClick = onClose).padding(18.dp))
@@ -144,14 +150,14 @@ internal fun FilmScreen(ui: FilmUi, vm: FilmViewModel, noCamera: Boolean, onScre
 }
 
 @Composable
-private fun warnings(ui: FilmUi): List<String> = buildList {
+internal fun warnings(ui: FilmUi): List<String> = buildList {
     if (ui.mayBeAloud) add(stringResource(if (ui.aloud) R.string.film_aloud else R.string.film_silent))
     if (ui.hears == Hears.BLUETOOTH) add(stringResource(R.string.film_bluetooth))
     if (ui.recording) add(stringResource(R.string.send_rec_goes))
 }
 
 @Composable
-private fun Picture(onScreen: (Surface?, Int, Int, () -> Unit) -> Unit) = if (LocalInspectionMode.current) Unit else AndroidView(
+internal fun FilmPicture(onScreen: (Surface?, Int, Int, () -> Unit) -> Unit) = if (LocalInspectionMode.current) Unit else AndroidView(
     { context ->
         TextureView(context).apply {
             surfaceTextureListener = object : TextureView.SurfaceTextureListener {
@@ -174,7 +180,7 @@ private fun Picture(onScreen: (Surface?, Int, Int, () -> Unit) -> Unit) = if (Lo
 
 /** What lies over the frame: none of it is in the video. */
 @Composable
-private fun Over(ui: FilmUi, vm: FilmViewModel, scene: ClipScene, unit: Dp, noCamera: Boolean, controls: Boolean, onMic: () -> Unit) {
+internal fun FilmOver(ui: FilmUi, vm: FilmViewModel, scene: ClipScene, unit: Dp, noCamera: Boolean, /** the choices, the time and the words are beside it */ side: Boolean, /** the player that is pressed is seen whole */ press: Boolean, onMic: () -> Unit) {
     val window = scene.window ?: return
     val filming = ui.step == FilmUi.Step.FILM
     val label = stringResource(if (filming) R.string.film_stop else R.string.film_start)
@@ -188,19 +194,18 @@ private fun Over(ui: FilmUi, vm: FilmViewModel, scene: ClipScene, unit: Dp, noCa
     Box(Modifier.offset(unit * window.left, unit * window.top).size(unit * window.width, unit * window.height)) {
         when (ui.step) {
             FilmUi.Step.READY -> {
-                if (controls) FlowRow(Modifier.fillMaxWidth().padding(6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { Choices(ui, vm, onMic) }
-                if (!noCamera && ui.problem == null) Text(stringResource(R.string.film_press), color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 13.sp, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp).background(Bg.copy(alpha = 0.6f), RoundedCornerShape(6.dp)).padding(horizontal = 8.dp, vertical = 3.dp))
+                if (!side) FilmChoices(ui, vm, onMic, Modifier.fillMaxWidth().padding(6.dp))
+                if (press && !noCamera && ui.problem == null) Text(stringResource(R.string.film_press), color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 13.sp, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp).background(Bg.copy(alpha = 0.6f), RoundedCornerShape(6.dp)).padding(horizontal = 8.dp, vertical = 3.dp))
             }
             FilmUi.Step.COUNT -> if (ui.count == 0) Soon(R.string.film_begins, Modifier.align(Alignment.Center)) else Text("${ui.count}", color = Sand, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 96.sp, modifier = Modifier.align(Alignment.Center))
             FilmUi.Step.FILM -> {
                 Box(Modifier.fillMaxSize().border(3.dp, ErrorRed, RoundedCornerShape(unit * 2.4f)))
-                Mark("● " + time(ui.songMs))
+                if (!side) Mark("● " + time(ui.songMs))
             }
             FilmUi.Step.REVIEW -> Mark(if (ui.drawing || ui.pickMs != null) time(ui.songMs) else stringResource(R.string.film_ready))
             else -> Unit
         }
-        // on the side the window is too small for them, they are in the panel then
-        if (controls) VolumeWords(ui, Modifier.align(Alignment.Center))
+        if (!side) VolumeWords(ui, Modifier.align(Alignment.Center))
         if (filming || ui.step == FilmUi.Step.REVIEW) Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(4.dp).background(Bg)) {
             Box(Modifier.fillMaxHeight().fillMaxWidth((ui.songMs.toFloat() / ui.lengthMs.coerceAtLeast(1)).coerceIn(0f, 1f)).background(ErrorRed))
         }
@@ -209,7 +214,7 @@ private fun Over(ui: FilmUi, vm: FilmViewModel, scene: ClipScene, unit: Dp, noCa
 
 /** What is to be done before the volume is led, and that it begins. */
 @Composable
-private fun VolumeWords(ui: FilmUi, where: Modifier, /** in the narrow panel */ small: Boolean = false) {
+internal fun VolumeWords(ui: FilmUi, where: Modifier, /** in the narrow panel */ small: Boolean = false) {
     val most = fixed(14.dp)
     if (ui.draw == FilmUi.Draw.LEAD) Soon(R.string.film_volume_soon, where.testTag(TAG_WORDS), if (small) 16.dp else 26.dp)
     if (ui.draw == FilmUi.Draw.WAIT) Text(
@@ -232,7 +237,7 @@ private fun Mark(text: String) = Text(
 )
 
 @Composable
-private fun Choices(ui: FilmUi, vm: FilmViewModel, onMic: () -> Unit) {
+internal fun FilmChoices(ui: FilmUi, vm: FilmViewModel, onMic: () -> Unit, where: Modifier) = FlowRow(where, horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
     Chip(stringResource(R.string.film_camera), false, vm::turnCamera)
     Chip(if (ui.timer == 0) stringResource(R.string.film_timer) else stringResource(R.string.film_timer_on, ui.timer), ui.timer > 0, vm::timer)
     Chip(stringResource(if (ui.mic) R.string.film_mic_on else R.string.film_mic_off), ui.mic, onMic) { MicSign(ui.mic) }
@@ -281,28 +286,28 @@ private fun Panel(where: Modifier, inside: PaddingValues = PaddingValues(12.dp),
 
 /** The volume is led anew: low, all the room is the slider's. As high whatever is on it, or the slider would move under the finger. */
 @Composable
-private fun Drawing(ui: FilmUi, vm: FilmViewModel, tight: Boolean, aside: Boolean) = Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(if (tight) 4.dp else 6.dp)) {
+private fun Drawing(ui: FilmUi, vm: FilmViewModel, tight: Boolean) = Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(if (tight) 4.dp else 6.dp)) {
     if (!tight) Text(stringResource(R.string.film_volume_song), color = TextMain, fontFamily = FontFamily.Monospace, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    Line(ui, high = if (tight) 28.dp else 44.dp)
-    val choices: @Composable (Modifier) -> Unit = { each ->
-        if (ui.draw == FilmUi.Draw.WAIT) Choice(stringResource(R.string.film_volume_start), true, each, vm::begin)
+    FilmLine(ui, high = if (tight) 28.dp else 44.dp)
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        val each = Modifier.weight(1f)
+        if (ui.draw == FilmUi.Draw.WAIT) FilmChoice(stringResource(R.string.film_volume_start), true, each, vm::begin)
         else {
-            Choice(stringResource(R.string.film_volume_anew), false, each, vm::anew)
-            Choice(stringResource(R.string.film_ready), true, each, vm::draw)
+            FilmChoice(stringResource(R.string.film_volume_anew), false, each, vm::anew)
+            FilmChoice(stringResource(R.string.film_ready), true, each, vm::draw)
         }
-        Choice(stringResource(R.string.film_cancel), false, each, vm::undraw)
+        FilmChoice(stringResource(R.string.film_cancel), false, each, vm::undraw)
     }
-    if (aside) { choices(Modifier.fillMaxWidth()); VolumeWords(ui, Modifier.align(Alignment.CenterHorizontally), small = true) } else Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { choices(Modifier.weight(1f)) }
 }
 
 /** One of a few beside each other: they share the width, their letters grow only as far as they fit. */
 @Composable
-private fun Choice(text: String, on: Boolean, where: Modifier, onClick: () -> Unit) {
+internal fun FilmChoice(text: String, on: Boolean, where: Modifier, onClick: () -> Unit, /** above and below the word */ high: Dp = 9.dp) {
     val shape = RoundedCornerShape(14.dp)
     val most = fixed(14.dp)
     Text(
         text, color = if (on) Bg else Lit, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = if (most.value < 12f) most else 12.sp, maxLines = 1, softWrap = false, textAlign = TextAlign.Center,
-        modifier = where.clip(shape).background(if (on) Lit else Bg.copy(alpha = 0.85f)).border(BorderStroke(1.dp, Lit), shape).clickable(role = Role.Button, onClick = onClick).testTag(TAG_CHOICE).padding(horizontal = 2.dp, vertical = 9.dp),
+        modifier = where.clip(shape).background(if (on) Lit else Bg.copy(alpha = 0.85f)).border(BorderStroke(1.dp, Lit), shape).clickable(role = Role.Button, onClick = onClick).testTag(TAG_CHOICE).padding(horizontal = 2.dp, vertical = high),
     )
 }
 
@@ -313,11 +318,19 @@ private fun Ready(ui: FilmUi, vm: FilmViewModel, onPick: (Long?) -> Unit) {
         LinearProgressIndicator({ ui.percent / 100f }, Modifier.fillMaxWidth(), color = Lit, trackColor = Panel2)
         return WindowWord(stringResource(R.string.update_cancel), vm::cancel)
     }
+    ReadyMiddle(ui, vm, onPick)
+    ReadySend(vm)
+    ReadyAgain(ui, vm)
+    ReadySaid(ui)
+}
+
+@Composable
+internal fun ReadyMiddle(ui: FilmUi, vm: FilmViewModel, onPick: (Long?) -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(stringResource(R.string.film_volume_song), color = TextMain, fontFamily = FontFamily.Monospace, fontSize = 12.sp, modifier = Modifier.weight(1f))
         if (ui.canReturn) WindowWord(stringResource(R.string.film_volume_back), vm::giveBack)
     }
-    Line(ui, onPick)
+    Led(ui, onPick)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Chip(stringResource(R.string.film_from_start), false, vm::fromStart)
         Chip(stringResource(R.string.film_volume), false, vm::draw)
@@ -338,11 +351,19 @@ private fun Ready(ui: FilmUi, vm: FilmViewModel, onPick: (Long?) -> Unit) {
         }
     }
     ui.voiceLost?.let { Said(stringResource(if (it == VoiceLost.SHUT) R.string.film_voice_shut else R.string.film_voice_lost), warn = true) }
-    WindowButton(stringResource(R.string.film_send), true, vm::send)
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (!ui.given) Box(Modifier.weight(1f)) { WindowButton(stringResource(R.string.film_again), false, vm::again) }
-        if (ClipGallery.possible) Box(Modifier.weight(1f)) { WindowButton(stringResource(R.string.film_gallery), false, vm::toGallery) }
-    }
+}
+
+@Composable
+internal fun ReadySend(vm: FilmViewModel) = WindowButton(stringResource(R.string.film_send), true, vm::send)
+
+@Composable
+internal fun ReadyAgain(ui: FilmUi, vm: FilmViewModel) = Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    if (!ui.given) Box(Modifier.weight(1f)) { WindowButton(stringResource(R.string.film_again), false, vm::again) }
+    if (ClipGallery.possible) Box(Modifier.weight(1f)) { WindowButton(stringResource(R.string.film_gallery), false, vm::toGallery) }
+}
+
+@Composable
+internal fun ReadySaid(ui: FilmUi) {
     ui.saved?.let { Said(stringResource(if (it) R.string.clip_saved else R.string.clip_not_saved), warn = !it) }
     ui.problem?.let { Said(stringResource(wordsOf(it)), warn = true) }
 }
@@ -379,11 +400,11 @@ private fun Voice(level: Float, onLevel: (Float) -> Unit) {
 
 /** The volume of the song along the video; led by a finger the video goes there. */
 @Composable
-private fun Line(ui: FilmUi, onPick: (Long?) -> Unit) {
+private fun Led(ui: FilmUi, onPick: (Long?) -> Unit) {
     val told by rememberUpdatedState(onPick)
     val length by rememberUpdatedState(ui.lengthMs)
     val name = stringResource(R.string.film_place)
-    Line(
+    FilmLine(
         ui,
         Modifier.systemGestureExclusion().testTag(TAG_LINE)
             .semantics { contentDescription = name; progressBarRangeInfo = ProgressBarRangeInfo(ui.songMs.toFloat(), 0f..ui.lengthMs.coerceAtLeast(1).toFloat()); setProgress { onPick(it.toLong()); onPick(null); true } }
@@ -404,7 +425,7 @@ private fun Line(ui: FilmUi, onPick: (Long?) -> Unit) {
 }
 
 @Composable
-private fun Line(ui: FilmUi, how: Modifier = Modifier, high: Dp = 44.dp) = Canvas(Modifier.fillMaxWidth().height(high).then(how)) {
+internal fun FilmLine(ui: FilmUi, how: Modifier = Modifier, high: Dp = 44.dp) = Canvas(Modifier.fillMaxWidth().height(high).then(how)) {
     val length = ui.lengthMs.coerceAtLeast(1)
     // under the words it is lower than it was drawn
     val shown = ui.under?.takeIf { !ui.drawing } ?: ui.line
@@ -433,7 +454,7 @@ private fun Line(ui: FilmUi, how: Modifier = Modifier, high: Dp = 44.dp) = Canva
 
 /** The volume of the song as a column that is led by a finger without looking: everything around it answers too. */
 @Composable
-private fun Slider(level: Float, onLevel: (Float) -> Unit, where: Modifier) {
+internal fun FilmSlider(level: Float, onLevel: (Float) -> Unit, where: Modifier) {
     val now by rememberUpdatedState(level)
     val told by rememberUpdatedState(onLevel)
     val haptic = rememberFeltHaptics()
@@ -483,7 +504,7 @@ private fun Slider(level: Float, onLevel: (Float) -> Unit, where: Modifier) {
     }
 }
 
-private fun time(ms: Long) = "%d:%02d".format(java.util.Locale.ROOT, ms / 60_000, ms / 1000 % 60)
+internal fun time(ms: Long) = "%d:%02d".format(java.util.Locale.ROOT, ms / 60_000, ms / 1000 % 60)
 
 private val FORCES = listOf(Quieter.Force.WEAK to R.string.film_quieter_weak, Quieter.Force.USUAL to R.string.film_quieter_usual, Quieter.Force.STRONG to R.string.film_quieter_strong)
 private const val PIECES = 22
@@ -505,5 +526,5 @@ internal const val TAG_CHOICE = "film-choice"
 
 /** letters that have a place of a fixed size do not grow with the others */
 @Composable
-private fun fixed(size: Dp) = with(LocalDensity.current) { size.toSp() }
+internal fun fixed(size: Dp) = with(LocalDensity.current) { size.toSp() }
 private val NOTCHES = listOf(0f, FilmViewModel.WITH_VOICE, 1f)

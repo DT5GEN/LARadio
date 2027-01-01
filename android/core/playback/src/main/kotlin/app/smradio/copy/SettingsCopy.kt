@@ -152,6 +152,7 @@ data class SettingsCopy(
             CopyKey.Text(CopyStore.DISPLAY, "hearts", word::matches),
             CopyKey.Text(CopyStore.DISPLAY, "header_skin", word::matches),
             CopyKey.Flag(CopyStore.DISPLAY, "photos_follow"),
+            CopyKey.Flag(CopyStore.DISPLAY, "buttons_left"),
             LIKED_PHOTOS,
             CopyKey.Text(CopyStore.AUDIO, "other", word::matches),
             CopyKey.Flag(CopyStore.AUDIO, "afterMusic"),

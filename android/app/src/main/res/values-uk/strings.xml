@@ -527,6 +527,12 @@
     <string name="film_no_mic">Немає доступу до мікрофона: у відео буде лише пісня</string>
     <string name="film_voice_shut">Голосу у відео немає: мікрофон зайнятий іншим застосунком або вимкнений у телефоні</string>
     <string name="film_voice_lost">Голос не вдалося поєднати з піснею. Спробуй перезняти</string>
+    <string name="side_swap">Поміняти сторони місцями</string>
+    <string name="side_right">Кнопки праворуч</string>
+    <string name="side_left">Кнопки ліворуч</string>
+    <string name="view_close">ЗБЛИЗЬКА</string>
+    <string name="view_whole">УВЕСЬ РОЛИК</string>
+    <string name="film_of" formatted="true">із %1$s</string>
     <string name="film_ready">ГОТОВО</string>
     <string name="film_again">ПЕРЕЗНЯТИ</string>
     <string name="film_gallery">У ГАЛЕРЕЮ</string>

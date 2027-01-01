@@ -68,6 +68,11 @@ class DisplayPrefs(context: Context) : HeaderSkinStore, HeaderCountryStore {
         get() = prefs.getBoolean(BOOST, false)
         set(v) = prefs.edit { putBoolean(BOOST, v) }
 
+    /** on its side the buttons are on the left (D-270) */
+    var buttonsLeft: Boolean
+        get() = prefs.getBoolean(BUTTONS_LEFT, false)
+        set(v) = prefs.edit { putBoolean(BUTTONS_LEFT, v) }
+
     /** the press on the clock opens the board of the phone instead of the alarm (hidden menu) */
     var clockBoard: Boolean
         get() = prefs.getBoolean(CLOCK_BOARD, false)
@@ -80,6 +85,7 @@ class DisplayPrefs(context: Context) : HeaderSkinStore, HeaderCountryStore {
 
     private companion object {
         const val OLD_COUNTRIES = "old_countries"
+        const val BUTTONS_LEFT = "buttons_left"
         const val CLOCK_BOARD = "clock_board"
         const val PALETTE = "palette"
         const val SEGMENTS = "segments"
