@@ -306,6 +306,10 @@
     <string name="settings_countries_button">БАСТЫ ЭКРАНДАҒЫ ТҮЙМЕ</string>
     <string name="settings_countries_button_show">КӨРСЕТУ</string>
     <string name="settings_countries_button_hide">ЖАСЫРУ</string>
+    <string name="favorites_country">ЕЛ</string>
+    <string name="favorites_world">БҮКІЛ ӘЛЕМ</string>
+    <string name="favorites_world_short">ӘЛЕМ</string>
+    <string name="favorites_of">Таңдаулы: ел немесе бүкіл әлем</string>
     <string name="home_countries">ЕЛДЕРДІ ТАҢДАУ</string>
     <string name="home_countries_say">Елдерді таңдау</string>
     <string name="settings_crt_band">ЖЫЛЖЫМАЛЫ ЖОЛАҚ</string>

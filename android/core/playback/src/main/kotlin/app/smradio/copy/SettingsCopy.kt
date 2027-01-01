@@ -146,6 +146,7 @@ data class SettingsCopy(
             CopyKey.Flag(CopyStore.SETTINGS, "crt_band"),
             CopyKey.Flag(CopyStore.SETTINGS, "crt_jumps"),
             CopyKey.Flag(CopyStore.SETTINGS, "countries_button"),
+            CopyKey.Flag(CopyStore.SETTINGS, "favorites_world"),
             CopyKey.Text(CopyStore.DISPLAY, "palette", word::matches),
             CopyKey.Text(CopyStore.DISPLAY, "segments", word::matches),
             CopyKey.Text(CopyStore.DISPLAY, "genre_dial", word::matches),

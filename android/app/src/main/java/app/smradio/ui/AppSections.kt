@@ -452,6 +452,13 @@ private fun nameOf(d: Destination): Int? = when (d) {
 }
 
 /** The stations of the chosen country by genre, or of one genre. */
+/** One choice for the home screen, the car and a country looked into. */
+@Composable
+internal fun everywhere(m: AppModels, catalog: Catalog, region: RegionView): Everywhere {
+    val settings by m.settings.settings.collectAsState()
+    return Everywhere(catalog.stations, region.tabs.map { it.id } + catalog.regions.map { it.id }, settings.favoritesWorld, m.settings::setFavoritesWorld)
+}
+
 @Composable
 private fun StationsSection(s: RootState, header: HeaderLook) {
     val vm = s.m.player
@@ -466,6 +473,7 @@ private fun StationsSection(s: RootState, header: HeaderLook) {
             catalog = s.region.catalog, regionId = s.region.regionId, favorites = s.favorites, currentId = s.ui.stationId, landscape = s.landscape,
             onGenre = { s.open(Destination.Genre(it.id)) }, onPlay = { station, list -> vm.play(station, list) }, onFavorite = vm::toggleFavorite, onOfficial = s.openOfficial,
             sync = syncState[s.region.regionId] ?: CountrySyncState(), onSync = { s.m.countries.syncCountry(s.region.regionId) }, onBack = s.back,
+            everywhere = everywhere(s.m, s.catalog, s.region),
         )
     } else if (genre == null) {
         val settings by s.m.settings.settings.collectAsState()
@@ -491,6 +499,7 @@ private fun StationsSection(s: RootState, header: HeaderLook) {
             sync = syncState[s.region.regionId] ?: CountrySyncState(),
             onSync = { s.m.countries.syncCountry(s.region.regionId) },
             countriesButton = settings.countriesButton,
+            everywhere = everywhere(s.m, s.catalog, s.region),
         )
     } else {
         GenreScreen(

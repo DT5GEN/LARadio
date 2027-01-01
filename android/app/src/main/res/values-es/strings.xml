@@ -306,6 +306,10 @@
     <string name="settings_countries_button">BOTÓN EN EL INICIO</string>
     <string name="settings_countries_button_show">MOSTRAR</string>
     <string name="settings_countries_button_hide">OCULTAR</string>
+    <string name="favorites_country">PAÍS</string>
+    <string name="favorites_world">TODO EL MUNDO</string>
+    <string name="favorites_world_short">MUNDO</string>
+    <string name="favorites_of">Favoritas: país o todo el mundo</string>
     <string name="home_countries">ELEGIR PAÍSES</string>
     <string name="home_countries_say">Elegir países</string>
     <string name="settings_crt_band">BANDA MÓVIL</string>

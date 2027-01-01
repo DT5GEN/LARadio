@@ -36,6 +36,10 @@ class SettingsViewModel(
         DebugLog.i("Settings", "«Выбрать страны» на главном экране: ${if (shown) "показывать" else "скрыть"}")
         repo.update { it.copy(countriesButton = shown) }
     }
+    fun setFavoritesWorld(on: Boolean) {
+        DebugLog.i("Settings", "избранное: ${if (on) "весь мир" else "страна"}")
+        repo.update { it.copy(favoritesWorld = on) }
+    }
     fun setBigLyrics(on: Boolean) = repo.update { it.copy(bigLyrics = on) }
     fun setRecMode(mode: Int) = repo.update { it.copy(recMode = mode) }
 

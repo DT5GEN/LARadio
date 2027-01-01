@@ -41,6 +41,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.smradio.R
+import androidx.compose.runtime.remember
+import app.smradio.text.countryName
+import app.smradio.data.FavoriteList
 import app.smradio.data.Catalog
 import app.smradio.data.Genre
 import app.smradio.data.Region
@@ -85,6 +88,7 @@ fun CarScreen(
     onText: (Boolean) -> Unit = {},
     /** the button of [PlayerUi.offer] */
     onOffer: () -> Unit = {},
+    everywhere: Everywhere = Everywhere(),
 ) {
     val view = LocalView.current
     DisposableEffect(view) {
@@ -127,7 +131,7 @@ fun CarScreen(
     if (landscape) {
         Column(Modifier.fillMaxSize().background(Color.Black).displayCutoutPadding().navigationBarsPadding()) {
             Row(Modifier.weight(1f).fillMaxWidth()) {
-                if (page != null) CarLyricsPage(page, Modifier.weight(2f).fillMaxHeight()) else CarList(Modifier.weight(2f).fillMaxHeight(), catalog, favorites, ui, genre, compact = true, regions = regions, regionId = regionId, onRegion = onRegion, onPlay = onPlay, onGenre = { genreId = it })
+                if (page != null) CarLyricsPage(page, Modifier.weight(2f).fillMaxHeight()) else CarList(Modifier.weight(2f).fillMaxHeight(), catalog, favorites, everywhere, ui, genre, compact = true, regions = regions, regionId = regionId, onRegion = onRegion, onPlay = onPlay, onGenre = { genreId = it })
                 Column(
                     Modifier.weight(1f).fillMaxHeight().padding(horizontal = 8.dp, vertical = 4.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -183,7 +187,7 @@ fun CarScreen(
         if (genre != null && page == null) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) { CarTextButton(stringResource(R.string.car_genres), { genreId = null }) }
         }
-        if (page != null) CarLyricsPage(page, Modifier.weight(1f).fillMaxWidth()) else CarList(Modifier.weight(1f).fillMaxWidth(), catalog, favorites, ui, genre, compact = false, regions = regions, regionId = regionId, onRegion = onRegion, onPlay = onPlay, onGenre = { genreId = it })
+        if (page != null) CarLyricsPage(page, Modifier.weight(1f).fillMaxWidth()) else CarList(Modifier.weight(1f).fillMaxWidth(), catalog, favorites, everywhere, ui, genre, compact = false, regions = regions, regionId = regionId, onRegion = onRegion, onPlay = onPlay, onGenre = { genreId = it })
         Column(Modifier.fillMaxWidth().background(Panel).padding(horizontal = 16.dp, vertical = 10.dp)) {
             OfferLine(ui.offer, onOffer, Modifier.padding(bottom = 10.dp), big = true)
             if (ui.stationId != null) {
@@ -222,6 +226,7 @@ private fun CarList(
     modifier: Modifier,
     catalog: Catalog,
     favorites: Set<String>,
+    everywhere: Everywhere,
     ui: PlayerUi,
     genre: Genre?,
     compact: Boolean,
@@ -231,7 +236,10 @@ private fun CarList(
     onPlay: (Station, List<Station>) -> Unit,
     onGenre: (String) -> Unit,
 ) {
-    val favStations = catalog.stations.filter { it.id in favorites && it.playable }
+    val hearts = remember(catalog, everywhere.stations, favorites, regionId, everywhere.on) {
+        FavoriteList.of(everywhere.stations.ifEmpty { catalog.stations }.filter { it.playable }, favorites, regionId, everywhere.on, everywhere.order)
+    }
+    val favStations = hearts.stations
     LazyColumn(
         modifier,
         contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 4.dp),
@@ -239,10 +247,16 @@ private fun CarList(
     ) {
         if (genre == null) {
             if (regions.size > 1) item { RegionTabs(regions, regionId, onRegion) }
-            if (favStations.isNotEmpty()) {
-                item { CarSection(stringResource(R.string.car_favorites)) }
+            if (hearts.shown) {
+                item {
+                    if (!hearts.choice) CarSection(stringResource(R.string.car_favorites))
+                    else Row(Modifier.fillMaxWidth().padding(top = 4.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
+                        CarSection(stringResource(R.string.car_favorites), top = 0.dp)
+                        WorldSwitch(everywhere.on, short = true, everywhere.onChange, height = CAR_SWITCH, text = 14.sp)
+                    }
+                }
                 items(favStations, key = { "f-" + it.id }) { st ->
-                    CarRow(st.frequency.replace(" FM", ""), st.name, Lit, st.id == ui.stationId, compact) { onPlay(st, favStations) }
+                    CarRow(st.frequency.replace(" FM", ""), st.name, Lit, st.id == ui.stationId, compact, sub = st.region.takeIf { it != regionId }?.let { countryName(it) }) { onPlay(st, favStations) }
                 }
                 item { CarSection(stringResource(R.string.car_genres_section)) }
             }
@@ -268,9 +282,11 @@ private fun CarTextButton(text: String, onClick: () -> Unit, color: Color = Sand
 }
 
 @Composable
-private fun CarSection(text: String) {
-    Text(text, color = Muted, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 14.sp, modifier = Modifier.padding(top = 8.dp))
+private fun CarSection(text: String, top: Dp = 8.dp) {
+    Text(text, color = Muted, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 14.sp, modifier = Modifier.padding(top = top))
 }
+
+private val CAR_SWITCH = 48.dp
 
 @Composable
 private fun CarRow(freq: String, title: String, accent: Color, active: Boolean, compact: Boolean, sub: String? = null, onClick: () -> Unit) {

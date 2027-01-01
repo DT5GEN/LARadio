@@ -3,6 +3,7 @@ package app.smradio.ui
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.ui.res.pluralStringResource
 import app.smradio.text.regionName
+import app.smradio.text.countryName
 import app.smradio.text.genreName
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -18,6 +19,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -30,6 +32,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -61,6 +64,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.smradio.R
 import app.smradio.data.Catalog
+import app.smradio.data.FavoriteList
 import app.smradio.data.Genre
 import app.smradio.data.Region
 import app.smradio.data.Station
@@ -93,12 +97,14 @@ internal fun HomeScreen(
     onSync: () -> Unit = {},
     /** "choose countries" in the line of the first heading; hidden in the settings */
     countriesButton: Boolean = true,
+    /** the favourites of the whole world, when they are chosen */
+    everywhere: Everywhere = Everywhere(),
 ) {
     Column(Modifier.fillMaxSize()) {
         // pinned: title and buttons stay in place, only the lists below scroll
         if (!landscape) HomeHeader(onRecs, onCar, onSettings, header, onHeaderRotate, onHeaderPhoto)
         CountryStations(
-            catalog, regions, regionId, onRegion, favorites, currentId, landscape, onGenre, onCountries.takeIf { countriesButton }, onPlay, onFavorite, onOfficial, sync, onSync,
+            catalog, regions, regionId, onRegion, favorites, currentId, landscape, onGenre, onCountries.takeIf { countriesButton }, onPlay, onFavorite, onOfficial, sync, onSync, everywhere,
             Modifier.weight(1f),
         )
     }
@@ -119,9 +125,10 @@ internal fun GuestScreen(
     sync: CountrySyncState,
     onSync: () -> Unit,
     onBack: () -> Unit,
+    everywhere: Everywhere = Everywhere(),
 ) = Column(Modifier.fillMaxSize()) {
     ScreenHeader("", onBack)
-    CountryStations(catalog, emptyList(), regionId, {}, favorites, currentId, landscape, onGenre, null, onPlay, onFavorite, onOfficial, sync, onSync, Modifier.weight(1f))
+    CountryStations(catalog, emptyList(), regionId, {}, favorites, currentId, landscape, onGenre, null, onPlay, onFavorite, onOfficial, sync, onSync, everywhere, Modifier.weight(1f))
 }
 
 /** The favourites and the genres of one country; [choose]: "choose countries" in the line of the first heading. */
@@ -141,22 +148,26 @@ private fun CountryStations(
     onOfficial: (String) -> Unit,
     sync: CountrySyncState,
     onSync: () -> Unit,
+    everywhere: Everywhere,
     modifier: Modifier,
 ) {
-    val favStations = catalog.stations.filter { it.id in favorites }
+    val hearts = remember(catalog, everywhere.stations, favorites, regionId, everywhere.on) {
+        FavoriteList.of(everywhere.stations.ifEmpty { catalog.stations }, favorites, regionId, everywhere.on, everywhere.order)
+    }
+    val favStations = hearts.stations
     LazyColumn(
         modifier = modifier.fillMaxWidth(),
         contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         if (regions.size > 1) item { RegionTabs(regions, regionId, onRegion, textSize = if (landscape) 15.5.sp else 12.sp) }
-        if (favStations.isNotEmpty()) {
-            item { FirstTitle(T.FAVORITES, choose) }
+        if (hearts.shown) {
+            item { FirstTitle(T.FAVORITES, choose, everywhere.takeIf { hearts.choice }) }
             items(favStations, key = { "fav-" + it.id }) { station ->
-                StationRow(station, station.id == currentId, true, { onPlay(station, favStations) }, { onFavorite(station.id) }, { onOfficial(station.id) }, far = landscape)
+                StationRow(station, station.id == currentId, true, { onPlay(station, favStations) }, { onFavorite(station.id) }, { onOfficial(station.id) }, far = landscape, country = station.region.takeIf { it != regionId })
             }
         }
-        if (catalog.genres.isEmpty() && favStations.isEmpty() && choose != null) item { FirstTitle("", choose) }
+        if (catalog.genres.isEmpty() && !hearts.shown && choose != null) item { FirstTitle("", choose) }
         if (catalog.genres.isEmpty()) item {
             Column(Modifier.padding(vertical = 12.dp)) {
                 Text(
@@ -175,7 +186,7 @@ private fun CountryStations(
                 )
             }
         }
-        if (catalog.genres.isNotEmpty()) item { FirstTitle(T.GENRES, choose.takeIf { favStations.isEmpty() }) }
+        if (catalog.genres.isNotEmpty()) item { FirstTitle(T.GENRES, choose.takeIf { !hearts.shown }) }
         val genres = catalog.genres.sortedBy { it.order }
         if (landscape) items(genres.chunked(GENRES_IN_ROW), key = { row -> row.first().id }) { row ->
             // a short last row keeps the width of the tiles and stands in the middle
@@ -339,20 +350,37 @@ internal fun SectionTitle(text: String) {
 /**
  * The first heading under the countries; on the right of its line, in the same letters, the way to choose them. The line
  * is as high as the heading alone. Where both do not fit (big letters of the system) only the globe is left.
+ * With [world] the keys "country / world" stand right after the heading; they give way first, with a shorter word.
  */
 @Composable
-private fun FirstTitle(text: String, onCountries: (() -> Unit)?) {
-    if (onCountries == null) return SectionTitle(text)
+private fun FirstTitle(text: String, onCountries: (() -> Unit)?, world: Everywhere? = null) {
+    if (onCountries == null && world == null) return SectionTitle(text)
     val label = stringResource(R.string.home_countries)
     val say = stringResource(R.string.home_countries_say)
     val measurer = rememberTextMeasurer()
     val style = LocalTextStyle.current.merge(TextStyle(fontFamily = FontFamily.Monospace, fontSize = 12.sp, fontWeight = FontWeight.Bold))
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val globe = with(LocalDensity.current) { 12.sp.toDp() }
-        val words = with(LocalDensity.current) { (measurer.measure(text, style, maxLines = 1).size.width + measurer.measure(label, style, maxLines = 1).size.width).toDp() }
-        val fits = words + globe + LINK_GAP + TITLE_GAP <= maxWidth
+        @Composable fun wide(what: String, letters: TextStyle = style) = with(LocalDensity.current) { measurer.measure(what, letters, maxLines = 1).size.width.toDp() }
+        val title = wide(text)
+        val link = if (onCountries == null) 0.dp else globe + LINK_GAP
+        val words = if (onCountries == null) 0.dp else wide(label)
+        var short = false
+        var keys = 0.dp
+        if (world != null) {
+            val country = wide(stringResource(R.string.favorites_country), switchLetters(SWITCH_TEXT)) + SWITCH_REST + TITLE_GAP
+            keys = country + wide(stringResource(R.string.favorites_world), switchLetters(SWITCH_TEXT))
+            short = title + keys + words + link + TITLE_GAP > maxWidth
+            if (short) keys = country + wide(stringResource(R.string.favorites_world_short), switchLetters(SWITCH_TEXT))
+        }
+        val fits = title + keys + words + link + TITLE_GAP <= maxWidth
         SectionTitle(text)
-        Row(
+        if (world != null) {
+            // in the middle of the letters; the touch goes up to the countries and down to the first station
+            val middle = with(LocalDensity.current) { 6.dp + measurer.measure(text, style, maxLines = 1).size.height.toDp() / 2 }
+            WorldSwitch(world.on, short, world.onChange, Modifier.padding(start = title + TITLE_GAP).offset(y = (middle - SWITCH_HIGH / 2).coerceAtLeast(0.dp)).reachingOut(LINK_REACH), reach = LINK_REACH)
+        }
+        if (onCountries != null) Row(
             Modifier
                 .align(Alignment.TopEnd)
                 .reachingOut(LINK_REACH)
@@ -441,6 +469,8 @@ internal fun StationRow(
     onOfficial: () -> Unit,
     /** landscape home, read from afar: a bigger name in the middle of the row */
     far: Boolean = false,
+    /** the country, said under the name when the list is not of one country */
+    country: String? = null,
 ) {
     val shape = RoundedCornerShape(14.dp)
     val borderColor = if (isCurrent) Lit.copy(alpha = 0.7f) else Line
@@ -472,7 +502,7 @@ internal fun StationRow(
         ) {
             Text(station.name, color = TextMain, fontWeight = FontWeight.Bold, fontSize = if (far) 20.sp else 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
-                if (station.playable) (station.description ?: "") else T.NO_STREAM,
+                listOfNotNull(country?.let { countryName(it) }, if (station.playable) station.description?.takeIf { it.isNotEmpty() } else T.NO_STREAM).joinToString(" · "),
                 color = Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
         }

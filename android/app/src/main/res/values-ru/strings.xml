@@ -306,6 +306,10 @@
     <string name="settings_countries_button">КНОПКА НА ГЛАВНОМ ЭКРАНЕ</string>
     <string name="settings_countries_button_show">ПОКАЗЫВАТЬ</string>
     <string name="settings_countries_button_hide">СКРЫТЬ</string>
+    <string name="favorites_country">СТРАНА</string>
+    <string name="favorites_world">ВЕСЬ МИР</string>
+    <string name="favorites_world_short">МИР</string>
+    <string name="favorites_of">Избранное: страна или весь мир</string>
     <string name="home_countries">ВЫБРАТЬ СТРАНЫ</string>
     <string name="home_countries_say">Выбрать страны</string>
     <string name="settings_crt_band">БЕГУЩАЯ ПОЛОСА</string>

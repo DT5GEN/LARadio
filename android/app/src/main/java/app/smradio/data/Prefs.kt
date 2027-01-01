@@ -75,6 +75,7 @@ class Prefs(private val context: Context) : CountrySelection, ListenerPrefs {
     private val crtBandKey = androidx.datastore.preferences.core.booleanPreferencesKey("crt_band")
     private val crtJumpsKey = androidx.datastore.preferences.core.booleanPreferencesKey("crt_jumps")
     private val countriesButtonKey = androidx.datastore.preferences.core.booleanPreferencesKey("countries_button")
+    private val favoritesWorldKey = androidx.datastore.preferences.core.booleanPreferencesKey("favorites_world")
 
     val settings: Flow<Settings> = context.settingsStore.data.map { prefs ->
         Settings(
@@ -84,6 +85,7 @@ class Prefs(private val context: Context) : CountrySelection, ListenerPrefs {
             crtBand = prefs[crtBandKey],
             crtJumps = prefs[crtJumpsKey],
             countriesButton = prefs[countriesButtonKey] ?: true,
+            favoritesWorld = prefs[favoritesWorldKey] ?: false,
             recMode = recModeOf(prefs),
             debug = prefs[debugKey] ?: false,
             healthScan = prefs[healthScanKey] ?: true,
@@ -115,6 +117,7 @@ class Prefs(private val context: Context) : CountrySelection, ListenerPrefs {
             settings.crtBand?.let { prefs[crtBandKey] = it }
             settings.crtJumps?.let { prefs[crtJumpsKey] = it }
             prefs[countriesButtonKey] = settings.countriesButton
+            prefs[favoritesWorldKey] = settings.favoritesWorld
             prefs[recModeKey] = settings.recMode
             prefs[recModeChosenKey] = true
             prefs[debugKey] = settings.debug

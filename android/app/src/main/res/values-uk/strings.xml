@@ -306,6 +306,10 @@
     <string name="settings_countries_button">КНОПКА НА ГОЛОВНОМУ ЕКРАНІ</string>
     <string name="settings_countries_button_show">ПОКАЗУВАТИ</string>
     <string name="settings_countries_button_hide">СХОВАТИ</string>
+    <string name="favorites_country">КРАЇНА</string>
+    <string name="favorites_world">УВЕСЬ СВІТ</string>
+    <string name="favorites_world_short">СВІТ</string>
+    <string name="favorites_of">Вибране: країна або увесь світ</string>
     <string name="home_countries">ВИБРАТИ КРАЇНИ</string>
     <string name="home_countries_say">Вибрати країни</string>
     <string name="settings_crt_band">РУХОМА СМУГА</string>

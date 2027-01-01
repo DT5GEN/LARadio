@@ -227,6 +227,7 @@ internal fun AppRoot(
         CarScreen(
             lyrics = carLyrics(m, playingRec, songPosition, songPlaying),
             catalog = region.catalog, favorites = favorites, ui = ui,
+            everywhere = everywhere(m, catalog, region),
             regions = region.tabs, regionId = region.regionId, onRegion = onRegion,
             onPlay = { station, list -> vm.play(station, list) },
             onToggle = vm::togglePlay, onGoLive = vm::goLive, onPrev = vm::previous, onNext = vm::next,

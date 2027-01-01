@@ -306,6 +306,10 @@
     <string name="settings_countries_button">BUTTON ON THE HOME SCREEN</string>
     <string name="settings_countries_button_show">SHOW</string>
     <string name="settings_countries_button_hide">HIDE</string>
+    <string name="favorites_country">COUNTRY</string>
+    <string name="favorites_world">WHOLE WORLD</string>
+    <string name="favorites_world_short">WORLD</string>
+    <string name="favorites_of">Favorites: country or the whole world</string>
     <string name="home_countries">PICK COUNTRIES</string>
     <string name="home_countries_say">Choose countries</string>
     <string name="settings_crt_band">MOVING BAND</string>
