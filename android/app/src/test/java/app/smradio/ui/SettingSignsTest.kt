@@ -57,7 +57,7 @@ class SettingSignsTest {
         settings()
         assertEquals(
             listOf(
-                "LANGUAGE", "PALETTE", "DIAL", "HEART", "DIGITS", "TV", "PHOTO", "CLOUD", "NOTE", "BOOMBOX", "GLOBE",
+                "LANGUAGE", "PALETTE", "DIAL", "HEART", "DIGITS", "SIDES", "TV", "PHOTO", "CLOUD", "NOTE", "BOOMBOX", "GLOBE",
                 "BARS", "BUFFER", "SPEAKER", "REC", "MOON", "BELL", "GLOBE", "LENS", "STAR", "CONSOLE", "FOLDER", "DISK",
             ),
             signs(),

@@ -75,7 +75,8 @@ class CarLyricsTest {
 
     private fun run(ms: Int) = repeat(ms / 16) { compose.mainClock.advanceTimeByFrame(); compose.waitForIdle() }
     private fun open() { compose.onNodeWithText("♪ ТЕКСТ").performClick(); run(1_500) }
-    private fun box(t: String): DpRect = compose.onNode(labelled(t), useUnmergedTree = true).getUnclippedBoundsInRoot()
+    /** the key of the lyrics is found whole, not by the word inside it */
+    private fun box(t: String): DpRect = compose.onNode(labelled(t), useUnmergedTree = t != "♪ ТЕКСТ").getUnclippedBoundsInRoot()
     private fun gone(t: String) = compose.onNodeWithText(t).assertDoesNotExist()
 
     @Test fun `the button is there only when a text is found`() {
@@ -229,7 +230,10 @@ class CarLyricsTest {
         run(300)
         compose.onNodeWithText("Текста этой песни нет").assertIsDisplayed()
         gone("ИЗБРАННОЕ")
-        compose.onNodeWithText("♪ ТЕКСТ").assertIsDisplayed()
+        // the key says that there is none, and still closes the page
+        compose.onNodeWithText("ТЕКСТ").assertIsDisplayed().performClick()
+        run(300)
+        compose.onNodeWithText("ИЗБРАННОЕ").assertIsDisplayed()
     }
 
     @Test fun `with an unknown place every line is there to be tapped`() {
