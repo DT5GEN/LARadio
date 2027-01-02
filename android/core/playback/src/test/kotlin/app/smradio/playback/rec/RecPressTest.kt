@@ -23,7 +23,8 @@ class RecPressTest {
         icy: Boolean = true,
         confirmed: Boolean = false,
         upcoming: Mark? = null,
-    ) = RecPress.decide(Input(format, audio, continuous, wholeOnly, icy, current, confirmed, upcoming))
+        behind: Boolean = false,
+    ) = RecPress.decide(Input(format, audio, continuous, wholeOnly, icy, current, confirmed, upcoming, behind))
 
     @Test fun `a song that is playing is recorded`() = assertEquals(Decision.RECORD, decide())
 
@@ -127,6 +128,35 @@ class RecPressTest {
 
     @Test fun `a confirmed press still records from the listening position`() =
         assertEquals(Decision.FORCE, decide(current = jingle, confirmed = true, upcoming = nextSong))
+
+    // ---- D-282: REC is about the song that is heard, another one is never saved instead of it
+    // the phone, 02.01: 11 minutes behind, "Masterboy" began before the station was switched on; REC saved "Тотал", not heard yet
+
+    @Test fun `from the buffer a song without its beginning is not recorded, and the next one neither`() =
+        assertEquals(Decision.NOT_WHOLE, decide(current = songJoinedLate, wholeOnly = true, upcoming = nextSong, behind = true))
+
+    @Test fun `a second press takes the song that is heard from where the buffer has it`() =
+        assertEquals(Decision.RECORD, decide(current = songJoinedLate, wholeOnly = true, upcoming = nextSong, behind = true, confirmed = true))
+
+    @Test fun `from the buffer a jingle before a song is not a reason to save that song`() {
+        assertEquals(Decision.NOT_A_SONG, decide(current = jingle, wholeOnly = true, upcoming = nextSong, behind = true))
+        assertEquals("one song", Decision.NOT_A_SONG, decide(current = jingle, upcoming = nextSong, behind = true))
+        assertEquals(Decision.FORCE, decide(current = jingle, wholeOnly = true, upcoming = nextSong, behind = true, confirmed = true))
+    }
+
+    @Test fun `from the buffer a whole song, the air and a part of a song are recorded as before`() {
+        assertEquals(Decision.RECORD, decide(wholeOnly = true, upcoming = nextSong, behind = true))
+        assertEquals(Decision.RECORD, decide(current = songJoinedLate, continuous = true, wholeOnly = true, upcoming = nextSong, behind = true))
+        assertEquals(Decision.RECORD, decide(current = songJoinedLate, upcoming = nextSong, behind = true))
+    }
+
+    @Test fun `with nothing after it in the buffer the next song is still ahead of everybody`() =
+        assertEquals(Decision.ARM, decide(current = songJoinedLate, wholeOnly = true, behind = true))
+
+    @Test fun `what is said stays long enough to be read to its end`() {
+        assertEquals(10_000L, RecPress.saidMs(12))
+        assertTrue(RecPress.saidMs(80) >= 20_000L)
+    }
 
     // ---- switching away while a song is being recorded: it is finished in the background (one at a time)
 
