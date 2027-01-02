@@ -131,7 +131,7 @@ internal fun LandscapeShell(
 /** Under the keys: the bars begin where ⏮ does and go as far as the weather, which stands under REC. */
 @Composable
 private fun BarsAndWeather(playing: Boolean, left: Boolean, weather: (@Composable () -> Unit)?) = Row(Modifier.padding(horizontal = SIDE_PAD + 2.dp), Arrangement.spacedBy(4.dp), Alignment.CenterVertically) {
-    @Composable fun Bars() = SegmentBars(playing, Modifier.weight(1f).widthIn(max = 150.dp).height(28.dp).testTag("side-bars"), bars = 8, segments = 6)
+    @Composable fun Bars() = SegmentBars(playing, Modifier.weight(1f).widthIn(max = 150.dp).height(28.dp).testTag("side-bars"), bars = 8, segments = 6, restMs = SIDE_BARS_REST_MS)
     if (!left) Bars()
     weather?.let { Box(Modifier.testTag("side-weather")) { it() } }
     if (left) Bars()

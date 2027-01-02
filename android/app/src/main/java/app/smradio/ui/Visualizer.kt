@@ -1,6 +1,8 @@
 package app.smradio.ui
 
 import android.media.AudioManager
+import android.os.PowerManager
+import android.os.SystemClock
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -20,8 +22,6 @@ import androidx.compose.ui.unit.dp
 import app.smradio.playback.dsp.MeterBars
 import app.smradio.playback.dsp.MeterScale
 import app.smradio.playback.dsp.SpectrumBus
-import androidx.compose.runtime.withFrameNanos
-import kotlinx.coroutines.delay
 
 private val PeakColor = Color(0xFFFFFFFF)
 
@@ -36,11 +36,15 @@ fun SegmentBars(
     modifier: Modifier = Modifier,
     bars: Int = MeterScale.BANDS,
     segments: Int = 12,
+    /** between two looks; a multiple of [FrameGrid.MS] */
+    restMs: Long = BARS_REST_MS,
 ) {
     val meter = remember(bars, segments) { MeterBars(bars, segments) }
     // it is drawn anew only when a segment changes, not with every frame of the screen
     var tick by remember { mutableIntStateOf(0) }
-    val sound = LocalContext.current.getSystemService(AudioManager::class.java)
+    val context = LocalContext.current
+    val sound = remember(context) { context.getSystemService(AudioManager::class.java) }
+    val power = remember(context) { context.getSystemService(PowerManager::class.java) }
 
     DisposableEffect(Unit) {
         SpectrumBus.show()
@@ -49,20 +53,25 @@ fun SegmentBars(
 
     LaunchedEffect(active, meter) {
         val bands = FloatArray(MeterScale.BANDS)
+        var rest = restMs
         var last = 0L
         var heard = 0L
         var volume = 0f
-        var asked = 0L
+        var asked = -ASK_REST_MS
+        // no frame is asked for until another segment is lit
         suspend fun step() {
-            withFrameNanos { now ->
-                val dt = if (last == 0L) 0.016f else ((now - last) / 1_000_000_000f).coerceIn(0f, 0.1f)
-                last = now
-                if (active && now - asked > VOLUME_REST_NS) { asked = now; volume = sound.musicDb() }
-                bands.fill(MeterScale.NOTHING)
-                if (active) SpectrumBus.levels.heard(heard, AHEAD_US, bands)?.let { heard = it }
-                if (meter.step(bands, volume, dt)) tick++
+            FrameGrid.rest(rest)
+            val now = SystemClock.uptimeMillis()
+            val dt = (now - last).coerceIn(rest / 2, 100) / 1000f
+            last = now
+            if (active && now - asked >= ASK_REST_MS) {
+                asked = now
+                volume = sound.musicDb()
+                rest = if (power?.isPowerSaveMode == true) SAVING_MS else restMs
             }
-            delay(BARS_REST_MS)
+            bands.fill(MeterScale.NOTHING)
+            if (active) SpectrumBus.levels.heard(heard, SHOWN_LATER_US + rest * 500, bands)?.let { heard = it }
+            if (meter.step(bands, volume, dt)) tick++
         }
         // silent, it stops when all have fallen
         if (active) endlessly(::step) else while (!meter.still) step()
@@ -97,13 +106,19 @@ fun SegmentBars(
     }
 }
 
-/** Whole segments are lit: about thirty looks a second are enough, on a screen of 120 too. */
-private const val BARS_REST_MS = 25L
+/** Whole segments are lit: some twenty looks a second are enough, no beat is missed between them. */
+private const val BARS_REST_MS = 2 * FrameGrid.MS
 
-/** The picture is on the screen two or three frames later and stays until the next look: so much of the sound is taken before it is heard. */
-private const val AHEAD_US = 35_000L
+/** The small bars on its side: fifteen, in the frames of the old screen. */
+internal const val SIDE_BARS_REST_MS = 3 * FrameGrid.MS
 
-private const val VOLUME_REST_NS = 500_000_000L
+/** the phone saves its battery */
+private const val SAVING_MS = 5 * FrameGrid.MS
+
+/** the picture is on the screen two or three frames later, and it stays until the next look: half of that is added */
+private const val SHOWN_LATER_US = 20_000L
+
+private const val ASK_REST_MS = 500L
 
 /** How far the volume of the phone lowers the bars; a way out without a volume of its own lowers nothing. */
 private fun AudioManager?.musicDb(): Float =

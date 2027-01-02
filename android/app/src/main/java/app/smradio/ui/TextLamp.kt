@@ -37,7 +37,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import app.smradio.R
-import kotlinx.coroutines.delay
 import kotlin.math.PI
 import kotlin.math.cos
 
@@ -55,8 +54,8 @@ internal enum class SongText {
 internal object Breath {
     const val LEAST = 0.62f
     const val MS = 3_000L
-    /** about ten times a second */
-    const val STEP_MS = 100L
+    /** some eight times a second, always in a frame that the bars or the old screen draw anyway */
+    const val STEP_MS = 6 * FrameGrid.MS
     /** in the car: for a new song, then steady */
     const val IN_CAR = 3
 
@@ -76,7 +75,7 @@ internal fun breathing(runs: Boolean, song: Any?, times: Int? = null): State<Flo
         suspend fun step() {
             onScreen.awaitOnScreen()
             light.floatValue = Breath.at(ms)
-            delay(Breath.STEP_MS)
+            FrameGrid.rest(Breath.STEP_MS)
             ms += Breath.STEP_MS
         }
         if (times == null) endlessly(::step) else repeat((times * Breath.MS / Breath.STEP_MS).toInt()) { step() }

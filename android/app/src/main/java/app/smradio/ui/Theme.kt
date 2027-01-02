@@ -176,7 +176,8 @@ private fun crtShaderModifier(hard: Boolean): Modifier {
             glitch = glitches.band
             gpos = glitches.bandAt
             roll = glitches.roll * density
-            delay(glitches.stepMs)
+            // the calm steps are common with the bars: one frame for both
+            if (glitches.stepMs >= CALM_MS) FrameGrid.rest(CALM_MS) else delay(glitches.stepMs)
         }
     }
 
@@ -206,6 +207,8 @@ private fun Context.findLifecycleOwner(): LifecycleOwner? {
     }
     return null
 }
+
+private const val CALM_MS = 3 * FrameGrid.MS
 
 private const val CRT_AGSL = """
 uniform shader content;
