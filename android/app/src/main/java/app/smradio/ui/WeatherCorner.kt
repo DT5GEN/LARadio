@@ -3,12 +3,15 @@ package app.smradio.ui
 import android.widget.Toast
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -17,14 +20,17 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
-import androidx.compose.ui.unit.times
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.smradio.R
 import app.smradio.weather.Sky
+import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -129,18 +135,27 @@ fun WeatherCorner(state: WeatherUi, onOpen: () -> Unit, onWipe: () -> Unit, size
         // the test weather shows in amber, so it is not taken for the real one
         val color = if (state.test != null) Sand else Lit
         WeatherIcon(now.sky, now.isDay, pixel = size.pixel, color = color)
-        Text(" " + temp(now.tempC), color = color, fontFamily = FontFamily.Monospace, fontSize = size.text, lineHeight = size.text * 1.15f)
+        // on a display as the digits of the clock; a plus is not for segments
+        val degrees = temp(now.tempC)
+        val digits = degrees.removeSuffix("°").removePrefix("+")
+        if (LocalSegments.current == SegmentStyle.OFF) Text(degrees, Modifier.padding(start = 5.dp), color = Sand, fontFamily = FontFamily.Monospace, fontSize = size.text, lineHeight = size.text * 1.15f, maxLines = 1, softWrap = false)
+        else Row(Modifier.padding(start = 5.dp).clearAndSetSemantics { text = AnnotatedString(degrees) }) {
+            SegmentNumber(digits, size.text) {}
+            Text("°", color = Color(LocalSegments.current.argb), fontFamily = FontFamily.Monospace, fontSize = size.text, lineHeight = size.text)
+        }
     }
 }
 
 /** How big the weather is drawn: one pixel of the picture and the temperature. */
 enum class WeatherSize(val pixel: Dp, val text: TextUnit) {
-    /** the corner of the portrait panel */
-    SMALL(1.1.dp, 11.sp),
-    /** the car screen */
-    CAR(1.8.dp, 17.sp),
-    /** the status line in landscape under ▶, read from the driver's seat */
-    FAR(2.7.dp, 27.sp),
+    /** the display of the upright player */
+    SMALL(2.4.dp, 19.sp),
+    /** the display of the car screen */
+    CAR(3.dp, 25.sp),
+    /** the lower display on its side */
+    FAR(2.2.dp, 18.sp),
+    /** the same in the car, read from the driver's seat */
+    CAR_SIDE(2.7.dp, 25.sp),
 }
 
 private const val WEATHER_HOLD_MS = 1500L

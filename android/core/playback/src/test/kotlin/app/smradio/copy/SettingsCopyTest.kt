@@ -29,6 +29,9 @@ class SettingsCopyTest {
     private fun read(text: String) = SettingsCopy.read(text) { true }
     private fun why(text: String) = (read(text) as SettingsCopy.Read.Bad).why
 
+    @Test fun `the side of the buttons and the favourites of the world go with the rest`() =
+        assertTrue(SettingsCopy.KEYS.map { it.id }.containsAll(listOf("display.buttons_left", "settings.favorites_world")))
+
     @Test fun `what is written is read again, all of it`() {
         assertEquals(SettingsCopy.Read.Good(copy), read(copy.encode()))
         assertEquals(2, copy.favorites)

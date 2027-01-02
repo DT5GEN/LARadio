@@ -35,7 +35,7 @@
     <string name="board_section">САҒАТТЫ ТҮРТКЕНДЕГІ ТЕЛЕФОН ПАНЕЛІ</string>
     <string name="board_section_hint">Желі, геолокация және батарея шағын терезеде. Өшірулі: сағат оятқышты ашады.</string>
     <string name="glass_full_section">БҮКІЛ ЭКРАНДАҒЫ ӘЙНЕК</string>
-    <string name="glass_full_hint">Қырау, бу және тамшылар бүкіл экранда; әйнекті сүрту немесе оған дем шығару үшін бұрыштағы ауа райын түртіңіз. «Баптауларда» «Ауа райы әйнегі» қосулы болса жұмыс істейді. Өшірулі: шеттеріндегі жеңіл әйнек.</string>
+    <string name="glass_full_hint">Қырау, бу және тамшылар бүкіл экранда; әйнекті сүрту немесе оған дем шығару үшін плеер дисплейіндегі ауа райын түртіңіз. «Баптауларда» «Ауа райы әйнегі» қосулы болса жұмыс істейді. Өшірулі: шеттеріндегі жеңіл әйнек.</string>
     <string name="old_countries_section">ЕЛДЕРДІҢ ЕСКІ ТІЗІМІ</string>
     <string name="old_countries_hint">«ЕЛДЕРДІ ТАҢДАУ» және «Баптаулар» глобустың орнына белгі қойылатын ескі тізімді ашады.</string>
     <string name="board_open">Желі, геолокация және батарея</string>
@@ -203,6 +203,8 @@
     <string name="send_report">ЕСЕПТІ ЖІБЕРУ</string>
     <string name="close">ЖАБУ</string>
     <string name="station_hold">Бөлісу немесе таңдаулыға қосу</string>
+    <string name="share_app_text">Santa Monica Radio — Android үшін тегін радио</string>
+    <string name="share_app_hold">Қолданбамен бөлісу үшін басып тұрыңыз</string>
     <string name="share_station">СТАНЦИЯМЕН БӨЛІСУ</string>
     <string name="share_own_station">Бұл станцияны өзіңіз қостыңыз: басқа телефонда сілтеме оны таппайды.</string>
     <string name="favorite_add">♥ ТАҢДАУЛЫҒА</string>
@@ -297,7 +299,7 @@
     <string name="settings_rec_whole">Толық ән</string>
     <string name="settings_rec_air">Эфир</string>
     <string name="settings_rec_track_hint">Бір ән жазылады: заставка, жарнама немесе басқа трек басталғанда жазу өзі тоқтайды. Ән сіз станцияны ашқанға дейін басталған болса, басы болмайды.</string>
-    <string name="settings_rec_whole_hint">Тек толық әндер. Басын естімей қалған әннің ортасында REC бассаңыз, түйме күту күйіне өтеді («КҮТУ») және келесі әнді бірінші секундынан соңына дейін жазады. Ән қосылғаннан кейін басталған болса, ол бірден толық жазылады: басы соңғы 15 минуттың буферінен алынады. Күту кезінде қайта бассаңыз, жазу бірден басталады (сол сәттен), жанындағы крестик күтуді тоқтатады. Әннің басталғанын діріл мен «● REC» қызыл жолы білдіреді.</string>
+    <string name="settings_rec_whole_hint">Тек толық әндер. Басын естімей қалған әннің ортасында REC бассаңыз, түйме күту күйіне өтеді («КҮТУ») және келесі әнді бірінші секундынан соңына дейін жазады. Ән қосылғаннан кейін басталған болса, ол бірден толық жазылады: басы соңғы 15 минуттың буферінен алынады. Күту кезінде қайта бассаңыз, жазу бірден басталады (сол сәттен), жанындағы крестик күтуді тоқтатады. Әннің басталғанын діріл мен «● REC» қызыл жолы білдіреді. Кідірістен кейін дыбыс буферден шығады: онда басы жоқ ән жазылмайды, оның орнына басқасы да сақталмайды; бар жерінен жазу үшін REC қайта басыңыз.</string>
     <string name="settings_rec_air_hint">Эфир сол қалпында жазылады: әндер, заставкалар және жарнамамен, осы сәттен бастап. СТОП түймесімен тоқтатылады (ең көбі 3 сағат). Жазбалар тізімінде «Эфир» болып сақталады.</string>
     <string name="settings_section_lyrics">КӨЛДЕНЕҢ КҮЙДЕГІ ӘН МӘТІНІ</string>
     <string name="settings_lyrics_usual">Қалыпты</string>
@@ -306,6 +308,10 @@
     <string name="settings_countries_button">БАСТЫ ЭКРАНДАҒЫ ТҮЙМЕ</string>
     <string name="settings_countries_button_show">КӨРСЕТУ</string>
     <string name="settings_countries_button_hide">ЖАСЫРУ</string>
+    <string name="favorites_country">ЕЛ</string>
+    <string name="favorites_world">БҮКІЛ ӘЛЕМ</string>
+    <string name="favorites_world_short">ӘЛЕМ</string>
+    <string name="favorites_of">Таңдаулы: ел немесе бүкіл әлем</string>
     <string name="home_countries">ЕЛДЕРДІ ТАҢДАУ</string>
     <string name="home_countries_say">Елдерді таңдау</string>
     <string name="settings_crt_band">ЖЫЛЖЫМАЛЫ ЖОЛАҚ</string>
@@ -406,9 +412,13 @@
     <string name="share_too_many" formatted="true">Бір жолы ең көбі %1$d жазба жіберуге болады</string>
     <string name="share_failed">Жіберу терезесі ашылмады</string>
     <string name="clip_from_air">Эфирден жазылған</string>
-    <string name="send_whole">ӘН ТОЛЫҒЫМЕН</string>
-    <string name="send_piece">ҮЗІНДІ</string>
-    <string name="send_piece_hint">Кез келген ұзындықтағы үзінді немесе бүкіл ән: дыбыс не күн батқандағы магнитоламен видео.</string>
+    <string name="send_whole">АУДИО ТОЛЫҒЫМЕН</string>
+    <string name="send_piece">АУДИО ҮЗІНДІ</string>
+    <string name="send_whole_is">бүкіл ән</string>
+    <string name="send_piece_is">5 секундтан бастап</string>
+    <string name="send_video_is">мұқаба, өз видеоңыз немесе түсірілім</string>
+    <string name="send_mb" formatted="true">%1$s МБ</string>
+    <string name="clip_piece" formatted="true">ҮЗІНДІ: %1$s · %2$s</string>
     <string name="send_seconds" formatted="true">%1$d С</string>
     <string name="send_all">ТОЛЫҚ</string>
     <string name="span_sec" formatted="true">%1$d\u00a0с</string>
@@ -436,7 +446,7 @@
     <string name="send_listen">▶ ТЫҢДАУ</string>
     <string name="send_stop">■ ТОҚТАТУ</string>
     <string name="send_rec_goes">● REC жүріп жатыр: жазба үзілмейді, үзінді ойнағанда радио тек үнсіз болады.</string>
-    <string name="send_sound">ДЫБЫС</string>
+    <string name="send_sound">АУДИОНЫ ЖІБЕРУ</string>
     <string name="send_video">ВИДЕО</string>
     <string name="clip_sunset">КҮН БАТУ</string>
     <string name="clip_night">ТҮН</string>
@@ -527,6 +537,12 @@
     <string name="film_no_mic">Микрофонға рұқсат жоқ: видеода тек ән болады</string>
     <string name="film_voice_shut">Видеода дауыс жоқ: микрофонды басқа қолданба алып тұр немесе ол телефонда өшірулі</string>
     <string name="film_voice_lost">Дауысты әнмен қосу мүмкін болмады. Қайта түсіріп көр</string>
+    <string name="side_swap">Жақтарын ауыстыру</string>
+    <string name="side_right">Түймелер оң жақта</string>
+    <string name="side_left">Түймелер сол жақта</string>
+    <string name="view_close">ЖАҚЫННАН</string>
+    <string name="view_whole">БҮКІЛ ВИДЕО</string>
+    <string name="film_of" formatted="true">%1$s ішінен</string>
     <string name="film_ready">ДАЙЫН</string>
     <string name="film_again">ҚАЙТА ТҮСІРУ</string>
     <string name="film_gallery">ГАЛЕРЕЯҒА</string>
@@ -678,7 +694,9 @@
     <string name="rec_station_format_unsupported">Бұл станция ағынының пішімін жазу мүмкін емес</string>
     <string name="rec_not_ready">Күте тұрыңыз: ағын әлі қосылуда</string>
     <string name="rec_arm_after_jingle">Заставка немесе жарнама жүріп жатыр: келесі әнді күтудемін (бірден жазу үшін REC қайта басыңыз)</string>
-    <string name="rec_arm_song_started">Бұл ән қосылғанға дейін басталған: толық жазу үшін келесісін күтудемін (бірден жазу үшін REC қайта басыңыз)</string>
+    <string name="rec_arm_song_started">Бұл әннің басы жоқ. Келесісін күтудемін… (бірден жазу үшін REC қайта басыңыз)</string>
+    <string name="rec_not_whole">Ән сақталмады: басы жоқ. Осы жерден жазу үшін REC қайта басыңыз</string>
+    <string name="rec_not_a_song">Қазір заставка, ән жоқ. Осы жерден жазу үшін REC қайта басыңыз</string>
     <string name="rec_confirm_jingle">Жарнамаға немесе заставкаға ұқсайды. Ән естіп тұрсаңыз, REC қайта басыңыз, ол сол қалпында жазылады</string>
     <string name="rec_title_air" formatted="true">Эфир %1$s</string>
     <string name="rec_air_running">Эфир жазылуда: сақтау үшін СТОП басыңыз</string>
@@ -695,9 +713,6 @@
     <string name="rec_saved_partial" formatted="true">Сақталды (басынан емес): %1$s</string>
     <string name="rec_saved" formatted="true">Сақталды: %1$s</string>
     <string name="rec_play_error" formatted="true">Файл ойнатылмайды (%1$s)</string>
-    <string name="quality_high_short">ЖОҒ</string>
-    <string name="quality_medium_short">ОРТ</string>
-    <string name="quality_low_short">ТӨМ</string>
     <string name="sched_preparing">Эфирді жазуға дайындалудамын…</string>
     <string name="sched_file_title" formatted="true">Эфир %1$s %2$s</string>
     <string name="sched_title" formatted="true">Эфир %1$s</string>
@@ -721,6 +736,31 @@
     <string name="rec_stop_background">■ ФОН</string>
 
     <!-- Lyrics -->
+    <string name="radio_off">Радио өшірілген</string>
+    <string name="lyrics_word">МӘТІН</string>
+    <string name="lyrics_say">Ән мәтіні</string>
+    <string name="lyrics_none">жоқ</string>
+    <string name="lyrics_plain">уақытсыз</string>
+    <string name="lyrics_timed">уақытпен</string>
+    <string name="say_open">ашық</string>
+    <string name="say_on">қосулы</string>
+    <string name="say_off">өшірулі</string>
+    <string name="say_eq">Эквалайзер</string>
+    <string name="say_rec">Жазу</string>
+    <string name="say_rec_on">жүріп жатыр</string>
+    <string name="say_rec_waits">әнді күтуде</string>
+    <string name="say_rec_background">фонда аяқталуда</string>
+    <string name="say_rec_off">жүрмейді</string>
+    <string name="say_plays">ойнап тұр</string>
+    <string name="say_paused">кідіріс</string>
+    <string name="say_connects">қосылуда</string>
+    <string name="say_no_net">желі жоқ</string>
+    <string name="say_off_air">өшірілген</string>
+    <string name="no_net_tag">ЖЕЛІ ЖОҚ</string>
+    <string name="sides_section">КӨЛДЕНЕҢ ТҮЙМЕЛЕР</string>
+    <string name="sides_right">ОҢ ЖАҚТА</string>
+    <string name="sides_left">СОЛ ЖАҚТА</string>
+    <string name="sides_hint">Телефон қырынан жатқанда пернелер қайда тұрады. Бейнеде де солай.</string>
     <string name="lyrics_button">♪ МӘТІН</string>
     <string name="lyrics_tab">♪ МӘТІН  ˄</string>
     <string name="lyrics_close">˅</string>
@@ -804,7 +844,7 @@
     <string name="settings_section_weather">АУА РАЙЫ</string>
     <string name="weather_on">КӨРСЕТУ</string>
     <string name="weather_off">ӨШІРУ</string>
-    <string name="weather_hint">Ауа райы төменгі оң жақ бұрышта, «⏭» астында: сурет пен температура. 1,5 с басып тұрсаңыз — апталық болжам. Деректер: Open-Meteo, кілтсіз және геолокацияға рұқсатсыз.</string>
+    <string name="weather_hint">Ауа райы плеер дисплейінде: сурет пен температура. 1,5 с басып тұрсаңыз — апталық болжам. Деректер: Open-Meteo, кілтсіз және геолокацияға рұқсатсыз.</string>
     <string name="weather_city">Қала: %1$s</string>
     <string name="weather_now">Қазір: %1$s, ылғалдылық %2$d %%</string>
     <string name="weather_search">Басқа қала (іздеу)</string>

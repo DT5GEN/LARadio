@@ -36,6 +36,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 /** Every screen of the app with something on it, in the frame it has in [AppRoot]. */
 internal class AppScreens {
     var landscape by mutableStateOf(false)
+    /** what is over the name of the app on the home screen */
+    var header by mutableStateOf(HeaderSkinUi())
 
     private val stations = DEFAULT_GENRES.map { Station(id = it.id, name = "KIIS", frequency = "102.7 FM", genres = listOf(it.id), region = "ua", streams = listOf(Stream("http://x"))) }
     private val catalog = Catalog(genres = DEFAULT_GENRES, stations = stations)
@@ -93,7 +95,7 @@ internal class AppScreens {
             Framed {
                 HomeScreen(
                     catalog = catalog, regions = regions, regionId = "ua", onRegion = {}, favorites = setOf("rock"), currentId = "rock", landscape = landscape,
-                    onGenre = {}, onSettings = {}, onCar = {}, onRecs = {}, onCountries = {}, onPlay = { _, _ -> }, onFavorite = {}, onOfficial = {},
+                    onGenre = {}, onSettings = {}, onCar = {}, onRecs = {}, onCountries = {}, onPlay = { _, _ -> }, onFavorite = {}, onOfficial = {}, header = header,
                 )
             }
         },

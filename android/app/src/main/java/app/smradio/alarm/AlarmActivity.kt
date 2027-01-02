@@ -23,6 +23,7 @@ import app.smradio.display.DisplayPrefs
 import app.smradio.ui.AlarmRingScreen
 import app.smradio.ui.CrtFx
 import app.smradio.ui.RetroTheme
+import app.smradio.ui.UnderSystemBar
 import app.smradio.ui.ThemePalette
 
 /** The screen of the ring, over the lock screen. The ring itself is [AlarmService]: a turn of the phone does not touch it. */
@@ -51,12 +52,12 @@ class AlarmActivity : ComponentActivity() {
                 SideEffect { CrtFx.level = look.crt; CrtFx.band = CrtFx.on(look.crtBand); CrtFx.jumps = CrtFx.on(look.crtJumps) }
             }
             RetroTheme {
-                if (shown != null) AlarmRingScreen(
+                if (shown != null) UnderSystemBar { AlarmRingScreen(
                     shown,
                     onSnooze = { AlarmService.tell(this, AlarmService.SNOOZE) },
                     onListen = ::listen,
                     onStop = { AlarmService.tell(this, AlarmService.STOP) },
-                )
+                ) }
             }
         }
     }

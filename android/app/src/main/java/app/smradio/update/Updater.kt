@@ -117,7 +117,12 @@ class Updater(
     /** begun where megabytes are not counted */
     private var free = false
 
-    private fun newer(text: String): UpdateInfo? = UpdateInfo.parse(text)?.takeIf { it.newerThan(phone.mine.versionCode) }
+    init {
+        // neither newer nor what has just been installed: kept by an app that compared only the builds (D-267)
+        if (enabled() && store.known != null && _state.value.info == null && _state.value.fresh == null) store.known = null
+    }
+
+    private fun newer(text: String): UpdateInfo? = UpdateInfo.parse(text)?.takeIf { it.newerThan(phone.version, phone.mine.versionCode) }
 
     fun file(info: UpdateInfo): UpdateFile = info.file(phone.kind())
     fun unmetered() = phone.unmetered()
@@ -163,7 +168,7 @@ class Updater(
                 return@launch
             }
             store.looked = clock()
-            val info = read.takeIf { it.newerThan(phone.mine.versionCode) }
+            val info = read.takeIf { it.newerThan(phone.version, phone.mine.versionCode) }
             DebugLog.i(TAG, "вышла ${read.version} (${read.versionCode}), стоит ${phone.version} (${phone.mine.versionCode})" + if (info != null) ": есть обновление" else "")
             // what is new in this very version is kept until it is read
             store.known = info?.source ?: _state.value.fresh?.source

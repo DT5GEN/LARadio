@@ -63,6 +63,42 @@ class TrackRecorderHeardTest {
         }
     }
 
+    /** D-286: what the display says about the stream */
+    @Test fun `the stream is known from the catalogue, then from the station, then from its frames`() {
+        recorder.onStationChanged("a")
+        recorder.onStreamChosen("http://radio.test/stream", 64)
+        assertEquals(AirStream("", 64), recorder.air.value)
+        val c = recorder.tap.onOpen(mapOf("Content-Type" to listOf("audio/mpeg")), "http://radio.test/stream")
+        assertEquals("the real codec", AirStream("MP3", 64), recorder.air.value)
+        val bytes = ByteArray(FRAME.size * 2_000) { FRAME[it % FRAME.size] }
+        for (k in 0 until 20) { c.send(bytes, k * FRAME.size * 100, (k + 1) * FRAME.size * 100); ShadowSystemClock.advanceBy(Duration.ofSeconds(2)) }
+        assertEquals(AirStream("MP3", 128), recorder.air.value)
+        // the same stream chosen once more does not go back to the catalogue
+        recorder.onStreamChosen("http://radio.test/stream", 64)
+        assertEquals(AirStream("MP3", 128), recorder.air.value)
+        // another station: nothing of the one before
+        recorder.onStationChanged("b")
+        recorder.onStreamChosen("http://radio.test/other", 0)
+        assertEquals(AirStream("", 0), recorder.air.value)
+        recorder.tap.onOpen(mapOf("Content-Type" to listOf("audio/aacp"), "icy-br" to listOf("96,96")), "http://radio.test/other")
+        assertEquals(AirStream("AAC", 96), recorder.air.value)
+    }
+
+    @Test fun `a station of HLS shows its real codec and a counted bitrate`() {
+        recorder.onStationChanged("hls")
+        recorder.onStreamChosen("http://hls.test/live/playlist.m3u8", 0)
+        recorder.tap.onOpen(mapOf("Content-Type" to listOf("application/vnd.apple.mpegurl")), "http://hls.test/live/playlist.m3u8")
+        assertEquals("nothing is made up", AirStream("", 0), recorder.air.value)
+        // ADTS, 44.1 kHz, 186 bytes a frame: 64 kbps; six seconds a segment
+        val n = 186
+        val frame = ByteArray(n).also { it[0] = 0xFF.toByte(); it[1] = 0xF1.toByte(); it[2] = 0x50; it[3] = 0x80.toByte(); it[4] = (n shr 3).toByte(); it[5] = ((n and 7 shl 5) or 0x1F).toByte(); it[6] = 0xFC.toByte() }
+        fun segment(k: Int, folder: String) = recorder.tap.onOpen(mapOf("Content-Type" to listOf("audio/aac")), "http://hls.test/live/$folder/$k.aac").let { it.send(ByteArray(n * 258) { i -> frame[i % n] }); it.onClose(); ShadowSystemClock.advanceBy(Duration.ofSeconds(6)) }
+        for (k in 1..3) segment(k, "a")
+        assertEquals(AirStream("AAC", 64), recorder.air.value)
+        for (k in 4..6) segment(k, "b")
+        assertEquals("another variant of the same sound", AirStream("AAC", 64), recorder.air.value)
+    }
+
     private fun play(vararg titles: String) = open().send(stream(*titles))
 
     @Test fun `what the old connection still brings after a new one is open does not disturb it`() {
@@ -145,6 +181,81 @@ class TrackRecorderHeardTest {
         connection.send(bytes, 200_000, 220_000)
         val s = waitForState("it records") { it.recording && !it.armed }
         assertEquals(UiText.res(R.string.rec_no_titles), s.message)
+    }
+
+    // ---- D-282: from the buffer REC never saves another song than the one that is heard
+
+    private val store = RecordingStore(context)
+    private val mine = TrackRecorder(context, store, OkHttpClient())
+
+    /** far behind the air after a pause, in the first of [titles] */
+    private fun behind(vararg titles: String, ahead: Long = 130_000) {
+        mine.tap.onOpen(mapOf("Content-Type" to listOf("audio/mpeg"), "icy-metaint" to listOf("$METAINT"), "icy-br" to listOf("128")), "http://radio.test/stream").send(stream(*titles))
+        mine.aheadMs = ahead; mine.behindMs = ahead; mine.onHeard(titles[0])
+        DebugLog.clear()
+    }
+
+    private fun waitMine(what: String, match: (RecState) -> Boolean): RecState {
+        repeat(200) { mine.state.value.let { if (match(it)) return it }; Thread.sleep(20) }
+        throw AssertionError("$what: ${mine.state.value}")
+    }
+
+    private fun waitTakes(n: Int) { repeat(200) { if (store.items.value.size == n && !mine.state.value.recording) return; Thread.sleep(20) }; throw AssertionError("$n takes: ${takes()}") }
+    private fun said() = DebugLog.recent(500).map { it.msg }
+
+    private fun takes() = store.items.value.map { Triple(it.artist, it.title, it.partial) }
+
+    @Test fun `from the buffer a song without its beginning is not saved and the next one is not either`() {
+        behind("Masterboy - Mr Feeling", "Total - In the eyes", "Artist - Song C")
+        mine.toggle(whole)
+        val s = waitMine("it is refused") { it.refusedAt != null }
+        assertEquals(UiText.res(R.string.rec_not_whole), s.message)
+        assertTrue(!s.recording && !s.armed && takes().isEmpty())
+        val vibrator = org.robolectric.Shadows.shadowOf(context.getSystemService(android.os.Vibrator::class.java))
+        assertEquals("two bumps", listOf(0L, 60L, 110L, 60L), vibrator.pattern.toList())
+        // the second press takes what there is of it, and nothing of the next one
+        mine.toggle(whole)
+        waitTakes(1)
+        assertTrue("without the kind of the file", said().any { it.endsWith(": Masterboy - Mr Feeling") })
+        assertEquals(listOf(Triple("Masterboy", "Mr Feeling", true)), takes())
+        assertTrue("about a minute", store.items.value.single().sizeBytes in 900_000L..970_000L)
+        // the next song is heard: it is whole
+        mine.aheadMs = 90_000; mine.behindMs = 90_000; mine.onHeard("Total - In the eyes")
+        mine.toggle(whole)
+        waitTakes(2)
+        assertEquals(setOf(Triple("Masterboy", "Mr Feeling", true), Triple("Total", "In the eyes", false)), takes().toSet())
+    }
+
+    @Test fun `the second press is about the same song`() {
+        behind("Masterboy - Mr Feeling", "Total - In the eyes", "Artist - Song C")
+        mine.toggle(whole); waitMine("it is refused") { it.refusedAt != null }
+        mine.aheadMs = 90_000; mine.onHeard("Total - In the eyes")
+        mine.toggle(whole)
+        waitTakes(1)
+        assertEquals(listOf(Triple("Total", "In the eyes", false)), takes())
+    }
+
+    @Test fun `after the answer has gone a press asks again`() {
+        behind("Masterboy - Mr Feeling", "Total - In the eyes", "Artist - Song C")
+        mine.toggle(whole); val first = waitMine("it is refused") { it.refusedAt != null }.refusedAt
+        ShadowSystemClock.advanceBy(Duration.ofSeconds(60))
+        mine.toggle(whole)
+        waitMine("again") { it.refusedAt != null && it.refusedAt != first }
+        assertTrue(takes().isEmpty())
+    }
+
+    @Test fun `from the buffer a jingle does not save the song after it`() {
+        behind("text=\"Advert\" song_spot=\"T\"", "Total - In the eyes", "Artist - Song C")
+        mine.toggle(whole)
+        assertEquals(UiText.res(R.string.rec_not_a_song), waitMine("it is refused") { it.refusedAt != null }.message)
+        assertTrue(takes().isEmpty())
+    }
+
+    @Test fun `on the air the next song that has just come is the one waited for`() {
+        behind("Masterboy - Mr Feeling", "Total - In the eyes", ahead = 70_000); mine.behindMs = 0
+        mine.toggle(whole)
+        val s = waitMine("it records") { it.recording }
+        assertEquals("Total - In the eyes", s.title); assertEquals(UiText.res(R.string.rec_arm_song_started), s.message); assertEquals(null, s.refusedAt)
     }
 
     private fun waitFor(match: (String) -> Boolean): String {

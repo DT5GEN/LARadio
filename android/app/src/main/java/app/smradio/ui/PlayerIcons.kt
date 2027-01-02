@@ -80,10 +80,10 @@ internal enum class PlayerIcon(val letter: Char, @StringRes val label: Int, val 
 
 /** The sign on a round button; [size] is the size of the letter it stands for. */
 @Composable
-internal fun PlayerSign(icon: PlayerIcon, color: Color, size: TextUnit) {
+internal fun PlayerSign(icon: PlayerIcon, color: Color, size: TextUnit, /** false: the key around it says what it is */ named: Boolean = true) {
     val name = stringResource(icon.label)
     val em = with(LocalDensity.current) { size.toDp() }
-    Spacer(Modifier.size(em * icon.width, em * icon.height).semantics { contentDescription = name }.drawBehind { with(icon) { draw(color) } })
+    Spacer(Modifier.size(em * icon.width, em * icon.height).then(if (named) Modifier.semantics { contentDescription = name } else Modifier).drawBehind { with(icon) { draw(color) } })
 }
 
 /** A line of text whose "▶ ⏸ ⏮ ⏭" are drawn like on the buttons; it is still read and found as the same text. */

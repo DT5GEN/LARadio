@@ -23,7 +23,7 @@ internal class OwnPicture(
 internal class ClipPainter(private val art: ClipArt) {
     private val plain = Program(PICTURE, "sampler2D", "")
     private val outside by lazy { Program(PICTURE, "samplerExternalOES", "#extension GL_OES_EGL_image_external : require\n") }
-    private val line = Gl.program(VERTEX, LINE)
+    private val line = Gl.program(VERTEX, FINE + LINE)
     private val back = Gl.texture(art.back.bitmap)
     private val body = Gl.texture(art.body.bitmap)
     private val front = Gl.texture(art.front.bitmap)
@@ -41,7 +41,7 @@ internal class ClipPainter(private val art: ClipArt) {
     private val corners = ByteBuffer.allocateDirect(32).order(ByteOrder.nativeOrder()).asFloatBuffer().apply { put(floatArrayOf(0f, 0f, 1f, 0f, 0f, 1f, 1f, 1f)); position(0) }
 
     private class Program(text: String, sampler: String, head: String) {
-        val id = Gl.program(VERTEX, head + "precision highp float;\nuniform $sampler pic;\n" + text)
+        val id = Gl.program(VERTEX, head + FINE + "uniform $sampler pic;\n" + text)
         val place = GLES20.glGetUniformLocation(id, "place")
         val cut = GLES20.glGetUniformLocation(id, "cut")
         val light = GLES20.glGetUniformLocation(id, "light")
@@ -147,7 +147,7 @@ internal class ClipPainter(private val art: ClipArt) {
 
     /** Hundreds of small pictures out of one sheet with one call. */
     private inner class Batch {
-        private val id = Gl.program(MANY, MANY_COLORS)
+        private val id = Gl.program(MANY, FINE + MANY_COLORS, PARTS.map { it.name })
         private val room = ByteBuffer.allocateDirect(MOST * CORNERS * NUMBERS * 4).order(ByteOrder.nativeOrder()).asFloatBuffer()
         private val one = FloatArray(CORNERS * NUMBERS)
         private var count = 0
@@ -182,23 +182,28 @@ internal class ClipPainter(private val art: ClipArt) {
         fun draw(texture: Int) {
             GLES20.glUseProgram(id)
             GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, texture)
-            for ((i, size, from) in PARTS) { room.position(from); GLES20.glEnableVertexAttribArray(i); GLES20.glVertexAttribPointer(i, size, GLES20.GL_FLOAT, false, NUMBERS * 4, room) }
+            for ((i, part) in PARTS.withIndex()) { room.position(part.from); GLES20.glEnableVertexAttribArray(i); GLES20.glVertexAttribPointer(i, part.size, GLES20.GL_FLOAT, false, NUMBERS * 4, room) }
             GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, count * CORNERS)
-            GLES20.glDisableVertexAttribArray(1); GLES20.glDisableVertexAttribArray(2)
+            for (i in 1 until PARTS.size) GLES20.glDisableVertexAttribArray(i)
             room.clear()
             count = 0
         }
     }
 
-    private companion object {
+    /** [size] numbers of a corner, from the number [from] on. */
+    internal data class Part(val name: String, val size: Int, val from: Int)
+
+    internal companion object {
         const val MOST = 700
         const val CORNERS = 6
         const val NUMBERS = 8
         val ORDER = intArrayOf(0, 1, 2, 1, 3, 2)
-        /** the place, the place on the sheet, the colour */
-        val PARTS = listOf(Triple(0, 2, 0), Triple(1, 2, 2), Triple(2, 4, 4))
+        /** the place, the place on the sheet, the colour: what [Batch] writes for a corner, and the attributes of [MANY] by their numbers */
+        val PARTS = listOf(Part("at", 2, 0), Part("on", 2, 2), Part("tint", 4, 4))
+        /** half of a point of a sheet of 1024 is lost in the small precision; the big one is not on every processor */
+        const val FINE = "#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecision mediump float;\n#endif\n"
         const val MANY = "attribute vec2 at; attribute vec2 on; attribute vec4 tint; varying vec2 uv; varying vec4 color;\nvoid main() { gl_Position = vec4(at, 0.0, 1.0); uv = on; color = tint; }"
-        const val MANY_COLORS = "precision mediump float; uniform sampler2D pic; varying vec2 uv; varying vec4 color;\nvoid main() { gl_FragColor = texture2D(pic, uv) * color; }"
+        const val MANY_COLORS = "uniform sampler2D pic; varying vec2 uv; varying vec4 color;\nvoid main() { gl_FragColor = texture2D(pic, uv) * color; }"
         const val VERTEX = "attribute vec2 at; uniform mat3 place; uniform mat3 cut; varying vec2 uv;\n" +
             "void main() { gl_Position = vec4((place * vec3(at, 1.0)).xy, 0.0, 1.0); uv = (cut * vec3(at, 1.0)).xy; }"
 
@@ -231,8 +236,7 @@ void main() {
     gl_FragColor = c * shown;
 }"""
 
-        const val LINE = """precision highp float;
-uniform vec4 ends;
+        const val LINE = """uniform vec4 ends;
 uniform float wide;
 uniform vec3 color;
 varying vec2 uv;

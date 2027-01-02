@@ -2,6 +2,8 @@ package app.smradio.playback
 
 import app.smradio.text.Language
 import kotlinx.coroutines.flow.map
+import app.smradio.playback.rec.RecState
+import app.smradio.text.resolve
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -44,7 +46,7 @@ import app.smradio.data.Station
 import app.smradio.data.Stream
 import app.smradio.debug.DebugLog
 import app.smradio.playback.dsp.EqAudioProcessor
-import app.smradio.playback.dsp.FftTapProcessor
+import app.smradio.playback.dsp.SoundMeter
 import app.smradio.playback.dsp.SpectrumBus
 import app.smradio.playback.rec.IcyMetadata
 import app.smradio.playback.rec.IcyTeeDataSource
@@ -95,6 +97,8 @@ class PlaybackService : MediaLibraryService() {
     private var currentId: String? = null
     /** what the screens are told beside the player: status, stream, the song heard now ([SessionExtras]) */
     private var extras = SessionExtras()
+    /** the stream of the station that plays; null for a recording */
+    private var chosen: Stream? = null
     /** which stream of a station plays for the quality setting ([StreamChooser], plain decisions) */
     private val chooser = StreamChooser(
         stations = { repo.full.stations },
@@ -149,6 +153,7 @@ class PlaybackService : MediaLibraryService() {
     private val statsTick = object : Runnable {
         override fun run() {
             container.recording.recorder.aheadMs = player.totalBufferedDuration
+            container.recording.recorder.behindMs = if (player.mediaItemCount == 0) 0 else liveDelay.behindMs(android.os.SystemClock.elapsedRealtime(), player.totalBufferedDuration)
             container.header.country.tick(android.os.SystemClock.elapsedRealtime(), if (player.isPlaying) findStation(currentId)?.region else null, tabs)
             val nowMs = android.os.SystemClock.elapsedRealtime()
             val playingId = player.currentMediaItem?.mediaId
@@ -165,9 +170,8 @@ class PlaybackService : MediaLibraryService() {
                 )
             }
             if (SpectrumBus.appForeground) {
-                if (player.playWhenReady) {
-                    LiveStats.bufferedSec.value = (player.totalBufferedDuration / 1000).toInt().coerceAtLeast(0)
-                }
+                // in a pause it goes on filling up to its limit: the number stood at what it was when the pause began
+                LiveStats.bufferedSec.value = if (player.mediaItemCount == 0) 0 else (player.totalBufferedDuration / 1000).toInt().coerceAtLeast(0)
                 LiveStats.behindSec.value =
                     if (player.mediaItemCount == 0) 0 else (liveDelay.behindMs(nowMs, player.totalBufferedDuration) / 1000).toInt()
                 LiveStats.missedSec.value =
@@ -389,6 +393,15 @@ class PlaybackService : MediaLibraryService() {
         })
         scope.launch { container.visibility.visible.collect { if (it) resumeAfterNetworkPause() } }
         scope.launch { container.recording.runningShows.running.collect { handler.post { showNowPlaying() } } }
+        scope.launch {
+            container.recording.recorder.air.collect {
+                handler.post {
+                    val now = extras.with(container.recording.recorder.air.value, chosen?.format ?: return@post)
+                    if (now != extras) { extras = now; pushExtras() }
+                }
+            }
+        }
+        scope.launch { container.recording.recorder.state.map { refusal(it) }.distinctUntilChanged().collect { handler.post { showNowPlaying() } } }
     }
 
     private fun pauseForNetwork() {
@@ -415,8 +428,11 @@ class PlaybackService : MediaLibraryService() {
         val id = item?.mediaId
         if (id == null || MediaIds.isRecording(id)) { shown?.show(null); return }
         val name = findStation(id)?.name ?: item.mediaMetadata.title?.toString().orEmpty()
-        shown?.show(NowPlayingText.of(extras.track, name, item.mediaMetadata.albumTitle?.toString()).withStatus(scheduledStatus()))
+        shown?.show(NowPlayingText.of(extras.track, name, item.mediaMetadata.albumTitle?.toString()).withStatus(refusal(container.recording.recorder.state.value)?.resolve(this) ?: scheduledStatus()))
     }
+
+    /** REC was pressed in the shade or on the lock screen and nothing is recorded: the answer is there too. */
+    private fun refusal(rec: RecState) = rec.message.takeIf { rec.refusedAt != null }
 
     /** "● ЗАПИСЬ · station до 19:32" while a scheduled recording runs: the notification says what the app is busy with. */
     private fun scheduledStatus(): String? {
@@ -488,13 +504,14 @@ class PlaybackService : MediaLibraryService() {
         p, onPause = { otherAudio.pausedByListener() }, onPlay = { if (p.playWhenReady) otherAudio.played() },
     ).also { shown = it }
 
-    /** Audio goes through: equalizer -> spectrum tap -> speaker. Buffer behaviour follows [profile]. */
+    /** Audio goes through: equalizer -> meter of the bars -> speaker. Buffer behaviour follows [profile]. */
     private fun buildPlayer(profile: BufferProfile): ExoPlayer {
         val httpFactory = OkHttpDataSource.Factory(container.network.http).setUserAgent(AppContainer.USER_AGENT)
         // the "tee" copies the raw stream for the recorder (REC button) and passes it through unchanged
         val streamFactory = DataSource.Factory { IcyTeeDataSource(httpFactory.createDataSource(), container.recording.recorder.tap) }
         // radio streams go through the tee; saved recordings (content:// and file://) are read from the device
         val dataSourceFactory = DefaultDataSource.Factory(this, streamFactory)
+        val meter = SoundMeter().also { SpectrumBus.levels = it }
         val renderersFactory = object : DefaultRenderersFactory(this) {
             init {
                 setMediaCodecSelector { mime, secure, tunneling ->
@@ -509,8 +526,9 @@ class PlaybackService : MediaLibraryService() {
             ): AudioSink? = DefaultAudioSink.Builder(context)
                 .setEnableFloatOutput(false)
                 .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
-                .setAudioProcessors(arrayOf<AudioProcessor>(EqAudioProcessor(container.eq), FftTapProcessor()))
+                .setAudioProcessors(arrayOf<AudioProcessor>(EqAudioProcessor(container.eq, meter), meter.tap))
                 .build()
+                .let(meter::sink)
         }
         val loadControl = DefaultLoadControl.Builder()
             .setBufferDurationsMs(profile.maxMs, profile.maxMs, profile.startMs, profile.rebufferMs)
@@ -659,7 +677,9 @@ class PlaybackService : MediaLibraryService() {
     }
 
     private fun publish(station: Station, stream: Stream) {
-        extras = extras.copy(kbps = stream.bitrate ?: 0, format = stream.format, quality = stream.quality)
+        chosen = stream
+        container.recording.recorder.onStreamChosen(stream.url, stream.bitrate ?: 0)
+        extras = extras.with(container.recording.recorder.air.value, stream.format)
         pushExtras()
     }
 
@@ -683,6 +703,7 @@ class PlaybackService : MediaLibraryService() {
         execute(recovery.onReset())
         LiveStats.air.onStation(stationId)
         onStreamOpened(player.playWhenReady)
+        chosen = null
         extras = SessionExtras()
         pushExtras()
     }
@@ -814,7 +835,6 @@ class PlaybackService : MediaLibraryService() {
         const val EXTRA_STATUS = "status"
         const val EXTRA_KBPS = "kbps"
         const val EXTRA_FORMAT = "format"
-        const val EXTRA_QUALITY = "quality"
         /** the song heard now, from the stream metadata (null: jingle, ad, no titles) */
         const val EXTRA_TRACK = "track"
         const val EXTRA_OFFER = "offer"

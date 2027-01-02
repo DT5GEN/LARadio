@@ -96,6 +96,7 @@ class RadioActivity : ComponentActivity() {
         requestNotificationPermissionIfNeeded()
         // the interface colour before the first frame, so the app does not flash green first
         app.smradio.ui.ThemePalette.current = displayPrefs.palette
+        app.smradio.ui.ButtonSide.apply { val kept = displayPrefs; left = kept.buttonsLeft; keep = { kept.buttonsLeft = it } }
         setContent {
             RetroTheme {
                 // the segment display style: numbers in the DSEG font
@@ -123,7 +124,7 @@ class RadioActivity : ComponentActivity() {
                 val canUndoCopy by settingsCopyViewModel.canUndo.collectAsState()
                 val copyButtons = app.smradio.ui.rememberCopyButtons(settingsCopyViewModel, canUndoCopy, ::startAnew)
                 CompositionLocalProvider(app.smradio.ui.LocalSendSong provides sendViewModel::open, app.smradio.ui.LocalCopyButtons provides copyButtons, app.smradio.ui.LocalUpdates provides updateTools, LocalSegments provides segments, app.smradio.ui.LocalDialLight provides dial, app.smradio.ui.LocalHearts provides hearts, app.smradio.ui.LocalOnScreen provides (application as App).container.visibility.visible, app.smradio.ui.LocalBackdrop provides remember { app.smradio.ui.Backdrop() }) {
-                    Box(Modifier.fillMaxSize()) {
+                    app.smradio.ui.UnderSystemBar {
                         val behind = remember { app.smradio.ui.BehindGlass() }
                         val backdrop = app.smradio.ui.LocalBackdrop.current
                         Box(Modifier.fillMaxSize().behindGlass(behind)) {
@@ -276,7 +277,6 @@ class RadioActivity : ComponentActivity() {
         val ring by AlarmRing.now.collectAsState()
         val rec by viewModel.rec.collectAsState()
         androidx.compose.runtime.SideEffect { sendViewModel.hush = viewModel::hush; sendViewModel.unhush = viewModel::unhush }
-        if (send != null) app.smradio.ui.Upright()
         val ui = send?.takeIf { ring == null } ?: return
         app.smradio.ui.SendPages(ui, sendViewModel, listenViewModel, savedLyricsViewModel)
         if (ui.step != app.smradio.ui.SendUi.Step.SYNC && ui.step != app.smradio.ui.SendUi.Step.FIND && !app.smradio.ui.CarPages(sendViewModel)) app.smradio.ui.SendWindow(ui, sendViewModel, recording = rec.recording)

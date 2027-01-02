@@ -47,7 +47,8 @@ internal object T {
     val SLEEP: String @Composable get() = stringResource(R.string.info_sleep_label)
     val WAITING: String @Composable get() = stringResource(R.string.rec_waiting_short)
     val BACK_TO_RADIO: String @Composable get() = stringResource(R.string.back_to_radio)
-    @Composable fun bufferValue(sec: Int): String = stringResource(R.string.info_buffer_value, sec)
+    /** seconds, from a hundred on minutes: 11:17 */
+    @Composable fun bufferValue(sec: Int): String = if (sec < 100) stringResource(R.string.info_buffer_value, sec) else clock(sec)
     @Composable fun sleepValue(min: Int, sec: Int): String = stringResource(R.string.info_sleep_value, min, sec)
     @Composable fun missed(min: Int): String = stringResource(R.string.paused_missed, min)
     @Composable fun recording(time: String): String = stringResource(R.string.info_recording, time)

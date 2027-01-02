@@ -48,21 +48,9 @@ internal object PlayerUiMap {
         )
     }
 
-    /** "128K · AAC · ВЫС" */
-    fun streamInfo(x: SessionExtras): UiText {
-        val quality = when (x.quality) {
-            "high" -> UiText.res(R.string.quality_high_short)
-            "medium" -> UiText.res(R.string.quality_medium_short)
-            "low" -> UiText.res(R.string.quality_low_short)
-            else -> null
-        }
-        return UiText.Join(
-            listOfNotNull(
-                x.kbps.takeIf { it > 0 }?.let { UiText.Raw("${it}K") },
-                x.format.takeIf { it.isNotEmpty() }?.let { UiText.Raw(it.uppercase()) },
-                quality,
-            ),
-            " · ",
-        )
-    }
+    /** "128K · AAC" */
+    fun streamInfo(x: SessionExtras): UiText = UiText.Join(
+        listOfNotNull(x.kbps.takeIf { it > 0 }?.let { UiText.Raw("${it}K") }, x.format.takeIf { it.isNotEmpty() }?.let { UiText.Raw(it.uppercase()) }),
+        " · ",
+    )
 }

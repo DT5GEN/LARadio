@@ -27,7 +27,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** The line under the landscape screens: the station takes what it needs, the song all the rest, the quality stands at the edge of the list. */
+/** The line under the landscape screens: the station takes what it needs, the song all the rest, the time of the recording stands at the edge of the list. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], application = android.app.Application::class, qualifiers = "ru-w832dp-h384dp-land")
@@ -46,23 +46,23 @@ class StatusLineTest {
 
     private fun text(t: String): DpRect = compose.onNodeWithText(t, substring = true, useUnmergedTree = true).getUnclippedBoundsInRoot()
     private val list get() = compose.onNodeWithTag("list").getUnclippedBoundsInRoot()
-    private val quality get() = text("320K")
+    private val time get() = compose.onNodeWithText("● 1:41", useUnmergedTree = true).getUnclippedBoundsInRoot()
 
     @Test fun `with a short name the long song is seen whole`() {
         shell()
         val song = text("KAZKA")
-        assertTrue("$song before $quality", song.right <= quality.left)
-        assertTrue("right after the marks", song.left - text("ТЕКСТ").right < 20.dp)
+        assertTrue("$song before $time", song.right <= time.left)
+        assertTrue("right after the marks", song.left - compose.onNodeWithText("ТЕКСТ", substring = true).getUnclippedBoundsInRoot().right < 20.dp)
     }
 
-    @Test fun `the quality ends where the list does, whatever the song is and with no weather too`() {
+    @Test fun `the time of the recording ends where the list does, whatever the song is and with no weather too`() {
         shell(weather = false)
-        assertEquals(list.right.value, quality.right.value, 1f)
-        val was = quality
-        compose.runOnIdle { rec = RecState(); ui = ui.copy(track = "A") }
+        assertEquals(list.right.value, time.right.value, 1f)
+        val was = time
+        compose.runOnIdle { rec = rec.copy(title = "A"); ui = ui.copy(track = "A") }
         compose.waitForIdle()
-        assertEquals("it does not jump", was.left to was.right, quality.left to quality.right)
-        compose.runOnIdle { ui = ui.copy(isPlaying = false, failed = true) }
+        assertEquals("it does not jump", was.left to was.right, time.left to time.right)
+        compose.runOnIdle { rec = RecState(); ui = ui.copy(isPlaying = false, failed = true) }
         compose.waitForIdle()
         assertEquals(list.right.value, text("Официальный").right.value, 1f)
     }
@@ -74,7 +74,7 @@ class StatusLineTest {
         val name = text("A station")
         val live = text("ON AIR")
         val shown = live.left - 8.dp - name.left
-        val room = quality.left - name.left - (text("A song").left - live.left + 8.dp)
+        val room = time.left + 4.dp - name.left - (text("A song").left - live.left + 8.dp)
         assertEquals((room * 0.4f).value, shown.value, 3f)
         assertTrue("both run", name.width > shown)
     }

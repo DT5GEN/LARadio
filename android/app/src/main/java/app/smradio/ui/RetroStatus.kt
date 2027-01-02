@@ -12,8 +12,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
@@ -63,10 +61,10 @@ import kotlin.math.roundToInt
 
 /**
  * The system status bar is hidden (its white icons do not fit the CRT look and cannot be recoloured),
- * so the content keeps the room of the status bar / camera cut-out at the top...
+ * so the content keeps the room of the camera cut-out at the top; where the bar does not go, all of it stands under it ([UnderSystemBar])...
  */
 @Composable
-fun Modifier.topInset(): Modifier = this.windowInsetsPadding(WindowInsets.statusBars.union(WindowInsets.displayCutout))
+fun Modifier.topInset(): Modifier = this.windowInsetsPadding(WindowInsets.displayCutout)
 
 /**
  * ...and the app draws its own line, in amber: the navigation, the network, the time, the battery, the percent. All of
@@ -369,17 +367,17 @@ private const val SEGMENT_SIDE = 0.099f
 @Composable
 internal fun Modifier.topInsetUnderClock(): Modifier {
     val place = LocalClockPlace.current
-    val insets = WindowInsets.statusBars.union(WindowInsets.displayCutout)
+    val camera = cameraTop()
     return topInset().layout { measurable, limits ->
-        val more = place.box?.let { it.top + it.baseline + 2.dp.roundToPx() - insets.getTop(this) }?.coerceAtLeast(0) ?: 0
+        val more = place.box?.let { it.top + it.baseline + 2.dp.roundToPx() - camera }?.coerceAtLeast(0) ?: 0
         val p = measurable.measure(limits.offset(vertical = -more))
         layout(p.width, p.height + more) { p.place(0, more) }
     }
 }
 
-/** Height of the band at the very top that the camera cut-out (or the status bar) takes. */
+/** Height of the band at the very top that the camera cut-out takes. */
 @Composable
 fun topBandHeight(): Dp {
-    val d = LocalDensity.current
-    return with(d) { maxOf(WindowInsets.statusBars.getTop(d), WindowInsets.displayCutout.getTop(d)).toDp() }
+    val camera = cameraTop()
+    return with(LocalDensity.current) { camera.toDp() }
 }

@@ -28,6 +28,7 @@ data class ClipOrder(
     /** the voice said while the video was filmed, as long as the piece */ val voice: Pcm? = null,
     /** how loud the song is at every moment */ val line: VolumeLine = VolumeLine.flat(sound.level),
     /** the lines of the song; they are seen when the look has room for them */ val sung: SungLines = SungLines.NONE,
+    /** the one frame for the window is seen close: as fine as the video itself */ val fine: Boolean = false,
 )
 
 /** Why there is no file. */

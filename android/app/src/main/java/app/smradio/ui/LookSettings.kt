@@ -1,6 +1,5 @@
 package app.smradio.ui
 
-import app.smradio.text.Language
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,11 +22,10 @@ import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.smradio.R
+import app.smradio.text.Language
 
 /** The colour of the interface and the style of the digits. */
 internal data class InterfaceLook(
@@ -121,6 +119,16 @@ internal fun LookSettings(look: InterfaceLook) = Column(Modifier.fillMaxWidth())
     }
     Text(
         stringResource(R.string.segments_hint),
+        color = Muted.copy(alpha = 0.8f), fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(top = 8.dp),
+    )
+
+    SettingHeading(stringResource(R.string.sides_section), SettingSign.SIDES, Modifier.padding(top = 22.dp))
+    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FilterChip(stringResource(R.string.sides_right), !ButtonSide.left, Lit) { ButtonSide.put(false) }
+        FilterChip(stringResource(R.string.sides_left), ButtonSide.left, Lit) { ButtonSide.put(true) }
+    }
+    Text(
+        stringResource(R.string.sides_hint),
         color = Muted.copy(alpha = 0.8f), fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(top = 8.dp),
     )
 }

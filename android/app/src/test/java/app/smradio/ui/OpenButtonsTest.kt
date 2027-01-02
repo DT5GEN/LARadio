@@ -42,10 +42,10 @@ class OpenButtonsTest {
         eqOpen = Destination.Eq in stack.entries, lyricsOpen = Destination.Lyrics in stack.entries,
     )
 
-    @Test fun `upright - EQ and TXT`() {
+    @Test fun `upright - EQ and the lyrics`() {
         compose.mainClock.autoAdvance = false
         compose.setContent { Upright(eqOn = true) }
-        for (name in listOf("EQ", "TXT")) {
+        for (name in listOf("EQ", "♪ ТЕКСТ")) {
             assertEquals("$name: the sound is changed, the screen is closed", false, isOpen(name))
             press(name)
             compose.mainClock.advanceTimeByFrame()

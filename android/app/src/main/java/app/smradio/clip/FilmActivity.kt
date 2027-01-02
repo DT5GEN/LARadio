@@ -45,6 +45,7 @@ import app.smradio.ui.RetroTheme
 import app.smradio.ui.SavedLyricsViewModel
 import app.smradio.ui.SendViewModel
 import app.smradio.ui.TextPages
+import app.smradio.ui.UnderSystemBar
 import app.smradio.ui.WordsActions
 import app.smradio.ui.WordsUi
 import java.util.concurrent.Executor
@@ -75,7 +76,7 @@ class FilmActivity : ComponentActivity() {
         val wanted = ask ?: return finish()
         enableEdgeToEdge()
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        WindowCompat.getInsetsController(window, window.decorView).apply { systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE; hide(WindowInsetsCompat.Type.systemBars()) }
+        hideBars()
         volumeControlStream = AudioManager.STREAM_MUSIC
         val gear = model.gear as FilmStage
         stage = gear
@@ -104,15 +105,25 @@ class FilmActivity : ComponentActivity() {
                 val listen = viewModel<ListenViewModel>(factory = ListenViewModel.factory(application))
                 val texts = viewModel<SavedLyricsViewModel>(factory = SavedLyricsViewModel.factory((application as App).container))
                 val actions = remember { WordsActions(model::placeMs, model::alongPlay, model::alongSeek, model::pageBack) }
-                TextPages(WordsUi(wanted.rec, ui.text, ui.playing, ui.problem), sync = ui.step == FilmUi.Step.SYNC, find = ui.step == FilmUi.Step.FIND, actions, model::refresh, listen, texts)
-                if (ui.step != FilmUi.Step.SYNC && ui.step != FilmUi.Step.FIND) FilmScreen(
-                    ui, model, noCamera = allowed == false, onScreen = gear::screen,
-                    onMic = { if (ui.mic) model.mic(false) else if (may(Manifest.permission.RECORD_AUDIO)) model.mic(true) else askMic.launch(Manifest.permission.RECORD_AUDIO) },
-                    onClose = ::close,
-                )
+                UnderSystemBar {
+                    TextPages(WordsUi(wanted.rec, ui.text, ui.playing, ui.problem), sync = ui.step == FilmUi.Step.SYNC, find = ui.step == FilmUi.Step.FIND, actions, model::refresh, listen, texts)
+                    if (ui.step != FilmUi.Step.SYNC && ui.step != FilmUi.Step.FIND) FilmScreen(
+                        ui, model, noCamera = allowed == false, onScreen = gear::screen,
+                        onMic = { if (ui.mic) model.mic(false) else if (may(Manifest.permission.RECORD_AUDIO)) model.mic(true) else askMic.launch(Manifest.permission.RECORD_AUDIO) },
+                        onClose = ::close, onPart = gear::part,
+                    )
+                }
             }
         }
         turned()
+    }
+
+    private fun hideBars() = WindowCompat.getInsetsController(window, window.decorView).run { systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE; hide(WindowInsetsCompat.Type.systemBars()) }
+
+    /** the question of the phone for the camera brings them back on old phones */
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus && ask != null) hideBars()
     }
 
     /** headphones are pulled out */

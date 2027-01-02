@@ -25,7 +25,14 @@ data class UpdateInfo(val version: String, val versionCode: Long, private val fi
     /** the lines of "what is new" in [language], a code like "ru" */
     fun news(language: String): List<String> = news[language] ?: news["en"].orEmpty()
 
-    fun newerThan(versionCode: Long): Boolean = this.versionCode > versionCode
+    /**
+     * Newer than the installed [version], "0.11.0-998" too: a build of the branch and the release of the same version are the
+     * same to the listener. The phone installs only a higher [versionCode].
+     */
+    fun newerThan(version: String, versionCode: Long): Boolean = this.versionCode > versionCode && numbers(version).let { mine ->
+        val its = numbers(this.version)
+        mine.isEmpty() || (0 until maxOf(its.size, mine.size)).map { (its.getOrElse(it) { 0 }).compareTo(mine.getOrElse(it) { 0 }) }.firstOrNull { it != 0 }?.let { it > 0 } ?: false
+    }
 
     companion object {
         const val NEWS_MOST = 5
@@ -37,6 +44,8 @@ data class UpdateInfo(val version: String, val versionCode: Long, private val fi
         private val ours = Regex("https://github\\.com/DT5GEN/LARadio/releases/download/v[0-9][0-9.]*/[A-Za-z0-9][A-Za-z0-9.-]*\\.apk")
         private val versions = Regex("[0-9]+(\\.[0-9]+){1,3}")
         private val sums = Regex("[0-9a-f]{64}")
+
+        private fun numbers(version: String): List<Int> = version.substringBefore('-').split('.').mapNotNull { it.toIntOrNull() }
 
         /** null: not a description of a release, or one with something strange in it. */
         fun parse(text: String): UpdateInfo? {

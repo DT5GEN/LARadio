@@ -100,6 +100,7 @@ jobs:
           path: |
             android/app/build/reports/
             android/app/build/test-results/
+            android/app/build/snapshots/
             android/core/*/build/reports/
             android/core/*/build/test-results/
           if-no-files-found: ignore

@@ -50,7 +50,9 @@ class CarLyrics(
     val onPlace: ((Long) -> Unit)? = null,
     val tap: LyricsTap = LyricsTap(),
 ) {
-    /** a text to show; without one there is no button */
+    /** is there a text, and does it go with the song */
+    internal val text: SongText get() = SongText.of(ready, state.lyrics?.lines.orEmpty().isNotEmpty())
+    /** a text to show */
     val ready: Boolean get() = state.lyrics?.let { !it.instrumental && (it.lines.isNotEmpty() || !it.plain.isNullOrBlank()) } == true
 }
 

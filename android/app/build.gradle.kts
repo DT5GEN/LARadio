@@ -44,7 +44,7 @@ android {
         targetSdk = 35
         // CI passes the version from the release tag (v0.3.0 → 0.3.0)
         versionCode = buildNumber
-        versionName = "${(project.findProperty("versionName") as String?) ?: "0.11.0"}-$buildNumber"
+        versionName = "${(project.findProperty("versionName") as String?) ?: "0.12.0"}-$buildNumber"
         buildConfigField("String", "COMMIT", "\"$commit\"")
         // the Xray core is ~33 MB per processor: only phones (no x86 emulators)
         if (!twoFiles) ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
@@ -190,7 +190,7 @@ kover {
             // coverage floor (D-159), percent of lines and of branches: raised as tests are added, never lowered
             verify {
                 rule {
-                    minBound(68)
+                    minBound(69)
                     minBound(45, CoverageUnit.BRANCH)
                 }
             }

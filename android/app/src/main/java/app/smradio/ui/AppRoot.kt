@@ -227,6 +227,7 @@ internal fun AppRoot(
         CarScreen(
             lyrics = carLyrics(m, playingRec, songPosition, songPlaying),
             catalog = region.catalog, favorites = favorites, ui = ui,
+            everywhere = everywhere(m, catalog, region),
             regions = region.tabs, regionId = region.regionId, onRegion = onRegion,
             onPlay = { station, list -> vm.play(station, list) },
             onToggle = vm::togglePlay, onGoLive = vm::goLive, onPrev = vm::previous, onNext = vm::next,
@@ -235,7 +236,7 @@ internal fun AppRoot(
             landscape = landscape,
             rec = rec, onRec = ticking(vm::toggleRecord), onRecs = { open(Destination.CarRecordings) },
             // landscape: big, under ▶, as on the landscape home screen
-            weather = weatherOf(if (landscape) WeatherSize.FAR else WeatherSize.CAR),
+            weather = weatherOf(if (landscape) WeatherSize.CAR_SIDE else WeatherSize.CAR),
         )
         }
         return

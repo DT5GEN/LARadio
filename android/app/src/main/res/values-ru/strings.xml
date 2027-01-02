@@ -35,7 +35,7 @@
     <string name="board_section">ТАБЛО ТЕЛЕФОНА ПО НАЖАТИЮ НА ЧАСЫ</string>
     <string name="board_section_hint">Сеть, навигация и заряд в окошке. Выключено — часы открывают будильник.</string>
     <string name="glass_full_section">СТЕКЛО НА ВЕСЬ ЭКРАН</string>
-    <string name="glass_full_hint">Иней, туман и капли по всему экрану; нажатие на погоду в углу — протереть или подышать. Работает, когда в «Настройках» включено «Стекло по погоде». Выключено — лёгкое стекло по краям.</string>
+    <string name="glass_full_hint">Иней, туман и капли по всему экрану; нажатие на погоду на дисплее плеера — протереть или подышать. Работает, когда в «Настройках» включено «Стекло по погоде». Выключено — лёгкое стекло по краям.</string>
     <string name="old_countries_section">СТАРЫЙ ВЫБОР СТРАН</string>
     <string name="old_countries_hint">«ВЫБРАТЬ СТРАНЫ» и «Настройки» открывают прежний список с галочками вместо глобуса.</string>
     <string name="board_open">Сеть, навигация и заряд</string>
@@ -203,6 +203,8 @@
     <string name="send_report">ОТПРАВИТЬ ОТЧЁТ</string>
     <string name="close">ЗАКРЫТЬ</string>
     <string name="station_hold">Поделиться или добавить в избранное</string>
+    <string name="share_app_text">Santa Monica Radio — бесплатное радио для Android</string>
+    <string name="share_app_hold">Удерживайте, чтобы поделиться приложением</string>
     <string name="share_station">ПОДЕЛИТЬСЯ СТАНЦИЕЙ</string>
     <string name="share_own_station">Эту станцию вы добавили сами: на другом телефоне ссылка её не найдёт.</string>
     <string name="favorite_add">♥ В ИЗБРАННОЕ</string>
@@ -297,7 +299,7 @@
     <string name="settings_rec_whole">Целая песня</string>
     <string name="settings_rec_air">Эфир</string>
     <string name="settings_rec_track_hint">Пишется одна песня: запись сама останавливается, когда начинается джингл, реклама или другой трек. Если песня началась до того, как вы открыли станцию, она сохранится не с начала.</string>
-    <string name="settings_rec_whole_hint">Только целые песни. Если нажали REC посреди песни, начало которой не поймано, кнопка «взводится» («ЖДУ») и записывает следующую песню с первой секунды, до её конца. Если песня началась уже после подключения, она пишется сразу целиком — начало берётся из буфера последних 15 минут. Повторное нажатие во время ожидания начинает запись сразу (с текущего момента), крестик рядом отменяет ожидание. Начало песни подтверждается вибрацией и красной строкой «● ЗАПИСЬ».</string>
+    <string name="settings_rec_whole_hint">Только целые песни. Если нажали REC посреди песни, начало которой не поймано, кнопка «взводится» («ЖДУ») и записывает следующую песню с первой секунды, до её конца. Если песня началась уже после подключения, она пишется сразу целиком — начало берётся из буфера последних 15 минут. Повторное нажатие во время ожидания начинает запись сразу (с текущего момента), крестик рядом отменяет ожидание. Начало песни подтверждается вибрацией и красной строкой «● ЗАПИСЬ». После паузы звук идёт из буфера: песня без начала там не пишется, и другая вместо неё не сохраняется; нажмите REC ещё раз, чтобы записать с того места, какое есть.</string>
     <string name="settings_rec_air_hint">Пишется эфир подряд, с песнями, джинглами и рекламой, начиная с текущего момента. Остановить — кнопкой СТОП (не дольше 3 часов). Сохраняется как «Эфир» в списке записей.</string>
     <string name="settings_section_lyrics">ТЕКСТ ПЕСНИ ГОРИЗОНТАЛЬНО</string>
     <string name="settings_lyrics_usual">Обычный</string>
@@ -306,6 +308,10 @@
     <string name="settings_countries_button">КНОПКА НА ГЛАВНОМ ЭКРАНЕ</string>
     <string name="settings_countries_button_show">ПОКАЗЫВАТЬ</string>
     <string name="settings_countries_button_hide">СКРЫТЬ</string>
+    <string name="favorites_country">СТРАНА</string>
+    <string name="favorites_world">ВЕСЬ МИР</string>
+    <string name="favorites_world_short">МИР</string>
+    <string name="favorites_of">Избранное: страна или весь мир</string>
     <string name="home_countries">ВЫБРАТЬ СТРАНЫ</string>
     <string name="home_countries_say">Выбрать страны</string>
     <string name="settings_crt_band">БЕГУЩАЯ ПОЛОСА</string>
@@ -406,9 +412,13 @@
     <string name="share_too_many" formatted="true">За один раз можно отправить не больше %1$d записей</string>
     <string name="share_failed">Не удалось открыть отправку</string>
     <string name="clip_from_air">Запись с эфира</string>
-    <string name="send_whole">ПЕСНЯ ЦЕЛИКОМ</string>
-    <string name="send_piece">ОТРЫВОК</string>
-    <string name="send_piece_hint">Отрывок любой длины или вся песня: звуком или видео с магнитолой на закате.</string>
+    <string name="send_whole">АУДИО ЦЕЛИКОМ</string>
+    <string name="send_piece">АУДИО ОТРЫВОК</string>
+    <string name="send_whole_is">вся песня</string>
+    <string name="send_piece_is">от 5 секунд</string>
+    <string name="send_video_is">обложка, своё видео или съёмка</string>
+    <string name="send_mb" formatted="true">%1$s МБ</string>
+    <string name="clip_piece" formatted="true">ОТРЫВОК: %1$s · %2$s</string>
     <string name="send_seconds" formatted="true">%1$d С</string>
     <string name="send_all">ВСЯ</string>
     <string name="span_sec" formatted="true">%1$d\u00a0с</string>
@@ -436,7 +446,7 @@
     <string name="send_listen">▶ ПОСЛУШАТЬ</string>
     <string name="send_stop">■ СТОП</string>
     <string name="send_rec_goes">Идёт ● REC: запись не прервётся, радио только замолчит, пока играет отрывок.</string>
-    <string name="send_sound">ЗВУК</string>
+    <string name="send_sound">ОТПРАВИТЬ АУДИО</string>
     <string name="send_video">ВИДЕО</string>
     <string name="clip_sunset">ЗАКАТ</string>
     <string name="clip_night">НОЧЬ</string>
@@ -527,6 +537,12 @@
     <string name="film_no_mic">Нет доступа к микрофону: в видео будет только песня</string>
     <string name="film_voice_shut">Голоса в видео нет: микрофон занят другим приложением или выключен в телефоне</string>
     <string name="film_voice_lost">Голос не удалось соединить с песней. Попробуй переснять</string>
+    <string name="side_swap">Поменять стороны местами</string>
+    <string name="side_right">Кнопки справа</string>
+    <string name="side_left">Кнопки слева</string>
+    <string name="view_close">КРУПНО</string>
+    <string name="view_whole">ВЕСЬ РОЛИК</string>
+    <string name="film_of" formatted="true">из %1$s</string>
     <string name="film_ready">ГОТОВО</string>
     <string name="film_again">ПЕРЕСНЯТЬ</string>
     <string name="film_gallery">В ГАЛЕРЕЮ</string>
@@ -678,7 +694,9 @@
     <string name="rec_station_format_unsupported">Формат потока этой станции не поддерживается для записи</string>
     <string name="rec_not_ready">Подождите: поток ещё подключается</string>
     <string name="rec_arm_after_jingle">Сейчас заставка или реклама — жду следующую песню (REC ещё раз — писать сразу)</string>
-    <string name="rec_arm_song_started">Эта песня началась до подключения — жду следующую и запишу её целиком (REC ещё раз — писать сразу)</string>
+    <string name="rec_arm_song_started">Эта песня без начала. Жду следующую… (REC ещё раз — писать сразу)</string>
+    <string name="rec_not_whole">Песня не сохранена: у неё нет начала. REC ещё раз — записать с этого места</string>
+    <string name="rec_not_a_song">Сейчас заставка, песни нет. REC ещё раз — записать с этого места</string>
     <string name="rec_confirm_jingle">Похоже на рекламу или джингл. Если слышите песню — нажмите REC ещё раз, запишу как есть</string>
     <string name="rec_title_air" formatted="true">Эфир %1$s</string>
     <string name="rec_air_running">Идёт запись эфира — нажмите СТОП, чтобы сохранить</string>
@@ -695,9 +713,6 @@
     <string name="rec_saved_partial" formatted="true">Сохранено (не с начала): %1$s</string>
     <string name="rec_saved" formatted="true">Сохранено: %1$s</string>
     <string name="rec_play_error" formatted="true">Файл не воспроизводится (%1$s)</string>
-    <string name="quality_high_short">ВЫС</string>
-    <string name="quality_medium_short">СРЕД</string>
-    <string name="quality_low_short">ЭКОН</string>
     <string name="sched_preparing">Подготовка записи эфира…</string>
     <string name="sched_file_title" formatted="true">Эфир %1$s %2$s</string>
     <string name="sched_title" formatted="true">Эфир %1$s</string>
@@ -721,6 +736,31 @@
     <string name="rec_stop_background">■ ФОН</string>
 
     <!-- Lyrics -->
+    <string name="radio_off">Радио выключено</string>
+    <string name="lyrics_word">ТЕКСТ</string>
+    <string name="lyrics_say">Текст песни</string>
+    <string name="lyrics_none">нет</string>
+    <string name="lyrics_plain">без времени</string>
+    <string name="lyrics_timed">по времени</string>
+    <string name="say_open">открыт</string>
+    <string name="say_on">включён</string>
+    <string name="say_off">выключен</string>
+    <string name="say_eq">Эквалайзер</string>
+    <string name="say_rec">Запись</string>
+    <string name="say_rec_on">идёт</string>
+    <string name="say_rec_waits">ждёт песню</string>
+    <string name="say_rec_background">дописывается в фоне</string>
+    <string name="say_rec_off">не идёт</string>
+    <string name="say_plays">играет</string>
+    <string name="say_paused">пауза</string>
+    <string name="say_connects">подключается</string>
+    <string name="say_no_net">нет сети</string>
+    <string name="say_off_air">выключено</string>
+    <string name="no_net_tag">НЕТ СЕТИ</string>
+    <string name="sides_section">КНОПКИ ЛЁЖА</string>
+    <string name="sides_right">СПРАВА</string>
+    <string name="sides_left">СЛЕВА</string>
+    <string name="sides_hint">Где клавиши плеера, когда телефон лежит на боку. В видео — так же.</string>
     <string name="lyrics_button">♪ ТЕКСТ</string>
     <string name="lyrics_tab">♪ ТЕКСТ ПЕСНИ  ˄</string>
     <string name="lyrics_close">˅</string>
@@ -804,7 +844,7 @@
     <string name="settings_section_weather">ПОГОДА</string>
     <string name="weather_on">ПОКАЗЫВАТЬ</string>
     <string name="weather_off">ВЫКЛ</string>
-    <string name="weather_hint">Погода в правом нижнем углу, под «⏭»: картинка и температура. Удерживайте 1,5 с — прогноз на неделю. Данные: Open-Meteo, без ключа и без геолокации.</string>
+    <string name="weather_hint">Погода — на дисплее плеера: картинка и температура. Удерживайте 1,5 с — прогноз на неделю. Данные: Open-Meteo, без ключа и без геолокации.</string>
     <string name="weather_city">Город: %1$s</string>
     <string name="weather_now">Сейчас: %1$s, влажность %2$d %%</string>
     <string name="weather_search">Другой город (поиск)</string>

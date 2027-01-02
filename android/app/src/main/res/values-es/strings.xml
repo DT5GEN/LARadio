@@ -35,7 +35,7 @@
     <string name="board_section">PANEL DEL TELÉFONO AL TOCAR EL RELOJ</string>
     <string name="board_section_hint">Red, ubicación y batería en una ventana pequeña. Apagado: el reloj abre la alarma.</string>
     <string name="glass_full_section">CRISTAL EN TODA LA PANTALLA</string>
-    <string name="glass_full_hint">Escarcha, vaho y gotas en toda la pantalla; toque el tiempo en la esquina para limpiar el cristal o echarle el aliento. Funciona si “Cristal del tiempo” está encendido en Ajustes. Apagado: cristal ligero por los bordes.</string>
+    <string name="glass_full_hint">Escarcha, vaho y gotas en toda la pantalla; toque el tiempo en la pantalla del reproductor para limpiar el cristal o echarle el aliento. Funciona si “Cristal del tiempo” está encendido en Ajustes. Apagado: cristal ligero por los bordes.</string>
     <string name="old_countries_section">LISTA ANTIGUA DE PAÍSES</string>
     <string name="old_countries_hint">“ELEGIR PAÍSES” y Ajustes abren la lista antigua con casillas en vez del globo.</string>
     <string name="board_open">Red, ubicación y batería</string>
@@ -203,6 +203,8 @@
     <string name="send_report">ENVIAR INFORME</string>
     <string name="close">CERRAR</string>
     <string name="station_hold">Compartir o añadir a favoritos</string>
+    <string name="share_app_text">Santa Monica Radio: radio gratis para Android</string>
+    <string name="share_app_hold">Mantenga pulsado para compartir la aplicación</string>
     <string name="share_station">COMPARTIR EMISORA</string>
     <string name="share_own_station">Usted añadió esta emisora: un enlace no la encontraría en otro teléfono.</string>
     <string name="favorite_add">♥ A FAVORITOS</string>
@@ -297,7 +299,7 @@
     <string name="settings_rec_whole">Canción entera</string>
     <string name="settings_rec_air">Emisión</string>
     <string name="settings_rec_track_hint">Se graba una canción: se detiene sola cuando empieza una cuña, un anuncio u otra pista. Si la canción empezó antes de abrir la emisora, faltará el principio.</string>
-    <string name="settings_rec_whole_hint">Solo canciones enteras. Si pulsa REC a mitad de una canción cuyo principio no se captó, el botón queda armado (“ESPERA”) y graba la siguiente canción desde el primer segundo hasta el final. Si la canción empezó después de conectarse, se graba entera enseguida: el principio sale del búfer de los últimos 15 minutos. Otra pulsación durante la espera empieza a grabar ya (desde ese momento); la cruz de al lado cancela la espera. El comienzo de la canción se confirma con una vibración y la línea roja “● REC”.</string>
+    <string name="settings_rec_whole_hint">Solo canciones enteras. Si pulsa REC a mitad de una canción cuyo principio no se captó, el botón queda armado (“ESPERA”) y graba la siguiente canción desde el primer segundo hasta el final. Si la canción empezó después de conectarse, se graba entera enseguida: el principio sale del búfer de los últimos 15 minutos. Otra pulsación durante la espera empieza a grabar ya (desde ese momento); la cruz de al lado cancela la espera. El comienzo de la canción se confirma con una vibración y la línea roja “● REC”. Después de una pausa el sonido viene del búfer: allí una canción sin principio no se graba, ni se guarda otra en su lugar; pulse REC otra vez para grabar lo que hay de ella.</string>
     <string name="settings_rec_air_hint">Se graba la emisión tal cual, con canciones, cuñas y anuncios, desde este momento. Se detiene con el botón PARAR (3 horas como máximo). Se guarda como “Emisión” en la lista de grabaciones.</string>
     <string name="settings_section_lyrics">LETRA EN HORIZONTAL</string>
     <string name="settings_lyrics_usual">Normal</string>
@@ -306,6 +308,10 @@
     <string name="settings_countries_button">BOTÓN EN EL INICIO</string>
     <string name="settings_countries_button_show">MOSTRAR</string>
     <string name="settings_countries_button_hide">OCULTAR</string>
+    <string name="favorites_country">PAÍS</string>
+    <string name="favorites_world">TODO EL MUNDO</string>
+    <string name="favorites_world_short">MUNDO</string>
+    <string name="favorites_of">Favoritas: país o todo el mundo</string>
     <string name="home_countries">ELEGIR PAÍSES</string>
     <string name="home_countries_say">Elegir países</string>
     <string name="settings_crt_band">BANDA MÓVIL</string>
@@ -406,9 +412,13 @@
     <string name="share_too_many" formatted="true">No se pueden enviar más de %1$d grabaciones a la vez</string>
     <string name="share_failed">No se pudo abrir el envío</string>
     <string name="clip_from_air">Grabado de la radio</string>
-    <string name="send_whole">LA CANCIÓN ENTERA</string>
-    <string name="send_piece">UN FRAGMENTO</string>
-    <string name="send_piece_hint">Un fragmento de cualquier duración o la canción entera: sonido o vídeo con el radiocasete al atardecer.</string>
+    <string name="send_whole">AUDIO COMPLETO</string>
+    <string name="send_piece">FRAGMENTO DE AUDIO</string>
+    <string name="send_whole_is">toda la canción</string>
+    <string name="send_piece_is">desde 5 segundos</string>
+    <string name="send_video_is">carátula, su vídeo o grabación</string>
+    <string name="send_mb" formatted="true">%1$s MB</string>
+    <string name="clip_piece" formatted="true">FRAGMENTO: %1$s · %2$s</string>
     <string name="send_seconds" formatted="true">%1$d S</string>
     <string name="send_all">ENTERA</string>
     <string name="span_sec" formatted="true">%1$d\u00a0s</string>
@@ -436,7 +446,7 @@
     <string name="send_listen">▶ ESCUCHAR</string>
     <string name="send_stop">■ PARAR</string>
     <string name="send_rec_goes">● REC está activo: la grabación sigue, la radio solo calla mientras suena el fragmento.</string>
-    <string name="send_sound">SONIDO</string>
+    <string name="send_sound">ENVIAR EL AUDIO</string>
     <string name="send_video">VÍDEO</string>
     <string name="clip_sunset">ATARDECER</string>
     <string name="clip_night">NOCHE</string>
@@ -527,6 +537,12 @@
     <string name="film_no_mic">No hay acceso al micrófono: en el vídeo solo sonará la canción</string>
     <string name="film_voice_shut">No hay voz en el vídeo: el micrófono lo usa otra aplicación o está desactivado en el teléfono</string>
     <string name="film_voice_lost">No se pudo unir la voz con la canción. Graba otra vez</string>
+    <string name="side_swap">Cambiar de lado</string>
+    <string name="side_right">Botones a la derecha</string>
+    <string name="side_left">Botones a la izquierda</string>
+    <string name="view_close">DE CERCA</string>
+    <string name="view_whole">VÍDEO ENTERO</string>
+    <string name="film_of" formatted="true">de %1$s</string>
     <string name="film_ready">LISTO</string>
     <string name="film_again">REPETIR</string>
     <string name="film_gallery">A LA GALERÍA</string>
@@ -678,7 +694,9 @@
     <string name="rec_station_format_unsupported">El formato de esta emisora no se puede grabar</string>
     <string name="rec_not_ready">Espere: la señal aún se está conectando</string>
     <string name="rec_arm_after_jingle">Suena una cuña o un anuncio: espero la próxima canción (REC otra vez para grabar ya)</string>
-    <string name="rec_arm_song_started">Esta canción empezó antes de conectarse: espero la próxima para grabarla entera (REC otra vez para grabar ya)</string>
+    <string name="rec_arm_song_started">Esta canción no tiene principio. Espero la próxima… (REC otra vez para grabar ya)</string>
+    <string name="rec_not_whole">No guardada: a esta canción le falta el principio. REC otra vez para grabar desde aquí</string>
+    <string name="rec_not_a_song">Suena una cuña, no hay canción. REC otra vez para grabar desde aquí</string>
     <string name="rec_confirm_jingle">Parece un anuncio o una cuña. Si oye una canción, pulse REC otra vez y se grabará tal cual</string>
     <string name="rec_title_air" formatted="true">Emisión %1$s</string>
     <string name="rec_air_running">Se graba la emisión: pulse PARAR para guardarla</string>
@@ -695,9 +713,6 @@
     <string name="rec_saved_partial" formatted="true">Guardada (no desde el principio): %1$s</string>
     <string name="rec_saved" formatted="true">Guardada: %1$s</string>
     <string name="rec_play_error" formatted="true">El archivo no se reproduce (%1$s)</string>
-    <string name="quality_high_short">ALTA</string>
-    <string name="quality_medium_short">MED</string>
-    <string name="quality_low_short">BAJA</string>
     <string name="sched_preparing">Preparando la grabación de la emisión…</string>
     <string name="sched_file_title" formatted="true">Emisión %1$s %2$s</string>
     <string name="sched_title" formatted="true">Emisión %1$s</string>
@@ -721,6 +736,31 @@
     <string name="rec_stop_background">■ FONDO</string>
 
     <!-- Lyrics -->
+    <string name="radio_off">Radio apagada</string>
+    <string name="lyrics_word">LETRA</string>
+    <string name="lyrics_say">Letra de la canción</string>
+    <string name="lyrics_none">no hay</string>
+    <string name="lyrics_plain">sin tiempos</string>
+    <string name="lyrics_timed">con tiempos</string>
+    <string name="say_open">abierta</string>
+    <string name="say_on">activado</string>
+    <string name="say_off">desactivado</string>
+    <string name="say_eq">Ecualizador</string>
+    <string name="say_rec">Grabación</string>
+    <string name="say_rec_on">en curso</string>
+    <string name="say_rec_waits">espera la canción</string>
+    <string name="say_rec_background">termina en segundo plano</string>
+    <string name="say_rec_off">parada</string>
+    <string name="say_plays">suena</string>
+    <string name="say_paused">pausa</string>
+    <string name="say_connects">conectando</string>
+    <string name="say_no_net">sin red</string>
+    <string name="say_off_air">apagado</string>
+    <string name="no_net_tag">SIN RED</string>
+    <string name="sides_section">BOTONES EN HORIZONTAL</string>
+    <string name="sides_right">A LA DERECHA</string>
+    <string name="sides_left">A LA IZQUIERDA</string>
+    <string name="sides_hint">Dónde están las teclas cuando el teléfono está en horizontal. En los vídeos, igual.</string>
     <string name="lyrics_button">♪ LETRA</string>
     <string name="lyrics_tab">♪ LETRA  ˄</string>
     <string name="lyrics_close">˅</string>
@@ -804,7 +844,7 @@
     <string name="settings_section_weather">TIEMPO</string>
     <string name="weather_on">MOSTRAR</string>
     <string name="weather_off">NO</string>
-    <string name="weather_hint">El tiempo en la esquina inferior derecha, bajo “⏭”: dibujo y temperatura. Mantenga 1,5 s para ver el pronóstico de la semana. Datos: Open-Meteo, sin clave y sin acceso a la ubicación.</string>
+    <string name="weather_hint">El tiempo está en la pantalla del reproductor: dibujo y temperatura. Mantenga 1,5 s para ver el pronóstico de la semana. Datos: Open-Meteo, sin clave y sin acceso a la ubicación.</string>
     <string name="weather_city">Ciudad: %1$s</string>
     <string name="weather_now">Ahora: %1$s, humedad %2$d %%</string>
     <string name="weather_search">Otra ciudad (buscar)</string>

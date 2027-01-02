@@ -37,8 +37,8 @@ class UpdaterTest {
     private val apk = ByteArray(300_000) { (it * 31).toByte() }
     private val sum = File.createTempFile("apk", null).run { writeBytes(apk); FileCheck.sha256(this).also { delete() } }
     private val url = "https://github.com/DT5GEN/LARadio/releases/download/v0.8.0/SantaMonicaRadio-0.8.0-900.apk"
-    private fun json(code: Long = 900, sha: String = sum) =
-        """{"version":"0.8.0","versionCode":$code,"files":{"usual":{"url":"$url","size":${apk.size},"sha256":"$sha"},"oldPhones":{"url":"${url.replace(".apk", "-old-phones.apk")}","size":5,"sha256":"$sha"}},"news":{"en":["New"]}}"""
+    private fun json(code: Long = 900, sha: String = sum, version: String = "0.8.0") =
+        """{"version":"$version","versionCode":$code,"files":{"usual":{"url":"$url","size":${apk.size},"sha256":"$sha"},"oldPhones":{"url":"${url.replace(".apk", "-old-phones.apk")}","size":5,"sha256":"$sha"}},"news":{"en":["New"]}}"""
 
     private class Store : UpdateStore {
         override var on = true
@@ -49,7 +49,7 @@ class UpdaterTest {
     }
 
     private class Phone : UpdatePhone {
-        override val version = "0.7.0"
+        override var version = "0.7.0"
         override val mine = Installed("app.smradio", 829, setOf("key"))
         override fun kind() = FileKind.USUAL
         var isOnline = true
@@ -130,6 +130,26 @@ class UpdaterTest {
         assertEquals(LookAnswer.NEWEST, u.state.value.answer)
         store.known = json(code = 829)
         assertNull("installed since", updater().state.value.info)
+    }
+
+    /** The listener had 0.11.0-998 from the branch, the release was 0.11.0-999. */
+    @Test fun `the version that is installed is not offered again with another build number`() = runTest {
+        phone.version = "0.8.0-829"
+        val u = offered()
+        assertNull(u.state.value.info)
+        assertFalse(u.state.value.sign)
+        assertFalse(u.state.value.open)
+        assertEquals(LookAnswer.NEWEST, u.state.value.answer)
+        assertNull(store.known)
+    }
+
+    @Test fun `what was kept of this version by an app that compared builds is forgotten`() = runTest {
+        phone.version = "0.8.0-829"
+        store.known = json()
+        val u = updater()
+        assertNull(u.state.value.info)
+        assertNull(u.state.value.fresh)
+        assertNull(store.known)
     }
 
     @Test fun `after the update what is new is told once`() = runTest {

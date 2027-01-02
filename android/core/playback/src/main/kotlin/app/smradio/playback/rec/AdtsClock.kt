@@ -10,7 +10,8 @@ class AdtsClock {
         private set
     private var samples = 0L
     private var rate = 0
-    private var bytes = 0L
+    var bytes = 0L
+        private set
 
     private val head = ByteArray(7)
     private var have = 0

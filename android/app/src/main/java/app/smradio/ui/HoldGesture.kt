@@ -45,6 +45,8 @@ fun Modifier.tapOrHold(
     longHoldMs: Long = LONG_HOLD_MS,
     canHold: () -> Boolean = { true },
     onHolding: (Boolean) -> Unit = {},
+    /** the finger is on it */
+    onPressed: (Boolean) -> Unit = {},
     /** what the hold does, for reading aloud */
     @StringRes holdLabel: Int = R.string.hold_go_live,
     onTap: () -> Unit,
@@ -55,6 +57,7 @@ fun Modifier.tapOrHold(
     val longHold by rememberUpdatedState(onLongHold)
     val can by rememberUpdatedState(canHold)
     val holding by rememberUpdatedState(onHolding)
+    val touched by rememberUpdatedState(onPressed)
     var pressed by remember { mutableStateOf(false) }
     val goLiveLabel = stringResource(holdLabel)
     this
@@ -67,6 +70,7 @@ fun Modifier.tapOrHold(
             awaitEachGesture {
                 awaitFirstDown()
                 pressed = true
+                touched(true)
                 try {
                     var timedOut = true
                     val up = withTimeoutOrNull(holdMs) { waitForUpOrCancellation().also { timedOut = false } }
@@ -100,6 +104,7 @@ fun Modifier.tapOrHold(
                     }
                 } finally {
                     pressed = false
+                    touched(false)
                     holding(false)
                 }
             }

@@ -18,10 +18,12 @@ object RecPress {
         val titles: Boolean,
         /** the title mark at the listening position, null before the first mark */
         val current: Mark?,
-        /** the user insists: second press while waiting, or again right after the jingle warning */
+        /** the user insists: second press while waiting, or again while the refusal is on the display */
         val confirmed: Boolean,
-        /** the next title mark, already downloaded but not heard yet (the listener is behind the live edge) */
+        /** the next song, already downloaded but not heard yet; else the next mark of any kind */
         val upcoming: Mark? = null,
+        /** the sound comes from the buffer after a pause, not from the air */
+        val behind: Boolean = false,
     )
 
     enum class Decision {
@@ -35,11 +37,18 @@ object RecPress {
         FORCE,
         /** record the current song (from its start when it is in the buffer) */
         RECORD,
-        /** the next song is already in the buffer: record it from its first byte */
+        /** on the air: the next song has come in these seconds, it is the one waited for: record it from its first byte */
         RECORD_UPCOMING,
+        /** from the buffer: the song that is heard has no beginning here. Nothing is recorded, a second press takes what there is of it */
+        NOT_WHOLE,
+        /** from the buffer: a jingle or an ad is heard, the next song is not heard yet. Nothing is recorded */
+        NOT_A_SONG,
     }
 
     const val CONFIRM_MS = 10_000L
+
+    /** How long an answer of [letters] stays: to its end at the pace of the running line, a second press counts as long. */
+    fun saidMs(letters: Int): Long = (5_000L + letters * 200L).coerceAtLeast(CONFIRM_MS)
 
     /** How a running recording ends. */
     enum class Kind {
@@ -125,8 +134,9 @@ object RecPress {
         if (jingle && i.confirmed) return Decision.FORCE
         val songAhead = i.upcoming != null && i.upcoming.music && i.upcoming.fromStart
         val wholeNow = i.current != null && i.current.music && i.current.fromStart
-        if (i.wholeOnly && i.titles && !wholeNow) return if (songAhead) Decision.RECORD_UPCOMING else Decision.ARM
-        if (jingle) return if (songAhead) Decision.RECORD_UPCOMING else Decision.CONFIRM_JINGLE
+        fun upcoming() = if (!i.behind) Decision.RECORD_UPCOMING else if (jingle) Decision.NOT_A_SONG else Decision.NOT_WHOLE
+        if (i.wholeOnly && i.titles && !wholeNow && !i.confirmed) return if (songAhead) upcoming() else Decision.ARM
+        if (jingle) return if (songAhead) upcoming() else Decision.CONFIRM_JINGLE
         return Decision.RECORD
     }
 }

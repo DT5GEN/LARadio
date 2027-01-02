@@ -54,7 +54,7 @@ data class PlayerUi(
     val failed: Boolean = false,
     val reconnecting: Boolean = false,
     val offline: Boolean = false,
-    /** e.g. "128K · AAC · ВЫС" */
+    /** e.g. "128K · AAC" */
     val info: UiText = UiText.Raw(""),
     /** seconds behind the live broadcast (paused or playing from the buffer); 0 = on air */
     val behindSec: Int = 0,

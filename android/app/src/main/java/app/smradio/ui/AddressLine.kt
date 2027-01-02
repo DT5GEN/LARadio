@@ -13,13 +13,10 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -124,9 +121,7 @@ internal fun AddressLine(path: ScreenPath, title: String, color: Color, modifier
     val small = font.merge(CRUMB)
     val clock = LocalClockPlace.current
     val landscape = isLandscape()
-    val d = LocalDensity.current
-    val cameraBottom = maxOf(WindowInsets.displayCutout.getTop(d), cameraRects().maxOfOrNull { it.bottom } ?: 0)
-    val statusBar = WindowInsets.statusBars.getTop(d)
+    val cameraBottom = maxOf(cameraTop(), cameraRects().maxOfOrNull { it.bottom } ?: 0)
     SubcomposeLayout(modifier.fillMaxWidth()) { limits ->
         val free = Constraints(maxWidth = limits.maxWidth)
         fun wide(text: String, style: TextStyle) = measurer.measure(text, style, maxLines = 1, softWrap = false, density = this).size.width
@@ -146,7 +141,7 @@ internal fun AddressLine(path: ScreenPath, title: String, color: Color, modifier
             titles = TITLES.map { if (title.isEmpty()) 0 else mark + CRUMB_PAD.roundToPx() + wide(title, font.title(it)) },
             end = right.maxOfOrNull { it.width } ?: 0,
         )
-        val top = if (landscape) 0 else PathFit.top(statusBar, clock.box?.bottom ?: 0, cameraBottom, SLACK.roundToPx())
+        val top = if (landscape) 0 else PathFit.top(0, clock.box?.bottom ?: 0, cameraBottom, SLACK.roundToPx())
         var x = startW
         val parts = crumbs.drop(fit.hidden).mapIndexed { i, c ->
             val placed = subcompose("part $i") { CrumbPart(c, small, fit.short) }.map { it.measure(free) }

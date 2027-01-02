@@ -193,4 +193,14 @@ class EqChainTest {
         }
         assertEquals("different sounds", EqPreset.entries.size, EqPreset.entries.map { it.gains }.toSet().size)
     }
+
+    @Test fun `it says when there is no room for what the faders ask`() {
+        fun full(loud: Double): Boolean {
+            val chain = EqChain(1, 44_100).apply { set(floatArrayOf(12f, 0f, 0f, 0f, 0f)) }
+            val frame = DoubleArray(1)
+            return (0 until 44_100).any { frame[0] = loud * kotlin.math.sin(2 * Math.PI * 80 * it / 44_100); chain.process(frame); chain.full }
+        }
+        assertEquals(false, full(0.1))
+        assertEquals(true, full(0.95))
+    }
 }

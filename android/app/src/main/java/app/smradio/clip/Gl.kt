@@ -11,6 +11,7 @@ import android.opengl.GLES11Ext
 import android.opengl.GLES20
 import android.opengl.GLUtils
 import android.view.Surface
+import app.smradio.debug.DebugLog
 
 /** The graphics processor, for one thread; it draws into the encoder and onto the screen. */
 internal class Gl {
@@ -36,6 +37,12 @@ internal class Gl {
         check(context != EGL14.EGL_NO_CONTEXT) { "no egl context" }
         nowhere = EGL14.eglCreatePbufferSurface(display, config, intArrayOf(EGL14.EGL_WIDTH, 1, EGL14.EGL_HEIGHT, 1, EGL14.EGL_NONE), 0)
         current(nowhere)
+        if (!told) {
+            told = true
+            val most = IntArray(1)
+            GLES20.glGetIntegerv(GLES20.GL_MAX_TEXTURE_SIZE, most, 0)
+            DebugLog.i("Clip", "GL: ${GLES20.glGetString(GLES20.GL_VENDOR)} · ${GLES20.glGetString(GLES20.GL_RENDERER)} · ${GLES20.glGetString(GLES20.GL_VERSION)}, картинка до ${most[0]}")
+        }
     }
 
     fun surface(of: Surface): EGLSurface = EGL14.eglCreateWindowSurface(display, config, of, intArrayOf(EGL14.EGL_NONE), 0).also { check(it != EGL14.EGL_NO_SURFACE) { "no egl surface ${EGL14.eglGetError()}" } }
@@ -58,6 +65,8 @@ internal class Gl {
 
     companion object {
         private const val RECORDABLE = 0x3142
+        /** the processor is named in the log once */
+        @Volatile private var told = false
         /** a picture of a decoder or of the camera */
         const val OUTSIDE = GLES11Ext.GL_TEXTURE_EXTERNAL_OES
 
@@ -74,7 +83,11 @@ internal class Gl {
 
         fun texture(of: Bitmap): Int = texture().also { GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, of, 0) }
 
-        fun program(vertex: String, fragment: String): Int {
+        /**
+         * [attributes]: all of [vertex], in the order of their numbers. They are given before the linking: otherwise the driver
+         * numbers them as it likes, and a colour is read where a place is written (D-267).
+         */
+        fun program(vertex: String, fragment: String, attributes: List<String> = listOf("at")): Int {
             fun shader(kind: Int, text: String) = GLES20.glCreateShader(kind).also {
                 GLES20.glShaderSource(it, text)
                 GLES20.glCompileShader(it)
@@ -85,7 +98,7 @@ internal class Gl {
             val p = GLES20.glCreateProgram()
             GLES20.glAttachShader(p, shader(GLES20.GL_VERTEX_SHADER, vertex))
             GLES20.glAttachShader(p, shader(GLES20.GL_FRAGMENT_SHADER, fragment))
-            GLES20.glBindAttribLocation(p, 0, "at")
+            attributes.forEachIndexed { i, name -> GLES20.glBindAttribLocation(p, i, name) }
             GLES20.glLinkProgram(p)
             val ok = IntArray(1)
             GLES20.glGetProgramiv(p, GLES20.GL_LINK_STATUS, ok, 0)

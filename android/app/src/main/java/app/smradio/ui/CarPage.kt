@@ -12,6 +12,7 @@ import androidx.activity.result.contract.ActivityResultContracts.OpenDocument
 import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
 import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
 import androidx.activity.result.contract.ActivityResultContracts.TakePicture
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
@@ -33,7 +34,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -184,45 +184,75 @@ internal fun CarPages(vm: SendViewModel): Boolean {
 }
 
 @Composable
-internal fun CarPage(ui: CarUi, studio: CarStudio, back: () -> Unit, done: () -> Unit) = Over(back) {
+internal fun CarPage(ui: CarUi, studio: CarStudio, back: () -> Unit, done: () -> Unit) {
     var erases by rememberSaveable { mutableStateOf(true) }
-    Column(Modifier.weight(1f).fillMaxWidth().statusBarsPadding().padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            WindowWord(stringResource(R.string.back_caps), back)
-            Text(stringResource(R.string.clip_own_car), color = TextMain, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 16.sp, textAlign = TextAlign.End, modifier = Modifier.weight(1f).padding(end = 12.dp))
-        }
-        when (ui.step) {
-            CarUi.Step.SOURCE -> Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), Arrangement.spacedBy(10.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) { Source(ui, studio) }
-            CarUi.Step.LOAD, CarUi.Step.CUT -> Column(Modifier.weight(1f), Arrangement.spacedBy(14.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
-                Text(stringResource(R.string.car_cutting), color = Lit, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 22.sp)
-                if (ui.percent != null) { Said(stringResource(R.string.car_loading, ui.percent)); LinearProgressIndicator({ ui.percent / 100f }, Modifier.fillMaxWidth(), color = Lit, trackColor = Panel2) }
-                Said(stringResource(R.string.car_private))
-            }
-            CarUi.Step.PICK -> { Said(stringResource(R.string.car_pick)); Pick(ui, studio, Modifier.weight(1f).fillMaxWidth()) }
-            CarUi.Step.EDGE -> {
-                Said(stringResource(R.string.car_edge))
-                Edge(ui, studio, erases, Modifier.weight(1f).fillMaxWidth())
-                Chips {
-                    FilterChip(stringResource(R.string.car_erase), erases, Lit) { erases = true }
-                    FilterChip(stringResource(R.string.car_restore), !erases, Lit) { erases = false }
-                    if (ui.undoes) FilterChip(stringResource(R.string.car_undo), false, Sand, studio::undo)
-                    if (ui.another) FilterChip(stringResource(R.string.car_other), false, Sand, studio::another)
-                }
-                WindowButton(stringResource(R.string.car_next), true, studio::cut)
-            }
-            CarUi.Step.MARKS -> {
-                Said(stringResource(R.string.car_marks) + if (ui.car?.plate != null) " " + stringResource(R.string.car_plate_hint) else "")
-                Marks(ui, studio, Modifier.weight(1f).fillMaxWidth())
-                Chips {
-                    FilterChip((if (ui.car?.plate != null) "✓ " else "") + stringResource(R.string.car_plate), ui.car?.plate != null, Lit) { studio.plate(ui.car?.plate == null) }
-                    val third = (ui.car?.feet?.size ?: 2) > 2
-                    FilterChip((if (third) "✓ " else "") + stringResource(R.string.car_third), third, Lit, studio::third)
-                }
-                WindowButton(stringResource(R.string.film_ready), true, done)
-            }
-        }
-        ui.problem?.let { Said(stringResource(when (it) { CarProblem.PHOTO -> R.string.car_no_photo; CarProblem.MODEL -> R.string.car_no_model; CarProblem.NOTHING -> R.string.car_nothing; CarProblem.FULL -> R.string.car_full }), warn = true) }
+    val photo: (@Composable (Modifier) -> Unit)? = when (ui.step) {
+        CarUi.Step.PICK -> { m -> Pick(ui, studio, m) }
+        CarUi.Step.EDGE -> { m -> Edge(ui, studio, erases, m) }
+        CarUi.Step.MARKS -> { m -> Marks(ui, studio, m) }
+        else -> null
     }
+    // on its side the photo has the height for itself
+    if (photo != null && isLandscape()) {
+        BackHandler(onBack = back)
+        BothSides(picture = { photo(Modifier.fillMaxSize()) }, modifier = Modifier.keepTaps()) {
+            SideColumn({ CarTop(back) }, foot = { CarNext(ui, studio, done) }) { CarHint(ui); CarTools(ui, studio, erases) { erases = it }; CarTrouble(ui) }
+        }
+    } else Over(back) {
+        Column(Modifier.weight(1f).fillMaxWidth().padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            CarTop(back)
+            when (ui.step) {
+                CarUi.Step.SOURCE -> Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), Arrangement.spacedBy(10.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) { Source(ui, studio) }
+                CarUi.Step.LOAD, CarUi.Step.CUT -> Column(Modifier.weight(1f), Arrangement.spacedBy(14.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
+                    Text(stringResource(R.string.car_cutting), color = Lit, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 22.sp)
+                    if (ui.percent != null) { Said(stringResource(R.string.car_loading, ui.percent)); LinearProgressIndicator({ ui.percent / 100f }, Modifier.fillMaxWidth(), color = Lit, trackColor = Panel2) }
+                    Said(stringResource(R.string.car_private))
+                }
+                else -> { CarHint(ui); photo?.invoke(Modifier.weight(1f).fillMaxWidth()); CarTools(ui, studio, erases) { erases = it }; CarNext(ui, studio, done) }
+            }
+            CarTrouble(ui)
+        }
+    }
+}
+
+@Composable
+private fun CarTop(back: () -> Unit) = Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    WindowWord(stringResource(R.string.back_caps), back)
+    Text(stringResource(R.string.clip_own_car), color = TextMain, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 16.sp, textAlign = TextAlign.End, modifier = Modifier.weight(1f).padding(end = 12.dp))
+}
+
+/** What the finger is to do with the photo. */
+@Composable
+private fun CarHint(ui: CarUi) = Said(when (ui.step) {
+    CarUi.Step.PICK -> stringResource(R.string.car_pick)
+    CarUi.Step.EDGE -> stringResource(R.string.car_edge)
+    else -> stringResource(R.string.car_marks) + if (ui.car?.plate != null) " " + stringResource(R.string.car_plate_hint) else ""
+})
+
+@Composable
+private fun CarTools(ui: CarUi, studio: CarStudio, erases: Boolean, onErases: (Boolean) -> Unit) {
+    if (ui.step == CarUi.Step.EDGE) Chips {
+        FilterChip(stringResource(R.string.car_erase), erases, Lit) { onErases(true) }
+        FilterChip(stringResource(R.string.car_restore), !erases, Lit) { onErases(false) }
+        if (ui.undoes) FilterChip(stringResource(R.string.car_undo), false, Sand, studio::undo)
+        if (ui.another) FilterChip(stringResource(R.string.car_other), false, Sand, studio::another)
+    }
+    if (ui.step == CarUi.Step.MARKS) Chips {
+        FilterChip((if (ui.car?.plate != null) "✓ " else "") + stringResource(R.string.car_plate), ui.car?.plate != null, Lit) { studio.plate(ui.car?.plate == null) }
+        val third = (ui.car?.feet?.size ?: 2) > 2
+        FilterChip((if (third) "✓ " else "") + stringResource(R.string.car_third), third, Lit, studio::third)
+    }
+}
+
+@Composable
+private fun CarNext(ui: CarUi, studio: CarStudio, done: () -> Unit) {
+    if (ui.step == CarUi.Step.EDGE) WindowButton(stringResource(R.string.car_next), true, studio::cut)
+    if (ui.step == CarUi.Step.MARKS) WindowButton(stringResource(R.string.film_ready), true, done)
+}
+
+@Composable
+private fun CarTrouble(ui: CarUi) {
+    ui.problem?.let { Said(stringResource(when (it) { CarProblem.PHOTO -> R.string.car_no_photo; CarProblem.MODEL -> R.string.car_no_model; CarProblem.NOTHING -> R.string.car_nothing; CarProblem.FULL -> R.string.car_full }), warn = true) }
 }
 
 @Composable

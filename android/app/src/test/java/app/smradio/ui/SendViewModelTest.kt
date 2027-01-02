@@ -109,7 +109,7 @@ class SendViewModelTest {
             SendTools(
                 works, files, ear, work, { ClipWords(it.title, it.artist, null, it.stationName, "air") }, { lines },
                 { Bitmap.createBitmap(9, 16, Bitmap.Config.ARGB_8888) }, { own.takeIf { _ -> it.toString() == "content://v" } }, { true }, { alive++ },
-                text = { text }, find = { id -> rec.takeIf { it.id == id } }, hold = { uri, on -> held += "$uri $on" }, show = { show }, keepShow = { show = it }, theme = { look }, keepTheme = { look = it },
+                text = { text }, find = { id -> rec.takeIf { it.id == id } }, hold = { uri, on -> held += "$uri $on" }, show = { show }, keepShow = { show = it }, theme = { look }, keepTheme = { look = it }, hand = { _, _ -> null },
             ),
             main, saved,
         ).apply { hush = { radio += "hush" }; unhush = { radio += "unhush" } }
@@ -277,8 +277,35 @@ class SendViewModelTest {
         vm.open(rec); vm.piece(); vm.video(); vm.make(true); runCurrent()
         vm.back(); assertEquals(SendUi.Step.VIDEO, now.step)
         assertEquals(emptyList<File>(), left())
-        vm.back(); assertEquals(SendUi.Step.PIECE, now.step)
+        vm.back(); assertEquals(SendUi.Step.CHOICE, now.step)
         vm.back(); assertNull(vm.state.value)
+    }
+
+    @Test fun `back leads to where one came from`() = sending {
+        vm.open(rec)
+        vm.piece(); runCurrent(); vm.back(); assertEquals(SendUi.Step.CHOICE, now.step)
+        vm.piece(); vm.make(false); runCurrent(); assertEquals(SendUi.Step.DONE, now.step)
+        vm.back(); assertEquals(SendUi.Step.PIECE, now.step)
+        vm.back(); vm.video(); runCurrent()
+        assertTrue("the words are looked for on this way too", now.words != null)
+        vm.theme(ClipTheme.DISCO); vm.own(own.uri); runCurrent()
+        vm.pieceOfVideo(); vm.start(20_000); runCurrent()
+        vm.back(); assertEquals(SendUi.Step.VIDEO, now.step)
+        assertEquals(20_000, now.range.startMs)
+        assertTrue(now.theme == ClipTheme.DISCO && now.own != null)
+        // from the page of the text back into the piece, and from there to the video all the same
+        vm.pieceOfVideo(); vm.sync(); runCurrent(); vm.back(); runCurrent(); assertEquals(SendUi.Step.PIECE, now.step)
+        vm.back(); assertEquals(SendUi.Step.VIDEO, now.step)
+        vm.back(); assertEquals(SendUi.Step.CHOICE, now.step)
+        vm.piece(); assertFalse(now.forVideo)
+    }
+
+    @Test fun `a sound is offered to the other apps once`() = sending {
+        vm.open(rec); vm.piece(); vm.make(false); runCurrent()
+        assertTrue(vm.offers)
+        vm.hand(org.robolectric.RuntimeEnvironment.getApplication()); assertFalse(vm.offers)
+        vm.back(); vm.back(); vm.video(); vm.make(true); runCurrent()
+        assertFalse("a video is looked at first", vm.offers)
     }
 
     @Test fun `the words of a recording from the middle only when their place is known`() {

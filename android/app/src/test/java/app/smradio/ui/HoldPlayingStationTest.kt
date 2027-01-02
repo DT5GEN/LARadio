@@ -106,7 +106,7 @@ class HoldPlayingStationTest {
         // the button is wider than its sign
         val prev = box("⏮").let { (it.left + it.right) / 2 } - 22.dp
         opensAt(
-            18.dp to name.middle, name.left + 5.dp to name.middle, box("ON AIR").let { it.left + 12.dp to it.middle }, prev - 6.dp to name.middle,
+            18.dp to name.middle, name.left + 5.dp to name.middle, name.right + 20.dp to name.middle, prev - 6.dp to name.middle,
             name.left + 5.dp to box("Song").middle, prev - 6.dp to box("Song").middle,
         )
     }
@@ -145,7 +145,7 @@ class HoldPlayingStationTest {
         val name = box("POWER")
         opensAt(16.dp to name.middle, name.left + 5.dp to name.middle, box("Song").let { it.left + 5.dp to it.middle }, 600.dp to name.middle, 300.dp to 409.dp)
         events.clear()
-        box("ТЕКСТ").let { touch(it.left + 20.dp, it.middle, long = false); touch(it.left + 20.dp, it.top - 2.dp, long = false) }
+        box("ТЕКСТ").let { touch(it.left + 20.dp, it.middle, long = false); touch(it.left + 20.dp, it.middle - 20.dp, long = false) }
         assertEquals("the place around the button is still its own", listOf("lyrics", "lyrics"), events)
     }
 

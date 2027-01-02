@@ -144,7 +144,7 @@ internal fun LandscapeFrame(
     val eq by vm.eq.collectAsState()
     val rec by vm.rec.collectAsState()
     val d = LocalDensity.current
-    CompositionLocalProvider(LocalDensity provides Density(d.density * 0.85f, d.fontScale)) {
+    CompositionLocalProvider(LocalDensity provides Density(d.density * SIDE_SCALE, d.fontScale)) {
         LandscapeShell(
             ui = ui,
             eqOn = eq.works,
