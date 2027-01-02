@@ -297,7 +297,7 @@
     <string name="settings_rec_whole">Música inteira</string>
     <string name="settings_rec_air">Emissão</string>
     <string name="settings_rec_track_hint">Grava uma música: para sozinha quando começa uma vinheta, um anúncio ou outra faixa. Se a música começou antes de abrir a estação, falta o início.</string>
-    <string name="settings_rec_whole_hint">Só músicas inteiras. Se tocar em REC a meio de uma música cujo início não foi apanhado, o botão fica armado (“ESPERO”) e grava a música seguinte do primeiro segundo ao fim. Se a música começou depois de conectar, é gravada inteira logo: o início vem da reserva dos últimos 15 minutos. Tocar outra vez durante a espera começa a gravar já (a partir desse momento); a cruz ao lado cancela a espera. O início da música é confirmado com uma vibração e a linha vermelha “● REC”.</string>
+    <string name="settings_rec_whole_hint">Só músicas inteiras. Se tocar em REC a meio de uma música cujo início não foi apanhado, o botão fica armado (“ESPERO”) e grava a música seguinte do primeiro segundo ao fim. Se a música começou depois de conectar, é gravada inteira logo: o início vem da reserva dos últimos 15 minutos. Tocar outra vez durante a espera começa a gravar já (a partir desse momento); a cruz ao lado cancela a espera. O início da música é confirmado com uma vibração e a linha vermelha “● REC”. Depois de uma pausa o som vem da reserva: ali uma música sem o início não é gravada, nem outra é guardada no lugar dela; toque em REC outra vez para gravar o que existe dela.</string>
     <string name="settings_rec_air_hint">Grava a emissão tal como é, com músicas, vinhetas e anúncios, a partir deste momento. Para com o botão PARAR (3 horas no máximo). Fica como “Emissão” na lista de gravações.</string>
     <string name="settings_section_lyrics">LETRA NA HORIZONTAL</string>
     <string name="settings_lyrics_usual">Normal</string>
@@ -692,7 +692,9 @@
     <string name="rec_station_format_unsupported">O formato desta estação não pode ser gravado</string>
     <string name="rec_not_ready">Espere: o sinal ainda está a conectar</string>
     <string name="rec_arm_after_jingle">Está no ar uma vinheta ou um anúncio: espero pela próxima música (REC outra vez para gravar já)</string>
-    <string name="rec_arm_song_started">Esta música começou antes de conectar: espero pela próxima para a gravar inteira (REC outra vez para gravar já)</string>
+    <string name="rec_arm_song_started">Esta música está sem o início. Espero pela próxima… (REC outra vez para gravar já)</string>
+    <string name="rec_not_whole">Não guardada: falta o início desta música. REC outra vez para gravar daqui</string>
+    <string name="rec_not_a_song">Está no ar uma vinheta, não há música. REC outra vez para gravar daqui</string>
     <string name="rec_confirm_jingle">Parece um anúncio ou uma vinheta. Se ouve uma música, toque em REC outra vez e será gravada tal como está</string>
     <string name="rec_title_air" formatted="true">Emissão %1$s</string>
     <string name="rec_air_running">A emissão está a ser gravada: toque em PARAR para a guardar</string>

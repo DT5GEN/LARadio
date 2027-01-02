@@ -297,7 +297,7 @@
     <string name="settings_rec_whole">Whole song</string>
     <string name="settings_rec_air">Broadcast</string>
     <string name="settings_rec_track_hint">One song is recorded: it stops by itself when a jingle, an ad or another track begins. If the song began before you opened the station, its beginning will be missing.</string>
-    <string name="settings_rec_whole_hint">Whole songs only. If you press REC in the middle of a song whose beginning was not caught, the button is armed (“WAIT”) and records the next song from its first second to its end. If the song began after you connected, it is recorded whole at once: the beginning comes from the buffer of the last 15 minutes. Pressing again while waiting starts recording at once (from this moment), the cross beside it cancels the wait. The start of the song is confirmed by a vibration and the red line “● REC”.</string>
+    <string name="settings_rec_whole_hint">Whole songs only. If you press REC in the middle of a song whose beginning was not caught, the button is armed (“WAIT”) and records the next song from its first second to its end. If the song began after you connected, it is recorded whole at once: the beginning comes from the buffer of the last 15 minutes. Pressing again while waiting starts recording at once (from this moment), the cross beside it cancels the wait. The start of the song is confirmed by a vibration and the red line “● REC”. After a pause the sound comes from the buffer: a song without its beginning is not recorded there, and nothing else is saved instead of it; press REC again to record what there is of it.</string>
     <string name="settings_rec_air_hint">The broadcast is recorded as it goes, with songs, jingles and ads, from this moment on. Stop it with the STOP button (3 hours at most). It is saved as “Broadcast” in the list of recordings.</string>
     <string name="settings_section_lyrics">LYRICS IN LANDSCAPE</string>
     <string name="settings_lyrics_usual">Normal</string>
@@ -695,7 +695,9 @@
     <string name="rec_station_format_unsupported">The stream format of this station cannot be recorded</string>
     <string name="rec_not_ready">Wait: the stream is still connecting</string>
     <string name="rec_arm_after_jingle">A jingle or an ad is on: waiting for the next song (REC again to record at once)</string>
-    <string name="rec_arm_song_started">This song began before you connected: waiting for the next one to record it whole (REC again to record at once)</string>
+    <string name="rec_arm_song_started">This song has no beginning. Waiting for the next one… (REC again to record at once)</string>
+    <string name="rec_not_whole">Not saved: this song has no beginning. REC again to record from here</string>
+    <string name="rec_not_a_song">A jingle is on, no song. REC again to record from here</string>
     <string name="rec_confirm_jingle">This looks like an ad or a jingle. If you hear a song, press REC again and it will be recorded as is</string>
     <string name="rec_title_air" formatted="true">Broadcast %1$s</string>
     <string name="rec_air_running">The broadcast is being recorded: press STOP to save it</string>

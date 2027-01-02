@@ -2,6 +2,7 @@ package app.smradio.playback.rec
 
 import app.smradio.R
 import app.smradio.debug.DebugLog
+import app.smradio.playback.LiveDelay
 import app.smradio.text.UiText
 import app.smradio.text.resolve
 
@@ -40,6 +41,8 @@ data class RecState(
     val background: String? = null,
     /** that background recording belongs to the station playing now: REC stops it */
     val backgroundHere: Boolean = false,
+    /** REC was pressed and nothing is recorded ([message] says why): when, by [SystemClock.uptimeMillis]. Null: no such answer on the display */
+    val refusedAt: Long? = null,
 )
 
 /** The ICY title the listener hears now and the time since that song began (null: it began before we connected). */
@@ -82,6 +85,9 @@ class TrackRecorder(
     /** Seconds of audio the player has buffered ahead (set by PlaybackService every second). */
     @Volatile var aheadMs: Long = 0
 
+    /** How far the listener is behind the air after a pause (set together with [aheadMs]). */
+    @Volatile var behindMs: Long = 0
+
     /** the title whose sound the player has reached, written like the marks in [buf]; null: none yet */
     private var heardTitle: String? = null
 
@@ -115,8 +121,12 @@ class TrackRecorder(
     private var message: UiText? = null
     private var armed: RecMeta? = null
     private var armedAt = 0L
-    /** when the user was told "this looks like a jingle"; a second press soon after records anyway */
-    private var jingleWarnedAt = 0L
+    /** the user was told that this song is not recorded: the place of its mark, and until when a second press records it anyway */
+    private var warnedOf: Long? = null
+    private var warnedUntil = 0L
+    private var refusedAt: Long? = null
+    /** what came up while a refusal was being read: said after it */
+    private var sayLater: UiText? = null
     private var lastPublish = 0L
     /** the stream that is being tapped now (non-HLS), reopened by [Background] after a switch */
     private var streamUrl: String? = null
@@ -147,8 +157,10 @@ class TrackRecorder(
                             begin(meta?.copy(wholeOnly = false), confirmed = true)
                         }
                         else -> {
-                            val now = SystemClock.elapsedRealtime()
-                            begin(meta, confirmed = jingleWarnedAt > 0 && now - jingleWarnedAt <= RecPress.CONFIRM_MS)
+                            val insists = warnedOf != null && SystemClock.elapsedRealtime() <= warnedUntil && warnedOf == (listeningPlace().mark?.absPos ?: NO_MARK)
+                            warnedOf = null
+                            answered()
+                            begin(meta, confirmed = insists)
                         }
                     }
                 }
@@ -203,10 +215,9 @@ class TrackRecorder(
     }
 
     /** A recording has begun or is saved; the switch of the phone for the feedback of touches rules it. */
-    private fun buzz() {
+    private fun buzz(bump: VibrationEffect = VibrationEffect.createOneShot(BUZZ_MS, VibrationEffect.DEFAULT_AMPLITUDE)) {
         try {
             val v = context.getSystemService(Vibrator::class.java) ?: return
-            val bump = VibrationEffect.createOneShot(BUZZ_MS, VibrationEffect.DEFAULT_AMPLITUDE)
             if (Build.VERSION.SDK_INT >= 33) v.vibrate(bump, VibrationAttributes.createForUsage(VibrationAttributes.USAGE_TOUCH)) else v.vibrate(bump)
         } catch (_: Throwable) {
         }
@@ -222,6 +233,8 @@ class TrackRecorder(
                 if (a != null && newStationId != null && a.meta?.stationId == newStationId) return
                 if (a != null) handOver(a)
                 armed = null
+                if (refusedAt != null) answered()
+                warnedOf = null
                 buf.clear()
                 currentTitle = null
                 currentRaw = null
@@ -488,7 +501,9 @@ class TrackRecorder(
         val playAbs = place.abs
         val titles = !noSongTitles()
         var cur = if (cont || !titles) null else place.mark
+        // a jingle may come first: the song after it is not heard yet either
         var next = if (cont || !titles) null else place.next
+        val songAhead = if (cont || !titles) null else buf.marks.firstOrNull { it.absPos > playAbs && it.music && it.fromStart }
         val decision = RecPress.decide(
             RecPress.Input(
                 formatSupported = fmt != null,
@@ -498,7 +513,8 @@ class TrackRecorder(
                 titles = titles,
                 current = cur?.let { RecPress.Mark(it.music, it.fromStart) },
                 confirmed = confirmed,
-                upcoming = next?.let { RecPress.Mark(it.music, it.fromStart) },
+                upcoming = (songAhead ?: next)?.let { RecPress.Mark(it.music, it.fromStart) },
+                behind = LiveDelay.isBehind((behindMs / 1000).toInt()),
             )
         )
         val f = fmt
@@ -517,28 +533,31 @@ class TrackRecorder(
                 return
             }
             RecPress.Decision.CONFIRM_JINGLE -> {
-                jingleWarnedAt = SystemClock.elapsedRealtime()
+                warn(cur, RecPress.CONFIRM_MS)
                 DebugLog.i("REC", "метка «${cur?.title}» считается не песней — жду подтверждения")
                 return say(UiText.res(R.string.rec_confirm_jingle))
             }
             RecPress.Decision.FORCE -> {
-                jingleWarnedAt = 0
-                if (f != null) startForced(meta, station, f, playAbs, cur)
+                if (f != null) startForced(meta, station, f, playAbs, cur, songAhead?.absPos)
                 return
             }
+            RecPress.Decision.NOT_WHOLE -> return refuse(R.string.rec_not_whole, cur)
+            RecPress.Decision.NOT_A_SONG -> return refuse(R.string.rec_not_a_song, cur)
             RecPress.Decision.RECORD_UPCOMING -> {
                 if (f == null) return
-                DebugLog.i("REC", "следующая песня уже в буфере: ${next?.title} — пишу её с начала")
-                val from = next?.absPos ?: playAbs
-                cur = next
+                DebugLog.i("REC", "прямой эфир, следующая песня уже пришла: ${songAhead?.title} — пишу её с начала")
+                say(UiText.res(if (cur?.music == false) R.string.rec_arm_after_jingle else R.string.rec_arm_song_started))
+                val from = songAhead?.absPos ?: playAbs
+                cur = songAhead
                 next = buf.marks.firstOrNull { it.absPos > from }
             }
             RecPress.Decision.RECORD -> if (f == null) return
         }
         val startAbs = (cur?.absPos ?: playAbs).coerceAtLeast(bufferStart)
-        val title = if (cont) context.getString(R.string.rec_title_air, clockNow()) else cur?.title ?: currentTitle
+        val title = if (cont) context.getString(R.string.rec_title_air, clockNow()) else cur?.title ?: currentTitle.takeIf { songAhead == null }
         val partial = !cont && (cur == null || !cur.fromStart || cur.absPos < bufferStart)
-        val endAbs = if (cur != null && next != null) next.absPos else null
+        // without a mark of its own it goes on over jingles, up to the next song
+        val endAbs = if (cur != null) next?.absPos else songAhead?.absPos
         if (cont) say(UiText.res(R.string.rec_air_running))
 
         val sink = openSink(title, station, f) ?: return say(UiText.res(R.string.rec_file_failed))
@@ -559,13 +578,14 @@ class TrackRecorder(
     }
 
     /** The user hears a song the metadata calls a jingle: record from the listening position until STOP. */
-    private fun startForced(meta: RecMeta?, station: String?, f: RecFormat, playAbs: Long, cur: StreamMark?) {
+    private fun startForced(meta: RecMeta?, station: String?, f: RecFormat, playAbs: Long, cur: StreamMark?, /** from the buffer: where the next song begins */ end: Long?) {
         DebugLog.i("REC", "запись по решению пользователя: метка «${cur?.title}» считалась не песней")
         val title = context.getString(R.string.rec_title_from, clockNow())
         val sink = openSink(title, station, f) ?: return say(UiText.res(R.string.rec_file_failed))
         val a = ActiveTake(sink.first, title, partial = true, kind = RecPress.Kind.UNTIL_NEXT_SONG, startedAt = SystemClock.elapsedRealtime(), meta = meta, close = sink.second, ext = f.ext, song = cur?.title)
-        backfill(a, playAbs, buf.total)
+        backfill(a, playAbs, end ?: buf.total)
         active = a
+        if (end != null) return finish()
         buzz()
         say(UiText.res(R.string.rec_forced))
         publish(force = true)
@@ -729,18 +749,47 @@ class TrackRecorder(
             when {
                 tooShort -> UiText.res(R.string.rec_too_short)
                 name == null -> UiText.res(R.string.rec_save_failed)
-                a.partial -> UiText.res(R.string.rec_saved_partial, name)
-                else -> UiText.res(R.string.rec_saved, name)
+                a.partial -> UiText.res(R.string.rec_saved_partial, name.substringBeforeLast('.'))
+                else -> UiText.res(R.string.rec_saved, name.substringBeforeLast('.'))
             }
         )
     }
 
+    /** REC is pressed and nothing is recorded: the line, three red flashes ([RecState.refusedAt]) and two bumps. A second press while it is read records. */
+    private fun refuse(why: Int, cur: StreamMark?) {
+        val text = UiText.res(why)
+        val ms = RecPress.saidMs(text.resolve(context).length)
+        DebugLog.i("REC", "не пишу: слышно «${cur?.title ?: "—"}» (песня=${cur?.music}, с начала=${cur?.fromStart}), отставание ${behindMs / 1000} с; повторное нажатие в течение ${ms / 1000} с — записать")
+        warn(cur, ms)
+        refusedAt = SystemClock.uptimeMillis()
+        buzz(VibrationEffect.createWaveform(TWICE, -1))
+        show(text, ms)
+    }
+
+    private fun warn(cur: StreamMark?, ms: Long) { warnedOf = cur?.absPos ?: NO_MARK; warnedUntil = SystemClock.elapsedRealtime() + ms }
+
+    /** The refusal has been read, or REC is pressed again. */
+    private fun answered() { refusedAt = null; message = null; sayLater = null }
+
     private fun say(text: UiText) {
         DebugLog.i("REC", text.resolve(context))
-        message = text
-        publish(force = true)
-        main.postDelayed({ if (message == text) { message = null; publish(force = true) } }, 8_000)
+        if (refusedAt != null) sayLater = text else show(text, SAY_MS)
     }
+
+    private fun show(text: UiText, ms: Long) {
+        message = text
+        val n = ++said
+        publish(force = true)
+        main.postDelayed({
+            synchronized(lock) {
+                if (n != said) return@synchronized
+                val later = sayLater
+                answered()
+                if (later != null) show(later, SAY_MS) else publish(force = true)
+            }
+        }, ms)
+    }
+    private var said = 0
 
     private fun publish(force: Boolean) {
         val now = SystemClock.elapsedRealtime()
@@ -755,6 +804,7 @@ class TrackRecorder(
             message = message,
             armed = armed != null,
             background = background?.takeIf { !it.stopRequested }?.a?.title,
+            refusedAt = refusedAt,
             backgroundHere = background?.let { !it.stopRequested && it.a.meta?.stationId != null && it.a.meta.stationId == currentStation } == true,
         )
     }
@@ -774,6 +824,9 @@ class TrackRecorder(
         private const val ARM_TIMEOUT_MS = 15 * 60 * 1000L
         private const val MAX_BYTES = 40L * 1024 * 1024
         private const val BUZZ_MS = 60L
+        private val TWICE = longArrayOf(0, 60, 110, 60)
+        private const val SAY_MS = 8_000L
+        private const val NO_MARK = -1L
         private const val MIN_BYTES = 150_000L
         /** a minute and more of 6-second segments */
         private const val SEGMENTS_REMEMBERED = 32

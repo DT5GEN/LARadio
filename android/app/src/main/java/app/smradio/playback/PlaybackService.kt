@@ -2,6 +2,8 @@ package app.smradio.playback
 
 import app.smradio.text.Language
 import kotlinx.coroutines.flow.map
+import app.smradio.playback.rec.RecState
+import app.smradio.text.resolve
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -149,6 +151,7 @@ class PlaybackService : MediaLibraryService() {
     private val statsTick = object : Runnable {
         override fun run() {
             container.recording.recorder.aheadMs = player.totalBufferedDuration
+            container.recording.recorder.behindMs = if (player.mediaItemCount == 0) 0 else liveDelay.behindMs(android.os.SystemClock.elapsedRealtime(), player.totalBufferedDuration)
             container.header.country.tick(android.os.SystemClock.elapsedRealtime(), if (player.isPlaying) findStation(currentId)?.region else null, tabs)
             val nowMs = android.os.SystemClock.elapsedRealtime()
             val playingId = player.currentMediaItem?.mediaId
@@ -388,6 +391,7 @@ class PlaybackService : MediaLibraryService() {
         })
         scope.launch { container.visibility.visible.collect { if (it) resumeAfterNetworkPause() } }
         scope.launch { container.recording.runningShows.running.collect { handler.post { showNowPlaying() } } }
+        scope.launch { container.recording.recorder.state.map { refusal(it) }.distinctUntilChanged().collect { handler.post { showNowPlaying() } } }
     }
 
     private fun pauseForNetwork() {
@@ -414,8 +418,11 @@ class PlaybackService : MediaLibraryService() {
         val id = item?.mediaId
         if (id == null || MediaIds.isRecording(id)) { shown?.show(null); return }
         val name = findStation(id)?.name ?: item.mediaMetadata.title?.toString().orEmpty()
-        shown?.show(NowPlayingText.of(extras.track, name, item.mediaMetadata.albumTitle?.toString()).withStatus(scheduledStatus()))
+        shown?.show(NowPlayingText.of(extras.track, name, item.mediaMetadata.albumTitle?.toString()).withStatus(refusal(container.recording.recorder.state.value)?.resolve(this) ?: scheduledStatus()))
     }
+
+    /** REC was pressed in the shade or on the lock screen and nothing is recorded: the answer is there too. */
+    private fun refusal(rec: RecState) = rec.message.takeIf { rec.refusedAt != null }
 
     /** "● ЗАПИСЬ · station до 19:32" while a scheduled recording runs: the notification says what the app is busy with. */
     private fun scheduledStatus(): String? {
