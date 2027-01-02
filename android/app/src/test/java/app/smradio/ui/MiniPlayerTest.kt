@@ -94,13 +94,13 @@ class MiniPlayerTest {
         show(PlayerUi(stationId = "rec:r", stationName = "KAZKA — Нічна", fromRecording = true), RecPlayState(id = "r", posMs = 65_000, durMs = 200_000))
         assertTrue(has("1:05"))
         assertTrue(has("3:20"))
-        tap("✕ РАДИО")
+        tap("РАДИО")
         assertEquals(listOf("radio"), taps)
     }
 
     @Test fun `found lyrics open from the panel`() {
         show(PlayerUi(stationId = "rec:r", stationName = "KAZKA — Нічна", fromRecording = true), RecPlayState(id = "r", durMs = 1_000), lyricsReady = true)
-        tap("TXT")
+        tap("ТЕКСТ")
         assertEquals(listOf("lyrics"), taps)
     }
 

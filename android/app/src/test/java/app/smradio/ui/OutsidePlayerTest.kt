@@ -84,10 +84,13 @@ class OutsidePlayerTest {
             val phone = compose.onNodeWithTag("phone").fetchSemanticsNode().boundsInRoot
             fun area(l: Float, t: Float, r: Float, b: Float) = intArrayOf((l - phone.left).toInt() - 1, (t - phone.top).toInt() - 1, (r - phone.left).toInt() + 2, (b - phone.top).toInt() + 2)
             val skip = ArrayList<IntArray>()
-            if (lying) { boxes("side-keys").forEach { skip += area(it.left, it.top, it.right, it.bottom) }; boxes("lower-display").forEach { skip += area(phone.left, it.top - 5, phone.right, phone.bottom) } }
-            else boxes("display").forEach { skip += area(phone.left, it.top - 7, phone.right, phone.bottom) }
-            // the weather and REC have gone from the top line of the car to the panel
-            if (screen.startsWith("car") && !lying && skip.isNotEmpty()) skip += area(phone.left + 110, phone.top, phone.right - 90, phone.top + 90)
+            if (lying) { boxes("side-keys").forEach { skip += area(it.left, it.top, it.right, it.bottom) }; boxes("lower-display").forEach { skip += area(phone.left, it.top - 7, phone.right, phone.bottom) } }
+            else boxes("display").forEach { skip += area(phone.left, it.top - 11, phone.right, phone.bottom) }
+            // what stands on the panel has gone up with it: the glass to search with, the shifts of the lyrics
+            val panel = skip.firstOrNull()?.get(1)
+            if (!lying && panel != null) when (screen) { "recordings" -> skip += intArrayOf(wide - 76, panel - 76, wide, panel); "lyrics", "car text" -> skip += intArrayOf(0, panel - (110 * letters).toInt(), wide, panel) }
+            // the weather and REC have gone from the top line of the car to the panel; where the line was too long for all, the word after them is whole now
+            if (screen.startsWith("car") && !lying && skip.isNotEmpty()) skip += area(phone.left + 110, phone.top, phone.right - if (wide < 330 || letters > 1) 0 else 90, phone.top + 90)
             Golden.differs("out-${wide}x$high-${name.replace(' ', '-')}" + if (letters == 1f) "" else "-$letters", compose.onNodeWithTag("phone").captureToImage(), skip)?.let { wrong += it }
         }
         for (name in stacks.keys) { screen = name; look(name) }

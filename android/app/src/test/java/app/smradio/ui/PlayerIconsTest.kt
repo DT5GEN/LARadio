@@ -116,8 +116,8 @@ class PlayerIconsTest {
         assertTrue("$sign covers $part", part in 0.25f..0.85f)
     }
 
-    @Test fun `the pause has only the colours of the theme`() { show { Panel(true) }; onlyThemeColours("⏸") }
-    @Test fun `and so has the play sign`() { show { Panel(false) }; onlyThemeColours("▶") }
+    @Test fun `the pause has only the colours of the theme`() { show { Recordings(true) }; onlyThemeColours("⏸") }
+    @Test fun `and so has the play sign`() { show { Recordings(false) }; onlyThemeColours("▶") }
 
     @Test fun `play and pause stand in the same place of the button`() {
         show { Column { Recordings(true) } }

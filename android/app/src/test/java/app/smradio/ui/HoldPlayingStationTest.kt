@@ -145,7 +145,7 @@ class HoldPlayingStationTest {
         val name = box("POWER")
         opensAt(16.dp to name.middle, name.left + 5.dp to name.middle, box("Song").let { it.left + 5.dp to it.middle }, 600.dp to name.middle, 300.dp to 409.dp)
         events.clear()
-        box("ТЕКСТ").let { touch(it.left + 20.dp, it.middle, long = false); touch(it.left + 20.dp, it.top - 2.dp, long = false) }
+        box("ТЕКСТ").let { touch(it.left + 20.dp, it.middle, long = false); touch(it.left + 20.dp, it.middle - 20.dp, long = false) }
         assertEquals("the place around the button is still its own", listOf("lyrics", "lyrics"), events)
     }
 

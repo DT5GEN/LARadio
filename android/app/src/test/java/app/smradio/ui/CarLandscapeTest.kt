@@ -4,6 +4,9 @@ import android.os.BatteryManager
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.SemanticsNodeInteraction
@@ -19,6 +22,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
+import androidx.compose.ui.unit.width
 import app.smradio.data.Catalog
 import app.smradio.data.Genre
 import app.smradio.data.Region
@@ -86,28 +90,34 @@ class CarLandscapeTest {
         assertTrue("big: ${c.height}", c.height >= 52.dp)
         val battery = box("100%")
         assertTrue("the battery under the clock", battery.top >= c.bottom - 1.dp && battery.bottom <= exit.top)
-        near("the clock in the middle of the column", box("▶").center, c.center, 12f)
+        near("the clock in the middle of its display", compose.onNodeWithTag("upper-display", useUnmergedTree = true).getUnclippedBoundsInRoot().center, c.center, 12f)
     }
 
-    @Test fun `the weather is big, in the right third, right under play`() {
+    @Test fun `the weather is big, in the right third, right under the recording`() {
         show()
         val w = weather
         assertTrue("in the right third", w.left >= root.right * 2 / 3 - 1.dp)
-        near("under play", box("▶").center, w.center, 12f)
+        val rec = box("REC")
+        assertTrue("under REC: $w, $rec", w.left < rec.right && w.right > rec.left && w.top >= rec.bottom && w.right <= root.right)
         assertTrue("under the buttons", w.top >= box("▶").bottom)
         assertTrue("the track stays at the left", box("Sweet Dreams").right <= root.right * 2 / 3 + 1.dp)
     }
 
-    @Test fun `with no station the weather is still under play`() {
-        show(PlayerUi())
-        near("under play", box("▶").center, weather.center, 12f)
+    @Test fun `with no station the weather is where it was`() {
+        var ui by mutableStateOf(playing)
+        compose.setContent { Car(ui) }
+        val was = weather
+        ui = PlayerUi()
+        compose.waitForIdle()
+        assertEquals(was.left.value, weather.left.value, 0.6f); assertEquals(was.top.value, weather.top.value, 0.6f)
     }
 
     private fun buttonsFit() {
-        val column = listOf("ВЫХОД", "REC", "ЗАПИСИ").map(::box)
+        val column = listOf("ВЫХОД", "ЗАПИСИ", "ТЕКСТ", "REC").map(::box)
         val play = listOf("⏮", "▶", "⏭").map(::box)
-        for ((a, b) in column.zipWithNext()) assertTrue("$a over $b", a.bottom <= b.top + 0.5.dp)
-        assertTrue("the buttons end above ▶", column.last().bottom <= play[1].top + 0.5.dp)
+        for (a in column) for (b in column) if (a != b) assertTrue("$a over $b", a.bottom <= b.top + 0.5.dp || b.bottom <= a.top + 0.5.dp || a.right <= b.left + 0.5.dp || b.right <= a.left + 0.5.dp)
+        for (b in column.take(3)) assertTrue("the keys end above ▶", b.bottom <= play[1].top + 0.5.dp)
+        for (b in column) assertTrue("as big as a finger: $b", b.width >= 47.5.dp && b.height >= 47.5.dp)
         for (b in play) assertTrue("$b is not cut", b.top >= 0.dp && b.bottom <= weather.top + 0.5.dp)
         for (b in column + play) assertTrue("$b is inside", b.height > 30.dp && b.bottom <= root.bottom)
         if (compose.onAllNodesWithTag("landscape-clock", useUnmergedTree = true).fetchSemanticsNodes().isEmpty()) return

@@ -132,16 +132,17 @@ class LandscapeHomeTest {
         assertTrue("the name at the left", text("Джаз").center < box("Джаз").center)
     }
 
+    private fun tagged(tag: String): DpRect = compose.onNodeWithTag(tag, useUnmergedTree = true).getUnclippedBoundsInRoot()
     private val clock: SemanticsNodeInteraction get() = compose.onNodeWithTag("landscape-clock", useUnmergedTree = true)
 
     @Test fun `a big clock stands over the side buttons`() {
         showShell()
         clock.assertIsDisplayed()
         val c = clock.getUnclippedBoundsInRoot()
-        assertTrue("above REC", c.bottom <= box("REC").top)
+        assertTrue("above the keys", c.bottom <= box("EQ").top)
         // ▶ is 52 dp at the 0.85 scale
         assertTrue("as high as ▶: ${c.height}", c.height >= 38.dp)
-        near("in the middle of the panel", box("EQ").center, c.center)
+        near("in the middle of its display", tagged("upper-display").center, c.center)
     }
 
     @Config(qualifiers = "ru-w640dp-h360dp-land")
@@ -155,8 +156,8 @@ class LandscapeHomeTest {
         near("centred under the digits", digits.center, battery.center)
         assertTrue("under the clock", battery.top >= digits.bottom - 1.dp)
         assertTrue("above REC", battery.bottom <= box("REC").top)
-        assertEquals("one weather", 1, compose.onAllNodesWithText(" −17°", useUnmergedTree = true).fetchSemanticsNodes().size)
-        assertTrue("in the status line", text(" −17°").top > box("REC").bottom)
+        assertEquals("one weather", 1, compose.onAllNodesWithText("−17°", useUnmergedTree = true).fetchSemanticsNodes().size)
+        assertTrue("on the lower display", text("−17°").top > box("▶").bottom)
     }
 
     @Test fun `with back the clock is smaller, stands over it and nothing moves`() {
@@ -204,23 +205,25 @@ class LandscapeHomeTest {
         assertTrue("readable: ${c.height}", c.height >= 12.dp)
     }
 
-    @Test fun `the weather stands under play and the stream info to the left of the buttons`() {
+    @Test fun `the weather stands under the recording, the bars from the first key to it, no word of the stream`() {
         val cold = WeatherUi(true, City("Kyiv", "UA", 50.0, 30.0), 30, test = TestWeather(-17.0, 80, false))
         showShell(weather = { androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.testTag("weather")) { WeatherCorner(cold, {}, {}, WeatherSize.FAR) } })
         val w = compose.onNodeWithTag("weather", useUnmergedTree = true).getUnclippedBoundsInRoot()
-        near("under play", box("▶").center, w.center)
-        assertTrue("the info is to the left", text("32K · MP3").right <= box("EQ").left)
+        val rec = box("REC")
+        assertTrue("under REC: $w, $rec", w.left < rec.right && w.right > rec.left && w.top >= rec.bottom)
+        val bars = tagged("side-bars")
+        assertTrue("$bars", bars.left >= box("⏮").left - 0.5.dp && bars.right <= w.left)
+        assertEquals(0, compose.onAllNodesWithText("32K", substring = true, useUnmergedTree = true).fetchSemanticsNodes().size)
     }
 
     @Config(qualifiers = "ru-w640dp-h360dp-land")
     @Test fun `on a small phone the buttons keep their height and nothing overlaps`() {
         showShell()
-        val column = listOf("REC", "EQ", "ЗАПИСИ", "МАШИНА", "НАСТРОЙКИ").map(::box)
-        // REC is a little higher than the rest: its "●" comes from another font
-        for (b in column) assertTrue("not squeezed", b.height >= column[1].height - 0.5.dp)
-        for ((a, b) in column.zipWithNext()) assertTrue(a.bottom <= b.top)
+        val column = listOf("EQ", "REC", "ЗАПИСИ", "МАШИНА", "НАСТРОЙКИ").map(::box)
+        for (b in column) assertTrue("as high as a finger: $b", b.height >= 47.5.dp)
+        for (a in column) for (b in column) if (a != b) assertTrue("$a over $b", a.bottom <= b.top + 0.5.dp || b.bottom <= a.top + 0.5.dp || a.right <= b.left + 0.5.dp || b.right <= a.left + 0.5.dp)
         assertTrue("the buttons end above ▶", column.last().bottom <= box("▶").top)
         val c = clock.getUnclippedBoundsInRoot()
-        assertTrue("the clock is inside the panel", c.top >= 0.dp && c.left >= column[0].left && c.right <= column[0].right && c.bottom <= column[0].top)
+        assertTrue("the clock is inside the panel", c.top >= 0.dp && c.left >= column[0].left && c.right <= column[1].right && c.bottom <= column[0].top)
     }
 }

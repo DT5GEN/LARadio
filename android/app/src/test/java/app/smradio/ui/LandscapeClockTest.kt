@@ -68,8 +68,8 @@ class LandscapeClockTest {
         size = DpSize(780.dp, (high - bar).dp)
         compose.waitForIdle()
         val phone = compose.onNodeWithTag("phone").fetchSemanticsNode().boundsInRoot
-        // the letters stand 10 dp inside of the button
-        val rec = said("● REC").first().top - 8.5f
+        // the first key under the clock
+        val rec = said("Эквалайзер").first().top
         val name = "$high dp, bar $bar, letters $letters, back $back, offer $offer, $style"
         val clock = boxes("landscape-clock")
         // the margin of the column is not for the clock
