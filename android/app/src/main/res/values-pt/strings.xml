@@ -35,7 +35,7 @@
     <string name="board_section">PAINEL DO TELEFONE AO TOCAR NO RELÓGIO</string>
     <string name="board_section_hint">Rede, localização e bateria numa janela pequena. Desligado: o relógio abre o alarme.</string>
     <string name="glass_full_section">VIDRO NO VISOR INTEIRO</string>
-    <string name="glass_full_hint">Geada, névoa e gotas no visor inteiro; toque no tempo, no canto, para limpar o vidro ou soprar nele. Funciona com o “Vidro do tempo” ligado nos Ajustes. Desligado: vidro leve nas bordas.</string>
+    <string name="glass_full_hint">Geada, névoa e gotas no visor inteiro; toque no tempo, no visor do leitor, para limpar o vidro ou soprar nele. Funciona com o “Vidro do tempo” ligado nos Ajustes. Desligado: vidro leve nas bordas.</string>
     <string name="old_countries_section">LISTA ANTIGA DE PAÍSES</string>
     <string name="old_countries_hint">“ESCOLHER PAÍSES” e os Ajustes abrem a lista antiga em vez do globo.</string>
     <string name="board_open">Rede, localização e bateria</string>
@@ -843,7 +843,7 @@
     <string name="settings_section_weather">TEMPO</string>
     <string name="weather_on">MOSTRAR</string>
     <string name="weather_off">NÃO</string>
-    <string name="weather_hint">O tempo no canto inferior direito, por baixo de “⏭”: desenho e temperatura. Segure 1,5 s para a previsão da semana. Dados: Open-Meteo, sem chave e sem acesso à localização.</string>
+    <string name="weather_hint">O tempo está no visor do leitor: desenho e temperatura. Segure 1,5 s para a previsão da semana. Dados: Open-Meteo, sem chave e sem acesso à localização.</string>
     <string name="weather_city">Cidade: %1$s</string>
     <string name="weather_now">Agora: %1$s, humidade %2$d %%</string>
     <string name="weather_search">Outra cidade (procurar)</string>

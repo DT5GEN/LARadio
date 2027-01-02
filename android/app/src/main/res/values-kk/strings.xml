@@ -35,7 +35,7 @@
     <string name="board_section">САҒАТТЫ ТҮРТКЕНДЕГІ ТЕЛЕФОН ПАНЕЛІ</string>
     <string name="board_section_hint">Желі, геолокация және батарея шағын терезеде. Өшірулі: сағат оятқышты ашады.</string>
     <string name="glass_full_section">БҮКІЛ ЭКРАНДАҒЫ ӘЙНЕК</string>
-    <string name="glass_full_hint">Қырау, бу және тамшылар бүкіл экранда; әйнекті сүрту немесе оған дем шығару үшін бұрыштағы ауа райын түртіңіз. «Баптауларда» «Ауа райы әйнегі» қосулы болса жұмыс істейді. Өшірулі: шеттеріндегі жеңіл әйнек.</string>
+    <string name="glass_full_hint">Қырау, бу және тамшылар бүкіл экранда; әйнекті сүрту немесе оған дем шығару үшін плеер дисплейіндегі ауа райын түртіңіз. «Баптауларда» «Ауа райы әйнегі» қосулы болса жұмыс істейді. Өшірулі: шеттеріндегі жеңіл әйнек.</string>
     <string name="old_countries_section">ЕЛДЕРДІҢ ЕСКІ ТІЗІМІ</string>
     <string name="old_countries_hint">«ЕЛДЕРДІ ТАҢДАУ» және «Баптаулар» глобустың орнына белгі қойылатын ескі тізімді ашады.</string>
     <string name="board_open">Желі, геолокация және батарея</string>
@@ -843,7 +843,7 @@
     <string name="settings_section_weather">АУА РАЙЫ</string>
     <string name="weather_on">КӨРСЕТУ</string>
     <string name="weather_off">ӨШІРУ</string>
-    <string name="weather_hint">Ауа райы төменгі оң жақ бұрышта, «⏭» астында: сурет пен температура. 1,5 с басып тұрсаңыз — апталық болжам. Деректер: Open-Meteo, кілтсіз және геолокацияға рұқсатсыз.</string>
+    <string name="weather_hint">Ауа райы плеер дисплейінде: сурет пен температура. 1,5 с басып тұрсаңыз — апталық болжам. Деректер: Open-Meteo, кілтсіз және геолокацияға рұқсатсыз.</string>
     <string name="weather_city">Қала: %1$s</string>
     <string name="weather_now">Қазір: %1$s, ылғалдылық %2$d %%</string>
     <string name="weather_search">Басқа қала (іздеу)</string>

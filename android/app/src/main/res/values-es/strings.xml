@@ -35,7 +35,7 @@
     <string name="board_section">PANEL DEL TELÉFONO AL TOCAR EL RELOJ</string>
     <string name="board_section_hint">Red, ubicación y batería en una ventana pequeña. Apagado: el reloj abre la alarma.</string>
     <string name="glass_full_section">CRISTAL EN TODA LA PANTALLA</string>
-    <string name="glass_full_hint">Escarcha, vaho y gotas en toda la pantalla; toque el tiempo en la esquina para limpiar el cristal o echarle el aliento. Funciona si “Cristal del tiempo” está encendido en Ajustes. Apagado: cristal ligero por los bordes.</string>
+    <string name="glass_full_hint">Escarcha, vaho y gotas en toda la pantalla; toque el tiempo en la pantalla del reproductor para limpiar el cristal o echarle el aliento. Funciona si “Cristal del tiempo” está encendido en Ajustes. Apagado: cristal ligero por los bordes.</string>
     <string name="old_countries_section">LISTA ANTIGUA DE PAÍSES</string>
     <string name="old_countries_hint">“ELEGIR PAÍSES” y Ajustes abren la lista antigua con casillas en vez del globo.</string>
     <string name="board_open">Red, ubicación y batería</string>
@@ -843,7 +843,7 @@
     <string name="settings_section_weather">TIEMPO</string>
     <string name="weather_on">MOSTRAR</string>
     <string name="weather_off">NO</string>
-    <string name="weather_hint">El tiempo en la esquina inferior derecha, bajo “⏭”: dibujo y temperatura. Mantenga 1,5 s para ver el pronóstico de la semana. Datos: Open-Meteo, sin clave y sin acceso a la ubicación.</string>
+    <string name="weather_hint">El tiempo está en la pantalla del reproductor: dibujo y temperatura. Mantenga 1,5 s para ver el pronóstico de la semana. Datos: Open-Meteo, sin clave y sin acceso a la ubicación.</string>
     <string name="weather_city">Ciudad: %1$s</string>
     <string name="weather_now">Ahora: %1$s, humedad %2$d %%</string>
     <string name="weather_search">Otra ciudad (buscar)</string>

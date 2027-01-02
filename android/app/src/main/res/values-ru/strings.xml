@@ -35,7 +35,7 @@
     <string name="board_section">ТАБЛО ТЕЛЕФОНА ПО НАЖАТИЮ НА ЧАСЫ</string>
     <string name="board_section_hint">Сеть, навигация и заряд в окошке. Выключено — часы открывают будильник.</string>
     <string name="glass_full_section">СТЕКЛО НА ВЕСЬ ЭКРАН</string>
-    <string name="glass_full_hint">Иней, туман и капли по всему экрану; нажатие на погоду в углу — протереть или подышать. Работает, когда в «Настройках» включено «Стекло по погоде». Выключено — лёгкое стекло по краям.</string>
+    <string name="glass_full_hint">Иней, туман и капли по всему экрану; нажатие на погоду на дисплее плеера — протереть или подышать. Работает, когда в «Настройках» включено «Стекло по погоде». Выключено — лёгкое стекло по краям.</string>
     <string name="old_countries_section">СТАРЫЙ ВЫБОР СТРАН</string>
     <string name="old_countries_hint">«ВЫБРАТЬ СТРАНЫ» и «Настройки» открывают прежний список с галочками вместо глобуса.</string>
     <string name="board_open">Сеть, навигация и заряд</string>
@@ -843,7 +843,7 @@
     <string name="settings_section_weather">ПОГОДА</string>
     <string name="weather_on">ПОКАЗЫВАТЬ</string>
     <string name="weather_off">ВЫКЛ</string>
-    <string name="weather_hint">Погода в правом нижнем углу, под «⏭»: картинка и температура. Удерживайте 1,5 с — прогноз на неделю. Данные: Open-Meteo, без ключа и без геолокации.</string>
+    <string name="weather_hint">Погода — на дисплее плеера: картинка и температура. Удерживайте 1,5 с — прогноз на неделю. Данные: Open-Meteo, без ключа и без геолокации.</string>
     <string name="weather_city">Город: %1$s</string>
     <string name="weather_now">Сейчас: %1$s, влажность %2$d %%</string>
     <string name="weather_search">Другой город (поиск)</string>

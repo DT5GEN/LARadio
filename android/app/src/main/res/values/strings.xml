@@ -35,7 +35,7 @@
     <string name="board_section">PHONE PANEL WHEN YOU TAP THE CLOCK</string>
     <string name="board_section_hint">Network, location and battery in a small window. Off: the clock opens the alarm.</string>
     <string name="glass_full_section">GLASS OVER THE WHOLE SCREEN</string>
-    <string name="glass_full_hint">Frost, fog and drops over the whole screen; tap the weather in the corner to wipe or breathe on it. Works when “Weather glass” is on in Settings. Off: light glass along the edges.</string>
+    <string name="glass_full_hint">Frost, fog and drops over the whole screen; tap the weather on the display of the player to wipe or breathe on it. Works when “Weather glass” is on in Settings. Off: light glass along the edges.</string>
     <string name="old_countries_section">OLD COUNTRY LIST</string>
     <string name="old_countries_hint">“CHOOSE COUNTRIES” and Settings open the old checklist instead of the globe.</string>
     <string name="board_open">Network, location and battery</string>
@@ -846,7 +846,7 @@
     <string name="settings_section_weather">WEATHER</string>
     <string name="weather_on">SHOW</string>
     <string name="weather_off">OFF</string>
-    <string name="weather_hint">The weather in the bottom right corner, under “⏭”: a picture and the temperature. Hold for 1.5 s for the week’s forecast. Data: Open-Meteo, no key and no location access.</string>
+    <string name="weather_hint">The weather is on the display of the player: a picture and the temperature. Hold for 1.5 s for the week’s forecast. Data: Open-Meteo, no key and no location access.</string>
     <string name="weather_city">City: %1$s</string>
     <string name="weather_now">Now: %1$s, humidity %2$d %%</string>
     <string name="weather_search">Another city (search)</string>

@@ -35,7 +35,7 @@
     <string name="board_section">ПАНЕЛЬ ТЕЛЕФОНУ ЗА ДОТИКОМ ДО ГОДИННИКА</string>
     <string name="board_section_hint">Мережа, геолокація і батарея в маленькому вікні. Вимкнено: годинник відкриває будильник.</string>
     <string name="glass_full_section">СКЛО НА ВЕСЬ ЕКРАН</string>
-    <string name="glass_full_hint">Іній, імла й краплі на весь екран; торкніться погоди в кутку, щоб протерти скло або подихати на нього. Працює, коли в «Налаштуваннях» увімкнено «Скло погоди». Вимкнено: легке скло по краях.</string>
+    <string name="glass_full_hint">Іній, імла й краплі на весь екран; торкніться погоди на дисплеї плеєра, щоб протерти скло або подихати на нього. Працює, коли в «Налаштуваннях» увімкнено «Скло погоди». Вимкнено: легке скло по краях.</string>
     <string name="old_countries_section">СТАРИЙ ВИБІР КРАЇН</string>
     <string name="old_countries_hint">«ВИБРАТИ КРАЇНИ» і «Налаштування» відкривають старий список із прапорцями замість глобуса.</string>
     <string name="board_open">Мережа, геолокація і батарея</string>
@@ -843,7 +843,7 @@
     <string name="settings_section_weather">ПОГОДА</string>
     <string name="weather_on">ПОКАЗУВАТИ</string>
     <string name="weather_off">ВИМК</string>
-    <string name="weather_hint">Погода в правому нижньому кутку, під «⏭»: малюнок і температура. Утримуйте 1,5 с — прогноз на тиждень. Дані: Open-Meteo, без ключа і без доступу до геолокації.</string>
+    <string name="weather_hint">Погода — на дисплеї плеєра: малюнок і температура. Утримуйте 1,5 с — прогноз на тиждень. Дані: Open-Meteo, без ключа і без доступу до геолокації.</string>
     <string name="weather_city">Місто: %1$s</string>
     <string name="weather_now">Зараз: %1$s, вологість %2$d %%</string>
     <string name="weather_search">Інше місто (пошук)</string>
