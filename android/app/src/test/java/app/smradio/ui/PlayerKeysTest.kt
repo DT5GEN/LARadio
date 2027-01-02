@@ -108,7 +108,7 @@ class PlayerKeysTest {
         { WeatherCorner(WeatherUi(true, City("Kyiv", "UA", 50.0, 30.0), 30, glassOn = false, test = TestWeather(t, 80, false)), {}, {}, look) }
     }
 
-    private fun show() {
+    private fun show(dense: Float = 1f) {
         compose.mainClock.autoAdvance = false
         compose.setContent {
             val lying = kind == Kind.SIDE || kind == Kind.CAR_SIDE
@@ -118,7 +118,7 @@ class PlayerKeysTest {
             val context = LocalContext.current.createConfigurationContext(config)
             CompositionLocalProvider(
                 LocalContext provides context, LocalResources provides context.resources, LocalConfiguration provides config, LocalPhoneState provides PhoneState(87),
-                LocalSegments provides SegmentStyle.AMBER, LocalNow provides { 1_798_891_200_000L }, LocalDensity provides Density(1f, letters),
+                LocalSegments provides SegmentStyle.AMBER, LocalNow provides { 1_798_891_200_000L }, LocalDensity provides Density(dense, letters),
                 // what the theme of the app gives every line
                 LocalTextStyle provides TextStyle(lineHeight = 24.sp),
             ) { Box(Modifier.requiredSize(size).testTag("phone").background(Bg)) { key(kind) { Player() } } }
@@ -319,13 +319,36 @@ class PlayerKeysTest {
         assertEquals("", wrong.distinct().take(25).joinToString("\n"))
     }
 
-    @Test fun `what has no room goes - the stream, then ON AIR, then the note`() {
-        fun at(k: Float) = InfoPlaces.Widths(70 * k, 48 * k, 60 * k, 108 * k, 58 * k, 45 * k, 46 * k)
+    @Test fun `what has no room goes - the codec, the bitrate, then ON AIR, then the note`() {
+        fun at(k: Float) = InfoPlaces.Widths(70 * k, 28 * k, 48 * k, 60 * k, 108 * k, 58 * k, 45 * k, 46 * k)
         fun of(wide: Float, more: Float = 1f) = InfoPlaces.of(wide / 2, wide - 17, wide + 8, 4f) { at(it * more) }
-        of(324f).let { assertTrue(it.quality); assertEquals((70 + 132) / 2f, it.air!!, 0.1f); assertTrue(it.note); assertEquals(1f, it.scale, 0f) }
-        of(284f).let { assertFalse(it.quality); assertEquals(112 / 2f, it.air!!, 2f); assertFalse(it.note) }
+        of(324f).let { assertEquals(InfoPlaces.Stream.WHOLE, it.stream); assertEquals((70 + 132) / 2f, it.air!!, 0.1f); assertTrue(it.note); assertEquals(1f, it.scale, 0f) }
+        of(284f).let { assertEquals(InfoPlaces.Stream.RATE, it.stream); assertEquals((28 + 112) / 2f, it.air!!, 2f); assertFalse(it.note) }
         of(284f, 1.3f).let { assertTrue(it.scale < 1f) }
-        assertEquals("nothing before the buffer", null, InfoPlaces.of(70f, 307f, 332f, 4f, ::at).air)
+        InfoPlaces.of(90f, 307f, 332f, 4f, ::at).let { assertEquals(InfoPlaces.Stream.NONE, it.stream); assertEquals(30f, it.air!!, 0.1f) }
+        InfoPlaces.of(70f, 307f, 332f, 4f, ::at).let { assertEquals(InfoPlaces.Stream.RATE, it.stream); assertEquals("nothing but the bitrate before the buffer", null, it.air) }
+    }
+
+    @Test fun `on its side the running song does not touch the time of the recording`() {
+        show(); kind = Kind.SIDE; size = DpSize(780.dp, 360.dp)
+        val long = "Святослав Вакарчук та Shumei - Там де немає людей, і ще довша назва цієї пісні, щоб вона бігла аж до самого краю рядка"
+        ui = playing.copy(track = long); rec = RecState(canRecord = true, recording = true, title = long, seconds = 8); settle()
+        // what is seen of it: the bounds are cut by the window it runs in
+        val song = texts(long).maxOf { it.boundsInRoot.right }; val time = box("rec-time").left
+        assertTrue("it runs to the edge", song > box("rec-time").left - 40)
+        assertTrue("$song, $time", time - song >= 8 * SIDE_SCALE - 0.5f)
+    }
+
+    /** D-286. As dense as a phone: with one pixel to a point each letter is rounded up. */
+    @Config(qualifiers = "w1000dp-h1100dp-xxhdpi")
+    @Test fun `on the air the bitrate is seen beside ON AIR`() {
+        show(dense = 3f)
+        for ((w, h) in lineSizes) for (l in listOf("ru", "en", "es", "pt", "uk", "kk")) for ((rate, whole) in listOf("128K" to "128K · AAC", "320K" to "320K · MP3")) for (sec in listOf(6, 99)) {
+            size = DpSize(w.dp, h.dp); letters = 1f; language = l
+            ui = playing.copy(info = UiText.Raw(whole)); buffer.value = sec; rec = RecState(canRecord = true); settle()
+            assertTrue("$w $l $whole $sec: no ON AIR", seen("ON AIR"))
+            assertTrue("$w $l $whole $sec", if (w >= 360) seen(whole) else seen(whole) || seen(rate))
+        }
     }
 
     @Test fun `a line of the recording runs on the first three places, the word and the time stay`() {

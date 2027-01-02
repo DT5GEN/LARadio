@@ -4,6 +4,7 @@ import app.smradio.playback.OfflineOffer
 import app.smradio.R
 import app.smradio.playback.PlaybackService
 import app.smradio.playback.SessionExtras
+import app.smradio.playback.rec.AirStream
 import app.smradio.text.UiText
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -72,12 +73,18 @@ class PlayerUiMapTest {
         assertFalse(ui(SessionSnapshot(mediaId = "rec:1"), off = true).off)
     }
 
-    @Test fun `the stream line joins bitrate, format and quality`() {
+    @Test fun `the stream line is the bitrate and the format`() {
         assertEquals(
-            UiText.Join(listOf(UiText.Raw("128K"), UiText.Raw("AAC"), UiText.res(R.string.quality_high_short)), " · "),
-            PlayerUiMap.streamInfo(SessionExtras(kbps = 128, format = "aac", quality = "high")),
+            UiText.Join(listOf(UiText.Raw("128K"), UiText.Raw("AAC")), " · "),
+            PlayerUiMap.streamInfo(SessionExtras(kbps = 128, format = "aac")),
         )
         assertEquals(UiText.Join(emptyList(), " · "), PlayerUiMap.streamInfo(SessionExtras()))
+    }
+
+    @Test fun `the real codec comes before the listed format, hls is no codec`() {
+        val x = SessionExtras(track = "Song")
+        assertEquals(SessionExtras(track = "Song", kbps = 64, format = "AAC"), x.with(AirStream("AAC", 64), "hls"))
+        assertEquals("not connected yet", SessionExtras(track = "Song", kbps = 128, format = "mp3"), x.with(AirStream("", 128), "mp3"))
     }
 
     @Test fun `what is offered without the network comes through the session`() {

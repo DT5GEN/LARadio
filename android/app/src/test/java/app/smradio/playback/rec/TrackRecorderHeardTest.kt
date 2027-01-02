@@ -63,6 +63,27 @@ class TrackRecorderHeardTest {
         }
     }
 
+    /** D-286: what the display says about the stream */
+    @Test fun `the stream is known from the catalogue, then from the station, then from its frames`() {
+        recorder.onStationChanged("a")
+        recorder.onStreamChosen("http://radio.test/stream", 64)
+        assertEquals(AirStream("", 64), recorder.air.value)
+        val c = recorder.tap.onOpen(mapOf("Content-Type" to listOf("audio/mpeg")), "http://radio.test/stream")
+        assertEquals("the real codec", AirStream("MP3", 64), recorder.air.value)
+        val bytes = ByteArray(FRAME.size * 2_000) { FRAME[it % FRAME.size] }
+        for (k in 0 until 20) { c.send(bytes, k * FRAME.size * 100, (k + 1) * FRAME.size * 100); ShadowSystemClock.advanceBy(Duration.ofSeconds(2)) }
+        assertEquals(AirStream("MP3", 128), recorder.air.value)
+        // the same stream chosen once more does not go back to the catalogue
+        recorder.onStreamChosen("http://radio.test/stream", 64)
+        assertEquals(AirStream("MP3", 128), recorder.air.value)
+        // another station: nothing of the one before
+        recorder.onStationChanged("b")
+        recorder.onStreamChosen("http://radio.test/other", 0)
+        assertEquals(AirStream("", 0), recorder.air.value)
+        recorder.tap.onOpen(mapOf("Content-Type" to listOf("audio/aacp"), "icy-br" to listOf("96,96")), "http://radio.test/other")
+        assertEquals(AirStream("AAC", 96), recorder.air.value)
+    }
+
     private fun play(vararg titles: String) = open().send(stream(*titles))
 
     @Test fun `what the old connection still brings after a new one is open does not disturb it`() {
