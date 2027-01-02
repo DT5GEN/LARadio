@@ -257,7 +257,12 @@ internal fun InfoLine(
         )
         // what the recording says takes the place of the timer: it goes where the buffer was
         val middle = if (said != null && sleep != null) sleep else if (buffered > 0) T.BUFFER + " " + T.bufferValue(buffered) else null
-        if (middle != null) Text(middle, color = Sand, fontFamily = FontFamily.Monospace, fontSize = 11.sp, maxLines = 1, softWrap = false, modifier = Modifier.padding(start = 4.dp, end = 8.dp))
+        if (middle != null) Box(Modifier.padding(start = 4.dp, end = 8.dp), Alignment.CenterEnd) {
+            @Composable fun Said(text: String, modifier: Modifier = Modifier) = Text(text, color = Sand, fontFamily = FontFamily.Monospace, fontSize = 11.sp, maxLines = 1, softWrap = false, modifier = modifier)
+            // the room of the longest number: what is beside it does not move as the number grows
+            if (middle !== sleep) Said(T.BUFFER + " 00:00", Modifier.alpha(0f).clearAndSetSemantics { })
+            Said(middle)
+        }
         word?.invoke()
         if (rec.armed) LineButton("✕", onCancelArm)
         else if (rec.background != null && !rec.backgroundHere) LineButton("■", onStopBackground)

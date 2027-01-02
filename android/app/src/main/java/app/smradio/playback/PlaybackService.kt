@@ -165,9 +165,8 @@ class PlaybackService : MediaLibraryService() {
                 )
             }
             if (SpectrumBus.appForeground) {
-                if (player.playWhenReady) {
-                    LiveStats.bufferedSec.value = (player.totalBufferedDuration / 1000).toInt().coerceAtLeast(0)
-                }
+                // in a pause it goes on filling up to its limit: the number stood at what it was when the pause began
+                LiveStats.bufferedSec.value = if (player.mediaItemCount == 0) 0 else (player.totalBufferedDuration / 1000).toInt().coerceAtLeast(0)
                 LiveStats.behindSec.value =
                     if (player.mediaItemCount == 0) 0 else (liveDelay.behindMs(nowMs, player.totalBufferedDuration) / 1000).toInt()
                 LiveStats.missedSec.value =
