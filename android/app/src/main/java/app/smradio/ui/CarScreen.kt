@@ -166,7 +166,7 @@ fun CarScreen(
                 }
             }
             OfferLine(ui.offer, onOffer, Modifier.background(Panel).padding(horizontal = 14.dp, vertical = 6.dp), big = true)
-            SideBySide(Modifier.fillMaxWidth().holdStation(ui.heldId, below = roomBelow()).padding(horizontal = 4.dp, vertical = 3.dp).testTag("lower-display").glass().heightIn(min = lowerHigh() + 6.dp), 2f / 3, left, {
+            TightLines { SideBySide(Modifier.fillMaxWidth().holdStation(ui.heldId, below = roomBelow()).padding(horizontal = 4.dp, vertical = 3.dp).testTag("lower-display").glass().heightIn(min = lowerHigh() + 6.dp), 2f / 3, left, {
                 Row(Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                     val lines = rememberMarqueeSequence(if (ui.stationId != null) 2 else 1)
                     NameAndSong(
@@ -176,7 +176,7 @@ fun CarScreen(
                         if (ui.stationId != null) MarqueeText("   $sub", color = subColor, fontFamily = FontFamily.Monospace, fontSize = 13.sp, sequence = lines, slot = 1)
                     }
                 }
-            }) { Row(Modifier.padding(horizontal = 6.dp), if (left) Arrangement.Start else Arrangement.End, Alignment.CenterVertically) { weather?.let { Box(Modifier.testTag("side-weather")) { it() } } } }
+            }) { Row(Modifier.padding(horizontal = 6.dp), if (left) Arrangement.Start else Arrangement.End, Alignment.CenterVertically) { weather?.let { Box(Modifier.testTag("side-weather")) { it() } } } } }
         }
         return
     }
@@ -198,7 +198,7 @@ fun CarScreen(
                 OfferLine(ui.offer, onOffer, Modifier.padding(bottom = 8.dp), big = true)
                 val lines = rememberMarqueeSequence(2)
                 // the room above and below is that of the panel
-                Row(Modifier.fillMaxWidth().testTag("display").glass().padding(horizontal = 12.dp, vertical = 6.dp).holdStation(ui.heldId, above = 6.dp, below = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                TightLines { Row(Modifier.fillMaxWidth().testTag("display").glass().padding(horizontal = 12.dp, vertical = 6.dp).holdStation(ui.heldId, above = 6.dp, below = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         if (ui.stationId == null) Text(stringResource(R.string.car_pick_station), color = Muted, fontSize = 18.sp)
                         else {
@@ -210,7 +210,7 @@ fun CarScreen(
                         }
                     }
                     weather?.let { Box(Modifier.padding(start = 8.dp)) { it() } }
-                }
+                } }
                 Row(Modifier.fillMaxWidth().padding(top = 5.dp), Arrangement.SpaceBetween) {
                     val side = if (wide < 330.dp) 48.dp else 62.dp
                     val size = TransportSize.of(minOf(wide - side * 2 - 6.dp, 300.dp), CAR_ROUND, CAR_ARROW, 32.sp, CAR_ARROW)

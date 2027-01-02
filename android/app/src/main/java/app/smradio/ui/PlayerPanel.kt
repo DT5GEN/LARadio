@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -58,6 +60,10 @@ import kotlinx.coroutines.flow.StateFlow
 /** The black glass of a display: what is written on it is lit, the edge is sharp. */
 internal fun Modifier.glass(): Modifier = background(Color.Black, GLASS).border(1.dp, lerp(Line, Muted, 0.3f), GLASS)
 private val GLASS = RoundedCornerShape(8.dp)
+
+/** On a display a line is as high as its letters: the theme gives every one 24 sp, as in a page to read. */
+@Composable
+internal fun TightLines(content: @Composable () -> Unit) = CompositionLocalProvider(LocalTextStyle provides LocalTextStyle.current.copy(lineHeight = TextUnit.Unspecified), content = content)
 
 /** Takes no more room than without [above] and [below], which only feel the finger. */
 internal fun Modifier.feeling(above: Dp, below: Dp): Modifier = layout { measurable, limits ->
@@ -105,7 +111,7 @@ internal fun MiniPlayer(
     scheduled: String? = null,
     /** the button of [PlayerUi.offer] */
     onOffer: () -> Unit = {},
-) {
+) = TightLines {
     val ownSong = recPlay.id != null
     val lines = rememberMarqueeSequence(if (ownSong) 2 else 3)
     val held = rememberPlayHeld(ui)

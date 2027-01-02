@@ -94,7 +94,7 @@ internal fun LandscapeShell(
             SideKeys(ui, eqOn, rec, onRec, canBack, onBack, onToggle, onGoLive, onPowerOff, onPrev, onNext, onEq, onSettings, onCar, onRecs, isOpen, held, left)
         }
         OfferLine(ui.offer, onOffer, Modifier.background(Panel).padding(horizontal = 12.dp, vertical = 4.dp))
-        if (ui.stationId != null) {
+        if (ui.stationId != null) TightLines {
             SideBySide(Modifier.fillMaxWidth().holdStation(ui.heldId, below = roomBelow()).padding(start = 4.dp, end = 4.dp, top = 3.dp, bottom = 3.dp).testTag("lower-display").glass().heightIn(min = lowerHigh()), 0.75f, left, {
                 Row(Modifier.padding(start = 12.dp, end = LIST_SIDE - 2.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(8.dp).clip(CircleShape).background(lampColor(ui)))
