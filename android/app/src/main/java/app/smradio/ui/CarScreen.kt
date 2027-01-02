@@ -1,12 +1,11 @@
 package app.smradio.ui
 
-import androidx.compose.ui.res.pluralStringResource
-import app.smradio.text.genreName
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -23,6 +22,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -32,16 +32,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.smradio.R
-import app.smradio.text.countryName
 import app.smradio.data.Catalog
 import app.smradio.data.Genre
 import app.smradio.data.Region
@@ -50,6 +52,8 @@ import app.smradio.debug.DebugLog
 import app.smradio.playback.LiveDelay
 import app.smradio.playback.rec.RecState
 import app.smradio.text.asString
+import app.smradio.text.countryName
+import app.smradio.text.genreName
 
 /**
  * Car mode: black screen, big targets, NO animation (cheap to mirror over CarLife / Miracast),
@@ -246,9 +250,16 @@ private fun CarList(
             if (hearts.shown) {
                 item {
                     if (!hearts.choice) CarSection(stringResource(R.string.car_favorites))
-                    else Row(Modifier.fillMaxWidth().padding(top = 4.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
-                        CarSection(stringResource(R.string.car_favorites), top = 0.dp)
-                        WorldSwitch(everywhere.on, short = true, everywhere.onChange, height = CAR_SWITCH, text = 14.sp)
+                    else BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 4.dp)) {
+                        // the short word only where the whole one does not fit
+                        val measurer = rememberTextMeasurer()
+                        val letters = LocalTextStyle.current.merge(switchLetters(14.sp))
+                        @Composable fun wide(what: Int) = with(LocalDensity.current) { measurer.measure(stringResource(what), letters, maxLines = 1).size.width.toDp() }
+                        val short = wide(R.string.car_favorites) + 14.dp + wide(R.string.favorites_country) + wide(R.string.favorites_world) + SWITCH_REST > maxWidth
+                        Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                            CarSection(stringResource(R.string.car_favorites), top = 0.dp)
+                            WorldSwitch(everywhere.on, short = short, everywhere.onChange, height = CAR_SWITCH, text = 14.sp)
+                        }
                     }
                 }
                 items(favStations, key = { "f-" + it.id }) { st ->
