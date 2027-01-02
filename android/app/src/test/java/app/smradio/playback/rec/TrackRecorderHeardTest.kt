@@ -84,6 +84,21 @@ class TrackRecorderHeardTest {
         assertEquals(AirStream("AAC", 96), recorder.air.value)
     }
 
+    @Test fun `a station of HLS shows its real codec and a counted bitrate`() {
+        recorder.onStationChanged("hls")
+        recorder.onStreamChosen("http://hls.test/live/playlist.m3u8", 0)
+        recorder.tap.onOpen(mapOf("Content-Type" to listOf("application/vnd.apple.mpegurl")), "http://hls.test/live/playlist.m3u8")
+        assertEquals("nothing is made up", AirStream("", 0), recorder.air.value)
+        // ADTS, 44.1 kHz, 186 bytes a frame: 64 kbps; six seconds a segment
+        val n = 186
+        val frame = ByteArray(n).also { it[0] = 0xFF.toByte(); it[1] = 0xF1.toByte(); it[2] = 0x50; it[3] = 0x80.toByte(); it[4] = (n shr 3).toByte(); it[5] = ((n and 7 shl 5) or 0x1F).toByte(); it[6] = 0xFC.toByte() }
+        fun segment(k: Int, folder: String) = recorder.tap.onOpen(mapOf("Content-Type" to listOf("audio/aac")), "http://hls.test/live/$folder/$k.aac").let { it.send(ByteArray(n * 258) { i -> frame[i % n] }); it.onClose(); ShadowSystemClock.advanceBy(Duration.ofSeconds(6)) }
+        for (k in 1..3) segment(k, "a")
+        assertEquals(AirStream("AAC", 64), recorder.air.value)
+        for (k in 4..6) segment(k, "b")
+        assertEquals("another variant of the same sound", AirStream("AAC", 64), recorder.air.value)
+    }
+
     private fun play(vararg titles: String) = open().send(stream(*titles))
 
     @Test fun `what the old connection still brings after a new one is open does not disturb it`() {
