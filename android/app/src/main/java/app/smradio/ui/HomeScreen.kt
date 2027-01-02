@@ -32,7 +32,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -64,7 +63,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.smradio.R
 import app.smradio.data.Catalog
-import app.smradio.data.FavoriteList
 import app.smradio.data.Genre
 import app.smradio.data.Region
 import app.smradio.data.Station
@@ -151,9 +149,7 @@ private fun CountryStations(
     everywhere: Everywhere,
     modifier: Modifier,
 ) {
-    val hearts = remember(catalog, everywhere.stations, favorites, regionId, everywhere.on) {
-        FavoriteList.of(everywhere.stations.ifEmpty { catalog.stations }, favorites, regionId, everywhere.on, everywhere.order)
-    }
+    val hearts = heartsOf(catalog, everywhere, favorites, regionId)
     val favStations = hearts.stations
     LazyColumn(
         modifier = modifier.fillMaxWidth(),
@@ -164,7 +160,7 @@ private fun CountryStations(
         if (hearts.shown) {
             item { FirstTitle(T.FAVORITES, choose, everywhere.takeIf { hearts.choice }) }
             items(favStations, key = { "fav-" + it.id }) { station ->
-                StationRow(station, station.id == currentId, true, { onPlay(station, favStations) }, { onFavorite(station.id) }, { onOfficial(station.id) }, far = landscape, country = station.region.takeIf { it != regionId })
+                StationRow(station, station.id == currentId, true, { onPlay(station, favStations) }, { onFavorite(station.id) }, { onOfficial(station.id) }, far = landscape, country = station.region.takeIf { hearts.world && it != regionId })
             }
         }
         if (catalog.genres.isEmpty() && !hearts.shown && choose != null) item { FirstTitle("", choose) }

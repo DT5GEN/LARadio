@@ -33,10 +33,21 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.smradio.R
+import app.smradio.data.Catalog
+import app.smradio.data.FavoriteList
 import app.smradio.data.Station
 
 /** The stations of every country, and whether the favourites are of all of them. */
 class Everywhere(val stations: List<Station> = emptyList(), val order: List<String> = emptyList(), val on: Boolean = false, val onChange: (Boolean) -> Unit = {})
+
+/** The favourites the screens show; [catalog] is of the open country. */
+@Composable
+internal fun heartsOf(catalog: Catalog, everywhere: Everywhere, favorites: Set<String>, region: String, playable: Boolean = false): FavoriteList =
+    remember(catalog, everywhere.stations, everywhere.order, favorites, region, everywhere.on, playable) {
+        fun List<Station>.fit() = if (playable) filter { it.playable } else this
+        if (everywhere.stations.isEmpty()) FavoriteList(catalog.stations.fit().filter { it.id in favorites }, choice = false, world = false)
+        else FavoriteList.of(everywhere.stations.fit(), favorites, region, everywhere.on, everywhere.order)
+    }
 
 /** Two keys of a cassette recorder: the favourites of the country, or of the whole world. A tap anywhere changes it. */
 @Composable

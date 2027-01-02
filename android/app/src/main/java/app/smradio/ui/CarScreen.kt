@@ -41,9 +41,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.smradio.R
-import androidx.compose.runtime.remember
 import app.smradio.text.countryName
-import app.smradio.data.FavoriteList
 import app.smradio.data.Catalog
 import app.smradio.data.Genre
 import app.smradio.data.Region
@@ -236,9 +234,7 @@ private fun CarList(
     onPlay: (Station, List<Station>) -> Unit,
     onGenre: (String) -> Unit,
 ) {
-    val hearts = remember(catalog, everywhere.stations, favorites, regionId, everywhere.on) {
-        FavoriteList.of(everywhere.stations.ifEmpty { catalog.stations }.filter { it.playable }, favorites, regionId, everywhere.on, everywhere.order)
-    }
+    val hearts = heartsOf(catalog, everywhere, favorites, regionId, playable = true)
     val favStations = hearts.stations
     LazyColumn(
         modifier,
@@ -256,7 +252,7 @@ private fun CarList(
                     }
                 }
                 items(favStations, key = { "f-" + it.id }) { st ->
-                    CarRow(st.frequency.replace(" FM", ""), st.name, Lit, st.id == ui.stationId, compact, sub = st.region.takeIf { it != regionId }?.let { countryName(it) }) { onPlay(st, favStations) }
+                    CarRow(st.frequency.replace(" FM", ""), st.name, Lit, st.id == ui.stationId, compact, sub = st.region.takeIf { hearts.world && it != regionId }?.let { countryName(it) }) { onPlay(st, favStations) }
                 }
                 item { CarSection(stringResource(R.string.car_genres_section)) }
             }
