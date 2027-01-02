@@ -7,6 +7,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -17,22 +18,43 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlin.math.roundToInt
+
+/** On the displays of the player: a line with signs of another font is no higher than one without, so that nothing jumps with the song. */
+internal val LocalEvenLines = staticCompositionLocalOf { false }
+
+/** Takes the height of plain letters of this [style]; what is higher stands in the middle of it. */
+@Composable
+private fun Modifier.asHighAsLetters(style: TextStyle): Modifier {
+    val measurer = rememberTextMeasurer()
+    val letters = LocalTextStyle.current.merge(style)
+    val plain = remember(measurer, letters, LocalDensity.current) { measurer.measure("Ag", letters, maxLines = 1).size.height }
+    return layout { line, room ->
+        val placed = line.measure(room.copy(minHeight = 0, maxHeight = Constraints.Infinity))
+        val high = room.constrainHeight(plain)
+        layout(placed.width, high) { placed.placeRelative(0, (high - placed.height) / 2) }
+    }
+}
 
 /** Lets several [MarqueeText]s of one panel take turns: only the line whose [turn] it is moves. */
 @Stable
@@ -94,11 +116,12 @@ fun MarqueeText(
             sequence?.done(slot)
         }
     }
-    Box(modifier.clipToBounds().onSizeChanged { boxW = it.width }) {
+    val style = TextStyle(fontSize = fontSize, fontFamily = fontFamily, fontWeight = fontWeight)
+    Box(modifier.then(if (LocalEvenLines.current) Modifier.asHighAsLetters(style) else Modifier).clipToBounds().onSizeChanged { boxW = it.width }) {
         SignText(
             text,
             color = color,
-            style = TextStyle(fontSize = fontSize, fontFamily = fontFamily, fontWeight = fontWeight),
+            style = style,
             maxLines = 1,
             softWrap = false,
             overflow = TextOverflow.Clip,

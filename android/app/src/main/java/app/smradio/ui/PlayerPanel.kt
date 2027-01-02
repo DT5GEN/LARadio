@@ -63,7 +63,7 @@ private val GLASS = RoundedCornerShape(8.dp)
 
 /** On a display a line is as high as its letters: the theme gives every one 24 sp, as in a page to read. */
 @Composable
-internal fun TightLines(content: @Composable () -> Unit) = CompositionLocalProvider(LocalTextStyle provides LocalTextStyle.current.copy(lineHeight = TextUnit.Unspecified), content = content)
+internal fun TightLines(content: @Composable () -> Unit) = CompositionLocalProvider(LocalTextStyle provides LocalTextStyle.current.copy(lineHeight = TextUnit.Unspecified), LocalEvenLines provides true, content = content)
 
 /** Takes no more room than without [above] and [below], which only feel the finger. */
 internal fun Modifier.feeling(above: Dp, below: Dp): Modifier = layout { measurable, limits ->
