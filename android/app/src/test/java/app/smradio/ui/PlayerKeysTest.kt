@@ -291,6 +291,7 @@ class PlayerKeysTest {
         assertTrue(litNow(level, peak, 8, shown)); assertFalse("the same segments", litNow(level, peak, 8, shown))
         level[0] = 0.49f; assertFalse("not by a whole segment", litNow(level, peak, 8, shown)); level[0] = 0.3f; assertTrue(litNow(level, peak, 8, shown))
         assertNotEquals(0, shown[0])
+        assertEquals("a bar goes up as fast as it did, however often it is looked at", 1 - (1 - attack(1 / 120f)) * (1 - attack(1 / 120f)), attack(1 / 60f), 0.001f)
     }
 
     @Test fun `the panel is at most 26 dp higher than it was`() {
