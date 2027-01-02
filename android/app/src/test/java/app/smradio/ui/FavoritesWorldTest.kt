@@ -66,7 +66,7 @@ class FavoritesWorldTest {
 
     private fun show(car: Boolean = false) = compose.setContent {
         val here = LocalContext.current
-        val config = android.content.res.Configuration(here.resources.configuration).apply { setLocale(Locale.forLanguageTag(language)) }
+        val config = android.content.res.Configuration(androidx.compose.ui.platform.LocalConfiguration.current).apply { setLocale(Locale.forLanguageTag(language)) }
         val context = here.createConfigurationContext(config)
         CompositionLocalProvider(LocalContext provides context, LocalResources provides context.resources, LocalDensity provides Density(LocalDensity.current.density, letters)) {
             val catalog = Catalog(regions = tabs, genres = listOf(Genre("pop", "Pop", "Поп", 1)), stations = all.filter { it.region == open })
@@ -184,6 +184,19 @@ class FavoritesWorldTest {
         assertEquals("the tab and the line under the name", 2, compose.onAllNodesWithText("Казахстан", substring = true).fetchSemanticsNodes().size)
         compose.onNodeWithText("Станция 3").performTouchInput { click() }
         assertEquals("play 3 of [1, 3]", events.last())
+    }
+
+    @Test fun `the whole words in the car where there is room, and nothing over the edge`() {
+        show(car = true)
+        compose.onNodeWithText("ВЕСЬ МИР", useUnmergedTree = true).assertExists()
+        val wrong = mutableListOf<String>()
+        for (l in listOf("ru", "en", "es", "pt", "uk", "kk")) for (f in listOf(1f, 1.3f)) {
+            language = l; letters = f; compose.waitForIdle()
+            val keys = compose.onNode(hasContentDescription(text(R.string.favorites_of))).getUnclippedBoundsInRoot()
+            val last = compose.onAllNodes(androidx.compose.ui.test.hasText(text(R.string.favorites_world)) or androidx.compose.ui.test.hasText(text(R.string.favorites_world_short)), useUnmergedTree = true)[0].getUnclippedBoundsInRoot()
+            if (keys.right > 348.5.dp || last.right > keys.right) wrong += "$l $f: $keys $last"
+        }
+        assertEquals("", wrong.joinToString("\n"))
     }
 
     @Test @Config(qualifiers = "ru-w832dp-h384dp-land-xhdpi")
