@@ -43,7 +43,8 @@ import java.io.File
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], application = android.app.Application::class, qualifiers = "ru-w1000dp-h1000dp-mdpi")
 class OutsidePlayerTest {
-    @get:Rule val compose = createComposeRule()
+    @get:Rule(order = 0) val zone = SameZone()
+    @get:Rule(order = 1) val compose = createComposeRule()
     @get:Rule val temp = TemporaryFolder()
 
     private val home = BackStack()

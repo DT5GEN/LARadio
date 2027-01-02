@@ -76,7 +76,8 @@ import kotlin.math.abs
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = android.app.Application::class, qualifiers = "w400dp-h1200dp-mdpi")
 class SendWindowTest {
-    @get:Rule val compose = createComposeRule()
+    @get:Rule(order = 0) val zone = SameZone()
+    @get:Rule(order = 1) val compose = createComposeRule()
     @get:Rule val folder = TemporaryFolder()
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val rec = Recording(id = "1", uri = "content://x/1", fileName = "a.m4a", title = "Song", artist = "Somebody", timeMs = 0, durationSec = 300, sizeBytes = 1)
@@ -120,7 +121,7 @@ class SendWindowTest {
     }
     @After fun after() { vm.close(); ButtonSide.left = false }
     /** the last day of the year: PIER, DISCO, SNOW, the cars, SUNSET, NIGHT */
-    private val day = java.time.LocalDate.of(2026, 12, 31).atTime(12, 0).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+    private val day = java.time.LocalDate.of(2026, 12, 31).atTime(12, 0).atZone(java.time.ZoneId.of(SameZone.ID)).toInstant().toEpochMilli()
     private fun turn(action: Int) {
         val name = text(action)
         compose.onNodeWithTag(SEND_LOOKS).performScrollTo().fetchSemanticsNode().config[SemanticsActions.CustomActions].single { it.label == name }.action()

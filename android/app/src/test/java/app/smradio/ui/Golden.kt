@@ -5,6 +5,7 @@ import android.graphics.BitmapFactory
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
 import java.io.File
+import java.util.TimeZone
 import kotlin.math.abs
 import kotlin.math.max
 
@@ -18,6 +19,7 @@ internal object Golden {
 
     /** Null: the same as it was. [skip]: what is meant to be another one, left, top, right, bottom. */
     fun differs(name: String, image: ImageBitmap, skip: List<IntArray> = emptyList()): String? {
+        check(TimeZone.getDefault().id == SameZone.ID) { "the kept pictures have the time of ${SameZone.ID}: the test needs the rule SameZone" }
         val now = image.asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, false)
         val file = File(kept, "$name.png")
         if (!file.exists()) { write(file, now); return "$name: kept for the first time, run it again" }
