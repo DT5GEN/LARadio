@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -41,7 +42,9 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.click
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import app.smradio.data.Catalog
 import app.smradio.data.DEFAULT_GENRES
 import app.smradio.data.Region
@@ -116,6 +119,8 @@ class PlayerKeysTest {
             CompositionLocalProvider(
                 LocalContext provides context, LocalResources provides context.resources, LocalConfiguration provides config, LocalPhoneState provides PhoneState(87),
                 LocalSegments provides SegmentStyle.AMBER, LocalNow provides { 1_798_891_200_000L }, LocalDensity provides Density(1f, letters),
+                // what the theme of the app gives every line
+                LocalTextStyle provides TextStyle(lineHeight = 24.sp),
             ) { Box(Modifier.requiredSize(size).testTag("phone").background(Bg)) { key(kind) { Player() } } }
         }
         settle()
@@ -286,6 +291,13 @@ class PlayerKeysTest {
         assertTrue(litNow(level, peak, 8, shown)); assertFalse("the same segments", litNow(level, peak, 8, shown))
         level[0] = 0.49f; assertFalse("not by a whole segment", litNow(level, peak, 8, shown)); level[0] = 0.3f; assertTrue(litNow(level, peak, 8, shown))
         assertNotEquals(0, shown[0])
+    }
+
+    @Test fun `the panel is at most 26 dp higher than it was`() {
+        show()
+        val phone = compose.onNodeWithTag("phone").fetchSemanticsNode().boundsInRoot
+        // the old one took 170 of 780, without the lines of the theme
+        assertTrue("${phone.bottom - box("display").top}", phone.bottom - (box("display").top - 5) <= 170 + 26)
     }
 
     @Test fun `the side of the keys is chosen in the settings`() {
