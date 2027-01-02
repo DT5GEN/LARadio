@@ -16,22 +16,25 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -39,21 +42,31 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.text
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.smradio.R
 import app.smradio.playback.rec.RecPlayState
+import app.smradio.playback.rec.RecPress
 import app.smradio.playback.rec.RecState
 import app.smradio.text.asString
+import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 
@@ -116,8 +129,9 @@ internal fun MiniPlayer(
     val lines = rememberMarqueeSequence(if (ownSong) 2 else 3)
     val held = rememberPlayHeld(ui)
     val edge = Line
+    val axes = remember { KeyAxes() }
     Column(
-        Modifier.fillMaxWidth().background(Panel).drawBehind { drawLine(edge, Offset.Zero, Offset(size.width, 0f), 1.dp.toPx()) }.navigationBarsPadding().padding(start = PANEL_SIDE, end = PANEL_SIDE, top = 5.dp, bottom = 4.dp),
+        Modifier.onPlaced { axes.panel = it }.fillMaxWidth().background(Panel).drawBehind { drawLine(edge, Offset.Zero, Offset(size.width, 0f), 1.dp.toPx()) }.navigationBarsPadding().padding(start = PANEL_SIDE, end = PANEL_SIDE, top = 5.dp, bottom = 4.dp),
     ) {
         Column(Modifier.fillMaxWidth().testTag("display").glass().padding(start = 10.dp, end = 10.dp, top = 4.dp, bottom = 4.dp)) {
             if (ui.stationId == null) {
@@ -142,7 +156,9 @@ internal fun MiniPlayer(
                 TextLamp(SongText.of(lyricsReady, lyricsSynced), lyricsOpen, ui.isPlaying, songOf(ui), 11.sp, onLyrics, Modifier.feeling(LINE_ABOVE, LINE_BELOW), LINE_ABOVE, LINE_BELOW)
             }
             if (ownSong) RecProgress(recPlay, onRecSeek, word)
-            else InfoLine(ui.info.asString(), bufferedSec, sleepEnd, rec, onCancelArm, lines, onStopBackground, word, scheduled)
+            else InfoLine(ui, axes, bufferedSec, sleepEnd, rec, onCancelArm, lines, onStopBackground, scheduled) { size, note, wide ->
+                TextLamp(SongText.of(lyricsReady, lyricsSynced), lyricsOpen, ui.isPlaying, songOf(ui), size, onLyrics, Modifier.feeling(LINE_ABOVE, LINE_BELOW), LINE_ABOVE, LINE_BELOW, note, wide)
+            }
         }
         if (ui.stationId == null) return@Column
         BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 3.dp)) {
@@ -151,10 +167,10 @@ internal fun MiniPlayer(
             val lift = (ROUND - KEY_HIGH) / 2
             Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
                 UnderLed({ LedLamp(if (eqOn) Lit else null, tag = "led-eq") }, lift) { EqKey(eqOn, eqOpen, onEq, Modifier.size(side, KEY_HIGH + KEY_TRAVEL)) }
-                UnderLed({ AirLamp(ui) }) { Transport(ui, size, onPrev, onNext) { PlayKey(ui, 24.sp, onToggle, onGoLive, onPowerOff, held, it) } }
+                UnderLed({ AirLamp(ui) }) { Transport(ui, size, onPrev, onNext, Modifier.onPlaced { axes.play = axes.middle(it) }) { PlayKey(ui, 24.sp, onToggle, onGoLive, onPowerOff, held, it) } }
                 if (ownSong) UnderLed({ LedLamp(null, dark = LED_RED, tag = "led-rec") }, lift) {
                     PressKey(onRecStop, Modifier.size(side, KEY_HIGH + KEY_TRAVEL), paint = KeyPaint.AMBER, seed = 33) { SignedWord(T.BACK_TO_RADIO, it, 11.sp) }
-                } else UnderLed({ RecLamp(rec) }, lift) { RecKey(rec, onRec, Modifier.size(side, KEY_HIGH + KEY_TRAVEL)) }
+                } else UnderLed({ RecLamp(rec) }, lift) { RecKey(rec, onRec, Modifier.onPlaced { axes.rec = axes.middle(it) }.size(side, KEY_HIGH + KEY_TRAVEL)) }
             }
         }
         OfferLine(ui.offer, onOffer, Modifier.padding(top = 6.dp, bottom = 4.dp))
@@ -168,18 +184,21 @@ internal fun MiniPlayer(
 internal fun AirLamp(ui: PlayerUi) { val led = AirLed.of(ui); LedLamp(led.color, blinks = led.blinks, tag = "led-air") }
 
 @Composable
-internal fun RecLamp(rec: RecState) = LedLamp(if (rec.recording || rec.backgroundHere) LED_RED else null, dark = LED_RED, tag = "led-rec")
+internal fun RecLamp(rec: RecState) {
+    val flash by refusalFlash(rec.refusedAt)
+    LedLamp(if (flash ?: (rec.recording || rec.backgroundHere)) LED_RED else null, dark = LED_RED, tag = "led-rec")
+}
 
-/** The name with its mark and the line of the song under it, on the display. */
+/** An answer to a press on REC is read aloud at once. */
+internal fun Modifier.answers(rec: RecState): Modifier = if (rec.refusedAt == null) this else semantics { liveRegion = LiveRegionMode.Assertive }
+
+/** The name, as wide as the display, and the line of the song under it. */
 @Composable
 internal fun StationAndSong(ui: PlayerUi, broken: Boolean, lines: MarqueeSequence, modifier: Modifier, name: TextUnit, song: TextUnit, said: String? = null) = Column(modifier) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        MarqueeText(
-            ui.stationName ?: "", color = if (ui.off) Muted else TextMain, fontWeight = FontWeight.Bold, fontSize = name,
-            modifier = Modifier.weight(1f, fill = false).holdName(ui.heldId), sequence = lines, slot = 0,
-        )
-        LiveTag(ui)
-    }
+    MarqueeText(
+        ui.stationName ?: "", color = if (ui.off) Muted else TextMain, fontWeight = FontWeight.Bold, fontSize = name,
+        modifier = Modifier.fillMaxWidth().holdName(ui.heldId), sequence = lines, slot = 0,
+    )
     MarqueeText(said ?: statusText(ui), color = statusColor(ui, broken), fontSize = song, fontFamily = FontFamily.Monospace, modifier = Modifier.fillMaxWidth(), sequence = lines, slot = 1)
 }
 
@@ -217,19 +236,49 @@ private fun SongTrack(part: Float, onSeek: (Float) -> Unit, modifier: Modifier) 
     )
 }
 
-/** The small line of the display: the stream or what the recording says, the buffer, the word of the lyrics, the time of the recording over its key. */
+/** Where the middles of ▶ and REC are, from the keys themselves; the line over them is laid out by it. */
+@Stable
+internal class KeyAxes {
+    var panel: LayoutCoordinates? = null
+    var line by mutableFloatStateOf(Float.NaN)
+    var play by mutableFloatStateOf(Float.NaN)
+    var rec by mutableFloatStateOf(Float.NaN)
+
+    fun left(of: LayoutCoordinates): Float = panel?.takeIf { it.isAttached }?.localPositionOf(of, Offset.Zero)?.x ?: Float.NaN
+    fun middle(of: LayoutCoordinates): Float = left(of) + of.size.width / 2f
+}
+
+/** What stays for long takes turns with the places of the line: each is read, then they are seen again. [states]: what it is and how long its words are. */
+@Composable
+private fun lastingTurn(states: List<Pair<String, Int>>): String? {
+    var turn by remember { mutableStateOf<String?>(null) }
+    val onScreen = LocalOnScreen.current
+    val ids = states.map { it.first }
+    LaunchedEffect(ids) {
+        if (ids.isEmpty()) { turn = null; return@LaunchedEffect }
+        endlessly {
+            for ((id, letters) in states) { onScreen.awaitOnScreen(); turn = id; delay(RecPress.saidMs(letters)) }
+            turn = null
+            delay(PLACES_MS)
+        }
+    }
+    return turn?.takeIf { it in ids }
+}
+
+/** The small line of the display, each thing at its own place ([InfoPlaces]); what the recording or the timer says runs over the first three. */
 @Composable
 internal fun InfoLine(
-    info: String,
+    ui: PlayerUi,
+    axes: KeyAxes,
     bufferedSec: StateFlow<Int>,
     sleepEnd: StateFlow<Long?>,
     rec: RecState,
     onCancelArm: () -> Unit = {},
     lines: MarqueeSequence? = null,
     onStopBackground: () -> Unit = {},
-    word: (@Composable () -> Unit)? = null,
     scheduled: String? = null,
-) {
+    word: @Composable (size: TextUnit, note: Boolean, wide: Dp) -> Unit,
+) = BoxWithConstraints(Modifier.onPlaced { axes.line = axes.left(it) }.fillMaxWidth().height(maxOf(LINE_HIGH, with(LocalDensity.current) { (11.sp * 1.3f).toDp() })), Alignment.CenterStart) {
     val buffered by bufferedSec.collectAsState()
     val end by sleepEnd.collectAsState()
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -243,40 +292,101 @@ internal fun InfoLine(
         }
     }
     val sleep = end?.let { T.SLEEP + " " + clock(((it - now) / 1000).coerceAtLeast(0).toInt()) }
+    val background = rec.background?.let { T.background(it) }
+    val turn = lastingTurn(listOfNotNull(background?.let { BACKGROUND to it.length }, scheduled?.let { SCHEDULED to it.length }, sleep?.let { ASLEEP to 0 }))
     val said = when {
-        rec.armed -> T.waitingSong(clock(rec.seconds)) + (rec.title?.let { T.nowPlaying(it) } ?: "")
         rec.message != null -> rec.message.asString()
-        rec.background != null -> T.background(rec.background)
-        scheduled != null -> scheduled
+        rec.armed -> T.waitingSong(clock(rec.seconds)) + (rec.title?.let { T.nowPlaying(it) } ?: "")
+        turn == BACKGROUND -> background
+        turn == SCHEDULED -> scheduled
+        turn == ASLEEP -> sleep
         else -> null
     }
-    Row(Modifier.fillMaxWidth().heightIn(min = LINE_HIGH), verticalAlignment = Alignment.CenterVertically) {
-        MarqueeText(
-            said ?: sleep ?: info, color = if (said != null && said == scheduled) LED_RED else if (rec.armed || rec.message != null || said == null && sleep != null) Sand else Muted,
-            fontFamily = FontFamily.Monospace, fontSize = 11.sp, modifier = Modifier.weight(1f).padding(end = 4.dp), sequence = lines, slot = 2,
-        )
-        // what the recording says takes the place of the timer: it goes where the buffer was
-        val middle = if (said != null && sleep != null) sleep else if (buffered > 0) T.BUFFER + " " + T.bufferValue(buffered) else null
-        if (middle != null) Box(Modifier.padding(start = 4.dp, end = 8.dp), Alignment.CenterEnd) {
-            @Composable fun Said(text: String, modifier: Modifier = Modifier) = Text(text, color = Sand, fontFamily = FontFamily.Monospace, fontSize = 11.sp, maxLines = 1, softWrap = false, modifier = modifier)
-            // the room of the longest number: what is beside it does not move as the number grows
-            if (middle !== sleep) Said(T.BUFFER + " 00:00", Modifier.alpha(0f).clearAndSetSemantics { })
-            Said(middle)
+
+    val live = liveSaid(ui)
+    val onAir = live != null && live.second == Lit
+    val tag = live?.takeIf { !onAir }
+    val number = if (buffered > 0 && !ui.off) T.BUFFER + " " + T.bufferValue(buffered) else null
+    val quality = ui.info.asString()
+
+    val density = LocalDensity.current
+    val measurer = rememberTextMeasurer()
+    val plain = LocalTextStyle.current.merge(TextStyle(fontFamily = FontFamily.Monospace))
+    val longest = T.FROM_BUFFER + " −00:00"; val paused = T.PAUSED + " −00:00"; val net = stringResource(R.string.no_net_tag)
+    // the room of the longest number: what is beside it does not move as the number grows
+    val template = T.BUFFER + " " + if (buffered < 100) T.bufferValue(99) else "00:00"
+    val air = T.ON_AIR; val noted = stringResource(R.string.lyrics_button); val bare = stringResource(R.string.lyrics_word)
+    val wide = constraints.maxWidth.toFloat()
+    val play = (axes.play - axes.line).takeIf { !it.isNaN() } ?: (wide / 2)
+    val recAxis = (axes.rec - axes.line).takeIf { !it.isNaN() } ?: (wide - with(density) { 17.dp.toPx() })
+    val edge = wide + with(density) { OVER_EDGE.toPx() }
+    val at = remember(wide, play, recAxis, density, plain, longest, template, quality, onAir, tag != null) {
+        with(density) {
+            fun wide(t: String, size: TextUnit, bold: Boolean = true) = if (t.isEmpty()) 0f else measurer.measure(t, plain.copy(fontSize = size, fontWeight = if (bold) FontWeight.Bold else null), maxLines = 1, softWrap = false).size.width.toFloat()
+            InfoPlaces.of(play, recAxis, edge, LINE_GAP.toPx()) { k ->
+                val most = maxOf(wide(longest, TAG_SIZE * k), wide(paused, TAG_SIZE * k), wide(net, TAG_SIZE * k)) + TAG_SIDE.toPx() * 2
+                InfoPlaces.Widths(
+                    wide(quality, LINE_SIZE * k, false), if (onAir) wide(air, TAG_SIZE * k) + TAG_SIDE.toPx() * 2 else 0f, if (tag != null) most else wide(template, LINE_SIZE * k, false), most,
+                    wide(noted, LINE_SIZE * k) + WORD_SIDE.toPx() * 2, wide(bare, LINE_SIZE * k) + WORD_SIDE.toPx() * 2, wide("● 88:88", LINE_SIZE * k),
+                )
+            }
         }
-        word?.invoke()
+    }
+    val size = LINE_SIZE * at.scale
+
+    if (said != null) Row(Modifier.width(with(density) { (at.word - LINE_GAP.toPx()).coerceAtLeast(0f).toDp() }), verticalAlignment = Alignment.CenterVertically) {
+        MarqueeText(
+            said, color = if (said == scheduled) LED_RED else if (said == background) Muted else Sand, fontFamily = FontFamily.Monospace, fontSize = LINE_SIZE,
+            modifier = Modifier.weight(1f).answers(rec), sequence = lines, slot = 2, urgent = rec.message != null,
+        )
         if (rec.armed) LineButton("✕", onCancelArm)
-        else if (rec.background != null && !rec.backgroundHere) LineButton("■", onStopBackground)
-        // its place is kept: the word beside it stays where it was
-        if (said == null) Box(contentAlignment = Alignment.CenterEnd) {
-            RecTime(rec, 12.sp, Modifier.alpha(0f).clearAndSetSemantics {}, "88:88")
-            if (rec.recording) RecTime(rec, 12.sp)
-        } else if (rec.recording) RecTime(rec, 12.sp)
+        else if (said == background && !rec.backgroundHere) LineButton("■", onStopBackground)
+    } else {
+        // nothing of these runs: the turn goes on to the lines above
+        if (lines != null) LaunchedEffect(lines, lines.turn) { if (lines.turn == 2) { delay(MarqueeTiming.SKIP_MS); lines.done(2) } }
+        if (at.quality) Text(quality, color = Muted, fontFamily = FontFamily.Monospace, fontSize = size, maxLines = 1, softWrap = false)
+        at.air?.let { Box(Modifier.middleAt(it)) { Tag(air, Lit, size = TAG_SIZE * at.scale) } }
+        if (tag != null) Box(Modifier.middleAt(play).testTag("line-buffer")) { Tag(tag.first, tag.second, size = TAG_SIZE * at.scale) }
+        else if (number != null) Box(Modifier.middleAt(play).testTag("line-buffer")) { Text(number, color = Sand, fontFamily = FontFamily.Monospace, fontSize = size, maxLines = 1, softWrap = false) }
+    }
+    Box(Modifier.middleAt(at.word + at.wordWide / 2)) { word(size, at.note, with(density) { at.wordWide.toDp() }) }
+    if (rec.recording) {
+        // an hour and more: to the edge of the display, and smaller where the word is near
+        val time = "● " + longClock(rec.seconds)
+        val long = rec.seconds >= 3_600
+        val room = if (long) edge - at.wordEnd - with(density) { LINE_GAP.toPx() } else (edge - recAxis) * 2
+        val (letters, whole) = remember(time.length, size, plain, room, density) {
+            fun wide(k: Float) = measurer.measure(time.replace(Regex("[0-9]"), "0"), plain.copy(fontSize = size * k, fontWeight = FontWeight.Bold), maxLines = 1, softWrap = false).size.width.toFloat()
+            var k = 1f
+            while (k > 0.5f && wide(k) > room) k -= 0.04f
+            size * k to wide(k)
+        }
+        Box(Modifier.middleAt(if (long) edge - whole / 2 else recAxis).testTag("line-time")) {
+            Text(time, color = LED_RED, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = letters, maxLines = 1, softWrap = false)
+        }
     }
 }
 
+/** As wide as the line, with its content in the middle of [x]. */
+private fun Modifier.middleAt(x: Float): Modifier = layout { measurable, room ->
+    val placed = measurable.measure(Constraints(maxHeight = room.maxHeight))
+    layout(room.maxWidth, placed.height) { placed.place((x - placed.width / 2f).roundToInt(), 0) }
+}
+
 @Composable
-internal fun RecTime(rec: RecState, size: TextUnit, modifier: Modifier = Modifier, time: String = clock(rec.seconds)) =
-    Text("● $time", color = LED_RED, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = size, maxLines = 1, softWrap = false, modifier = modifier.padding(start = 4.dp))
+internal fun RecTime(rec: RecState, size: TextUnit, modifier: Modifier = Modifier) =
+    Text("● ${longClock(rec.seconds)}", color = LED_RED, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = size, maxLines = 1, softWrap = false, modifier = modifier.padding(start = 4.dp))
+
+private const val BACKGROUND = "background"
+private const val SCHEDULED = "scheduled"
+private const val ASLEEP = "sleep"
+/** how long the stream and the buffer are seen between two of these */
+private const val PLACES_MS = 15_000L
+private val LINE_SIZE = 11.sp
+private val TAG_SIZE = 10.sp
+private val LINE_GAP = 3.dp
+/** the time of the recording may go so far over the margin of the display */
+private val OVER_EDGE = 8.dp
 
 @Composable
 private fun LineButton(sign: String, onClick: () -> Unit) = Box(
@@ -287,7 +397,7 @@ internal val PANEL_SIDE = 8.dp
 /** the round key and the ones around it */
 private val ROUND = 64.dp
 private val KEY_HIGH = 48.dp
-private val LINE_HIGH = 16.dp
+private val LINE_HIGH = WORD_HIGH
 /** the finger is felt so far over and under the small line */
 private val LINE_ABOVE = 22.dp
-private val LINE_BELOW = 10.dp
+private val LINE_BELOW = 9.dp

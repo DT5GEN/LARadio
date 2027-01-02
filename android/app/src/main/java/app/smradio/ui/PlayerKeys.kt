@@ -43,6 +43,7 @@ import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -131,8 +132,10 @@ internal fun RecKey(rec: RecState, onRec: () -> Unit, modifier: Modifier = Modif
     // while it runs the lit key and the time say so
     val label = if (rec.armed) T.NOW else if (rec.backgroundHere) T.STOP_BACKGROUND else T.REC
     val state = stringResource(if (rec.recording) R.string.say_rec_on else if (rec.armed) R.string.say_rec_waits else if (rec.backgroundHere) R.string.say_rec_background else R.string.say_rec_off)
+    val flash by refusalFlash(rec.refusedAt)
     PressKey(onRec, modifier, on, KeyPaint.RED, stringResource(R.string.say_rec), state, seed = 31, inset = inset) { ink ->
-        SignedWord(label, if (on || rec.canRecord) ink else ink.copy(alpha = 0.4f), size)
+        // its letters are red anyway: a flash is whiter, and dark between two
+        SignedWord(label, when (flash) { true -> lerp(ink, Color.White, 0.55f); false -> ink.copy(alpha = 0.3f); null -> if (on || rec.canRecord) ink else ink.copy(alpha = 0.4f) }, size)
     }
 }
 
@@ -143,10 +146,9 @@ internal fun EqKey(works: Boolean, open: Boolean, onEq: () -> Unit, modifier: Mo
     PressKey(onEq, modifier, open, KeyPaint.GREEN, stringResource(R.string.say_eq), state, seed = 21, inset = inset) { ink ->
         val color = if (works || open) ink else ink.copy(alpha = 0.35f)
         Box(Modifier.fillMaxSize()) {
-            Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                if (sign) Spacer(Modifier.size(with(LocalDensity.current) { (size * 1.5f).toDp() }, with(LocalDensity.current) { (size * 1.05f).toDp() }).drawBehind { bars(color) })
-                KeyWord("EQ", color, size)
-            }
+            @Composable fun Sign() = Spacer(Modifier.size(with(LocalDensity.current) { (size * 1.5f).toDp() }, with(LocalDensity.current) { (size * 1.05f).toDp() }).testTag("eq-sign").drawBehind { bars(color) })
+            if (sign) Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) { Sign(); KeyWord("EQ", color, size) }
+            else Row(Modifier.align(Alignment.Center), Arrangement.spacedBy(5.dp), Alignment.CenterVertically) { Sign(); KeyWord("EQ", color, size) }
             // on its side there is no row of lights: a small one in the corner
             if (!sign) LedLamp(if (works) Lit else null, Modifier.align(Alignment.TopEnd).padding(5.dp), tag = "led-eq", small = true)
         }

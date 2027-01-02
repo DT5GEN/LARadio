@@ -1,6 +1,7 @@
 package app.smradio.ui
 
 import android.animation.ValueAnimator
+import android.os.SystemClock
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
@@ -60,6 +61,28 @@ internal fun blinking(blinks: List<Int>): State<Boolean> {
     }
     return lit
 }
+
+/**
+ * REC was pressed and nothing is recorded ([at], by the clock of the phone since it was started): three flashes of a quarter of
+ * a second, lit and dark in turn. Null: no flash now. With the animations of the phone off it is lit for as long.
+ */
+@Composable
+internal fun refusalFlash(at: Long?): State<Boolean?> {
+    val lit = remember { mutableStateOf<Boolean?>(null) }
+    LaunchedEffect(at) {
+        lit.value = null
+        // the phone was turned: what has been shown is not shown again
+        if (at == null || SystemClock.uptimeMillis() - at > FLASHES * 2 * FLASH_MS) return@LaunchedEffect
+        try {
+            if (!ValueAnimator.areAnimatorsEnabled()) { lit.value = true; delay(FLASHES * 2 * FLASH_MS) }
+            else repeat(FLASHES) { lit.value = true; delay(FLASH_MS); lit.value = false; delay(FLASH_MS) }
+        } finally { lit.value = null }
+    }
+    return lit
+}
+
+private const val FLASHES = 3
+private const val FLASH_MS = 250L
 
 /** Again and again while it is on the screen; a test that waits for the screen to rest does not wait for it. */
 internal suspend fun endlessly(turn: suspend () -> Unit) {

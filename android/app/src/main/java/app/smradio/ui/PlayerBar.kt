@@ -32,12 +32,16 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.smradio.R
 import app.smradio.playback.LiveDelay
 
 internal fun clock(sec: Int) = "%d:%02d".format(sec / 60, sec % 60)
+
+/** of a recording: the air may run for hours */
+internal fun longClock(sec: Int) = if (sec < 3_600) clock(sec) else "%d:%02d:%02d".format(sec / 3_600, sec / 60 % 60, sec % 60)
 
 @Composable
 internal fun PlayerButton(icon: PlayerIcon, onClick: () -> Unit, big: Boolean = false, onLongClick: (() -> Unit)? = null) {
@@ -89,25 +93,32 @@ internal fun lampColor(ui: PlayerUi): Color = when {
     else -> Dim
 }
 
-/** Small tag next to the station name: ON AIR (live) or the delay while listening to the buffer. */
+/** Live, or how far behind it is, or why there is no sound: what [LiveTag] says; null: nothing. */
 @Composable
-internal fun LiveTag(ui: PlayerUi) {
-    if (ui.stationId == null || ui.fromRecording || ui.failed || ui.off) return
-    val (text, color) = when {
+internal fun liveSaid(ui: PlayerUi): Pair<String, Color>? {
+    if (ui.stationId == null || ui.fromRecording || ui.failed || ui.off) return null
+    return when {
         ui.offline -> stringResource(R.string.no_net_tag) to Sand
         ui.reconnecting || ui.buffering -> "…" to Sand
         behind(ui) -> (if (ui.isPlaying) T.FROM_BUFFER else T.PAUSED) + " " + LiveDelay.label(ui.behindSec) to Sand
         ui.isPlaying -> T.ON_AIR to Lit
-        else -> return
+        else -> null
     }
-    Text(
-        text, color = color, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 10.sp, maxLines = 1,
-        modifier = Modifier
-            .padding(start = 8.dp)
-            .border(BorderStroke(1.dp, color.copy(alpha = 0.6f)), RoundedCornerShape(6.dp))
-            .padding(horizontal = 6.dp, vertical = 1.dp),
-    )
 }
+
+/** Small tag next to the station name, on its side: ON AIR (live) or the delay while listening to the buffer. Upright it stands in the small line. */
+@Composable
+internal fun LiveTag(ui: PlayerUi) { liveSaid(ui)?.let { (text, color) -> Tag(text, color, Modifier.padding(start = 8.dp)) } }
+
+@Composable
+internal fun Tag(text: String, color: Color, modifier: Modifier = Modifier, size: TextUnit = 10.sp) = Text(
+    text, color = color, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = size, maxLines = 1, softWrap = false,
+    modifier = modifier
+        .border(BorderStroke(1.dp, color.copy(alpha = 0.6f)), RoundedCornerShape(6.dp))
+        .padding(horizontal = TAG_SIDE, vertical = 1.dp),
+)
+
+internal val TAG_SIDE = 6.dp
 
 /**
  * Portrait: a tab that slides up over the bottom of the screen once the lyrics of the song are found. Dim when the

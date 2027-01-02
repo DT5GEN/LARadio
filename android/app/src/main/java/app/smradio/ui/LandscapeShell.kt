@@ -37,6 +37,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.smradio.R
@@ -116,7 +117,7 @@ internal fun LandscapeShell(
                         MarqueeText(
                             held.text() ?: rec.message?.asString() ?: if (rec.armed) T.waitingSong(clock(rec.seconds)) else rec.title?.takeIf { rec.recording } ?: statusText(ui),
                             color = if (held.step != PlayHeld.Step.NONE || rec.message != null || rec.armed) Sand else statusColor(ui), fontFamily = FontFamily.Monospace, fontSize = 12.sp,
-                            sequence = lines, slot = 1,
+                            sequence = lines, slot = 1, urgent = rec.refusedAt != null, modifier = Modifier.answers(rec),
                         )
                     }
                     if (rec.recording) RecTime(rec, 13.sp)
@@ -157,8 +158,9 @@ private fun SideKeys(
         Box(Modifier.fillMaxWidth().height(top)) { if (canBack) ClockWithBack(onBack, left) else Box(Modifier.fillMaxSize().testTag("upper-display").glass().padding(top = 5.dp, bottom = 3.dp, start = 4.dp, end = 4.dp)) { BigClock(onPress = LocalClockPlace.current.press) } }
         Column(Modifier.padding(top = 2.dp)) {
             @Composable fun Pair(a: @Composable RowScope.(Modifier) -> Unit, b: (@Composable RowScope.(Modifier) -> Unit)? = null) = Row(Modifier.fillMaxWidth().height(key)) { a(Modifier.weight(1f).fillMaxHeight()); b?.invoke(this, Modifier.weight(1f).fillMaxHeight()) }
-            @Composable fun Word(label: String, seed: Int, onClick: () -> Unit, open: Boolean, place: Modifier) = PressKey(onClick, place, open, state = stringResource(R.string.say_open).takeIf { open }, seed = seed, inset = INSET) { KeyWord(label, it, 13.sp) }
-            val eq: @Composable RowScope.(Modifier) -> Unit = { EqKey(eqOn, isOpen(Destination.Eq), onEq, it, 13.sp, sign = false, inset = INSET) }
+            val letters = evenLetters(listOf(T.RECORDINGS, T.CAR, T.SETTINGS), 13.sp, wide / 2)
+            @Composable fun Word(label: String, seed: Int, onClick: () -> Unit, open: Boolean, place: Modifier) = PressKey(onClick, place, open, state = stringResource(R.string.say_open).takeIf { open }, seed = seed, inset = INSET) { KeyWord(label, it, letters) }
+            val eq: @Composable RowScope.(Modifier) -> Unit = { EqKey(eqOn, isOpen(Destination.Eq), onEq, it, letters, sign = false, inset = INSET) }
             val recs: @Composable RowScope.(Modifier) -> Unit = { Word(T.RECORDINGS, 61, onRecs, isOpen(Destination.Recordings), it) }
             val car: @Composable RowScope.(Modifier) -> Unit = { Word(T.CAR, 62, onCar, false, it) }
             val settings: @Composable RowScope.(Modifier) -> Unit = { Word(T.SETTINGS, 63, onSettings, isOpen(Destination.Settings), it) }
@@ -179,6 +181,17 @@ private fun SideKeys(
             if (recBelow && !left) record()
         }
     }
+}
+
+/** [most], or smaller when the longest of [words] does not fit on a key [wide]: words side by side have letters of one size. */
+@Composable
+private fun evenLetters(words: List<String>, most: TextUnit, wide: Dp): TextUnit {
+    val measurer = rememberTextMeasurer()
+    val style = LocalTextStyle.current.merge(TextStyle(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = most))
+    val longest = words.maxOf { measurer.measure(it, style, maxLines = 1, softWrap = false).size.width }
+    val room = with(LocalDensity.current) { (wide - INSET * 2 - 6.dp).roundToPx() }
+    // while the phone turns there may be no room at all
+    return if (room <= 0) most else fitting(most, longest, room)
 }
 
 /**

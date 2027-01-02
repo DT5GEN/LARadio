@@ -2,8 +2,12 @@ package app.smradio.ui
 
 import android.animation.ValueAnimator
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -19,6 +23,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -84,15 +89,15 @@ internal fun breathing(runs: Boolean, song: Any?, times: Int? = null): State<Flo
     return light
 }
 
-/** The word with a lamp inside its letters. It always takes the room of "♪ TEXT": nothing jumps when a text is found. */
+/** The word with a lamp inside its letters. It always takes the room of "♪ TEXT" (without [note]: of "TEXT"): nothing jumps when a text is found. */
 @Composable
-internal fun LampWord(text: SongText, size: TextUnit, open: Boolean, light: State<Float>, modifier: Modifier = Modifier, /** on a key that is sunk the letters are dark */ ink: Color = Bg, dim: Color = Muted.copy(alpha = 0.45f)) = Box(modifier, Alignment.Center) {
+internal fun LampWord(text: SongText, size: TextUnit, open: Boolean, light: State<Float>, modifier: Modifier = Modifier, /** on a key that is sunk the letters are dark */ ink: Color = Bg, dim: Color = Muted.copy(alpha = 0.45f), note: Boolean = true) = Box(modifier, Alignment.Center) {
     val style = TextStyle(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = size)
-    Text(stringResource(R.string.lyrics_button), Modifier.alpha(0f), style = style, maxLines = 1, softWrap = false)
+    Text(stringResource(if (note) R.string.lyrics_button else R.string.lyrics_word), Modifier.alpha(0f), style = style, maxLines = 1, softWrap = false)
     val color = if (open) ink else when (text) { SongText.NONE -> dim; SongText.PLAIN -> Lit; SongText.TIMED -> Sand }
     val glow = if (open || text == SongText.NONE) null else Shadow(color.copy(alpha = 0.8f), Offset.Zero, 14f)
     Text(
-        stringResource(text.label), if (text == SongText.TIMED && !open) Modifier.graphicsLayer { alpha = light.value } else Modifier,
+        stringResource(if (note) text.label else R.string.lyrics_word), if (text == SongText.TIMED && !open) Modifier.graphicsLayer { alpha = light.value } else Modifier,
         color = color, style = style.copy(shadow = glow), maxLines = 1, softWrap = false,
     )
 }
@@ -109,12 +114,25 @@ internal fun Modifier.songTextSays(text: SongText, open: Boolean, press: () -> U
     }
 }
 
-/** The word on a display: filled while the page of the text is open, and pressed again it closes it. [reach]: how much further the finger is felt. */
+/**
+ * The word on a display looks like a button (D-284): a frame round it when there is a text, filled while its page is open, and pressed
+ * again it closes it. No text: no frame, nothing to press. [above], [below]: how much further the finger is felt.
+ */
 @Composable
-internal fun TextLamp(text: SongText, open: Boolean, playing: Boolean, song: Any?, size: TextUnit, onClick: () -> Unit, modifier: Modifier = Modifier, above: Dp = 0.dp, below: Dp = 0.dp) {
+internal fun TextLamp(text: SongText, open: Boolean, playing: Boolean, song: Any?, size: TextUnit, onClick: () -> Unit, modifier: Modifier = Modifier, above: Dp = 0.dp, below: Dp = 0.dp, note: Boolean = true, wide: Dp = Dp.Unspecified) {
     val press = ticking(onClick)
     val light = breathing(text == SongText.TIMED && playing && !open, song)
-    Box(modifier.songTextSays(text, open, press).then(if (text == SongText.NONE && !open) Modifier else Modifier.clickable(onClick = press)).padding(top = above, bottom = below)) {
-        LampWord(text, size, open, light, Modifier.then(if (open) Modifier.background(if (text == SongText.TIMED) Sand else Lit, RoundedCornerShape(4.dp)) else Modifier).padding(horizontal = 5.dp, vertical = 1.dp))
+    Box(modifier.songTextSays(text, open, press).then(if (text == SongText.NONE && !open) Modifier else Modifier.clickable(onClick = press)).widthIn(min = if (wide == Dp.Unspecified) 0.dp else 48.dp).padding(top = above, bottom = below), Alignment.Center) {
+        val color = if (text == SongText.TIMED) Sand else Lit
+        val frame = if (open) Modifier.background(color, WORD_SHAPE) else if (text == SongText.NONE) Modifier else Modifier.border(1.dp, color, WORD_SHAPE)
+        // the frame breathes with the letters
+        val breath = if (text == SongText.TIMED && !open) Modifier.graphicsLayer { alpha = light.value } else Modifier
+        LampWord(text, size, open, STEADY, Modifier.testTag("word-frame").then(breath).then(frame).then(if (wide == Dp.Unspecified) Modifier else Modifier.width(wide)).heightIn(min = WORD_HIGH).padding(horizontal = WORD_SIDE), note = note)
     }
 }
+
+private val STEADY = mutableFloatStateOf(1f)
+private val WORD_SHAPE = RoundedCornerShape(3.dp)
+internal val WORD_HIGH = 18.dp
+/** before the letters in the frame and after them */
+internal val WORD_SIDE = 5.dp

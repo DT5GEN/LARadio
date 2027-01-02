@@ -62,6 +62,9 @@ class MarqueeSequence(private val size: Int) {
     var turn by mutableIntStateOf(0)
         private set
 
+    /** The line has something to say at once. */
+    fun take(slot: Int) { turn = slot }
+
     fun done(slot: Int) {
         if (turn == slot) turn = MarqueeTiming.nextTurn(slot, size)
     }
@@ -86,6 +89,8 @@ fun MarqueeText(
     /** lines sharing a sequence scroll one after another; [slot] is this line's place in it */
     sequence: MarqueeSequence? = null,
     slot: Int = 0,
+    /** it does not wait for its turn the first time: an answer to a press */
+    urgent: Boolean = false,
 ) {
     val density = LocalDensity.current
     var boxW by remember { mutableIntStateOf(0) }
@@ -96,6 +101,7 @@ fun MarqueeText(
     val onScreen = LocalOnScreen.current
     LaunchedEffect(text, boxW, textW, sequence) {
         offset.snapTo(0f)
+        if (urgent) sequence?.take(slot)
         val overflow = textW - boxW
         val fits = boxW == 0 || overflow <= 0
         if (fits && sequence == null) return@LaunchedEffect

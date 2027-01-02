@@ -118,8 +118,9 @@ fun CarScreen(
     val held = rememberPlayHeld(ui)
     val sub = when {
         rec.recording -> stringResource(R.string.car_recording, clock(rec.seconds)) + (rec.title?.let { "  $it" } ?: "")
-        rec.armed -> stringResource(R.string.car_waiting_song)
+        // the answer to a press first, then what it waits for
         rec.message != null -> rec.message.asString()
+        rec.armed -> stringResource(R.string.car_waiting_song)
         ui.off -> stringResource(R.string.radio_off)
         ui.failed -> stringResource(R.string.car_failed)
         ui.offline -> stringResource(R.string.car_offline)
@@ -173,7 +174,7 @@ fun CarScreen(
                         Modifier.weight(1f),
                         name = { MarqueeText(ui.stationName ?: stringResource(R.string.car_pick_station), modifier = Modifier.holdName(ui.heldId), color = TextMain, fontSize = 16.sp, fontWeight = FontWeight.Bold, sequence = lines, slot = 0) },
                     ) {
-                        if (ui.stationId != null) MarqueeText("   $sub", color = subColor, fontFamily = FontFamily.Monospace, fontSize = 13.sp, sequence = lines, slot = 1)
+                        if (ui.stationId != null) MarqueeText("   $sub", color = subColor, fontFamily = FontFamily.Monospace, fontSize = 13.sp, modifier = Modifier.answers(rec), sequence = lines, slot = 1, urgent = rec.refusedAt != null)
                     }
                 }
             }) { Row(Modifier.padding(horizontal = 6.dp), if (left) Arrangement.Start else Arrangement.End, Alignment.CenterVertically) { weather?.let { Box(Modifier.testTag("side-weather")) { it() } } } } }
@@ -206,7 +207,7 @@ fun CarScreen(
                                 ui.stationName ?: "", color = TextMain, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold,
                                 modifier = Modifier.fillMaxWidth().holdName(ui.heldId), sequence = lines, slot = 0,
                             )
-                            MarqueeText(sub ?: "", color = subColor, fontFamily = FontFamily.Monospace, fontSize = 15.sp, modifier = Modifier.fillMaxWidth().heightIn(min = with(LocalDensity.current) { 21.sp.toDp() }), sequence = lines, slot = 1)
+                            MarqueeText(sub ?: "", color = subColor, fontFamily = FontFamily.Monospace, fontSize = 15.sp, modifier = Modifier.fillMaxWidth().answers(rec).heightIn(min = with(LocalDensity.current) { 21.sp.toDp() }), sequence = lines, slot = 1, urgent = rec.refusedAt != null)
                         }
                     }
                     weather?.let { Box(Modifier.padding(start = 8.dp)) { it() } }
