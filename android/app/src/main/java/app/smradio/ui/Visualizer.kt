@@ -18,7 +18,9 @@ import androidx.compose.ui.unit.dp
 import app.smradio.playback.dsp.SpectrumBus
 import androidx.compose.runtime.withFrameNanos
 import kotlin.math.ceil
+import kotlinx.coroutines.delay
 import kotlin.math.max
+import kotlin.math.pow
 
 private val PeakColor = Color(0xFFFFFFFF)
 
@@ -48,27 +50,29 @@ fun SegmentBars(
 
     LaunchedEffect(active) {
         var last = 0L
-        suspend fun step() = withFrameNanos { now ->
-            val dt = if (last == 0L) 0.016f else ((now - last) / 1_000_000_000f).coerceIn(0f, 0.1f)
-            last = now
-            val input = if (active) SpectrumBus.latest else null
-            for (i in 0 until bars) {
-                // fewer bars than bands: each shows the loudest of its bands
-                var target = 0f
-                if (input != null) for (b in i * input.size / bars until maxOf((i + 1) * input.size / bars, i * input.size / bars + 1)) target = max(target, input[b])
-                level[i] =
-                    if (target > level[i]) level[i] + (target - level[i]) * 0.6f
-                    else max(target, level[i] - 1.5f * dt)
-                if (level[i] >= peak[i]) {
-                    peak[i] = level[i]
-                    holdLeft[i] = 0.6f
-                } else if (holdLeft[i] > 0f) {
-                    holdLeft[i] -= dt
-                } else {
-                    peak[i] = max(level[i], peak[i] - 0.85f * dt)
+        suspend fun step() { withFrameNanos { now ->
+                val dt = if (last == 0L) 0.016f else ((now - last) / 1_000_000_000f).coerceIn(0f, 0.1f)
+                last = now
+                val input = if (active) SpectrumBus.latest else null
+                for (i in 0 until bars) {
+                    // fewer bars than bands: each shows the loudest of its bands
+                    var target = 0f
+                    if (input != null) for (b in i * input.size / bars until maxOf((i + 1) * input.size / bars, i * input.size / bars + 1)) target = max(target, input[b])
+                    level[i] =
+                        if (target > level[i]) level[i] + (target - level[i]) * attack(dt)
+                        else max(target, level[i] - 1.5f * dt)
+                    if (level[i] >= peak[i]) {
+                        peak[i] = level[i]
+                        holdLeft[i] = 0.6f
+                    } else if (holdLeft[i] > 0f) {
+                        holdLeft[i] -= dt
+                    } else {
+                        peak[i] = max(level[i], peak[i] - 0.85f * dt)
+                    }
                 }
+                if (litNow(level, peak, segments, shown)) tick++
             }
-            if (litNow(level, peak, segments, shown)) tick++
+            delay(BARS_REST_MS)
         }
         // silent, it stops when all have fallen
         if (active) endlessly(::step) else while (level.any { it > 0.001f } || peak.any { it > 0.001f } || shown.any { it > 0 }) step()
@@ -102,6 +106,12 @@ fun SegmentBars(
         }
     }
 }
+
+/** Whole segments are lit: about thirty looks a second are enough, on a screen of 120 too. */
+private const val BARS_REST_MS = 25L
+
+/** How much of the way up a bar goes in [dt] seconds: six tenths of it in a frame of a screen of 120. */
+internal fun attack(dt: Float): Float = 1 - 0.4f.pow(dt * 120)
 
 /** Counts the lit segments and the caps into [shown], in turn for each bar; true: something is another one than before. */
 internal fun litNow(level: FloatArray, peak: FloatArray, segments: Int, shown: IntArray): Boolean {
