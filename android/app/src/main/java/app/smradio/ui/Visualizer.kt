@@ -1,5 +1,6 @@
 package app.smradio.ui
 
+import android.media.AudioManager
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -14,68 +15,57 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import app.smradio.playback.dsp.MeterBars
+import app.smradio.playback.dsp.MeterScale
 import app.smradio.playback.dsp.SpectrumBus
 import androidx.compose.runtime.withFrameNanos
-import kotlin.math.ceil
 import kotlinx.coroutines.delay
-import kotlin.math.max
-import kotlin.math.pow
 
 private val PeakColor = Color(0xFFFFFFFF)
 
 /**
  * 80s tape-deck style level meter: segmented bars with falling peak caps.
- * Behaviour follows docs/CONCEPT.md 8.3 (fast attack, slow release, peak hold 0.6 s, top 2 segments "hot").
+ * They show what is heard now, on one scale for all songs: docs/CONCEPT.md 8.3, [MeterScale], [MeterBars].
  * The animation loop stops by itself when nothing is playing and all bars have fallen to zero.
  */
 @Composable
 fun SegmentBars(
     active: Boolean,
     modifier: Modifier = Modifier,
-    bars: Int = SpectrumBus.BARS,
+    bars: Int = MeterScale.BANDS,
     segments: Int = 12,
 ) {
-    val level = remember { FloatArray(bars) }
-    val peak = remember { FloatArray(bars) }
-    val holdLeft = remember { FloatArray(bars) }
-    // what is lit now: it is drawn anew only when a segment changes, not with every frame of the screen
-    val shown = remember { IntArray(bars * 2) }
+    val meter = remember(bars, segments) { MeterBars(bars, segments) }
+    // it is drawn anew only when a segment changes, not with every frame of the screen
     var tick by remember { mutableIntStateOf(0) }
+    val sound = LocalContext.current.getSystemService(AudioManager::class.java)
 
     DisposableEffect(Unit) {
-        SpectrumBus.uiVisible = true
-        onDispose { SpectrumBus.uiVisible = false }
+        SpectrumBus.show()
+        onDispose { SpectrumBus.hide() }
     }
 
-    LaunchedEffect(active) {
+    LaunchedEffect(active, meter) {
+        val bands = FloatArray(MeterScale.BANDS)
         var last = 0L
-        suspend fun step() { withFrameNanos { now ->
+        var heard = 0L
+        var volume = 0f
+        var asked = 0L
+        suspend fun step() {
+            withFrameNanos { now ->
                 val dt = if (last == 0L) 0.016f else ((now - last) / 1_000_000_000f).coerceIn(0f, 0.1f)
                 last = now
-                val input = if (active) SpectrumBus.latest else null
-                for (i in 0 until bars) {
-                    // fewer bars than bands: each shows the loudest of its bands
-                    var target = 0f
-                    if (input != null) for (b in i * input.size / bars until maxOf((i + 1) * input.size / bars, i * input.size / bars + 1)) target = max(target, input[b])
-                    level[i] =
-                        if (target > level[i]) level[i] + (target - level[i]) * attack(dt)
-                        else max(target, level[i] - 1.5f * dt)
-                    if (level[i] >= peak[i]) {
-                        peak[i] = level[i]
-                        holdLeft[i] = 0.6f
-                    } else if (holdLeft[i] > 0f) {
-                        holdLeft[i] -= dt
-                    } else {
-                        peak[i] = max(level[i], peak[i] - 0.85f * dt)
-                    }
-                }
-                if (litNow(level, peak, segments, shown)) tick++
+                if (active && now - asked > VOLUME_REST_NS) { asked = now; volume = sound.musicDb() }
+                bands.fill(MeterScale.NOTHING)
+                if (active) SpectrumBus.levels.heard(heard, AHEAD_US, bands)?.let { heard = it }
+                if (meter.step(bands, volume, dt)) tick++
             }
             delay(BARS_REST_MS)
         }
         // silent, it stops when all have fallen
-        if (active) endlessly(::step) else while (level.any { it > 0.001f } || peak.any { it > 0.001f } || shown.any { it > 0 }) step()
+        if (active) endlessly(::step) else while (!meter.still) step()
     }
 
     // a layer of its own: otherwise the whole screen would be drawn anew with every move of the bars
@@ -88,8 +78,8 @@ fun SegmentBars(
         val corner = CornerRadius(0.75.dp.toPx())
         for (b in 0 until bars) {
             val x = b * (barW + gap)
-            val lit = shown[b * 2]
-            val peakSeg = shown[b * 2 + 1]
+            val lit = meter.lit(b)
+            val peakSeg = meter.cap(b)
             for (s in 0 until segments) {
                 val y = size.height - (s + 1) * segH - s * low
                 val color = when {
@@ -110,16 +100,11 @@ fun SegmentBars(
 /** Whole segments are lit: about thirty looks a second are enough, on a screen of 120 too. */
 private const val BARS_REST_MS = 25L
 
-/** How much of the way up a bar goes in [dt] seconds: six tenths of it in a frame of a screen of 120. */
-internal fun attack(dt: Float): Float = 1 - 0.4f.pow(dt * 120)
+/** The picture is on the screen two or three frames later and stays until the next look: so much of the sound is taken before it is heard. */
+private const val AHEAD_US = 35_000L
 
-/** Counts the lit segments and the caps into [shown], in turn for each bar; true: something is another one than before. */
-internal fun litNow(level: FloatArray, peak: FloatArray, segments: Int, shown: IntArray): Boolean {
-    var changed = false
-    for (i in level.indices) {
-        val lit = ceil(level[i] * segments).toInt().coerceIn(0, segments)
-        val cap = ceil(peak[i] * segments).toInt().coerceIn(0, segments)
-        if (shown[i * 2] != lit || shown[i * 2 + 1] != cap) { shown[i * 2] = lit; shown[i * 2 + 1] = cap; changed = true }
-    }
-    return changed
-}
+private const val VOLUME_REST_NS = 500_000_000L
+
+/** How far the volume of the phone lowers the bars; a way out without a volume of its own lowers nothing. */
+private fun AudioManager?.musicDb(): Float =
+    if (this == null || isVolumeFixed) 0f else MeterScale.volumeDb(getStreamVolume(AudioManager.STREAM_MUSIC), getStreamMaxVolume(AudioManager.STREAM_MUSIC))

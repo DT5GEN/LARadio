@@ -44,7 +44,7 @@ import app.smradio.data.Station
 import app.smradio.data.Stream
 import app.smradio.debug.DebugLog
 import app.smradio.playback.dsp.EqAudioProcessor
-import app.smradio.playback.dsp.FftTapProcessor
+import app.smradio.playback.dsp.SoundMeter
 import app.smradio.playback.dsp.SpectrumBus
 import app.smradio.playback.rec.IcyMetadata
 import app.smradio.playback.rec.IcyTeeDataSource
@@ -488,13 +488,14 @@ class PlaybackService : MediaLibraryService() {
         p, onPause = { otherAudio.pausedByListener() }, onPlay = { if (p.playWhenReady) otherAudio.played() },
     ).also { shown = it }
 
-    /** Audio goes through: equalizer -> spectrum tap -> speaker. Buffer behaviour follows [profile]. */
+    /** Audio goes through: equalizer -> meter of the bars -> speaker. Buffer behaviour follows [profile]. */
     private fun buildPlayer(profile: BufferProfile): ExoPlayer {
         val httpFactory = OkHttpDataSource.Factory(container.network.http).setUserAgent(AppContainer.USER_AGENT)
         // the "tee" copies the raw stream for the recorder (REC button) and passes it through unchanged
         val streamFactory = DataSource.Factory { IcyTeeDataSource(httpFactory.createDataSource(), container.recording.recorder.tap) }
         // radio streams go through the tee; saved recordings (content:// and file://) are read from the device
         val dataSourceFactory = DefaultDataSource.Factory(this, streamFactory)
+        val meter = SoundMeter().also { SpectrumBus.levels = it }
         val renderersFactory = object : DefaultRenderersFactory(this) {
             init {
                 setMediaCodecSelector { mime, secure, tunneling ->
@@ -509,8 +510,9 @@ class PlaybackService : MediaLibraryService() {
             ): AudioSink? = DefaultAudioSink.Builder(context)
                 .setEnableFloatOutput(false)
                 .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
-                .setAudioProcessors(arrayOf<AudioProcessor>(EqAudioProcessor(container.eq), FftTapProcessor()))
+                .setAudioProcessors(arrayOf<AudioProcessor>(EqAudioProcessor(container.eq, meter), meter.tap))
                 .build()
+                .let(meter::sink)
         }
         val loadControl = DefaultLoadControl.Builder()
             .setBufferDurationsMs(profile.maxMs, profile.maxMs, profile.startMs, profile.rebufferMs)

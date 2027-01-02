@@ -15,7 +15,7 @@ import kotlin.math.roundToInt
  * The log has a line about how it works at the start of a sound and after every change: on another phone it is the only way to know.
  */
 @OptIn(UnstableApi::class)
-class EqAudioProcessor(private val controller: EqController) : BaseAudioProcessor() {
+class EqAudioProcessor(private val controller: EqController, private val meter: SoundMeter? = null) : BaseAudioProcessor() {
     private var channels = 0
     private var sampleRate = 0
     private var chain: EqChain? = null
@@ -68,6 +68,7 @@ class EqAudioProcessor(private val controller: EqController) : BaseAudioProcesso
         val out = replaceOutputBuffer(size)
         val eq = chain
         val on = wanted()
+        if (channels > 0) meter?.before(inputBuffer, channels)
         say(size / (2 * channels.coerceAtLeast(1)))
         if (eq == null || (!on && wet == 0.0)) {
             out.put(inputBuffer)
@@ -82,6 +83,7 @@ class EqAudioProcessor(private val controller: EqController) : BaseAudioProcesso
             val at = inputBuffer.position()
             for (ch in 0 until channels) frame[ch] = inputBuffer.getShort() / FULL
             eq.process(frame)
+            if (eq.full) meter?.noRoom(it)
             wet = if (on) minOf(1.0, wet + slide) else maxOf(0.0, wet - slide)
             for (ch in 0 until channels) {
                 val dry = inputBuffer.getShort(at + 2 * ch) / FULL

@@ -57,6 +57,10 @@ class EqChain(private val channels: Int, private val sampleRate: Int) {
     /** what is held back now from the tone that is raised most, dB (0 or less) */
     val limiterDb: Double get() = 20 * log10(limiter * (1 + (most - 1) * share) / most)
 
+    /** the last frame had no room: something had to be held back anew */
+    var full = false
+        private set
+
     fun set(gains: FloatArray) {
         filters.forEachIndexed { i, f -> f.configure(EQ_BANDS[i], gains.getOrElse(i) { 0f }.toDouble(), sampleRate) }
         for (i in cuts.indices) cuts[i] = gains.getOrElse(i) { 0f } < 0f
@@ -84,6 +88,7 @@ class EqChain(private val channels: Int, private val sampleRate: Int) {
     private fun gainDbAt(hz: Double) = filters.sumOf { it.gainDbAt(hz, sampleRate) }
 
     fun process(frame: DoubleArray) {
+        full = false
         if (flat) return
         // the largest share with which every channel still fits
         var fits = 1.0
@@ -105,14 +110,14 @@ class EqChain(private val channels: Int, private val sampleRate: Int) {
                 if (now * change > 0) fits = min(fits, room)
             }
         }
-        if (fits < share) { share = max(fits, LEAST_SHARE); shareHeld = hold }
+        if (fits < share) { share = max(fits, LEAST_SHARE); shareHeld = hold; full = true }
         else if (near) shareHeld = hold
         else if (shareHeld > 0) shareHeld--
         else share += (1.0 - share) * release
 
         var peak = 0.0
         for (ch in 0 until channels) { frame[ch] = dry[ch] + frame[ch] * share; peak = max(peak, abs(frame[ch])) }
-        if (peak * limiter > CEILING) { limiter = CEILING / peak; limiterHeld = hold }
+        if (peak * limiter > CEILING) { limiter = CEILING / peak; limiterHeld = hold; full = true }
         else if (peak * limiter > CEILING * NEAR) limiterHeld = hold
         else if (limiterHeld > 0) limiterHeld--
         else limiter += (1.0 - limiter) * release
