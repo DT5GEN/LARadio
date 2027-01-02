@@ -97,6 +97,7 @@ class PlayerKeysTest {
     private var letters by mutableStateOf(1f)
     private var language by mutableStateOf("ru")
     private var sleep by mutableStateOf<Long?>(null)
+    private val buffer = MutableStateFlow(6)
     private val events = ArrayList<String>()
 
     @After fun restore() { ThemePalette.current = UiPalette.GREEN; ButtonSide.put(false) }
@@ -131,7 +132,7 @@ class PlayerKeysTest {
             Kind.UP -> Box(Modifier.fillMaxSize(), Alignment.BottomCenter) {
                 MiniPlayer(
                     ui, own, { events += "seek" }, { events += "radio" }, { events += "play" }, { events += "live" }, { events += "power" }, { events += "prev" }, { events += "next" }, {},
-                    eqOn, { events += "eq" }, rec, { events += "rec" }, MutableStateFlow(6), MutableStateFlow(sleep), false, {}, lyricsReady = ready, lyricsSynced = synced, onLyrics = { events += "text" },
+                    eqOn, { events += "eq" }, rec, { events += "rec" }, buffer, MutableStateFlow(sleep), false, {}, lyricsReady = ready, lyricsSynced = synced, onLyrics = { events += "text" },
                     eqOpen = open == Destination.Eq, lyricsOpen = open == Destination.Lyrics, corner = corner(WeatherSize.SMALL),
                 )
             }
@@ -283,6 +284,20 @@ class PlayerKeysTest {
         rec = RecState(canRecord = true); sleep = System.currentTimeMillis() + 600_000; settle(); assertFalse("the timer stands where the stream did", seen("320K"))
         kind = Kind.SIDE; size = DpSize(780.dp, 360.dp); sleep = null; rec = RecState(canRecord = true, recording = true, seconds = 84); settle()
         assertTrue(seen("1:24")); assertFalse("no stream on its side", seen("320K"))
+    }
+
+    @Test fun `a long buffer is said in minutes and nothing beside it moves`() {
+        show()
+        fun line(t: String) = compose.onNode(androidx.compose.ui.test.hasText(t), useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val end = line("БУФЕР 6с").right
+        val word = named("Текст песни").boundsInRoot
+        val stream = line("320K · MP3")
+        for ((sec, said) in listOf(99 to "99с", 100 to "1:40", 677 to "11:17")) {
+            buffer.value = sec; settle()
+            assertEquals(said, end, line("БУФЕР $said").right)
+            assertEquals(said, word, named("Текст песни").boundsInRoot)
+            assertEquals(said, stream, line("320K · MP3"))
+        }
     }
 
     @Test fun `the panel is at most 26 dp higher than it was`() {
