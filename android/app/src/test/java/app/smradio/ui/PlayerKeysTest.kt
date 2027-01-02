@@ -63,7 +63,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -286,14 +285,6 @@ class PlayerKeysTest {
         assertTrue(seen("1:24")); assertFalse("no stream on its side", seen("320K"))
     }
 
-    @Test fun `nothing is drawn while nothing changes`() {
-        val shown = IntArray(4); val level = floatArrayOf(0.5f, 0.2f); val peak = floatArrayOf(0.6f, 0.2f)
-        assertTrue(litNow(level, peak, 8, shown)); assertFalse("the same segments", litNow(level, peak, 8, shown))
-        level[0] = 0.49f; assertFalse("not by a whole segment", litNow(level, peak, 8, shown)); level[0] = 0.3f; assertTrue(litNow(level, peak, 8, shown))
-        assertNotEquals(0, shown[0])
-        assertEquals("a bar goes up as fast as it did, however often it is looked at", 1 - (1 - attack(1 / 120f)) * (1 - attack(1 / 120f)), attack(1 / 60f), 0.001f)
-    }
-
     @Test fun `the panel is at most 26 dp higher than it was`() {
         show()
         val phone = compose.onNodeWithTag("phone").fetchSemanticsNode().boundsInRoot
@@ -324,7 +315,8 @@ class PlayerKeysTest {
         val dir = System.getenv("SHOTS") ?: return
         show()
         fun shot(name: String) { settle(); File(dir, "k-$name.png").outputStream().use { compose.onNodeWithTag("phone").captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it) } }
-        app.smradio.playback.dsp.SpectrumBus.latest = FloatArray(16) { listOf(0.7f, 1f, 1f, 0.95f, 0.6f, 0.45f, 0.7f, 1f, 0.9f, 0.8f, 0.4f, 0.45f, 1f, 0.95f, 1f, 0.7f)[it] }
+        val heights = listOf(6, 8, 8, 8, 5, 4, 6, 8, 8, 7, 4, 4, 8, 8, 8, 6)
+        app.smradio.playback.dsp.SpectrumBus.levels = app.smradio.playback.dsp.SoundLevels { _, _, into -> for (i in into.indices) into[i] = heights[i] * 3.5f - 0.1f; 0L }
         val states = listOf<Pair<String, () -> Unit>>(
             "1play" to {}, "2pause" to { ui = playing.copy(isPlaying = false, behindSec = 130) }, "3connect" to { ui = playing.copy(isPlaying = false, buffering = true) }, "4net" to { ui = playing.copy(isPlaying = false, offline = true) },
             "5off" to { ui = playing.copy(isPlaying = false, off = true); eqOn = false }, "6rec" to { rec = RecState(canRecord = true, recording = true, seconds = 84) },

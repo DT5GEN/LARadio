@@ -13,6 +13,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.smradio.playback.dsp.SoundLevels
 import app.smradio.playback.dsp.SpectrumBus
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -46,8 +47,9 @@ class RedrawTest {
     }
 
     @Test fun `the equaliser does not redraw the screen`() {
-        SpectrumBus.latest = FloatArray(SpectrumBus.BARS) { 0.9f }
-        assertEquals(0, around(500, { SpectrumBus.latest = FloatArray(SpectrumBus.BARS) { 0.2f } }) { SegmentBars(active = true, modifier = Modifier.size(200.dp, 56.dp)) })
+        fun sounds(db: Float) { SpectrumBus.levels = SoundLevels { _, _, into -> into.fill(db); 0L } }
+        sounds(30f)
+        assertEquals(0, around(500, { sounds(8f) }) { SegmentBars(active = true, modifier = Modifier.size(200.dp, 56.dp)) })
     }
 
     @Test fun `a running line does not redraw the screen`() =
