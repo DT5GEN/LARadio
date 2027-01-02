@@ -735,6 +735,31 @@
     <string name="rec_stop_background">■ ФОН</string>
 
     <!-- Lyrics -->
+    <string name="radio_off">Радио выключено</string>
+    <string name="lyrics_word">ТЕКСТ</string>
+    <string name="lyrics_say">Текст песни</string>
+    <string name="lyrics_none">нет</string>
+    <string name="lyrics_plain">без времени</string>
+    <string name="lyrics_timed">по времени</string>
+    <string name="say_open">открыт</string>
+    <string name="say_on">включён</string>
+    <string name="say_off">выключен</string>
+    <string name="say_eq">Эквалайзер</string>
+    <string name="say_rec">Запись</string>
+    <string name="say_rec_on">идёт</string>
+    <string name="say_rec_waits">ждёт песню</string>
+    <string name="say_rec_background">дописывается в фоне</string>
+    <string name="say_rec_off">не идёт</string>
+    <string name="say_plays">играет</string>
+    <string name="say_paused">пауза</string>
+    <string name="say_connects">подключается</string>
+    <string name="say_no_net">нет сети</string>
+    <string name="say_off_air">выключено</string>
+    <string name="no_net_tag">НЕТ СЕТИ</string>
+    <string name="sides_section">КНОПКИ ЛЁЖА</string>
+    <string name="sides_right">СПРАВА</string>
+    <string name="sides_left">СЛЕВА</string>
+    <string name="sides_hint">Где клавиши плеера, когда телефон лежит на боку. В видео — так же.</string>
     <string name="lyrics_button">♪ ТЕКСТ</string>
     <string name="lyrics_tab">♪ ТЕКСТ ПЕСНИ  ˄</string>
     <string name="lyrics_close">˅</string>

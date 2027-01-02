@@ -735,6 +735,31 @@
     <string name="rec_stop_background">■ FUNDO</string>
 
     <!-- Lyrics -->
+    <string name="radio_off">Rádio desligado</string>
+    <string name="lyrics_word">LETRA</string>
+    <string name="lyrics_say">Letra da música</string>
+    <string name="lyrics_none">não há</string>
+    <string name="lyrics_plain">sem tempos</string>
+    <string name="lyrics_timed">com tempos</string>
+    <string name="say_open">aberta</string>
+    <string name="say_on">ligado</string>
+    <string name="say_off">desligado</string>
+    <string name="say_eq">Equalizador</string>
+    <string name="say_rec">Gravação</string>
+    <string name="say_rec_on">em curso</string>
+    <string name="say_rec_waits">espera a música</string>
+    <string name="say_rec_background">termina em segundo plano</string>
+    <string name="say_rec_off">parada</string>
+    <string name="say_plays">tocando</string>
+    <string name="say_paused">pausa</string>
+    <string name="say_connects">conectando</string>
+    <string name="say_no_net">sem rede</string>
+    <string name="say_off_air">desligado</string>
+    <string name="no_net_tag">SEM REDE</string>
+    <string name="sides_section">BOTÕES NA HORIZONTAL</string>
+    <string name="sides_right">À DIREITA</string>
+    <string name="sides_left">À ESQUERDA</string>
+    <string name="sides_hint">Onde ficam as teclas quando o telefone está na horizontal. Nos vídeos, igual.</string>
     <string name="lyrics_button">♪ LETRA</string>
     <string name="lyrics_tab">♪ LETRA  ˄</string>
     <string name="lyrics_close">˅</string>

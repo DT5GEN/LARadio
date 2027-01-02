@@ -735,6 +735,31 @@
     <string name="rec_stop_background">■ ФОН</string>
 
     <!-- Lyrics -->
+    <string name="radio_off">Радио өшірілген</string>
+    <string name="lyrics_word">МӘТІН</string>
+    <string name="lyrics_say">Ән мәтіні</string>
+    <string name="lyrics_none">жоқ</string>
+    <string name="lyrics_plain">уақытсыз</string>
+    <string name="lyrics_timed">уақытпен</string>
+    <string name="say_open">ашық</string>
+    <string name="say_on">қосулы</string>
+    <string name="say_off">өшірулі</string>
+    <string name="say_eq">Эквалайзер</string>
+    <string name="say_rec">Жазу</string>
+    <string name="say_rec_on">жүріп жатыр</string>
+    <string name="say_rec_waits">әнді күтуде</string>
+    <string name="say_rec_background">фонда аяқталуда</string>
+    <string name="say_rec_off">жүрмейді</string>
+    <string name="say_plays">ойнап тұр</string>
+    <string name="say_paused">кідіріс</string>
+    <string name="say_connects">қосылуда</string>
+    <string name="say_no_net">желі жоқ</string>
+    <string name="say_off_air">өшірілген</string>
+    <string name="no_net_tag">ЖЕЛІ ЖОҚ</string>
+    <string name="sides_section">КӨЛДЕНЕҢ ТҮЙМЕЛЕР</string>
+    <string name="sides_right">ОҢ ЖАҚТА</string>
+    <string name="sides_left">СОЛ ЖАҚТА</string>
+    <string name="sides_hint">Телефон қырынан жатқанда пернелер қайда тұрады. Бейнеде де солай.</string>
     <string name="lyrics_button">♪ МӘТІН</string>
     <string name="lyrics_tab">♪ МӘТІН  ˄</string>
     <string name="lyrics_close">˅</string>

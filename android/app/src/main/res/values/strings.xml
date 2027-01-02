@@ -738,6 +738,31 @@
     <string name="rec_stop_background">■ BACK</string>
 
     <!-- Lyrics -->
+    <string name="radio_off">Radio is off</string>
+    <string name="lyrics_word">LYRICS</string>
+    <string name="lyrics_say">Lyrics</string>
+    <string name="lyrics_none">none</string>
+    <string name="lyrics_plain">without timing</string>
+    <string name="lyrics_timed">in time with the song</string>
+    <string name="say_open">open</string>
+    <string name="say_on">on</string>
+    <string name="say_off">off</string>
+    <string name="say_eq">Equalizer</string>
+    <string name="say_rec">Recording</string>
+    <string name="say_rec_on">running</string>
+    <string name="say_rec_waits">waits for the song</string>
+    <string name="say_rec_background">finishes in the background</string>
+    <string name="say_rec_off">not running</string>
+    <string name="say_plays">playing</string>
+    <string name="say_paused">paused</string>
+    <string name="say_connects">connecting</string>
+    <string name="say_no_net">no network</string>
+    <string name="say_off_air">switched off</string>
+    <string name="no_net_tag">NO NETWORK</string>
+    <string name="sides_section">KEYS ON A PHONE ON ITS SIDE</string>
+    <string name="sides_right">ON THE RIGHT</string>
+    <string name="sides_left">ON THE LEFT</string>
+    <string name="sides_hint">Where the keys of the player are when the phone lies on its side. The same for videos.</string>
     <string name="lyrics_button">♪ LYRICS</string>
     <string name="lyrics_tab">♪ LYRICS  ˄</string>
     <string name="lyrics_close">˅</string>
