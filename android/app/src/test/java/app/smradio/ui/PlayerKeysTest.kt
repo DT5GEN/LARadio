@@ -276,29 +276,137 @@ class PlayerKeysTest {
         assertEquals("prev", at(play.left - 6, play.center.y)); assertEquals("next", at(play.right + 6, play.center.y))
     }
 
-    @Test fun `the time of the recording and the timer have their places`() {
+    private fun texts(t: String) = compose.onAllNodes(androidx.compose.ui.test.hasText(t, substring = true), useUnmergedTree = true).fetchSemanticsNodes()
+    private fun seen(t: String) = texts(t).isNotEmpty()
+    private val word get() = box("word-frame")
+
+    /** every state of the small line */
+    private val lineStates = listOf<Pair<String, () -> Unit>>(
+        "live" to { ui = playing; buffer.value = 6 }, "live, 99 s" to { ui = playing; buffer.value = 99 }, "buffered" to { ui = playing.copy(behindSec = 623); buffer.value = 623 },
+        "paused" to { ui = playing.copy(isPlaying = false, behindSec = 130); buffer.value = 140 }, "connects" to { ui = playing.copy(isPlaying = false, buffering = true); buffer.value = 0 }, "no net" to { ui = playing.copy(isPlaying = false, offline = true) },
+    )
+    private val lineSizes = listOf(320 to 640, 360 to 780, 412 to 915, 800 to 1000)
+
+    // D-283: each thing of the small line has its own place, by the axes of the keys
+    @Test fun `the buffer is over the round key and the time of the recording over REC, whatever is on`() {
         show()
-        fun seen(t: String) = compose.onAllNodes(androidx.compose.ui.test.hasText(t, substring = true), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
-        assertTrue(seen("320K")); assertFalse(seen("1:24"))
-        rec = RecState(canRecord = true, recording = true, seconds = 84); settle(); assertTrue(seen("1:24")); assertEquals("идёт", state("Запись"))
-        rec = RecState(canRecord = true); sleep = System.currentTimeMillis() + 600_000; settle(); assertFalse("the timer stands where the stream did", seen("320K"))
-        kind = Kind.SIDE; size = DpSize(780.dp, 360.dp); sleep = null; rec = RecState(canRecord = true, recording = true, seconds = 84); settle()
-        assertTrue(seen("1:24")); assertFalse("no stream on its side", seen("320K"))
+        val wrong = ArrayList<String>()
+        for ((w, h) in lineSizes) for (f in listOf(1f, 1.3f)) for (l in listOf("ru", "en", "es", "pt", "uk", "kk")) {
+            size = DpSize(w.dp, h.dp); letters = f; language = l
+            ui = playing.copy(stationName = "Радио Дача Супердискотека всех времён"); rec = RecState(canRecord = true); settle()
+            val display = box("display"); val first = word
+            // 360 dp is the phone of the sketch: the note is there (LYRICS is a letter longer)
+            if (w >= 360 && f == 1f && (l != "en" || w > 360) && !seen("♪")) wrong += "$w $l: no note"
+            for ((name, set) in lineStates) for (time in listOf<Int?>(null, 84, 1_724, 3_744)) for ((r, s) in listOf(true to true, true to false, false to false)) {
+                if (l != "ru" && (time != 1_724 || !s)) continue
+                set(); ready = r; synced = s; rec = RecState(canRecord = true, recording = time != null, seconds = time ?: 0); settle()
+                val where = "$w x $h letters $f $l $name $time $r $s"
+                val play = (box("led-air").left + box("led-air").right) / 2
+                val key = (box("led-rec").left + box("led-rec").right) / 2
+                val said = nodes("line-buffer").single().children.single().boundsInRoot
+                if (kotlin.math.abs(said.center.x - play) > 1f) wrong += "$where: the buffer ${said.center.x}, the key $play"
+                if (kotlin.math.abs(word.left - first.left) > 0.5f || kotlin.math.abs(word.width - first.width) > 0.5f) wrong += "$where: the word $word was $first"
+                if (said.right > word.left || said.left < display.left + 1) wrong += "$where: the buffer $said, the word $word"
+                val t = nodes("line-time").singleOrNull()?.children?.single()?.boundsInRoot
+                if ((t == null) != (time == null)) wrong += "$where: the time is $t"
+                if (t != null) {
+                    if (time!! < 3_600 && kotlin.math.abs(t.center.x - key) > 1f) wrong += "$where: the time ${t.center.x}, the key $key"
+                    if (t.left < word.right || t.right > display.right - 1) wrong += "$where: the time $t, the word $word, the display $display"
+                }
+                if (ready && !nodes("phone").isEmpty() && box("display") != display) wrong += "$where: the display is another"
+            }
+        }
+        assertEquals("", wrong.distinct().take(25).joinToString("\n"))
     }
 
-    @Test fun `a long buffer is said in minutes and nothing beside it moves`() {
+    @Test fun `what has no room goes - the stream, then ON AIR, then the note`() {
+        fun at(k: Float) = InfoPlaces.Widths(70 * k, 48 * k, 60 * k, 108 * k, 58 * k, 45 * k, 46 * k)
+        fun of(wide: Float, more: Float = 1f) = InfoPlaces.of(wide / 2, wide - 17, wide + 8, 4f) { at(it * more) }
+        of(324f).let { assertTrue(it.quality); assertEquals((70 + 132) / 2f, it.air!!, 0.1f); assertTrue(it.note); assertEquals(1f, it.scale, 0f) }
+        of(284f).let { assertFalse(it.quality); assertEquals(112 / 2f, it.air!!, 2f); assertFalse(it.note) }
+        of(284f, 1.3f).let { assertTrue(it.scale < 1f) }
+        assertEquals("nothing before the buffer", null, InfoPlaces.of(70f, 307f, 332f, 4f, ::at).air)
+    }
+
+    @Test fun `a line of the recording runs on the first three places, the word and the time stay`() {
         show()
-        fun line(t: String) = compose.onNode(androidx.compose.ui.test.hasText(t), useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
-        val end = line("БУФЕР 6с").right
-        val word = named("Текст песни").boundsInRoot
-        val stream = line("320K · MP3")
-        for ((sec, said) in listOf(99 to "99с", 100 to "1:40", 677 to "11:17")) {
-            buffer.value = sec; settle()
-            assertEquals(said, end, line("БУФЕР $said").right)
-            assertEquals(said, word, named("Текст песни").boundsInRoot)
-            assertEquals(said, stream, line("320K · MP3"))
+        val was = word
+        rec = RecState(canRecord = true, message = UiText.Raw("Песня не сохранена: у неё нет начала. REC ещё раз — записать с этого места"), refusedAt = android.os.SystemClock.uptimeMillis()); settle()
+        assertFalse(seen("320K")); assertTrue(nodes("line-buffer").isEmpty()); assertEquals(was, word)
+        val line = texts("Песня не сохранена").single()
+        assertTrue("it is read aloud", compose.onAllNodes(androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
+        // at once, though the name and the song take turns with it
+        fun look() = compose.onNodeWithTag("phone").captureToImage().asAndroidBitmap().let { p -> val d = box("display"); val top = compose.onNodeWithTag("phone").fetchSemanticsNode().boundsInRoot.topLeft
+            IntArray((was.left - d.left).toInt() * was.height.toInt()).also { p.getPixels(it, 0, (was.left - d.left).toInt(), (d.left - top.x).toInt(), (was.top - top.y).toInt(), (was.left - d.left).toInt(), was.height.toInt()) }.toList() }
+        val stands = look(); compose.mainClock.advanceTimeBy(5_000); compose.waitForIdle(); assertFalse("it runs", stands == look())
+        // and to its end while it is there
+        val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        for (l in listOf("ru", "en", "es", "pt", "uk", "kk")) for (f in listOf(1f, 1.3f)) for (what in listOf(app.smradio.R.string.rec_not_whole, app.smradio.R.string.rec_not_a_song)) {
+            val t = context.createConfigurationContext(Configuration(context.resources.configuration).apply { setLocale(Locale.forLanguageTag(l)) }).getString(what)
+            language = l; letters = f; size = DpSize(320.dp, 640.dp); rec = rec.copy(message = UiText.Raw(t)); settle()
+            val over = texts(t).single().size.width - (word.left - box("display").left - 14)
+            val needs = MarqueeTiming.START_PAUSE_MS + MarqueeTiming.forwardMs(over, 30f)
+            assertTrue("$l $f: needs $needs", needs <= app.smradio.playback.rec.RecPress.saidMs(t.length))
+        }
+        language = "ru"; letters = 1f; size = DpSize(360.dp, 780.dp)
+        rec = RecState(canRecord = true); settle(); assertTrue(seen("320K"))
+    }
+
+    @Test fun `what stays for long gives the buffer back`() {
+        show(); sleep = System.currentTimeMillis() + 600_000; settle()
+        assertTrue("the timer", seen("СОН")); assertFalse(seen("320K"))
+        compose.mainClock.advanceTimeBy(11_000); compose.waitForIdle(); assertFalse(seen("СОН")); assertEquals(1, nodes("line-buffer").size)
+        compose.mainClock.advanceTimeBy(16_000); compose.waitForIdle(); assertTrue("again", seen("СОН"))
+    }
+
+    @Test fun `three red flashes over REC and on it, in every look of the player`() {
+        show()
+        for (k in Kind.entries) {
+            kind = k; size = if (k == Kind.UP || k == Kind.CAR) DpSize(360.dp, 780.dp) else DpSize(780.dp, 360.dp); rec = RecState(canRecord = true); settle()
+            rec = RecState(canRecord = true, message = UiText.Raw("нет"), refusedAt = android.os.SystemClock.uptimeMillis()); compose.waitForIdle()
+            compose.mainClock.advanceTimeBy(100); compose.waitForIdle()
+            val lit = ArrayList<Boolean>()
+            repeat(8) { lit += red(light("led-rec")); compose.mainClock.advanceTimeBy(250); compose.waitForIdle() }
+            assertEquals("$k", listOf(true, false, true, false, true, false, false, false), lit)
         }
     }
+
+    @Test fun `the name has the whole display, the delay is said once`() {
+        ui = playing.copy(behindSec = 623, stationName = "ДИСКОТЕКА 90-Х"); buffer.value = 623; show()
+        assertTrue(texts("ДИСКОТЕКА 90-Х").single().size.width > 100); assertEquals(1, texts("10:23").size); assertFalse(seen("БУФЕР 10")); assertFalse(seen("ON AIR"))
+        ui = playing; settle(); assertTrue(seen("ON AIR"))
+    }
+
+    // D-284
+    @Test fun `the word of the lyrics is a button only when there is something to open`() {
+        show()
+        fun edge(): Int { val p = compose.onNodeWithTag("phone").fetchSemanticsNode().boundsInRoot; val b = word; return compose.onNodeWithTag("phone").captureToImage().asAndroidBitmap().getPixel((b.left - p.left + 10).toInt(), (b.top - p.top).toInt()) }
+        fun inside(): Int { val p = compose.onNodeWithTag("phone").fetchSemanticsNode().boundsInRoot; val b = word; return compose.onNodeWithTag("phone").captureToImage().asAndroidBitmap().getPixel((b.left - p.left + 3).toInt(), (b.center.y - p.top).toInt()) }
+        for (k in listOf(Kind.UP, Kind.SIDE)) {
+            kind = k; size = if (k == Kind.UP) DpSize(360.dp, 780.dp) else DpSize(780.dp, 360.dp); ui = playing.copy(isPlaying = false); ready = true; synced = true; open = null; settle()
+            assertTrue("$k timed", amber(edge())); assertTrue(bright(inside()) < 60)
+            synced = false; settle(); assertTrue("$k plain", green(edge()))
+            ready = false; settle(); assertTrue("$k none", bright(edge()) < 60)
+            ready = true; synced = true; open = Destination.Lyrics; settle(); assertTrue("$k open", amber(inside()))
+            if (k == Kind.UP) { assertEquals(18f, word.height, 1f); assertTrue(named("Текст песни").boundsInRoot.let { it.height >= 48f && it.width >= 48f }) }
+        }
+    }
+
+    @Test fun `on its side the bars stand before EQ and the letters of the four keys are alike`() {
+        kind = Kind.SIDE; size = DpSize(780.dp, 360.dp); show()
+        for (l in listOf("ru", "en", "es", "pt", "uk", "kk")) for (f in listOf(1f, 1.3f)) for ((w, h) in listOf(640 to 320, 780 to 360, 915 to 412)) {
+            language = l; letters = f; size = DpSize(w.dp, h.dp); settle()
+            val side = box("side-keys")
+            val eq = texts("EQ").map { it.boundsInRoot }.single { it.left >= side.left }
+            val rows = compose.onAllNodes(androidx.compose.ui.test.SemanticsMatcher("letters") { it.config.getOrNull(SemanticsProperties.Text) != null }, useUnmergedTree = true).fetchSemanticsNodes()
+                .filter { it.boundsInRoot.left >= side.left && it.boundsInRoot.top > box("upper-display").bottom && it.boundsInRoot.bottom < named("Пауза".takeIf { l == "ru" } ?: pauseName()).boundsInRoot.top && it.config[SemanticsProperties.Text].first().text.length > 1 }
+            val high = rows.map { it.boundsInRoot.height }
+            if (w > 700) { assertTrue("$l $f $w: $high", rows.size == 4 && high.max() - high.min() <= 1f); assertEquals("$l $f $w", 2, rows.map { (it.boundsInRoot.center.y / 3).toInt() }.distinct().size) }
+            val sign = box("eq-sign"); assertTrue("$l $f $w $sign $eq", sign.right <= eq.left && kotlin.math.abs(sign.center.y - eq.center.y) < 3)
+        }
+    }
+    private fun pauseName(): String { val c = Configuration(androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>().resources.configuration).apply { setLocale(Locale.forLanguageTag(language)) }
+        return androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>().createConfigurationContext(c).getString(PlayerIcon.PAUSE.label) }
 
     @Test fun `the panel is at most 26 dp higher than it was`() {
         show()
@@ -336,6 +444,8 @@ class PlayerKeysTest {
             "1play" to {}, "2pause" to { ui = playing.copy(isPlaying = false, behindSec = 130) }, "3connect" to { ui = playing.copy(isPlaying = false, buffering = true) }, "4net" to { ui = playing.copy(isPlaying = false, offline = true) },
             "5off" to { ui = playing.copy(isPlaying = false, off = true); eqOn = false }, "6rec" to { rec = RecState(canRecord = true, recording = true, seconds = 84) },
             "7own" to { own = RecPlayState(id = "1", playing = true, posMs = 4_000, durMs = 250_000); ready = true; synced = false }, "8text" to { open = Destination.Lyrics; back = true; ready = true }, "9bare" to { weather = null; ready = false },
+            "a-buffered" to { ui = playing.copy(behindSec = 623, stationName = "ДИСКОТЕКА 90-Х"); rec = RecState(canRecord = true, recording = true, seconds = 84) }, "b-hours" to { ui = playing.copy(behindSec = 623); rec = RecState(canRecord = true, recording = true, seconds = 3_744) },
+            "c-refused" to { ui = playing.copy(behindSec = 623); rec = RecState(canRecord = true, message = UiText.Raw("Песня не сохранена: у неё нет начала. REC ещё раз — записать с этого места"), refusedAt = android.os.SystemClock.uptimeMillis()) },
         )
         for (l in listOf("ru", "en", "es", "pt", "uk", "kk")) for (k in Kind.entries) {
             kind = k; size = if (k == Kind.UP || k == Kind.CAR) DpSize(320.dp, 640.dp) else DpSize(640.dp, 320.dp); language = l; letters = 1.3f; back = true; ButtonSide.put(l in setOf("en", "uk"))

@@ -147,6 +147,81 @@ class TrackRecorderHeardTest {
         assertEquals(UiText.res(R.string.rec_no_titles), s.message)
     }
 
+    // ---- D-282: from the buffer REC never saves another song than the one that is heard
+
+    private val store = RecordingStore(context)
+    private val mine = TrackRecorder(context, store, OkHttpClient())
+
+    /** far behind the air after a pause, in the first of [titles] */
+    private fun behind(vararg titles: String, ahead: Long = 130_000) {
+        mine.tap.onOpen(mapOf("Content-Type" to listOf("audio/mpeg"), "icy-metaint" to listOf("$METAINT"), "icy-br" to listOf("128")), "http://radio.test/stream").send(stream(*titles))
+        mine.aheadMs = ahead; mine.behindMs = ahead; mine.onHeard(titles[0])
+        DebugLog.clear()
+    }
+
+    private fun waitMine(what: String, match: (RecState) -> Boolean): RecState {
+        repeat(200) { mine.state.value.let { if (match(it)) return it }; Thread.sleep(20) }
+        throw AssertionError("$what: ${mine.state.value}")
+    }
+
+    private fun waitTakes(n: Int) { repeat(200) { if (store.items.value.size == n && !mine.state.value.recording) return; Thread.sleep(20) }; throw AssertionError("$n takes: ${takes()}") }
+    private fun said() = DebugLog.recent(500).map { it.msg }
+
+    private fun takes() = store.items.value.map { Triple(it.artist, it.title, it.partial) }
+
+    @Test fun `from the buffer a song without its beginning is not saved and the next one is not either`() {
+        behind("Masterboy - Mr Feeling", "Total - In the eyes", "Artist - Song C")
+        mine.toggle(whole)
+        val s = waitMine("it is refused") { it.refusedAt != null }
+        assertEquals(UiText.res(R.string.rec_not_whole), s.message)
+        assertTrue(!s.recording && !s.armed && takes().isEmpty())
+        val vibrator = org.robolectric.Shadows.shadowOf(context.getSystemService(android.os.Vibrator::class.java))
+        assertEquals("two bumps", listOf(0L, 60L, 110L, 60L), vibrator.pattern.toList())
+        // the second press takes what there is of it, and nothing of the next one
+        mine.toggle(whole)
+        waitTakes(1)
+        assertTrue("without the kind of the file", said().any { it.endsWith(": Masterboy - Mr Feeling") })
+        assertEquals(listOf(Triple("Masterboy", "Mr Feeling", true)), takes())
+        assertTrue("about a minute", store.items.value.single().sizeBytes in 900_000L..970_000L)
+        // the next song is heard: it is whole
+        mine.aheadMs = 90_000; mine.behindMs = 90_000; mine.onHeard("Total - In the eyes")
+        mine.toggle(whole)
+        waitTakes(2)
+        assertEquals(setOf(Triple("Masterboy", "Mr Feeling", true), Triple("Total", "In the eyes", false)), takes().toSet())
+    }
+
+    @Test fun `the second press is about the same song`() {
+        behind("Masterboy - Mr Feeling", "Total - In the eyes", "Artist - Song C")
+        mine.toggle(whole); waitMine("it is refused") { it.refusedAt != null }
+        mine.aheadMs = 90_000; mine.onHeard("Total - In the eyes")
+        mine.toggle(whole)
+        waitTakes(1)
+        assertEquals(listOf(Triple("Total", "In the eyes", false)), takes())
+    }
+
+    @Test fun `after the answer has gone a press asks again`() {
+        behind("Masterboy - Mr Feeling", "Total - In the eyes", "Artist - Song C")
+        mine.toggle(whole); val first = waitMine("it is refused") { it.refusedAt != null }.refusedAt
+        ShadowSystemClock.advanceBy(Duration.ofSeconds(60))
+        mine.toggle(whole)
+        waitMine("again") { it.refusedAt != null && it.refusedAt != first }
+        assertTrue(takes().isEmpty())
+    }
+
+    @Test fun `from the buffer a jingle does not save the song after it`() {
+        behind("text=\"Advert\" song_spot=\"T\"", "Total - In the eyes", "Artist - Song C")
+        mine.toggle(whole)
+        assertEquals(UiText.res(R.string.rec_not_a_song), waitMine("it is refused") { it.refusedAt != null }.message)
+        assertTrue(takes().isEmpty())
+    }
+
+    @Test fun `on the air the next song that has just come is the one waited for`() {
+        behind("Masterboy - Mr Feeling", "Total - In the eyes", ahead = 70_000); mine.behindMs = 0
+        mine.toggle(whole)
+        val s = waitMine("it records") { it.recording }
+        assertEquals("Total - In the eyes", s.title); assertEquals(UiText.res(R.string.rec_arm_song_started), s.message); assertEquals(null, s.refusedAt)
+    }
+
     private fun waitFor(match: (String) -> Boolean): String {
         repeat(200) {
             DebugLog.recent(500).map { it.msg }.lastOrNull(match)?.let { return it }

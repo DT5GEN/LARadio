@@ -106,7 +106,7 @@ class HoldPlayingStationTest {
         // the button is wider than its sign
         val prev = box("⏮").let { (it.left + it.right) / 2 } - 22.dp
         opensAt(
-            18.dp to name.middle, name.left + 5.dp to name.middle, box("ON AIR").let { it.left + 12.dp to it.middle }, prev - 6.dp to name.middle,
+            18.dp to name.middle, name.left + 5.dp to name.middle, name.right + 20.dp to name.middle, prev - 6.dp to name.middle,
             name.left + 5.dp to box("Song").middle, prev - 6.dp to box("Song").middle,
         )
     }
