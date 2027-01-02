@@ -203,6 +203,8 @@
     <string name="send_report">SEND REPORT</string>
     <string name="close">CLOSE</string>
     <string name="station_hold">Share or add to favorites</string>
+    <string name="share_app_text">Santa Monica Radio — free radio for Android</string>
+    <string name="share_app_hold">Hold to share the app</string>
     <string name="share_station">SHARE STATION</string>
     <string name="share_own_station">You added this station yourself: a link would not find it on another phone.</string>
     <string name="favorite_add">♥ ADD TO FAVORITES</string>

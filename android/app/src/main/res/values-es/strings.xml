@@ -203,6 +203,8 @@
     <string name="send_report">ENVIAR INFORME</string>
     <string name="close">CERRAR</string>
     <string name="station_hold">Compartir o añadir a favoritos</string>
+    <string name="share_app_text">Santa Monica Radio: radio gratis para Android</string>
+    <string name="share_app_hold">Mantenga pulsado para compartir la aplicación</string>
     <string name="share_station">COMPARTIR EMISORA</string>
     <string name="share_own_station">Usted añadió esta emisora: un enlace no la encontraría en otro teléfono.</string>
     <string name="favorite_add">♥ A FAVORITOS</string>

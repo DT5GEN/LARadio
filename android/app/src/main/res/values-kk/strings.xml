@@ -203,6 +203,8 @@
     <string name="send_report">ЕСЕПТІ ЖІБЕРУ</string>
     <string name="close">ЖАБУ</string>
     <string name="station_hold">Бөлісу немесе таңдаулыға қосу</string>
+    <string name="share_app_text">Santa Monica Radio — Android үшін тегін радио</string>
+    <string name="share_app_hold">Қолданбамен бөлісу үшін басып тұрыңыз</string>
     <string name="share_station">СТАНЦИЯМЕН БӨЛІСУ</string>
     <string name="share_own_station">Бұл станцияны өзіңіз қостыңыз: басқа телефонда сілтеме оны таппайды.</string>
     <string name="favorite_add">♥ ТАҢДАУЛЫҒА</string>

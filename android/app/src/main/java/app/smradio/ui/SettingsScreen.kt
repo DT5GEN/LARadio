@@ -5,6 +5,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -295,10 +296,14 @@ fun SettingsScreen(
         var taps by remember { androidx.compose.runtime.mutableIntStateOf(0) }
         val context = LocalContext.current
         val version = remember { runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull().orEmpty() }
-        Text(
-            "Santa Monica Radio · v$version", color = Muted.copy(alpha = 0.45f), fontFamily = FontFamily.Monospace, fontSize = 11.sp,
-            modifier = Modifier.fillMaxWidth().clickable { taps++; if (taps >= 7) { taps = 0; onAdmin() } }.padding(vertical = 18.dp),
-        )
+        val hold = stringResource(R.string.share_app_hold)
+        Column(
+            Modifier.fillMaxWidth().combinedClickable(onLongClickLabel = hold, onLongClick = { taps = 0; shareApp(context) }) { taps++; if (taps >= 7) { taps = 0; onAdmin() } }
+                .padding(vertical = 18.dp),
+        ) {
+            Text("Santa Monica Radio · v$version", color = Muted.copy(alpha = 0.45f), fontFamily = FontFamily.Monospace, fontSize = 11.sp)
+            Text(hold, color = Muted.copy(alpha = 0.45f), fontFamily = FontFamily.Monospace, fontSize = 10.sp, modifier = Modifier.padding(top = 2.dp))
+        }
         }
     }
 }

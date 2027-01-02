@@ -190,8 +190,21 @@ internal fun WindowWord(text: String, onClick: () -> Unit) =
 /** "KCRW 89.9 · Los Angeles" and the link under it, to the app the listener chooses. */
 internal fun shareStation(context: Context, station: Station) {
     val link = StationLink.of(station.id, station.region, station.name) ?: return DebugLog.w("Share", "у станции ${station.id} не бывает ссылки")
-    val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, "${station.name} · ${context.countryName(station.region)}\n${link.url}")
     DebugLog.i("Share", "поделиться станцией ${station.id}")
+    shareText(context, "${station.name} · ${context.countryName(station.region)}\n${link.url}")
+}
+
+/** GitHub leads from here to the newest release by itself. */
+private const val APP_LINK = "https://github.com/DT5GEN/LARadio/releases/latest"
+
+/** What the app is and where to get it (D-287). */
+internal fun shareApp(context: Context) {
+    DebugLog.i("Share", "поделиться приложением")
+    shareText(context, context.getString(R.string.share_app_text) + "\n" + APP_LINK)
+}
+
+private fun shareText(context: Context, text: String) {
+    val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
     try {
         context.startActivity(Intent.createChooser(send, context.getString(R.string.share_chooser)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     } catch (e: Exception) {
