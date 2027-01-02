@@ -112,6 +112,15 @@ class TrackRecorder(
     private val seenSegments = SeenSegments(SEGMENTS_REMEMBERED)
     /** the bitrate from the frames of the stream: the network brings them in bursts, not in real time */
     private val clock = StreamClock()
+    /** for the display: the codec and the bitrate of what is received (D-286) */
+    private val rate = StreamRate()
+    private val _air = MutableStateFlow(AirStream())
+    val air: StateFlow<AirStream> get() = _air
+    private var chosenUrl: String? = null
+    private var catalogKbps = 0
+    /** the chosen stream is connected: its format and its header are known */
+    private var connected = false
+    private var variant: String? = null
     /** HLS: bumped when the station or its stream changes, so a segment still loading from before is ignored */
     private var hlsGeneration = 0
     private var sawTitle = false
@@ -223,6 +232,26 @@ class TrackRecorder(
         }
     }
 
+    /** The player takes this stream of the station; [kbps]: of the catalogue, 0 if it does not know. */
+    fun onStreamChosen(url: String, kbps: Int) {
+        synchronized(lock) {
+            catalogKbps = kbps
+            if (url != chosenUrl) { chosenUrl = url; forgetAir() }
+            countAir()
+        }
+    }
+
+    private fun forgetAir() { connected = false; variant = null; rate.reset() }
+
+    private fun countAir() {
+        val now = SystemClock.elapsedRealtime()
+        rate.update(now, if (connected) clock.bytes else 0, if (connected) clock.ms else 0, if (connected) icyBitrate else 0, catalogKbps)
+        val seen = AirStream(if (connected) fmt?.name.orEmpty() else "", rate.kbps)
+        if (seen == _air.value) return
+        _air.value = seen
+        if (connected) DebugLog.i("REC", "поток: ${seen.codec.ifEmpty { "формат неизвестен" }} ${seen.kbps} кбит/с · по кадрам ${clock.bytesPerSec()?.let { "%.1f".format(it / 125) } ?: "—"}, заголовок $icyBitrate, каталог $catalogKbps")
+    }
+
     /** The user switched station: forget the buffer, save whatever is being recorded. */
     fun onStationChanged(newStationId: String? = null) {
         try {
@@ -235,6 +264,9 @@ class TrackRecorder(
                 armed = null
                 if (refusedAt != null) answered()
                 warnedOf = null
+                chosenUrl = null
+                catalogKbps = 0
+                forgetAir()
                 buf.clear()
                 currentTitle = null
                 currentRaw = null
@@ -275,7 +307,13 @@ class TrackRecorder(
                 val icy = headers.keys.any { it.startsWith("icy-", ignoreCase = true) }
                 when (HlsRoute.of(ct, url, hlsMode, icy)) {
                     HlsRoute.Kind.MANIFEST -> { if (!hlsMode) startHls(); nothing }
-                    HlsRoute.Kind.SEGMENT -> if (seenSegments.add("$url#$position")) Segment() else nothing
+                    HlsRoute.Kind.SEGMENT -> if (seenSegments.add("$url#$position")) {
+                        // another folder: another variant of the broadcast, maybe with another bitrate
+                        val folder = url.substringBefore('?').substringBeforeLast('/')
+                        if (variant != null && folder != variant) rate.recount(clock.bytes, clock.ms)
+                        variant = folder
+                        Segment()
+                    } else nothing
                     HlsRoute.Kind.STREAM -> openStream(h("icy-metaint"), h("icy-br"), h("icy-name"), ct, url)
                 }
             }
@@ -300,6 +338,7 @@ class TrackRecorder(
             metaint = metaintHeader?.toIntOrNull() ?: 0
             icyBitrate = br?.substringBefore(',')?.trim()?.toIntOrNull() ?: 0
             icyName = name?.trim()?.takeIf { it.isNotEmpty() }
+            connected = fmt != null
             publish(force = true)
             return Stream(IcyDemux(metaint)).also { live = it }
         }
@@ -380,6 +419,7 @@ class TrackRecorder(
             }
             fmt = f
         }
+        connected = true
         appendAudio(b, off, n)
     }
 
@@ -795,6 +835,7 @@ class TrackRecorder(
         val now = SystemClock.elapsedRealtime()
         if (!force && now - lastPublish < 1_000) return
         lastPublish = now
+        countAir()
         val a = active
         _state.value = RecState(
             recording = a != null,

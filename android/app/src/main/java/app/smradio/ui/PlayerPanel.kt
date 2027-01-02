@@ -307,7 +307,7 @@ internal fun InfoLine(
     val onAir = live != null && live.second == Lit
     val tag = live?.takeIf { !onAir }
     val number = if (buffered > 0 && !ui.off) T.BUFFER + " " + T.bufferValue(buffered) else null
-    val quality = ui.info.asString()
+    val stream = ui.info.asString(); val rate = stream.substringBefore(" · ")
 
     val density = LocalDensity.current
     val measurer = rememberTextMeasurer()
@@ -320,13 +320,13 @@ internal fun InfoLine(
     val play = (axes.play - axes.line).takeIf { !it.isNaN() } ?: (wide / 2)
     val recAxis = (axes.rec - axes.line).takeIf { !it.isNaN() } ?: (wide - with(density) { 17.dp.toPx() })
     val edge = wide + with(density) { OVER_EDGE.toPx() }
-    val at = remember(wide, play, recAxis, density, plain, longest, template, quality, onAir, tag != null) {
+    val at = remember(wide, play, recAxis, density, plain, longest, template, stream, onAir, tag != null) {
         with(density) {
             fun wide(t: String, size: TextUnit, bold: Boolean = true) = if (t.isEmpty()) 0f else measurer.measure(t, plain.copy(fontSize = size, fontWeight = if (bold) FontWeight.Bold else null), maxLines = 1, softWrap = false).size.width.toFloat()
             InfoPlaces.of(play, recAxis, edge, LINE_GAP.toPx()) { k ->
                 val most = maxOf(wide(longest, TAG_SIZE * k), wide(paused, TAG_SIZE * k), wide(net, TAG_SIZE * k)) + TAG_SIDE.toPx() * 2
                 InfoPlaces.Widths(
-                    wide(quality, LINE_SIZE * k, false), if (onAir) wide(air, TAG_SIZE * k) + TAG_SIDE.toPx() * 2 else 0f, if (tag != null) most else wide(template, LINE_SIZE * k, false), most,
+                    wide(stream, LINE_SIZE * k, false), wide(rate, LINE_SIZE * k, false), if (onAir) wide(air, TAG_SIZE * k) + TAG_SIDE.toPx() * 2 else 0f, if (tag != null) most else wide(template, LINE_SIZE * k, false), most,
                     wide(noted, LINE_SIZE * k) + WORD_SIDE.toPx() * 2, wide(bare, LINE_SIZE * k) + WORD_SIDE.toPx() * 2, wide("● 88:88", LINE_SIZE * k),
                 )
             }
@@ -344,7 +344,7 @@ internal fun InfoLine(
     } else {
         // nothing of these runs: the turn goes on to the lines above
         if (lines != null) LaunchedEffect(lines, lines.turn) { if (lines.turn == 2) { delay(MarqueeTiming.SKIP_MS); lines.done(2) } }
-        if (at.quality) Text(quality, color = Muted, fontFamily = FontFamily.Monospace, fontSize = size, maxLines = 1, softWrap = false)
+        if (at.stream != InfoPlaces.Stream.NONE) Text(if (at.stream == InfoPlaces.Stream.WHOLE) stream else rate, color = Muted, fontFamily = FontFamily.Monospace, fontSize = size, maxLines = 1, softWrap = false)
         at.air?.let { Box(Modifier.middleAt(it)) { Tag(air, Lit, size = TAG_SIZE * at.scale) } }
         if (tag != null) Box(Modifier.middleAt(play).testTag("line-buffer")) { Tag(tag.first, tag.second, size = TAG_SIZE * at.scale) }
         else if (number != null) Box(Modifier.middleAt(play).testTag("line-buffer")) { Text(number, color = Sand, fontFamily = FontFamily.Monospace, fontSize = size, maxLines = 1, softWrap = false) }
@@ -375,7 +375,7 @@ private fun Modifier.middleAt(x: Float): Modifier = layout { measurable, room ->
 
 @Composable
 internal fun RecTime(rec: RecState, size: TextUnit, modifier: Modifier = Modifier) =
-    Text("● ${longClock(rec.seconds)}", color = LED_RED, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = size, maxLines = 1, softWrap = false, modifier = modifier.padding(start = 4.dp))
+    Text("● ${longClock(rec.seconds)}", color = LED_RED, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = size, maxLines = 1, softWrap = false, modifier = modifier.padding(start = 8.dp).testTag("rec-time"))
 
 private const val BACKGROUND = "background"
 private const val SCHEDULED = "scheduled"

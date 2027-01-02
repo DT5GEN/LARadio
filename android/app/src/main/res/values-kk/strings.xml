@@ -711,9 +711,6 @@
     <string name="rec_saved_partial" formatted="true">Сақталды (басынан емес): %1$s</string>
     <string name="rec_saved" formatted="true">Сақталды: %1$s</string>
     <string name="rec_play_error" formatted="true">Файл ойнатылмайды (%1$s)</string>
-    <string name="quality_high_short">ЖОҒ</string>
-    <string name="quality_medium_short">ОРТ</string>
-    <string name="quality_low_short">ТӨМ</string>
     <string name="sched_preparing">Эфирді жазуға дайындалудамын…</string>
     <string name="sched_file_title" formatted="true">Эфир %1$s %2$s</string>
     <string name="sched_title" formatted="true">Эфир %1$s</string>

@@ -14,6 +14,10 @@ class StreamClock {
     /** Audio bytes per second of audio; null before two seconds of frames and for a format without a clock (Ogg). */
     fun bytesPerSec(): Double? = mp3.bytesPerSec() ?: aac.bytesPerSec()
 
+    /** What the clock has counted: audio bytes and milliseconds of audio. */
+    val bytes: Long get() = if (mp3.ms > 0) mp3.bytes else aac.bytes
+    val ms: Long get() = if (mp3.ms > 0) mp3.ms else aac.ms
+
     /** Another station, stream or connection. */
     fun reset() { aac.reset(); mp3.reset() }
 }

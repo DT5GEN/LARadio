@@ -97,6 +97,8 @@ class PlaybackService : MediaLibraryService() {
     private var currentId: String? = null
     /** what the screens are told beside the player: status, stream, the song heard now ([SessionExtras]) */
     private var extras = SessionExtras()
+    /** the stream of the station that plays; null for a recording */
+    private var chosen: Stream? = null
     /** which stream of a station plays for the quality setting ([StreamChooser], plain decisions) */
     private val chooser = StreamChooser(
         stations = { repo.full.stations },
@@ -391,6 +393,14 @@ class PlaybackService : MediaLibraryService() {
         })
         scope.launch { container.visibility.visible.collect { if (it) resumeAfterNetworkPause() } }
         scope.launch { container.recording.runningShows.running.collect { handler.post { showNowPlaying() } } }
+        scope.launch {
+            container.recording.recorder.air.collect {
+                handler.post {
+                    val now = extras.with(container.recording.recorder.air.value, chosen?.format ?: return@post)
+                    if (now != extras) { extras = now; pushExtras() }
+                }
+            }
+        }
         scope.launch { container.recording.recorder.state.map { refusal(it) }.distinctUntilChanged().collect { handler.post { showNowPlaying() } } }
     }
 
@@ -667,7 +677,9 @@ class PlaybackService : MediaLibraryService() {
     }
 
     private fun publish(station: Station, stream: Stream) {
-        extras = extras.copy(kbps = stream.bitrate ?: 0, format = stream.format, quality = stream.quality)
+        chosen = stream
+        container.recording.recorder.onStreamChosen(stream.url, stream.bitrate ?: 0)
+        extras = extras.with(container.recording.recorder.air.value, stream.format)
         pushExtras()
     }
 
@@ -691,6 +703,7 @@ class PlaybackService : MediaLibraryService() {
         execute(recovery.onReset())
         LiveStats.air.onStation(stationId)
         onStreamOpened(player.playWhenReady)
+        chosen = null
         extras = SessionExtras()
         pushExtras()
     }
@@ -822,7 +835,6 @@ class PlaybackService : MediaLibraryService() {
         const val EXTRA_STATUS = "status"
         const val EXTRA_KBPS = "kbps"
         const val EXTRA_FORMAT = "format"
-        const val EXTRA_QUALITY = "quality"
         /** the song heard now, from the stream metadata (null: jingle, ad, no titles) */
         const val EXTRA_TRACK = "track"
         const val EXTRA_OFFER = "offer"

@@ -7,7 +7,8 @@ package app.smradio.playback.rec
  */
 class MpegClock {
     private var seconds = 0.0
-    private var bytes = 0L
+    var bytes = 0L
+        private set
 
     private val head = ByteArray(FrameSync.MPEG_HEADER)
     private var have = 0

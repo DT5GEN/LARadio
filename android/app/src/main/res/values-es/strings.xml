@@ -711,9 +711,6 @@
     <string name="rec_saved_partial" formatted="true">Guardada (no desde el principio): %1$s</string>
     <string name="rec_saved" formatted="true">Guardada: %1$s</string>
     <string name="rec_play_error" formatted="true">El archivo no se reproduce (%1$s)</string>
-    <string name="quality_high_short">ALTA</string>
-    <string name="quality_medium_short">MED</string>
-    <string name="quality_low_short">BAJA</string>
     <string name="sched_preparing">Preparando la grabación de la emisión…</string>
     <string name="sched_file_title" formatted="true">Emisión %1$s %2$s</string>
     <string name="sched_title" formatted="true">Emisión %1$s</string>
