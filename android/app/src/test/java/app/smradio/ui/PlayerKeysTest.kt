@@ -301,6 +301,17 @@ class PlayerKeysTest {
         assertTrue("${phone.bottom - box("display").top}", phone.bottom - (box("display").top - 5) <= 170 + 26)
     }
 
+    /** such signs come from another font of the phone, and its lines are higher */
+    @Test fun `a sign of another font in a name or a song moves nothing`() {
+        show()
+        for (k in Kind.entries) {
+            kind = k; size = if (k == Kind.UP || k == Kind.CAR) DpSize(360.dp, 780.dp) else DpSize(780.dp, 360.dp); ui = playing; settle()
+            val tag = if (k == Kind.UP || k == Kind.CAR) "display" else "lower-display"
+            val plain = box(tag)
+            for (t in listOf("● ЗАПИСЬ", "ヒット曲", "🎵 Hits", "อาหาร")) { ui = playing.copy(stationName = t, track = t); settle(); assertEquals("$k $t", plain, box(tag)) }
+        }
+    }
+
     @Test fun `the side of the keys is chosen in the settings`() {
         compose.setContent { androidx.compose.foundation.layout.Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) { LookSettings(InterfaceLook()) } }
         assertFalse(ButtonSide.left)
